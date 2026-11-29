@@ -179,12 +179,14 @@ def custom_exception_handler(exc, context):
             record_event(
                 actor=user if (user and user.is_authenticated) else None,
                 action="denied",
-                obj=path or "access_control",
+                object_type="access_control",
+                object_id=path or "/",
                 outcome="denied",
-                reason=f"Forbidden access to {method} {path}: {str(message)}",
+                reason=f"Forbidden access to {method} {path}: {message}",
+                changes={"method": method, "path": path},
                 correlation_id=correlation_id,
             )
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 - auditing must never change the error response
             pass
 
     return response
