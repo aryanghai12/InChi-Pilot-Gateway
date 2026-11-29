@@ -3,11 +3,8 @@ from config.exceptions import ConflictError
 from apps.readiness.models import (
     ReadinessAssessment,
     AssessmentEvidence,
-    WorkflowState,
     ReadinessOutcome,
-    EvidenceCondition,
 )
-from apps.registry.models import Supplier, Product
 
 
 class AssessmentEvidenceSerializer(serializers.ModelSerializer):
@@ -35,9 +32,12 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
 
 class ReadinessAssessmentSerializer(serializers.ModelSerializer):
     """
-    Serializer for ReadinessAssessment with dual-aliasing for Priyanka's frontend
-    (supports both 'workflow_state' / 'status' and 'readiness_outcome' / 'outcome'),
-    optimistic concurrency, and nested relations.
+    Serializer for ReadinessAssessment with optimistic concurrency and nested relations.
+
+    'status' and 'outcome' are read-only output aliases of 'workflow_state' and
+    'readiness_outcome' for the frontend. All six workflow/review fields are read-only:
+    state changes happen only through the action endpoints (submit, start-review,
+    request-information, complete-review), never through PATCH/PUT.
     """
 
     supplier_name = serializers.CharField(source="supplier.legal_name", read_only=True)

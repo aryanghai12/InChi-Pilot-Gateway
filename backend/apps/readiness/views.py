@@ -1,17 +1,15 @@
+from django.db import transaction
 from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError, PermissionDenied
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
-from apps.audit.services import record_event
+from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.readiness.models import (
     ReadinessAssessment,
     AssessmentEvidence,
     WorkflowState,
-    ReadinessOutcome,
-    EvidenceCondition,
 )
 from apps.readiness.serializers import (
     ReadinessAssessmentSerializer,
@@ -196,6 +194,10 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
             "list_criteria": "list",
             "check_submission_gate": "retrieve",
             "complete_review": "review",
+            # UNAPPROVED (D-09): start-review is gated as a Reviewer action so the existing
+            # deny_self_review object rule applies. Baseline v2.2 §8.1 names the Analyst as
+            # the actor for Submitted -> Under Review; confirm with Adrika/BNCS.
+            "start_review": "review",
             "request_information": "request_info",
         }
         if getattr(self, "action", None) in action_mapping:
@@ -234,12 +236,14 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
+        before = capture_field_state(serializer.instance, serializer.validated_data)
         assessment = serializer.save()
         record_event(
             actor=user,
             action="update",
             obj=assessment,
             reason=f"Readiness assessment updated (Version {assessment.version}).",
+            changes=build_field_diff(before, assessment),
             correlation_id=correlation_id,
         )
 
@@ -262,55 +266,133 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
             }
         )
 
+    # ------------------------------------------------------------------
+    # Workflow transitions (Baseline v2.2 §8.1)
+    # Each transition locks the row, re-checks the source state on the locked copy,
+    # and writes the audit event inside the same transaction, so two concurrent
+    # requests cannot both act and a failed audit write rolls the transition back.
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _lock(assessment):
+        return ReadinessAssessment.objects.select_for_update().get(pk=assessment.pk)
+
+    @staticmethod
+    def _invalid_transition(request, message):
+        return Response(
+            {
+                "code": "invalid_transition",
+                "message": message,
+                "field_errors": {},
+                "correlation_id": getattr(request, "correlation_id", ""),
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    @staticmethod
+    def _record_transition(request, assessment, action_name, from_state, reason, extra_changes=None):
+        changes = {"workflow_state": {"before": from_state, "after": assessment.workflow_state}}
+        changes.update(extra_changes or {})
+        record_event(
+            actor=request.user,
+            action=action_name,
+            obj=assessment,
+            reason=reason,
+            changes=changes,
+            correlation_id=getattr(request, "correlation_id", ""),
+            raise_on_error=True,
+        )
+
     @action(detail=True, methods=["post"], url_path="submit")
     def submit(self, request, pk=None):
         """
         Transitions assessment from Draft or Information Required to Submitted.
         Enforces Section 6.1 Submission Gate.
         """
-        assessment = self.get_object()
-        if assessment.workflow_state not in (WorkflowState.DRAFT, WorkflowState.INFORMATION_REQUIRED):
-            return Response(
-                {
-                    "code": "invalid_transition",
-                    "message": f"Cannot submit assessment in state '{assessment.get_workflow_state_display()}'.",
-                    "field_errors": {},
-                    "correlation_id": getattr(request, "correlation_id", ""),
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+        with transaction.atomic():
+            assessment = self._lock(self.get_object())
+            from_state = assessment.workflow_state
+            if from_state not in (WorkflowState.DRAFT, WorkflowState.INFORMATION_REQUIRED):
+                return self._invalid_transition(
+                    request, f"Cannot submit assessment in state '{assessment.get_workflow_state_display()}'."
+                )
+
+            can_submit, reasons = assessment.evaluate_submission_gate()
+            if not can_submit:
+                return Response(
+                    {
+                        "code": "submission_gate_failed",
+                        "message": "Assessment failed Section 6.1 submission gate criteria.",
+                        "blocking_reasons": reasons,
+                        "field_errors": {"submission": reasons},
+                        "correlation_id": getattr(request, "correlation_id", ""),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            submit_serializer = AssessmentSubmitSerializer(data=request.data)
+            submit_serializer.is_valid(raise_exception=True)
+
+            assessment.workflow_state = WorkflowState.SUBMITTED
+            assessment.submitted_by = request.user
+            if submit_serializer.validated_data.get("submission_notes"):
+                assessment.submission_notes = submit_serializer.validated_data["submission_notes"]
+            assessment.version += 1
+            assessment.save()
+
+            self._record_transition(
+                request, assessment, "submit", from_state, "Readiness assessment submitted for reviewer evaluation."
             )
 
-        can_submit, reasons = assessment.evaluate_submission_gate()
-        if not can_submit:
-            return Response(
-                {
-                    "code": "submission_gate_failed",
-                    "message": "Assessment failed Section 6.1 submission gate criteria.",
-                    "blocking_reasons": reasons,
-                    "field_errors": {"submission": reasons},
-                    "correlation_id": getattr(request, "correlation_id", ""),
+        return Response(ReadinessAssessmentSerializer(assessment).data)
+
+    @extend_schema(
+        summary="Start Assessment Review",
+        description=(
+            "Moves a Submitted assessment to Under Review and records the current user as reviewer. "
+            "Reviewer only; a reviewer cannot start review of an assessment they submitted (deny_self_review)."
+        ),
+        request=None,
+        responses={
+            200: ReadinessAssessmentSerializer,
+            400: OpenApiResponse(description="Assessment is not in the Submitted state (invalid_transition)."),
+            403: OpenApiResponse(description="Role not permitted, or self-review attempted."),
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="start-review")
+    def start_review(self, request, pk=None):
+        """Reviewer accepts a submitted assessment for review (Submitted -> Under Review)."""
+        with transaction.atomic():
+            assessment = self._lock(self.get_object())
+            # Re-check deny_self_review against the locked row.
+            self.check_object_permissions(request, assessment)
+            from_state = assessment.workflow_state
+            if from_state != WorkflowState.SUBMITTED:
+                return self._invalid_transition(
+                    request,
+                    f"Cannot start review in state '{assessment.get_workflow_state_display()}'. "
+                    "Assessment must be in 'Submitted'.",
+                )
+
+            previous_reviewer = assessment.reviewer_id
+            assessment.workflow_state = WorkflowState.UNDER_REVIEW
+            assessment.reviewer = request.user
+            assessment.version += 1
+            assessment.save()
+
+            self._record_transition(
+                request,
+                assessment,
+                "start_review",
+                from_state,
+                "Reviewer started review of the submitted assessment.",
+                extra_changes={
+                    "reviewer": {
+                        "before": None if previous_reviewer is None else str(previous_reviewer),
+                        "after": str(request.user.pk),
+                    }
                 },
-                status=status.HTTP_400_BAD_REQUEST,
             )
-
-        submit_serializer = AssessmentSubmitSerializer(data=request.data)
-        submit_serializer.is_valid(raise_exception=True)
-
-        user = request.user if request.user.is_authenticated else None
-        assessment.workflow_state = WorkflowState.SUBMITTED
-        assessment.submitted_by = user
-        if submit_serializer.validated_data.get("submission_notes"):
-            assessment.submission_notes = submit_serializer.validated_data["submission_notes"]
-        assessment.version += 1
-        assessment.save()
-
-        record_event(
-            actor=user,
-            action="submit",
-            obj=assessment,
-            reason=f"Readiness assessment submitted for reviewer evaluation.",
-            correlation_id=getattr(request, "correlation_id", ""),
-        )
 
         return Response(ReadinessAssessmentSerializer(assessment).data)
 
@@ -320,34 +402,31 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
         Reviewer requests additional evidence or clarified questionnaire answers.
         Transitions state to Information Required.
         """
-        assessment = self.get_object()
-        if assessment.workflow_state != WorkflowState.UNDER_REVIEW:
-            return Response(
-                {
-                    "code": "invalid_transition",
-                    "message": f"Cannot request information in state '{assessment.get_workflow_state_display()}'. Assessment must be in 'Under Review'.",
-                    "field_errors": {},
-                    "correlation_id": getattr(request, "correlation_id", ""),
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+        with transaction.atomic():
+            assessment = self._lock(self.get_object())
+            from_state = assessment.workflow_state
+            if from_state != WorkflowState.UNDER_REVIEW:
+                return self._invalid_transition(
+                    request,
+                    f"Cannot request information in state '{assessment.get_workflow_state_display()}'. "
+                    "Assessment must be in 'Under Review'.",
+                )
+
+            serializer = AssessmentRequestInfoSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+
+            assessment.workflow_state = WorkflowState.INFORMATION_REQUIRED
+            assessment.information_request_notes = serializer.validated_data["request_notes"]
+            assessment.version += 1
+            assessment.save()
+
+            self._record_transition(
+                request,
+                assessment,
+                "request_info",
+                from_state,
+                f"Reviewer requested information: {assessment.information_request_notes}",
             )
-
-        serializer = AssessmentRequestInfoSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        user = request.user if request.user.is_authenticated else None
-        assessment.workflow_state = WorkflowState.INFORMATION_REQUIRED
-        assessment.information_request_notes = serializer.validated_data["request_notes"]
-        assessment.version += 1
-        assessment.save()
-
-        record_event(
-            actor=user,
-            action="request_info",
-            obj=assessment,
-            reason=f"Reviewer requested information: {assessment.information_request_notes}",
-            correlation_id=getattr(request, "correlation_id", ""),
-        )
 
         return Response(ReadinessAssessmentSerializer(assessment).data)
 
@@ -357,39 +436,40 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
         Reviewer records final readiness outcome (Section 8.1).
         Enforces deny_self_review policy: reviewer cannot approve their own submitted assessment.
         """
-        assessment = self.get_object()
-        if assessment.workflow_state != WorkflowState.UNDER_REVIEW:
-            return Response(
-                {
-                    "code": "invalid_transition",
-                    "message": f"Cannot complete review in state '{assessment.get_workflow_state_display()}'. Assessment must be in 'Under Review'.",
-                    "field_errors": {},
-                    "correlation_id": getattr(request, "correlation_id", ""),
+        with transaction.atomic():
+            assessment = self._lock(self.get_object())
+            from_state = assessment.workflow_state
+            if from_state != WorkflowState.UNDER_REVIEW:
+                return self._invalid_transition(
+                    request,
+                    f"Cannot complete review in state '{assessment.get_workflow_state_display()}'. "
+                    "Assessment must be in 'Under Review'.",
+                )
+
+            # Enforce Object-level authorization (deny_self_review) on the locked row
+            self.check_object_permissions(request, assessment)
+
+            serializer = AssessmentCompleteReviewSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+
+            previous_outcome = assessment.readiness_outcome
+            assessment.workflow_state = WorkflowState.REVIEW_COMPLETE
+            assessment.readiness_outcome = serializer.validated_data["readiness_outcome"]
+            assessment.reviewer_notes = serializer.validated_data["reviewer_notes"]
+            assessment.reviewer = request.user
+            assessment.version += 1
+            assessment.save()
+
+            self._record_transition(
+                request,
+                assessment,
+                "review",
+                from_state,
+                f"Assessment review completed with outcome: {assessment.get_readiness_outcome_display()}.",
+                extra_changes={
+                    "readiness_outcome": {"before": previous_outcome, "after": assessment.readiness_outcome}
                 },
-                status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # Enforce Object-level authorization (deny_self_review)
-        self.check_object_permissions(request, assessment)
-
-        serializer = AssessmentCompleteReviewSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        user = request.user if request.user.is_authenticated else None
-        assessment.workflow_state = WorkflowState.REVIEW_COMPLETE
-        assessment.readiness_outcome = serializer.validated_data["readiness_outcome"]
-        assessment.reviewer_notes = serializer.validated_data["reviewer_notes"]
-        assessment.reviewer = user
-        assessment.version += 1
-        assessment.save()
-
-        record_event(
-            actor=user,
-            action="review",
-            obj=assessment,
-            reason=f"Assessment review completed with outcome: {assessment.get_readiness_outcome_display()}.",
-            correlation_id=getattr(request, "correlation_id", ""),
-        )
 
         return Response(ReadinessAssessmentSerializer(assessment).data)
 
