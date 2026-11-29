@@ -1,4 +1,7 @@
 from decimal import Decimal
+from unittest.mock import patch
+
+from django.db import DatabaseError
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
@@ -12,6 +15,7 @@ from apps.registry.models import (
     EvidenceItem,
 )
 from apps.audit.models import AuditEvent
+from apps.registry.views import EvidenceItemViewSet
 
 
 class SupplierRegistryTests(TestCase):
@@ -338,3 +342,110 @@ class ProductCatalogueTests(TestCase):
         self.assertEqual(data["minimum_order_quantity"], 25.0)
         self.assertEqual(data["indicative_price_min"], 750.0)
 
+
+
+class EvidenceVerifyAndAuditDiffTests(TestCase):
+    """
+    PR #109 review (M3, CodeRabbit #5-#9): verify input validation, atomic save + audit,
+    and foreign-key audit diffs that record primary keys.
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+        self.analyst = User.objects.create_user(
+            email="analyst-evd@bncs.local", password="Password123!", role=Role.COMMERCIAL_ANALYST, is_verified=True
+        )
+        self.reviewer = User.objects.create_user(
+            email="reviewer-evd@bncs.local", password="Password123!", role=Role.REVIEWER, is_verified=True
+        )
+        self.supplier = Supplier.objects.create(legal_name="Evidence Supplier", country_of_registration="IN")
+        self.evidence = EvidenceItem.objects.create(
+            supplier=self.supplier,
+            document_type="test_report",
+            document_name="Synthetic Test Report",
+            evidence_reference="REF-001",
+            review_status="unreviewed",
+        )
+        self.url = f"/api/v1/evidence/{self.evidence.id}/verify/"
+
+    def verify(self, payload):
+        self.client.force_login(self.reviewer)
+        return self.client.post(self.url, payload, format="json")
+
+    def test_invalid_reason_values_return_400(self):
+        for payload in ({"reason": None}, {"reason": ""}, {"reason": "   "}, {"reason": 123}, {"reason": ["x"]}, {}):
+            with self.subTest(payload=payload):
+                response = self.verify(payload)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("reason", response.json()["field_errors"])
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.review_status, "unreviewed")
+        self.assertFalse(AuditEvent.objects.filter(action="verify").exists())
+
+    def test_invalid_condition_values_return_400(self):
+        for field in ("condition", "evidence_condition"):
+            for value in ("approved", "verified", "x" * 51, 5, None):
+                with self.subTest(field=field, value=value):
+                    response = self.verify({"reason": "Checked source", field: value})
+                    self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertIn(field, response.json()["field_errors"])
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.review_status, "unreviewed")
+
+    def test_default_condition_and_alias_precedence(self):
+        response = self.verify({"reason": "  Checked GACC registry  "})
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual(response.json()["review_status"], "official_source_checked")
+        event = AuditEvent.objects.get(action="verify", object_id=str(self.evidence.id))
+        self.assertEqual(event.reason, "Checked GACC registry")
+        self.assertEqual(event.changes["review_status"], {"before": "unreviewed", "after": "official_source_checked"})
+
+        response = self.verify({"reason": "Expired", "condition": "expired", "evidence_condition": "discrepancy"})
+        self.assertEqual(response.json()["review_status"], "expired")
+        response = self.verify({"reason": "Conflict", "evidence_condition": "discrepancy"})
+        self.assertEqual(response.json()["review_status"], "discrepancy")
+
+    def test_verify_writes_only_review_status(self):
+        # Simulate a concurrent analyst edit that lands after the reviewer's request loaded
+        # the row: the verify save must not overwrite evidence_reference with a stale value.
+        original_get_object = EvidenceItemViewSet.get_object
+
+        def get_object_then_concurrent_edit(view):
+            obj = original_get_object(view)
+            EvidenceItem.objects.filter(pk=obj.pk).update(evidence_reference="REF-EDITED")
+            return obj
+
+        with patch.object(EvidenceItemViewSet, "get_object", get_object_then_concurrent_edit):
+            response = self.verify({"reason": "Checked"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.evidence_reference, "REF-EDITED")
+        self.assertEqual(response.json()["evidence_reference"], "REF-EDITED")
+
+    def test_verify_rolls_back_when_audit_write_fails(self):
+        with patch.object(AuditEvent.objects, "create", side_effect=DatabaseError("synthetic audit failure")):
+            response = self.verify({"reason": "Checked"})
+        self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.review_status, "unreviewed")
+
+    def test_analyst_still_denied(self):
+        self.client.force_login(self.analyst)
+        response = self.client.post(self.url, {"reason": "Self check"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_foreign_key_diff_records_primary_keys(self):
+        # Two suppliers with the same display name must still give a distinguishable diff.
+        twin_a = Supplier.objects.create(legal_name="Twin Supplier", country_of_registration="IN")
+        twin_b = Supplier.objects.create(legal_name="Twin Supplier", country_of_registration="IN")
+        evidence = EvidenceItem.objects.create(
+            supplier=twin_a, document_type="certificate", document_name="Cert", evidence_reference="REF-T"
+        )
+        self.client.force_login(self.analyst)
+        response = self.client.patch(f"/api/v1/evidence/{evidence.id}/", {"supplier": str(twin_b.id)}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        event = AuditEvent.objects.get(action="update", object_id=str(evidence.id))
+        diff = event.changes["supplier"]
+        self.assertEqual(diff["before"], str(twin_a.id))
+        self.assertEqual(diff["after"], str(twin_b.id))
+        self.assertEqual(diff["before_display"], diff["after_display"])
