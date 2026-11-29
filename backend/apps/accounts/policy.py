@@ -98,11 +98,13 @@ PERMISSIONS = {
     },
 
     # Operational Dashboard (M9)
+    # UNAPPROVED (D-09): GET /api/v1/dashboard/summary/ (DashboardSummaryView.action = "view").
     "dashboard": {
         "view": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
     },
 
     # Audit Events (M10)
+    # UNAPPROVED (D-09): GET /api/v1/audit/events/ and /{id}/. Commercial Analysts are excluded.
     "audit_event": {
         "list": [Role.PLATFORM_ADMIN, Role.REVIEWER],
         "retrieve": [Role.PLATFORM_ADMIN, Role.REVIEWER],

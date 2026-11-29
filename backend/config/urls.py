@@ -37,6 +37,8 @@ urlpatterns = [
     path("api/v1/", include("apps.registry.urls")),
     path("api/v1/", include("apps.readiness.urls")),
     path("api/v1/", include("apps.demand.urls")),
+    path("api/v1/", include("apps.dashboard.urls")),
+    path("api/v1/", include("apps.audit.urls")),
 
     # Catch-all for unmatched API routes (QA-006 / TD-09)
     re_path(r"^api/.*$", api_catchall_404, name="api-catchall-404"),
