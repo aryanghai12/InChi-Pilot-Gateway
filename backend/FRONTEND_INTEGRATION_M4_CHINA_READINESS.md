@@ -16,17 +16,21 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
 1. **Separation of Supplier & Readiness State (§2.3):**
    - Core `Supplier` and `Product` records remain separate.
    - An assessment links to 1 `Supplier` and $\ge 1$ `Product`.
-2. **Dual-Compatibility for Frontend (Zero-Breaking Design):**
-   - Both `workflow_state` (backend authoritative) and `status` (frontend alias) are supported in read & write.
-   - Both `readiness_outcome` (backend authoritative) and `outcome` (frontend alias) are supported in read & write.
-   - Accepts both structured list `[{question_id, response, notes}]` and dict `{"CR-01": {"response": "..."}}`.
+2. **Read-Only Workflow Fields; Transitions Only Through Actions (PR #109, #101):**
+   - `status` and `outcome` are **read-only output aliases** of `workflow_state` and `readiness_outcome`.
+   - `workflow_state`, `status`, `readiness_outcome`, `outcome`, `submitted_by` and `reviewer` are **read-only**.
+     DRF ignores them in `PATCH`/`PUT` bodies: the request still returns 200, but the value does not change.
+   - Change state **only** with the action endpoints: `submit/`, `start-review/`, `request-information/`, `complete-review/`.
+     Do not send `status` or `outcome` in a `PATCH` to move an assessment through the workflow.
+   - Answers may be sent as a structured list `[{question_id, response, notes}]` or a dict `{"CR-01": {"response": "..."}}`.
 3. **Strict Categorical Outcomes — NO Percentage Scores (§8.1):**
    - Evaluated outcome is strictly qualitative: `READY_FOR_MATCHING`, `INFORMATION_REQUIRED`, or `NOT_CURRENTLY_ELIGIBLE`.
    - The UI shows `completeness` (0–100%) indicating question progress, but readiness disposition is never a numeric score.
 4. **RBAC & Object Rules (`deny_self_review`):**
    - **Commercial Analyst:** Creates drafts, edits answers, links products, and submits (`POST /submit/`).
-   - **Reviewer:** Requests more information (`POST /request-information/`) or approves outcome (`POST /complete-review/`).
-   - **Self-Review Guard:** If a Reviewer submitted the assessment, they **cannot** review/approve it. A 403 Forbidden is raised with message `"Reviewer cannot approve an assessment they submitted."`
+   - **Reviewer:** Starts review (`POST /start-review/`), then requests more information (`POST /request-information/`) or records the outcome (`POST /complete-review/`).
+   - **Self-Review Guard:** If a Reviewer submitted the assessment, they **cannot** start or complete its review. A 403 Forbidden is raised with message `"Reviewer cannot approve an assessment they submitted."`
+   - **UNAPPROVED (D-09):** `start-review` is a Reviewer action here. Baseline v2.2 §8.1 names the Analyst for Submitted → Under Review; this is pending confirmation with Adrika/BNCS.
 
 ---
 
@@ -39,9 +43,10 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
 | `GET` | `/api/v1/assessments/{id}/` | Retrieve assessment details with linked products & evidence | Admin, Analyst, Reviewer |
 | `PATCH` | `/api/v1/assessments/{id}/` | Update questionnaire answers, notes, linked products | Commercial Analyst |
 | `GET` | `/api/v1/assessments/{id}/submission-gate/` | Live pre-submission check (returns blocking reasons) | Admin, Analyst, Reviewer |
-| `POST` | `/api/v1/assessments/{id}/submit/` | Submit assessment for review (validates Section 6.1 gate) | Commercial Analyst |
-| `POST` | `/api/v1/assessments/{id}/request-information/` | Request additional evidence/answers from analyst | Reviewer |
-| `POST` | `/api/v1/assessments/{id}/complete-review/` | Record final outcome (`READY_FOR_MATCHING`, etc.) | Reviewer (Non-submitter) |
+| `POST` | `/api/v1/assessments/{id}/submit/` | `draft`/`information_required` → `submitted` (validates Section 6.1 gate) | Commercial Analyst |
+| `POST` | `/api/v1/assessments/{id}/start-review/` | `submitted` → `under_review`; sets `reviewer` to the caller | Reviewer (Non-submitter) |
+| `POST` | `/api/v1/assessments/{id}/request-information/` | `under_review` → `information_required` | Reviewer |
+| `POST` | `/api/v1/assessments/{id}/complete-review/` | `under_review` → `review_complete`; records the outcome | Reviewer (Non-submitter) |
 | `GET` | `/api/v1/assessments/criteria/` | Get full 18-question reference metadata | Admin, Analyst, Reviewer |
 | `GET` | `/api/v1/assessment-evidence/` | List evidence items attached to assessments | Admin, Analyst, Reviewer |
 | `POST` | `/api/v1/assessment-evidence/` | Upload / attach evidence record to assessment | Commercial Analyst |
@@ -188,6 +193,20 @@ The frontend can dynamically fetch this list from `GET /api/v1/assessments/crite
 }
 ```
 
+### D2. Start Review (Reviewer)
+`POST /api/v1/assessments/{id}/start-review/` with an empty body. Allowed only from `submitted`.
+
+Invalid source state returns 400:
+```json
+{
+  "code": "invalid_transition",
+  "message": "Cannot start review in state 'Draft'. Assessment must be in 'Submitted'.",
+  "field_errors": {},
+  "correlation_id": "..."
+}
+```
+`request-information/` and `complete-review/` return the same `invalid_transition` shape unless the assessment is `under_review`.
+
 ### E. Request More Information (Reviewer)
 `POST /api/v1/assessments/{id}/request-information/`
 ```json
@@ -264,10 +283,10 @@ export interface ReadinessAssessment {
   linked_product_details: LinkedProductSummary[];
   questionnaire_version: string;
   workflow_state: WorkflowState;
-  status: string; // Dual-alias
+  status: string; // Read-only alias of workflow_state
   state_display: string;
   readiness_outcome: ReadinessOutcome | null;
-  outcome: string | null; // Dual-alias
+  outcome: string | null; // Read-only alias of readiness_outcome
   outcome_display: string | null;
   assigned_analyst?: string | null;
   submitted_by?: string | null;
@@ -291,7 +310,9 @@ export interface ReadinessAssessment {
 
 1. **CSRF & Cookie Protection:**  
    Next.js fetches must include credentials (`credentials: 'include'`) and send the `X-CSRFToken` header for all `POST`, `PATCH`, and `PUT` calls.
-2. **Optimistic Locking:**  
+2. **Workflow Sequence:**  
+   `draft` →(`submit/`)→ `submitted` →(`start-review/`)→ `under_review` →(`request-information/`)→ `information_required` →(`submit/`)→ `submitted`, or `under_review` →(`complete-review/`)→ `review_complete`. Each transition writes an audit event with a `workflow_state` before/after diff.
+3. **Optimistic Locking:**  
    Always submit the current `version` integer when sending `PATCH` updates. If another user edited the assessment concurrently, the backend will respond with HTTP 409 Conflict.
-3. **Submission Gate Validation:**  
+4. **Submission Gate Validation:**  
    Use `/submission-gate/` to display real-time feedback (e.g., an alert banner with remaining criteria) so the user doesn't hit a submission error unexpectedly.
