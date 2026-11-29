@@ -1,10 +1,11 @@
+from django.db import transaction
 from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
-from apps.audit.services import record_event
+from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.registry.models import (
     Supplier,
     SupplierStatus,
@@ -15,6 +16,7 @@ from apps.registry.serializers import (
     SupplierSerializer,
     ProductSerializer,
     EvidenceItemSerializer,
+    EvidenceVerifySerializer,
 )
 
 
@@ -63,14 +65,9 @@ class SupplierViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
-        instance = serializer.instance
-        old_data = {field: getattr(instance, field) for field in serializer.validated_data}
+        before = capture_field_state(serializer.instance, serializer.validated_data)
         supplier = serializer.save()
-        changes = {}
-        for field, old_val in old_data.items():
-            new_val = getattr(supplier, field)
-            if old_val != new_val:
-                changes[field] = {"before": str(old_val), "after": str(new_val)}
+        changes = build_field_diff(before, supplier)
 
         record_event(
             actor=user,
@@ -206,14 +203,9 @@ class ProductViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
-        instance = serializer.instance
-        old_data = {field: getattr(instance, field) for field in serializer.validated_data}
+        before = capture_field_state(serializer.instance, serializer.validated_data)
         product = serializer.save()
-        changes = {}
-        for field, old_val in old_data.items():
-            new_val = getattr(product, field)
-            if old_val != new_val:
-                changes[field] = {"before": str(old_val), "after": str(new_val)}
+        changes = build_field_diff(before, product)
 
         record_event(
             actor=user,
@@ -266,14 +258,9 @@ class EvidenceItemViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
-        instance = serializer.instance
-        old_data = {field: getattr(instance, field) for field in serializer.validated_data}
+        before = capture_field_state(serializer.instance, serializer.validated_data)
         evidence = serializer.save()
-        changes = {}
-        for field, old_val in old_data.items():
-            new_val = getattr(evidence, field)
-            if old_val != new_val:
-                changes[field] = {"before": str(old_val), "after": str(new_val)}
+        changes = build_field_diff(before, evidence)
 
         record_event(
             actor=user,
@@ -287,39 +274,39 @@ class EvidenceItemViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Verify Evidence Item",
-        description="Restricted action for Reviewers to record evidence verification per v2.2 §7.1 and AC-06.",
+        description=(
+            "Restricted action for Reviewers to record an evidence condition with a mandatory reason "
+            "(v2.2 §7.1, AC-06). The status change and its audit event commit together."
+        ),
+        request=EvidenceVerifySerializer,
         responses={200: EvidenceItemSerializer, 400: OpenApiResponse(description="Validation error.")},
     )
     @action(detail=True, methods=["post"], url_path="verify")
     def verify(self, request, pk=None):
         evidence = self.get_object()
 
-        reason = request.data.get("reason", "").strip() if isinstance(request.data, dict) else ""
-        if not reason:
-            return Response(
-                {
-                    "code": "validation_error",
-                    "message": "A verification reason is required.",
-                    "field_errors": {"reason": ["Verification reason is mandatory."]},
-                    "correlation_id": getattr(request, "correlation_id", ""),
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        condition = request.data.get("condition") or request.data.get("evidence_condition") or "verified"
-        old_status = evidence.review_status
-        evidence.review_status = condition
-        evidence.save()
+        verify_serializer = EvidenceVerifySerializer(data=request.data)
+        verify_serializer.is_valid(raise_exception=True)
+        reason = verify_serializer.validated_data["reason"]
+        condition = verify_serializer.validated_data["resolved_condition"]
 
         user = request.user if request.user.is_authenticated else None
-        record_event(
-            actor=user,
-            action="verify",
-            obj=evidence,
-            outcome="success",
-            reason=reason,
-            changes={"review_status": {"before": old_status, "after": condition}},
-            correlation_id=getattr(request, "correlation_id", ""),
-        )
+        with transaction.atomic():
+            locked = EvidenceItem.objects.select_for_update().get(pk=evidence.pk)
+            old_status = locked.review_status
+            locked.review_status = condition
+            # Write only the changed column so a concurrent metadata edit is not overwritten.
+            locked.save(update_fields=["review_status", "updated_at"])
+            record_event(
+                actor=user,
+                action="verify",
+                obj=locked,
+                outcome="success",
+                reason=reason,
+                changes={"review_status": {"before": old_status, "after": condition}},
+                correlation_id=getattr(request, "correlation_id", ""),
+                raise_on_error=True,
+            )
 
-        return Response(EvidenceItemSerializer(evidence).data)
+        locked.refresh_from_db()
+        return Response(EvidenceItemSerializer(locked).data)

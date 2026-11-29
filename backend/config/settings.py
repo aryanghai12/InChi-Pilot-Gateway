@@ -141,6 +141,11 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "v0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    # One stable name for the v2.2 §7 condition set, shared by assessment evidence
+    # and the registry evidence verify action.
+    "ENUM_NAME_OVERRIDES": {
+        "EvidenceConditionEnum": "apps.readiness.models.EvidenceCondition",
+    },
 }
 
 # Session & Cookie Security
