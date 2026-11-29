@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
@@ -18,7 +19,28 @@ from apps.accounts.serializers import (
     UserCreateSerializer,
     UserAdminUpdateSerializer,
 )
-from apps.audit.services import record_event
+from apps.audit.services import build_field_diff, capture_field_state, record_event
+
+
+def _attempted_email(data):
+    """Normalise the submitted email for audit without trusting its type."""
+    raw = data.get("email") if hasattr(data, "get") else None
+    if isinstance(raw, str):
+        return raw.strip().lower()[:254] or None
+    return None
+
+
+def _error_summary(detail):
+    """Flatten DRF error detail into readable text (no ErrorDetail reprs)."""
+    if isinstance(detail, dict):
+        parts = []
+        for key, value in detail.items():
+            text = _error_summary(value)
+            parts.append(text if key in ("non_field_errors", "detail") else f"{key}: {text}")
+        return "; ".join(parts)
+    if isinstance(detail, (list, tuple)):
+        return "; ".join(_error_summary(item) for item in detail)
+    return str(detail)
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -65,18 +87,21 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data, context={"request": request})
         try:
             serializer.is_valid(raise_exception=True)
-        except Exception as e:
-            # Audit failed login attempt (NEVER log credentials or raw passwords)
-            attempted_email = request.data.get("email", "").strip().lower() if isinstance(request.data, dict) else "unknown"
+        except ValidationError as exc:
+            # Audit the failed attempt. Only the normalised email and the validation
+            # messages are stored; the password is never read here.
+            attempted_email = _attempted_email(request.data)
             record_event(
                 actor=None,
                 action="login",
-                obj=attempted_email or "unknown",
+                object_type="login",
+                object_id=attempted_email or "unknown",
                 outcome="failure",
-                reason=f"Failed login attempt: {str(e)}",
+                reason=f"Failed login attempt: {_error_summary(exc.detail)}",
+                changes={"attempted_email": attempted_email},
                 correlation_id=correlation_id,
             )
-            raise e
+            raise
 
         user = serializer.validated_data["user"]
         login(request, user)  # Rotates session key and CSRF token
@@ -140,14 +165,15 @@ class UserManagementViewSet(viewsets.ModelViewSet):
     """
     Dedicated user management endpoints for Platform Administrators.
     Allows listing all users, provisioning new users, updating roles, and activating or deactivating accounts.
-    Users cannot be deleted; DELETE returns HTTP 405 Method Not Allowed (ARCHITECTURE §5).
+    Users cannot be deleted: DELETE is not an allowed method, so DRF answers 405
+    with an Allow header that omits DELETE (ARCHITECTURE §5). Use /deactivate/ instead.
     """
 
     queryset = User.objects.all().order_by("-date_joined")
     permission_classes = [IsPlatformAdmin, RolePermission]
     policy_resource = "user"
     serializer_class = UserSerializer
-    http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -155,22 +181,6 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         if self.action in ["update", "partial_update"]:
             return UserAdminUpdateSerializer
         return UserSerializer
-
-    def destroy(self, request, *args, **kwargs):
-        """
-        Hard deletion of user accounts is prohibited per ARCHITECTURE §5.
-        Use POST /api/v1/auth/users/{id}/deactivate/ instead.
-        """
-        correlation_id = getattr(request, "correlation_id", str(uuid.uuid4()))
-        return Response(
-            {
-                "code": "method_not_allowed",
-                "message": "User accounts cannot be deleted. Use POST /deactivate/ to deactivate an account.",
-                "field_errors": {},
-                "correlation_id": correlation_id,
-            },
-            status=status.HTTP_405_METHOD_NOT_ALLOWED,
-        )
 
     def perform_create(self, serializer):
         user = serializer.save()
@@ -189,14 +199,9 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
-        instance = serializer.instance
-        old_data = {field: getattr(instance, field) for field in serializer.validated_data}
+        before = capture_field_state(serializer.instance, serializer.validated_data)
         user = serializer.save()
-        changes = {}
-        for field, old_val in old_data.items():
-            new_val = getattr(user, field)
-            if old_val != new_val:
-                changes[field] = {"before": str(old_val), "after": str(new_val)}
+        changes = build_field_diff(before, user)
 
         correlation_id = getattr(self.request, "correlation_id", "")
         record_event(

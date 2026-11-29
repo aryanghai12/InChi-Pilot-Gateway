@@ -30,11 +30,14 @@ class RolePermission(BasePermission):
             # Deny by default if policy_resource is omitted
             return False
 
+        # A method the view does not support at all (e.g. DELETE on users) is not an
+        # authorisation question: let DRF answer 405 with an accurate Allow header.
+        if request.method.lower() not in getattr(view, "http_method_names", ()):
+            return True
+
         action = getattr(view, "action", None)
         if action == "partial_update":
             action = "update"
-        elif action == "destroy":
-            action = "deactivate"
         elif not action:
             # Fall back to HTTP method mapping
             if hasattr(view, "kwargs") and "pk" in view.kwargs and request.method == "GET":

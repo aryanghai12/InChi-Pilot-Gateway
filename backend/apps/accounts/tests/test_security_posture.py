@@ -275,3 +275,253 @@ class SecurityPostureTests(TestCase):
         self.assertIn("legal_name", update_event.changes)
         self.assertEqual(update_event.changes["legal_name"]["before"], "Initial Name")
         self.assertEqual(update_event.changes["legal_name"]["after"], "Updated Name")
+
+
+class PR109ReviewFollowUpTests(TestCase):
+    """
+    PR #109 review follow-ups: M1/M2 audit metadata, CodeRabbit #1-#4, m1-m3, m6, #85 Allow header.
+    All accounts are synthetic.
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            email="pr109-admin@bncs.local", password="AdminPassword123!", role=Role.PLATFORM_ADMIN,
+            is_staff=True, is_verified=True,
+        )
+        self.analyst = User.objects.create_user(
+            email="pr109-analyst@bncs.local", password="AnalystPassword123!", role=Role.COMMERCIAL_ANALYST,
+            is_verified=True,
+        )
+
+    # --- M1 / CodeRabbit #3-#4: failed-login audit -------------------------------------
+
+    def test_failed_login_audit_keeps_attempted_email(self):
+        response = self.client.post(
+            "/api/v1/auth/login/", {"email": "  PR109-Analyst@BNCS.local ", "password": "WrongPassword!"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        event = AuditEvent.objects.get(action="login", outcome="failure")
+        self.assertEqual(event.object_type, "login")
+        self.assertEqual(event.object_id, "pr109-analyst@bncs.local")
+        self.assertEqual(event.changes, {"attempted_email": "pr109-analyst@bncs.local"})
+        self.assertEqual(event.reason, "Failed login attempt: Invalid email or password.")
+        self.assertNotIn("WrongPassword", str(event.changes) + event.reason)
+        self.assertNotIn("ErrorDetail", event.reason)
+
+    def test_failed_login_with_non_string_email_returns_400_and_is_audited(self):
+        payloads = [
+            {"email": None, "password": "x"},
+            {"email": 123, "password": "x"},
+            {"email": ["a@b.c"], "password": "x"},
+        ]
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                before =AuditEvent.objects.filter(action="login", outcome="failure").count()
+                response = self.client.post("/api/v1/auth/login/", payload, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.json()["code"], "validation_error")
+                events = AuditEvent.objects.filter(action="login", outcome="failure").order_by("-timestamp")
+                self.assertEqual(events.count(), before + 1)
+                event = events.first()
+                self.assertEqual((event.object_type, event.object_id), ("login", "unknown"))
+                self.assertEqual(event.changes, {"attempted_email": None})
+                self.assertTrue(event.reason.startswith("Failed login attempt: email:"))
+
+    def test_failed_login_with_non_object_body_returns_400_and_is_audited(self):
+        response = self.client.post("/api/v1/auth/login/", ["not", "an", "object"], format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        event = AuditEvent.objects.get(action="login", outcome="failure")
+        self.assertEqual(event.object_id, "unknown")
+
+    # --- M2: 403 denial audit ------------------------------------------------------------
+
+    def test_denied_request_audit_records_access_control_metadata(self):
+        self.client.force_login(self.analyst)
+        response = self.client.get("/api/v1/auth/users/")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        event = AuditEvent.objects.get(action="denied", actor=self.analyst)
+        self.assertEqual(event.object_type, "access_control")
+        self.assertEqual(event.object_id, "/api/v1/auth/users/")
+        self.assertEqual(event.changes, {"method": "GET", "path": "/api/v1/auth/users/"})
+        self.assertEqual(event.outcome, "denied")
+
+    # --- CodeRabbit #2: Django admin login applies the verification rule --------------
+
+    def test_unverified_staff_admin_cannot_log_in_to_admin_site(self):
+        from django.test import Client
+        from django.urls import reverse
+
+        User.objects.create_user(
+            email="pr109-unverified-admin@bncs.local", password="AdminPassword123!", role=Role.PLATFORM_ADMIN,
+            is_staff=True, is_verified=False,
+        )
+        client = Client()
+        response = client.post(
+            reverse("admin:login"),
+            {"username": "pr109-unverified-admin@bncs.local", "password": "AdminPassword123!"},
+        )
+        self.assertEqual(response.status_code, 200)  # form re-rendered with the error
+        self.assertContains(response, "Account verification required")
+        self.assertNotIn("_auth_user_id", client.session)
+
+        ok = Client().post(reverse("admin:login"), {"username": self.admin.email, "password": "AdminPassword123!"})
+        self.assertEqual(ok.status_code, 302)
+
+    # --- m6 / CodeRabbit #1: admin password change is audited -----------------------
+
+    def test_admin_password_change_creates_audit_event_without_secrets(self):
+        from django.test import Client
+        from django.urls import reverse
+
+        client = Client()
+        client.force_login(self.admin)
+        new_password = "Brand-New-Synthetic-Pass-9!"
+        response = client.post(
+            reverse("admin:auth_user_password_change", args=[self.analyst.pk]),
+            {"usable_password": "true", "password1": new_password, "password2": new_password},
+        )
+        self.assertEqual(response.status_code, 302, getattr(response, "context", None) and response.context.get("form").errors)
+        self.analyst.refresh_from_db()
+        self.assertTrue(self.analyst.check_password(new_password))
+
+        event = AuditEvent.objects.get(action="admin_password_change", object_id=str(self.analyst.pk))
+        self.assertEqual(event.actor, self.admin)
+        serialized = str(event.changes) + event.reason
+        self.assertNotIn(new_password, serialized)
+        self.assertNotIn(self.analyst.password, serialized)
+        self.assertNotIn("pbkdf2", serialized)
+
+    def test_failed_admin_password_change_is_not_audited(self):
+        from django.test import Client
+        from django.urls import reverse
+
+        client = Client()
+        client.force_login(self.admin)
+        response = client.post(
+            reverse("admin:auth_user_password_change", args=[self.analyst.pk]),
+            {"usable_password": "true", "password1": "Mismatch-One-1!", "password2": "Mismatch-Two-2!"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(AuditEvent.objects.filter(action="admin_password_change").exists())
+
+    # --- m3 + guards: UserAdmin.save_model called directly ---------------------------
+
+    def _save_model(self, obj, changed_data, change=True, actor=None):
+        from types import SimpleNamespace
+
+        from django.contrib import admin
+        from django.test import RequestFactory
+
+        from apps.accounts.admin import UserAdmin
+
+        request = RequestFactory().post("/admin/")
+        request.user = actor or self.admin
+        form = SimpleNamespace(
+            changed_data=changed_data,
+            initial={name: "old" for name in changed_data},
+            cleaned_data={name: getattr(obj, name, None) for name in changed_data},
+        )
+        UserAdmin(User, admin.site).save_model(request, obj, form, change)
+
+    def test_save_model_preserves_existing_superuser(self):
+        superuser = User.objects.create_superuser(email="pr109-root@bncs.local", password="RootPassword123!")
+        superuser.first_name = "Root"
+        self._save_model(superuser, ["first_name"], actor=superuser)
+        superuser.refresh_from_db()
+        self.assertTrue(superuser.is_superuser)
+        self.assertEqual(superuser.first_name, "Root")
+
+    def test_save_model_never_grants_superuser(self):
+        self.analyst.is_superuser = True  # e.g. a tampered form value
+        self._save_model(self.analyst, ["first_name"])
+        self.analyst.refresh_from_db()
+        self.assertFalse(self.analyst.is_superuser)
+
+        new_user = User(email="pr109-new@bncs.local", role=Role.COMMERCIAL_ANALYST, is_superuser=True)
+        self._save_model(new_user, ["email", "role"], change=False)
+        self.assertFalse(User.objects.get(email="pr109-new@bncs.local").is_superuser)
+
+    def test_save_model_blocks_self_role_change_and_self_deactivation(self):
+        from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+
+        self.admin.role = Role.REVIEWER
+        with self.assertRaises(DjangoPermissionDenied):
+            self._save_model(self.admin, ["role"])
+        self.admin.refresh_from_db()
+        self.admin.is_active = False
+        with self.assertRaises(DjangoPermissionDenied):
+            self._save_model(self.admin, ["is_active"])
+        self.admin.refresh_from_db()
+        self.assertEqual((self.admin.role, self.admin.is_active), (Role.PLATFORM_ADMIN, True))
+
+    def test_save_model_records_audit_event(self):
+        self.analyst.first_name = "Renamed"
+        self._save_model(self.analyst, ["first_name", "password"])
+        event = AuditEvent.objects.get(action="admin_update", object_id=str(self.analyst.pk))
+        self.assertEqual(event.actor, self.admin)
+        self.assertIn("first_name", event.changes)
+        self.assertNotIn("password", event.changes)
+
+    # --- m1: POST /api/v1/auth/users/ ---------------------------------------------
+
+    def test_admin_can_create_user_via_api_with_audit(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            "/api/v1/auth/users/",
+            {"email": "New.Reviewer@BNCS.local", "password": "Synthetic-Pass-77!", "role": Role.REVIEWER},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.content)
+        created = User.objects.get(email="new.reviewer@bncs.local")
+        self.assertTrue(created.check_password("Synthetic-Pass-77!"))
+        event = AuditEvent.objects.get(action="create", object_id=str(created.pk))
+        self.assertEqual(event.actor, self.admin)
+
+    def test_non_admin_cannot_create_user_via_api(self):
+        self.client.force_login(self.analyst)
+        response = self.client.post(
+            "/api/v1/auth/users/", {"email": "x@bncs.local", "password": "Synthetic-Pass-77!"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(User.objects.filter(email="x@bncs.local").exists())
+
+    def test_duplicate_email_differing_only_in_case_returns_400(self):
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            "/api/v1/auth/users/",
+            {"email": "PR109-Analyst@BNCS.local", "password": "Synthetic-Pass-77!"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", response.json()["field_errors"])
+        self.assertEqual(User.objects.filter(email__iexact="pr109-analyst@bncs.local").count(), 1)
+
+    # --- m2: API self-edit guards -----------------------------------------------------
+
+    def test_admin_cannot_change_own_role_or_deactivate_self_via_patch(self):
+        self.client.force_login(self.admin)
+        url = f"/api/v1/auth/users/{self.admin.pk}/"
+        for payload in ({"role": Role.REVIEWER}, {"is_active": False}):
+            with self.subTest(payload=payload):
+                response = self.client.patch(url, payload, format="json")
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.admin.refresh_from_db()
+        self.assertEqual((self.admin.role, self.admin.is_active), (Role.PLATFORM_ADMIN, True))
+
+        # Editing one's own name is still allowed; editing another user's role is allowed.
+        self.assertEqual(self.client.patch(url, {"first_name": "Ada"}, format="json").status_code, status.HTTP_200_OK)
+        other = self.client.patch(f"/api/v1/auth/users/{self.analyst.pk}/", {"role": Role.REVIEWER}, format="json")
+        self.assertEqual(other.status_code, status.HTTP_200_OK)
+        event = AuditEvent.objects.get(action="update", object_id=str(self.analyst.pk))
+        self.assertEqual(event.changes["role"], {"before": Role.COMMERCIAL_ANALYST, "after": Role.REVIEWER})
+
+    # --- #85 nit: DELETE is not advertised -------------------------------------------
+
+    def test_delete_user_returns_405_with_allow_header_without_delete(self):
+        self.client.force_login(self.admin)
+        response = self.client.delete(f"/api/v1/auth/users/{self.analyst.pk}/")
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(response.json()["code"], "method_not_allowed")
+        self.assertNotIn("DELETE", response["Allow"])
+        self.assertTrue(User.objects.filter(pk=self.analyst.pk).exists())
