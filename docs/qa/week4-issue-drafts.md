@@ -1,4 +1,6 @@
-# Week 4 issue drafts - not submitted
+# Week 4 issue drafts (historical)
+
+> **Status, 30 November 2026:** these drafts were published as [#101](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/101) (W4-01), [#102](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/102) (W4-02), [#103](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/103) (W4-03) and [#104](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/104) (W4-05). All four were fixed on main and closed on 29 November, and the 30 November retest passes them all ([execution report](execution-2026-11-23-week4.md#retest-on-current-main-30-november-2026)). W4-04 was not published and remains Blocked. The text below is the 23 November draft, kept unchanged as the record.
 
 Reproduced 23 November 2026 on `main@e4e320d` plus uncommitted QA tests, Python 3.12, Django/DRF and disposable SQLite. All data is synthetic. Run from `backend/` with the isolated environment variables set by `e2e/scripts/week4-qa.py`; the full reproducible command from repository root is:
 

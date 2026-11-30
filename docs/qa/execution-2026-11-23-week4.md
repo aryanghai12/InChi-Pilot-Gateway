@@ -2,9 +2,43 @@
 
 Owner: Harish Pal (QA). Responsibility window: 16-20 November 2026. Actual execution: **23 November 2026**; this is not backdated sprint-review evidence.
 
-Branch: `qa/week4-demand-readiness-boundaries`, created from verified GitHub main `e4e320dcf8bb23f267e8450c77a109981832adc0`. Tests/configuration are uncommitted changes on that base. `test` was not modified. No product code, commits, pushes, issues or PRs were created.
+Branch: `qa/week4-demand-readiness-boundaries`, created from verified GitHub main `e4e320dcf8bb23f267e8450c77a109981832adc0`. `test` was not modified. No product code was changed.
 
-## Execution
+> **Status:** the 23 November sections below are kept as the historical record of the original run. The four confirmed findings were since published as #101–#104 and fixed on main, and the branch was retested on 30 November. The [retest](#retest-on-current-main-30-november-2026) is the current result.
+
+## Retest on current main, 30 November 2026
+
+Main `61d99ae` (merge of #109) was merged into the QA branch. Product code is main's; this branch still changes only QA tests, scripts, CI collection and docs. The same runner and isolated Python 3.12 environment were used:
+
+```powershell
+.cache/week4-venv/Scripts/python.exe e2e/scripts/week4-qa.py
+$env:DATABASE_URL = "<disposable synthetic PostgreSQL URL>"; .cache/week4-venv/Scripts/python.exe e2e/scripts/week4-qa.py --postgres
+```
+
+PostgreSQL was a disposable local `pgvector/pgvector:pg17` container, the same image the backend CI job uses, removed after the run.
+
+| Suite | SQLite passed / failed / Blocked | PostgreSQL passed / failed / Blocked |
+|---|---:|---:|
+| New Week 4 tests (`e2e/backend/test_week4_workflows.py`) | 107 / 0 / 8 | 107 / 0 / 8 |
+| Existing accounts (now including the #109 follow-up tests) | 32 / 0 / 0 | 32 / 0 / 0 |
+| Existing registry | 20 / 0 / 0 | 20 / 0 / 0 |
+| Existing QA backend controls | 4 / 0 / 2 | 6 / 0 / 0 |
+| **Total** | **163 / 0 / 10**, exit 0 | **165 / 0 / 8**, exit 0 |
+
+Errors: 0 in both runs. Sanitized per-case results: [SQLite](evidence/week4/retest-2026-11-30-sqlite.json), [PostgreSQL](evidence/week4/retest-2026-11-30-postgres.json). The 17 previously failing cases now pass, and no assertion was weakened, skipped or removed to get there:
+
+| Finding | Issue | Fixed on main by | Retest |
+|---|---|---|---|
+| W4-01 (6 cases) | [#101](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/101), closed 29 Nov | `2827ffd`, `1d0bbe8` | Pass: protected fields are ignored (HTTP 200, values not stored) |
+| W4-02 (8 cases) | [#102](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/102), closed 29 Nov | `1d0bbe8` | Pass: HTTP 400 `invalid_transition`, state and version unchanged |
+| W4-03 (1 case) | [#103](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/103), closed 29 Nov | `1d0bbe8` | Pass |
+| W4-05 (2 cases) | [#104](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/104), closed 29 Nov | `939d501` | Pass |
+
+W4-04 remains Blocked. Main now adds a `start-review` transition (Submitted → Under Review). The Week 4 tests still put assessments into Under Review directly, so they do not cover that transition; main's own `backend/apps/readiness/tests.py` covers it. Note that the CI backend job does not collect `apps/*/tests.py` files, so those tests do not currently run in CI.
+
+Other checks on the updated branch: `manage.py check` and `makemigrations --check --dry-run` clean on both databases; database model and seed regression (`database/apps/demand/tests`) 11 passed on PostgreSQL. Not run in this retest: frontend, Playwright/E2E and live browser/proxy execution. GitHub Actions results for this branch are reported in the PR, not here.
+
+## Execution (23 November 2026, historical)
 
 From the repository root, using an isolated Python 3.12 virtual environment with the repository's existing `backend/requirements-dev.txt`:
 
@@ -47,7 +81,7 @@ Current three-role policy tests are explicitly characterization, not five-role a
 
 Blocked: mandatory assessment evidence applicability (W4-04), Contributor/Viewer matrix (D-22), immutable assessment/requirement history and match-run references, assignment/reassessment/archive action contracts, active approved criteria/reference API (D-23), and SEC-03's undefined record-access boundary. Deterministic matching/rule-approval acceptance remains dependent on D-21 and the missing integrated match-run API; no weighted/semantic tests were added. Gate 2's approver/outcome remains unrecorded.
 
-Infrastructure: `docker info` reports the Docker Desktop Linux engine pipe absent. PostgreSQL and live full-stack/browser execution are blocked; frontend/E2E dependencies and browsers are not installed. No infrastructure or product dependency repair was attempted. SQLite cannot prove PostgreSQL constraints/triggers or concurrency behavior. The existing local Compose runner and CI now collect this Week 4 file when their infrastructure is available. GitHub CI has not run these uncommitted changes.
+Infrastructure: `docker info` reports the Docker Desktop Linux engine pipe absent. PostgreSQL and live full-stack/browser execution are blocked; frontend/E2E dependencies and browsers are not installed. No infrastructure or product dependency repair was attempted. SQLite cannot prove PostgreSQL constraints/triggers or concurrency behavior. The existing local Compose runner and CI now collect this Week 4 file when their infrastructure is available. At the time of this run, GitHub CI had not run these changes; PostgreSQL was later executed in the 30 November retest, and CI results are reported in the PR.
 
 Final QA checks actually run:
 

@@ -1,4 +1,6 @@
-# Week 4 review and commit preparation
+# Week 4 review and commit preparation (historical, 23 November 2026)
+
+> **Superseded.** This is the commit-preparation record as written before the commit. Since then the branch was committed and opened as PR #105, the issues were published as #101–#104 and closed after fixes on main, and main `61d99ae` was merged into the branch and retested with 0 failures. Current results: [execution report retest](../execution-2026-11-23-week4.md#retest-on-current-main-30-november-2026). The 12-file list below predates the two added retest evidence files.
 
 Branch: `qa/week4-demand-readiness-boundaries`; base `e4e320dcf8bb23f267e8450c77a109981832adc0`. No commit, push, issue or PR created. Product files and `test` are unchanged.
 
