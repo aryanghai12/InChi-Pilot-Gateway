@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Implemented baseline (end of Week 4, 21 Nov 2026; D-01), verified in the [audit](governance/AUDIT_2026-11-21.md).** Four Compose services run healthy. Approval of the Django deviation is still pending (§10). **Baseline v2.2 (BNCS, 16 Nov 2026) conflicts with §6** (rules-only matching vs mandatory semantic hybrid scoring): see D-21. Embedding model (D-11) not recorded; no LLM in v0.1 (D-20). |
+| **Status** | **Implemented baseline (end of Week 4, 21 Nov 2026; D-01), verified in the [audit](governance/AUDIT_2026-11-21.md).** Four Compose services run healthy. The stack, including the Django deviation, is approved by BNCS (D-01, recorded 30 Nov 2026; §10). **Baseline v2.2 (BNCS, 16 Nov 2026) conflicts with §6** (rules-only matching vs mandatory semantic hybrid scoring): see D-21. Embedding model (D-11) not recorded; no LLM in v0.1 (D-20). |
 | **Applies to** | All code in this repository. |
 | **Change rule** | Changing anything in §1 (adding a language, framework, database, service or hosted dependency) needs a new entry in §9, reviewed by the affected owners and Ajendra and recorded by Aryan. Routine libraries inside an owner's area follow the dependency rule in AGENTS.md §B. |
 | **Section owners** | Abhishek (backend, conventions, §5), Priyanka (§7), Vishal (database and data sections), Alok (§6). Aryan records §9 and §10. Ajendra reviews security-relevant changes. *21 Nov 2026: Aryan corrected factual state in the status line, §1, §4, §6.3 and §8 after the audit; section owners to review.* |
@@ -27,14 +27,14 @@ This document fixes **what** the team builds on, **where** each part lives, and 
 | Auth | Django's built-in auth: session cookie, CSRF protection, PBKDF2 password hashing | (built-in) | Abhishek | Resolved (D-12) |
 | Database | **PostgreSQL with the pgvector extension**, accessed through the Django ORM with psycopg 3 | PostgreSQL 17. pgvector version pinned at skeleton through the database image tag. | Vishal | Selected (D-01) |
 | Schema management | **Django ORM and Django migrations are authoritative.** The pgvector extension and every vector column are created by Django migrations, using the `pgvector` Python package's Django integration. No hand-written schema outside migrations. | (built-in) | Vishal | Selected (D-01) |
-| Matching engine | **Two-component architecture:** Django matching integration layer (`backend/apps/matching/`) coordinating data collection and persistence, communicating with the FastAPI AI Matching Engine (`backend/ai_matching/`) for input validation, embeddings, mandatory eligibility evaluation, semantic similarity, hybrid scoring, ranking, and explainability. Semantic matching is mandatory; semantic processing failure explicitly fails the run (no silent fallback). | — | Alok | Implemented as a separate service (TD-11); design conflicts with Baseline v2.2 (D-21) |
+| Matching engine | **Two-component architecture:** Django matching integration layer (`backend/apps/matching/`) coordinating data collection and persistence, communicating with the FastAPI AI Matching Engine (`backend/ai_matching/`) for input validation, embeddings, mandatory eligibility evaluation, semantic similarity, hybrid scoring, ranking, and explainability. Semantic matching is mandatory; semantic processing failure explicitly fails the run (no silent fallback). | — | Alok | Implemented as a separate service (TD-11). **D-21 decided (30 Nov 2026): the MVP engine is the v2.2 deterministic rules engine; the "semantic matching is mandatory" design described here is withdrawn and must be re-based (ISSUES.md NEW-01). Failure handling follows D-26.** |
 | Semantic embeddings | Local embedding generation with `sentence-transformers` (optional install, `backend/ai_matching/requirements-semantic.txt`). **Embedding model: not recorded (D-11).** Under Baseline v2.2 semantic similarity is only an optional *Could* (D-21). | `sentence-transformers==6.3.0` pinned in the optional file; not in the Docker image | Alok | Library selected; **model Open** |
 | LLM | **None in v0.1. Provider and model TBD (D-20).** An LLM is not a prerequisite for the MVP. No LLM SDK, configuration or prompt is added to the codebase. | — | — | **TBD** |
 | Backend tests | pytest + pytest-django | — | code owners; Harish | Selected |
 | Frontend tests | Vitest + React Testing Library | — | Priyanka; Harish | Selected |
 | End-to-end tests | Playwright (TypeScript) | — | Harish | Selected |
 | Lint and format | Python: Ruff (lint, format, and `S` security rules). TS: ESLint with the Next.js config, Prettier and `tsc`. | — | owners | Selected |
-| Security checks | `pip-audit`, `npm audit`, gitleaks, Dependabot, `manage.py check --deploy` | — | Ajendra | Selected |
+| Security checks | `pip-audit`, `npm audit`, gitleaks, `manage.py check --deploy` (Dependabot removed 23 Nov 2026, TD-12) | — | Ajendra | Selected |
 | Packaging | pip with pinned `requirements*.txt`; npm with `package-lock.json` | — | owners | Selected |
 | Local environment | Docker Compose: `db` (`pgvector/pgvector:0.8.6-pg17-bookworm`), `matching` (FastAPI under uvicorn), `backend` (Django under gunicorn) and `frontend` (Next.js standalone server) | Compose v2 | Abhishek, Vishal (db), Alok (matching), Priyanka (frontend service) | Implemented |
 | CI | GitHub Actions | — | Harish (tests), Ajendra (security) | Selected |
@@ -43,7 +43,7 @@ This document fixes **what** the team builds on, **where** each part lives, and 
 **Runtime requirements.** To run the full stack you need:
 
 - Docker with Compose v2. For native development, also Python 3.12 and the pinned Node.js LTS.
-- The default images install **no PyTorch and no model**. With the current engine design (semantic stage mandatory) a match run therefore fails explicitly until D-21 and D-11 are resolved.
+- The default images install **no PyTorch and no model**. With the engine as currently built (semantic stage mandatory) a match run therefore fails explicitly. D-21 (30 Nov 2026) removes the semantic stage from the MVP, so no model is needed once the engine is re-based (NEW-01).
 - Semantic matching adds the optional `requirements-semantic.txt` install (CPU-only PyTorch, roughly a few hundred MB). The model's own download size is unknown until D-11 is decided.
 - No GPU is required or assumed.
 
@@ -53,7 +53,7 @@ This document fixes **what** the team builds on, **where** each part lives, and 
 - They pin exact versions in `requirements*.txt`, `package-lock.json` and the database image tag.
 - They record those versions in the skeleton PR.
 
-After that, versions change only through Dependabot or an owner PR that runs the full CI. Major-version upgrades need a §9 entry.
+After that, versions change only through an owner PR that runs the full CI (Dependabot removed, TD-12). Major-version upgrades need a §9 entry.
 
 **Explicitly not used in v0.1:**
 
@@ -134,7 +134,6 @@ Create a directory when your work starts. Do not create empty placeholder folder
 ├── .github/
 │   ├── workflows/ci.yml                test jobs (Harish)
 │   ├── workflows/security.yml          gitleaks, npm audit, pip-audit, bandit (Ajendra)
-│   └── dependabot.yml                  pip, npm, GitHub Actions
 │
 ├── backend/                            Django project + FastAPI engine: the only API and the only authority
 │   ├── manage.py, Dockerfile           Dockerfile targets: `django` (gunicorn) and `matching` (uvicorn)
@@ -256,7 +255,7 @@ The **owner** does the work and keeps the area consistent. **Reviewers** must re
 | `docker-compose.yml` | Abhishek; Vishal for the `db` service; Priyanka for the `frontend` service | Ajendra |
 | `.env.example` | Abhishek (Vishal, Alok and Priyanka add their variables) | Ajendra |
 | `.github/workflows/` | Harish (test jobs), Ajendra (security and dependency jobs) | Aryan |
-| `.github/dependabot.yml`, `.gitignore` (secrets baseline) | Ajendra | — |
+| `.gitignore` (secrets baseline) | Ajendra | — |
 
 **Ownership seams inside the backend.** In each Django app, Vishal owns all models, migrations, database schemas, PostgreSQL tables, pgvector extensions/vector columns, and database-level candidate queries and query optimization, while Abhishek owns the API layer. Alok owns the matching workflow services (`matching_client.py`, `request_builder.py`, `result_handler.py`), selector workflow and integration (`supplier_selector.py`), and integration tests in `backend/apps/matching/`, as well as the entire `backend/ai_matching/` engine. Database query design, optimization, and schema implementation remain Vishal's responsibility, coordinated with Vishal. Alok's `result_handler.py` handles FastAPI response processing and persistence coordination; it does not independently own or modify database models, migrations, or schema. A change that crosses a seam, for example a model change plus a serializer change, is reviewed by both owners.
 
@@ -312,7 +311,7 @@ These are binding. Owners may refine them by updating this section in a PR.
 This implements MVP_FEATURES §7 and module M6. The matching engine combines mandatory business eligibility checks, semantic embeddings, hybrid scoring, ranking, and explainability. **Semantic matching is mandatory; failures fail explicitly with no silent fallback.**
 
 > [!IMPORTANT]
-> **Conflict with Baseline v2.2 (BNCS, 16 Nov 2026), decision D-21 open.** v2.2 §9 makes MVP matching deterministic and rules-only, with preferences shown as "Met X of Y" and no hidden weights, no confidence percentage, and a journey that works with AI disabled. Semantic similarity is only an optional *Could* that needs explicit human confirmation (§3). The design below (mandatory semantic stage, hybrid score, ranking by score) is on hold until D-21 is recorded. Under v2.2, results are `ELIGIBLE` / `INFORMATION_REQUIRED` / `NOT_ELIGIBLE` with per-criterion Pass / Unknown / Fail, and dispositions are `ACCEPT_FOR_FOLLOW_UP` / `HOLD_FOR_INFORMATION` / `REJECT` (D-06). Section owner: Alok.
+> **Decided by BNCS: D-21 and D-26 (recorded 30 Nov 2026).** The MVP matching engine is the Baseline v2.2 deterministic rules engine (§9.2 sequence, §9.3 result logic), with preferences shown as "Met X of Y", no hidden weights, no confidence percentage, and a journey that works with AI disabled. The requirement "semantic matching is mandatory" is **withdrawn**. Semantic similarity is only an optional v2.2 §3 *Could* that needs explicit human confirmation, and it is never a gate or a substitute engine. If the engine cannot complete deterministic rule evaluation, the run is `Failed`, input and rules versions are preserved, an audit event with an error reference is written, a safe message is shown and an authorised retry is allowed; no eligibility result, rule bypass, alternative engine or disposition (D-26, M6-AC5). **The pipeline text below still describes the engine as built (mandatory semantic stage, hybrid score) and is superseded where it conflicts.** Alok re-bases this section and `docs/ai/` (ISSUES.md NEW-01). Under v2.2, results are `ELIGIBLE` / `INFORMATION_REQUIRED` / `NOT_ELIGIBLE` with per-criterion Pass / Unknown / Fail, and dispositions are `ACCEPT_FOR_FOLLOW_UP` / `HOLD_FOR_INFORMATION` / `REJECT` (D-06). Section owner: Alok.
 
 ### 6.1 Two-Component Architecture
 
@@ -396,8 +395,8 @@ flowchart TD
 
 - **Embedding Model (D-11):** **Not recorded.** `.env.example` currently names a model without a §9 record or Ajendra's review, and the Docker image does not install the library (AUD-07). Pilot data never leaves the environment.
 - **Vector Storage (TD-01):** pgvector column design on `Product` is **Proposed / Pending Confirmation** (co-owned with Vishal; Vishal owns database models and migrations).
-- **Runtime and Deployment (TD-11):** Implemented as a separate `matching` Compose service on the internal network (`http://matching:8001`); mentor confirmation pending. Contracts are in `docs/ai/`.
-- **Weights and criteria (D-04, D-05, D-06):** Decided by Baseline v2.2: fixed mandatory rule sequence, no weights, v2.2 disposition codes. The engine's `v0-UNAPPROVED.json` stays unapproved until D-21 decides how the engine is aligned.
+- **Runtime and Deployment (TD-11):** Implemented as a separate `matching` Compose service on the internal network (`http://matching:8001`); approved with the stack (D-01, BNCS, 30 Nov 2026). Contracts are in `docs/ai/`.
+- **Weights and criteria (D-04, D-05, D-06):** Decided by Baseline v2.2: fixed mandatory rule sequence, no weights, v2.2 disposition codes. The engine's `v0-UNAPPROVED.json` weights are not used by the decided v2.2 engine (D-21) and must be removed or left unused when the engine is re-based.
 
 ---
 
@@ -438,14 +437,14 @@ flowchart TD
 
 ## 9. Technical decision record
 
-Recorded by Aryan; last updated 21 Nov 2026 after the [audit](governance/AUDIT_2026-11-21.md). Business-owned decisions are in [MVP_FEATURES §12](MVP_FEATURES.md#12-open-decisions) and the [decision register](governance/REGISTERS.md#1-decision-register). Where an entry deviates from the build manual, its approval is tracked in §10. **Resolved** means a team technical decision needing no further approval. It does not mean the code is free of defects; open defects are noted.
+Recorded by Aryan; last updated 30 Nov 2026 (BNCS decisions D-19, D-21 and D-26; re-audit in [ISSUES.md](../ISSUES.md)). Business-owned decisions are in [MVP_FEATURES §12](MVP_FEATURES.md#12-open-decisions) and the [decision register](governance/REGISTERS.md#1-decision-register). Where an entry deviates from the build manual, its approval is tracked in §10. **Resolved** means a team technical decision needing no further approval. It does not mean the code is free of defects; open defects are noted.
 
 | ID | Decision | Resolution | Status |
 |---|---|---|---|
-| **D-01** | Technology stack | §1 and §2: Next.js 16 (App Router) + React 19 + TypeScript; Python 3.12 + Django 5.2 LTS + DRF; PostgreSQL 17 + pgvector, schema by Django migrations; Django matching layer + FastAPI engine; Docker Compose; GitHub Actions. | **Implemented.** BNCS + mentor approval pending (§10) |
+| **D-01** | Technology stack | §1 and §2: Next.js 16 (App Router) + React 19 + TypeScript; Python 3.12 + Django 5.2 LTS + DRF; PostgreSQL 17 + pgvector, schema by Django migrations; Django matching layer + FastAPI engine; Docker Compose; GitHub Actions. | **Approved** (BNCS, recorded 30 Nov 2026; §10) |
 | **D-10** | Evidence file uploads | Metadata only for v0.1. Uploads would add storage, malware scanning and document access control. Baseline v2.2 makes upload a *Should*, only if secure storage is approved. | **Resolved** |
-| **D-11** | Embedding library and model | Library: `sentence-transformers`, local CPU, optional install (`ai_matching/requirements-semantic.txt`). **Model: not recorded.** `.env.example` names a model selected by Alok on 19 Nov without Ajendra's review or an entry here (AUD-07). Offline operation and telemetry-off settings are in place. | Library selected; **model Open**. Non-blocking if D-21 adopts v2.2 rules-only |
-| **D-12** | Authentication and provisioning | Django session auth. Admin-provisioned local accounts through a restricted Django admin. No SSO, self-registration or email password reset. | **Resolved.** Defects open: AUD-01 (self-registration endpoint), AUD-15 (admin add form stores plaintext passwords) |
+| **D-11** | Embedding library and model | Library: `sentence-transformers`, local CPU, optional install (`ai_matching/requirements-semantic.txt`). **Model: not recorded.** `.env.example` names a model selected by Alok on 19 Nov without Ajendra's review or an entry here (AUD-07). Offline operation and telemetry-off settings are in place. | Library selected; **model Open**. Not needed for the MVP after D-21; remove the committed default (ISSUE-048) |
+| **D-12** | Authentication and provisioning | Django session auth. Admin-provisioned local accounts through a restricted Django admin. No SSO, self-registration or email password reset. | **Resolved.** AUD-01 and AUD-15 fixed in PRs #83 and #84 (merged via #109, 29 Nov 2026); re-verified 30 Nov; Ajendra's retest record pending |
 | **D-16** | Staging | The Compose reference environment is the v0.1 demo and UAT environment. Hosted staging is optional (§8). | Selected; deviates from manual, BNCS confirmation pending (§10) |
 | **D-17** | Results after data changes | Runs and results are immutable and store the requirement version, criteria/rules version and embedding model (or "none"). The UI shows "data changed since this run". Consistent with v2.2 AC-18 and AC-21. | **Resolved** (not built yet) |
 | **D-18** | Tracking tool | GitHub Issues (labels: module `M#`, severity, role, `weekly-report`) and one GitHub Project board. | **Resolved** |
@@ -460,7 +459,11 @@ Recorded by Aryan; last updated 21 Nov 2026 after the [audit](governance/AUDIT_2
 | **TD-08** | First administrator | `manage.py create_platform_admin --email …` (password by prompt or `INITIAL_ADMIN_PASSWORD`); the Compose entrypoint runs it once when `INITIAL_ADMIN_*` is set and no admin exists. | **Resolved, verified 21 Nov** |
 | **TD-09** | Single origin through Next.js | The browser talks only to Next.js on port 3000; `next.config.ts` rewrites `/api/*`, the admin path and the static prefix to `BACKEND_ORIGIN` (build time). No CORS, no tokens in the browser. | **Resolved, verified 21 Nov** |
 | **TD-10** | Next.js rendering boundary | No business logic, authorisation, secrets, Route Handlers or Server Actions in Next.js; data pages are Client Components using `apiFetch()` and TanStack Query. | **Resolved.** Review AUD-11: `middleware.ts` redirects on a missing session cookie (UX only; backend still enforces) |
-| **TD-11** | FastAPI engine runtime | The engine runs as its own Compose service (`matching`, internal port 8001), built from the `matching` target of `backend/Dockerfile`; Django calls it through `apps/matching/integrations/ai_engine_client.py` (`FASTAPI_MATCHING_URL`). Previously recorded as "D-15", which collided with the business decision D-15. | **Implemented.** Mentor confirmation pending (§10) |
+| **TD-11** | FastAPI engine runtime | The engine runs as its own Compose service (`matching`, internal port 8001), built from the `matching` target of `backend/Dockerfile`; Django calls it through `apps/matching/integrations/ai_engine_client.py` (`FASTAPI_MATCHING_URL`). Previously recorded as "D-15", which collided with the business decision D-15. | **Implemented; approved with D-01** (BNCS, 30 Nov 2026). Under D-21 the service hosts the deterministic rules engine |
+
+**Related business decisions recorded 30 Nov 2026 (full text in the [decision register](governance/REGISTERS.md#11-business-decisions)).** D-19: revised timeline approved. D-21: the MVP engine is the v2.2 deterministic rules engine; no mandatory semantic stage. D-26: a technical failure marks the run `Failed` with versions, audit event and error reference preserved, a safe message and an authorised retry, and never produces an eligibility result, bypasses a rule, invokes an alternative engine or records a disposition.
+
+| **TD-12** | Dependabot | `.github/dependabot.yml` removed on 23 Nov 2026 (commit `64f34e2`). Dependency vulnerabilities are still checked by `pip-audit` and `npm audit` in `security.yml`; upgrades go through owner PRs. | **Decided by Aryan (coordinator), 23 Nov 2026** |
 
 **Decision IDs.** `D-15` is reserved for the business question "does a Reviewer approve a requirement before matching?" (decided by Baseline v2.2 §8.2: no). Do not reuse `D-xx` numbers for technical items; add the next `TD-xx`.
 
@@ -468,20 +471,20 @@ Recorded by Aryan; last updated 21 Nov 2026 after the [audit](governance/AUDIT_2
 
 ## 10. Build manual deviations and pending approvals
 
-The build manual (§7) gives a **recommended** baseline and states that "the final stack and material deviations remain subject to BNCS and appointed technical-mentor approval". **As of 21 Nov 2026 no such approval has been recorded.** It was due at the Week 1 Sprint Review (30 Oct 2026) and is on the [escalation list](governance/REGISTERS.md#13-pending-decisions--escalation-list). When an outcome is given, Aryan records it here and in the decision register with approver and date. If an item is rejected, Aryan re-plans with the affected owners.
+The build manual (§7) gives a **recommended** baseline and states that "the final stack and material deviations remain subject to BNCS and appointed technical-mentor approval". **BNCS approved the stack (D-01), recorded 30 Nov 2026**, including the Django deviation and the separate FastAPI engine service. D-19 and D-21 are also decided. It was due at the Week 1 Sprint Review (30 Oct 2026) and is on the [escalation list](governance/REGISTERS.md#13-pending-decisions--escalation-list). When an outcome is given, Aryan records it here and in the decision register with approver and date. If an item is rejected, Aryan re-plans with the affected owners.
 
 | Area | Build manual §7 baseline | This architecture | Assessment | Approval needed | Status |
 |---|---|---|---|---|---|
-| Frontend | Next.js, React and TypeScript | Next.js 16 App Router, React 19, TypeScript | Aligned | Part of overall stack approval | Pending |
-| Application backend | Spring Boot | Python 3.12, Django 5.2 LTS, DRF | **Material deviation** | BNCS + mentor | **Pending (overdue)** |
-| Matching service | Python and FastAPI, as an isolated service | FastAPI engine as a separate Compose service (TD-11) plus a Django integration layer | Aligned with the manual | Mentor confirmation | Pending |
-| Matching method | "Bounded semantic comparison" alongside rules | Mandatory semantic stage with hybrid scoring | **Conflicts with Baseline v2.2** (rules-only, no hidden weights; semantic only an optional *Could*) | BNCS Product Authority (D-21) | **Open — blocks Week 5** |
-| Database | PostgreSQL | PostgreSQL 17, Django ORM and migrations | Aligned | Part of overall stack approval | Pending |
-| Vector capability | pgvector or equivalent, "where approved" | pgvector in the same database (TD-01); not yet created | Aligned; use subject to approval and D-21 | BNCS + mentor | Pending |
+| Frontend | Next.js, React and TypeScript | Next.js 16 App Router, React 19, TypeScript | Aligned | Part of D-01 | **Approved** (BNCS, 30 Nov 2026) |
+| Application backend | Spring Boot | Python 3.12, Django 5.2 LTS, DRF | **Material deviation** | BNCS (D-01) | **Approved** (BNCS, 30 Nov 2026) |
+| Matching service | Python and FastAPI, as an isolated service | FastAPI engine as a separate Compose service (TD-11) plus a Django integration layer | Aligned with the manual | Part of D-01 | **Approved** (BNCS, 30 Nov 2026) |
+| Matching method | "Bounded semantic comparison" alongside rules | Built: mandatory semantic stage with hybrid scoring. Decided: v2.2 deterministic rules engine | BNCS decided D-21: v2.2 governs; semantic only an optional, human-confirmed *Could* | BNCS (D-21) | **Decided 30 Nov 2026**; code alignment open (NEW-01) |
+| Database | PostgreSQL | PostgreSQL 17, Django ORM and migrations | Aligned | Part of D-01 | **Approved** (BNCS, 30 Nov 2026) |
+| Vector capability | pgvector or equivalent, "where approved" | pgvector in the same database (TD-01); not yet created | Aligned; not needed for the MVP after D-21 | Part of D-01 | **Approved** (BNCS, 30 Nov 2026) |
 | Embeddings | Not specified | `sentence-transformers`, local; model not recorded (D-11) | Consistent with AI governance; optional under v2.2 | Team decision with Ajendra's review | Open |
 | LLM | Not specified | None in v0.1 (D-20) | No deviation | BNCS before any use | — |
 | Authentication | Role-based authentication | Django session auth + RBAC (D-12); three roles vs v2.2's five (D-22) | Aligned on mechanism; role model pending D-22 | BNCS (D-22) | Open |
 | Workflow and setup | GitHub pull-request workflow; containerised local setup | GitHub PRs and Actions; Docker Compose (four services) | Aligned | — | — |
 | Staging | Non-production staging | Compose reference environment for demo and UAT; hosted staging optional (D-16) | **Deviation** | BNCS | Pending |
 
-Business decisions (D-02 to D-09, D-13 to D-15, D-19, D-21 to D-25) are recorded in MVP_FEATURES §12 and the decision register.
+Business decisions (D-02 to D-09, D-13 to D-15, D-19, D-21 to D-26) are recorded in MVP_FEATURES §12 and the decision register.

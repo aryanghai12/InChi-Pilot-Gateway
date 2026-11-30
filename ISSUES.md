@@ -1,0 +1,766 @@
+# InChi Pilot Gateway — Open Issues by Member
+
+| | |
+|---|---|
+| **Re-verified on** | 30 November 2026 (start of Week 6), on branch `governance/week5-audit-and-bncs-decisions` from `origin/main` at `61d99ae` (merge of PR #109) |
+| **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
+| **How verified** | Backend: `pytest --ds=config.settings apps` (SQLite) → 114 passed, 1 skipped; `pytest apps/readiness/tests.py apps/demand/tests.py` → 16 passed; `ai_matching` tests → 148 passed, 2 skipped; `ruff check .` → 138 errors; `ruff format --check .` → 86 files to reformat; `makemigrations --check` → no changes; `manage.py spectacular` compared with `docs/api/openapi.yaml`. Frontend: `npm run typecheck` → clean, `npm run lint` → clean, `vitest run` → 42 passed. Plus 16 scratch reproduction tests (Django test client, outside the repository) and source reading. **Not run:** the Docker Compose stack, PostgreSQL-only behaviour (audit trigger) and the Playwright E2E suite (Docker unavailable). |
+| **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
+| **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) for readiness, matching, disposition and permissions, plus BNCS decisions D-01, D-02, D-19, D-21 and D-26 (recorded 30 Nov 2026, [decision register](docs/governance/REGISTERS.md#11-business-decisions)). |
+| **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs (#83–#87, #101, #104 via #109) and confirmed against the code. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
+
+## How to use this file
+
+- **One section per member.** Each issue sits under its **primary owner**. Co-owners are named on the issue and get a pointer line in their own section, so every member's section is their complete to-do list.
+- **Fixing a member's issues.** Tell the agent `Role: <Name> | <Role>` and `Fix my issues in ISSUES.md` (or `@role: <alias>` and `@issues: fix`). The agent follows [AGENTS.md §G](AGENTS.md#g-fixing-a-members-issues-from-issuesmd): it fixes that member's issues in severity order, updates **only that member's section** in the same PR, and raises one PR.
+- **Status values.** `Open` · `Blocked — <decision or owner>` · `Partly resolved in PR #n (date)` · `Resolved in PR #n (date)`. Tick an acceptance box only when the check was run and passed.
+- **Closing.** At the weekly re-audit Aryan moves `Resolved` issues to the [closed log](#closed-log) and updates the [issue register](docs/governance/REGISTERS.md#3-issue-register).
+- **Public repository.** Do not add exploit steps for an open security issue. Share them privately with the owner, Ajendra and Aryan.
+- **IDs.** `ISSUE-0xx` come from the 19 Nov code audit; `NEW-xx` from later audits. IDs are never reused.
+
+## Summary
+
+| Member | Open issues (severity) |
+|---|---|
+| [Aryan Ghai](#aryan-ghai) | NEW-03 (High), NEW-08 (Low) |
+| [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | ISSUE-019 (Medium), ISSUE-020, NEW-06 (Low) |
+| [Adrika T Kumar](#adrika-t-kumar) | ISSUE-021, ISSUE-046, NEW-15 (Medium) |
+| [Priyanka Singh](#priyanka-singh) | NEW-02 (High), ISSUE-022/023, ISSUE-024, ISSUE-025, ISSUE-043, NEW-16 (Medium), NEW-07, NEW-17, ISSUE-028 (Low) |
+| [Abhishek Kumar](#abhishek-kumar) | NEW-10 (High), ISSUE-006, ISSUE-007, ISSUE-009, ISSUE-010, ISSUE-011, ISSUE-018, ISSUE-041, ISSUE-044, NEW-05 (Medium, blocked), ISSUE-015, ISSUE-016, ISSUE-017, NEW-19 (Low) |
+| [Vishal Chauhan](#vishal-chauhan) | ISSUE-042 (High), ISSUE-008, ISSUE-029, ISSUE-030, NEW-04 (Medium, categories now unblocked), ISSUE-031, ISSUE-032 (Low) |
+| [Alok Tiwari](#alok-tiwari) | NEW-01 (High), ISSUE-048, NEW-21 (Medium) |
+| [Harish Pal](#harish-pal) | ISSUE-045 (Medium), ISSUE-038, NEW-22 (Low) |
+
+No Critical issue is open. NEW-05 is blocked on D-22; the non-category part of NEW-04 is blocked on D-23.
+
+---
+
+## Aryan Ghai
+
+Technical Project Coordinator, Product Operations and Integration Governance. Area: `docs/governance/`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `ISSUES.md`, the weekly-report process, ARCHITECTURE §9–§10 records.
+
+### [High] NEW-03: Record the remaining BNCS decisions and the Gate outcomes
+
+**Status:** Partly resolved (30 Nov 2026, governance re-audit): D-01, D-02, D-19, D-21 and D-26 recorded with approver (BNCS) and date; the product shortlist report added as the final category source.
+**Labels:** `governance` `severity:high` `owner:aryan` · **Refs:** [REGISTERS §1.3](docs/governance/REGISTERS.md#13-pending-decisions--escalation-list), [§7](docs/governance/REGISTERS.md#7-gate-register)
+
+**Description.** Still open on 30 Nov:
+- **D-22** (roles), **D-23** (controlled values other than category, and Buyer Organisation), **D-24** (is M8 in scope?) and **D-25** (approver of record, CRQ process). All were due 23–25 Nov.
+- **Gate 2** (20 Nov) outcome, approver and conditions are not recorded. Gate 1 has no signed record.
+- Gate 3 is Fri 4 Dec: the feature-freeze decision pack is due.
+
+**Fix.** Escalate D-22 to D-25 to BNCS now. Record each outcome with approver and date in REGISTERS.md, MVP_FEATURES §12 and ARCHITECTURE §9/§10. Raise a `CRQ-###` wherever BNCS keeps current behaviour. Add Gate 1 and Gate 2 records.
+
+**Acceptance**
+- [x] D-01, D-02, D-19, D-21, D-26 recorded with approver and date.
+- [ ] D-22, D-23, D-24 and D-25 recorded with approver and date.
+- [ ] Gate 1 and Gate 2 records exist in `docs/governance/`.
+- [ ] Feature-freeze decision pack published for Gate 3.
+
+---
+
+### [Low] NEW-08: Missing or non-template weekly reports
+
+**Status:** Open (Adrika Weeks 1–4, Harish Week 4 and Vishal Week 4 now filed)
+**Labels:** `governance` `weekly-report` `severity:low` `owner:aryan`
+
+**Description.** Checked 30 Nov against `docs/daily-reports/`:
+- **Ajendra:** Weeks 3 and 4 missing.
+- **Alok:** Weeks 1 and 3 missing; Week 2 is a daily entry, not the weekly template.
+- **Priyanka:** Weeks 1–4 exist but not in the weekly template (`## Week N - dates` with the six headings).
+- **Week 5 (23–27 Nov):** due today (next working day after the Friday review) for every member. Aryan's is filed in this audit.
+
+**Fix.** Remind each member in the team channel. Only that member writes their report (late ones carry `_Recorded late on YYYY-MM-DD._`). List any still missing at the next weekly check in the BNCS weekly report.
+
+**Acceptance**
+- [ ] All Week 1–5 reports present in the template.
+
+**Also co-owner of:** ISSUE-042 (record the decision on the `database/` project), ISSUE-046 (record the criteria contract as IF-04/IF-05).
+
+---
+
+## Ajendra Nath Tripathi
+
+Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `.github/workflows/`, `.gitignore`, security test cases.
+
+### [Medium] ISSUE-019: Dependency scanning covers one manifest; `check --deploy` not run
+
+**Status:** Open
+**Labels:** `security` `ci` `severity:medium` `owner:ajendra` · **Refs:** AGENTS §C2, ARCHITECTURE §8
+
+**Description**
+- `security.yml` runs `pip-audit -r backend/requirements.txt` only. Not audited: `backend/requirements-dev.txt`, `database/requirements.txt`, `backend/ai_matching/requirements*.txt` and `e2e/package-lock.json`.
+- No `manage.py check --deploy` step. With today's defaults (`DEBUG=True`, fallback `SECRET_KEY`, insecure cookies) it would report warnings (see ISSUE-041).
+
+**Fix.** Loop pip-audit over every requirements file and add `npm audit` for `e2e/`; add `check --deploy` with production-like environment values. (Dependabot was removed by coordinator decision, TD-12, so these scans are the dependency control.)
+
+**Acceptance**
+- [ ] The workflow audits every manifest.
+- [ ] `check --deploy` passes, or fails only with tracked findings.
+
+---
+
+### [Low] ISSUE-020: Security register out of date; one security-pack document is empty
+
+**Status:** Open
+**Labels:** `security` `docs` `severity:low` `owner:ajendra`
+
+**Description** (re-checked 30 Nov; register last changed 9 Nov)
+- `REMEDIATION_REGISTER.md` still shows SEC-03 (login CSRF) as "In Progress" and SEC-05 (audit trigger) as "Pending"; both are in the code.
+- SEC-02 still lists `.github/dependabot.yml`; it was removed on 23 Nov by coordinator decision (TD-12). Update the entry.
+- No entries for AUD-01 / QA-004 and AUD-15, which were fixed on 29 Nov (PRs #83, #84). **Ajendra's retest of both is the formal closure evidence and is not yet recorded.**
+- No entries for the open findings ISSUE-011, 015, 017, 041, 044, NEW-06.
+- `SECURITY_HEADERS_AND_CONTAINER_REVIEW.md` is 0 bytes. `ACCESS_CONTROL_MATRIX.md` shows three roles (v2.2 has five; NEW-05).
+
+**Fix.** Retest AUD-01 and AUD-15 and record the result; update SEC-02, SEC-03, SEC-05; add the open findings with severity, owner and status; write or remove the empty document.
+
+**Acceptance**
+- [ ] AUD-01 and AUD-15 retest results recorded.
+- [ ] The register matches the code and this file.
+
+---
+
+### [Low] NEW-06: Login throttling (TD-04) not implemented
+
+**Status:** Open
+**Labels:** `security` `M1` `severity:low` `owner:ajendra` · **Co-owner:** Abhishek (implements) · **Refs:** TD-04
+
+**Description.** Re-verified 30 Nov: 15 consecutive failed logins all returned **400**; none returned 429. `config/settings.py` has no `DEFAULT_THROTTLE_CLASSES` or rates.
+
+**Fix.** Ajendra decides the policy (for example a DRF `ScopedRateThrottle` on login) and records it in ARCHITECTURE §9 (TD-04). Abhishek implements it.
+
+**Acceptance**
+- [ ] Repeated failed logins return 429.
+- [ ] Test added; TD-04 updated.
+
+**Also co-owner of:** ISSUE-048 (D-11 review, engine service auth), NEW-05 (access matrix), ISSUE-044 (gitleaks rule). **Reviewer of:** ISSUE-011, 015, 017, 022/023, 024, 028, 041, NEW-07.
+
+---
+
+## Adrika T Kumar
+
+Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requirement content of `docs/MVP_FEATURES.md`.
+
+### [Medium] ISSUE-021: Product artefacts missing from the repository
+
+**Status:** Open (weekly reports for Weeks 1–4 now filed, #88)
+**Labels:** `docs` `product` `severity:medium` `owner:adrika` · **Refs:** AGENTS §C3, AUD-13
+
+**Description.** `docs/product/` does not exist. The "Buyer Requirement Field Dictionary v1.4" cited by `backend/apps/demand` is not in the repository. No workflow state maps or criteria drafts are committed. The field dictionary must reconcile v2.2 field IDs (SUP, PRD, BYR, REQ, ASM, EVD, MCH, DSP) with the implemented fields.
+
+**Fix.** Commit to `docs/product/`: the field dictionary (v2.2-aligned, gaps marked), workflow state maps, the criteria vocabulary (ISSUE-046) and the v2.2 AC mapping for MVP_FEATURES modules.
+
+**Acceptance**
+- [ ] `docs/product/` exists with versioned artefacts linked from MVP_FEATURES.
+
+---
+
+### [Medium] ISSUE-046: Requirement criteria format not agreed (UI free text, API any JSON, engine structured)
+
+**Status:** Open (now unblocked: D-21 fixes the engine as the v2.2 rules engine)
+**Labels:** `integration` `M5` `M6` `severity:medium` `owner:adrika` · **Co-owners:** Abhishek (validation), Priyanka (UI), Alok (engine contract), Aryan (interface register) · **Refs:** v2.2 REQ-014, REQ-015, §9.2
+
+**Description.** The requirements UI saves criteria as free text. Re-verified 30 Nov: the API accepts `mandatory_criteria=[{"anything": "goes"}, 42, "free"]` and `priority_weights={"x": 999}` with **201**. The engine evaluates only structured criteria. Buyer-entered weights contradict v2.2 (no hidden weights; D-05, D-21).
+
+**Fix**
+- **Adrika:** define the criteria vocabulary from v2.2 §9.2.
+- **Abhishek:** validate against it; drop or ignore `priority_weights`.
+- **Priyanka:** render structured inputs.
+- **Alok:** keep the engine contract aligned.
+- **Aryan:** record the contract in IF-04 and IF-05.
+
+**Acceptance**
+- [ ] Invalid criteria return 400.
+- [ ] UI, API and engine share one documented schema.
+
+---
+
+### [Medium] NEW-15: Re-base the matching acceptance criteria on D-21 and D-26
+
+**Status:** Open
+**Labels:** `product` `M6` `M11` `v2.2` `severity:medium` `owner:adrika` · **Approver:** BNCS · **Refs:** D-21, D-26, D-02
+
+**Description.** On 30 Nov Aryan corrected **M6-AC5** to the BNCS wording (D-26) and annotated the criteria that still assume weighted or semantic scoring. The requirement text itself is Adrika's:
+- **M6-AC3** still mentions "weighted contributions" and a "semantic signal"; **M6-AC6** "criteria/weights version" and a model ID; **M11-AC8** a "deterministic rules-only fallback" evidence item (withdrawn); MVP_FEATURES §7 pipeline steps 3–6 and the journey table row 5 ("weighted scoring, bounded semantic comparison").
+- Category references must use the final five categories from your BNCS-approved [product shortlist](docs/source-documents/InChi_India_China_Product_Shortlist_Research_Report.pdf) (D-02), not the v2.2 §5.1 codes.
+
+**Fix.** Rewrite M6-AC3, M6-AC6, M11-AC8 and §7 to v2.2 §9 (Pass / Unknown / Fail, Met X of Y, rules version, `Failed` run per D-26), using the D-02 categories in examples.
+
+**Acceptance**
+- [ ] No acceptance criterion requires weights, semantic scoring or a fallback engine.
+- [ ] Requirement examples use the five D-02 categories.
+
+---
+
+## Priyanka Singh
+
+Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
+
+### [High] NEW-02: UI shows "Verified" labels and percentage scores that v2.2 forbids
+
+**Status:** Open
+**Labels:** `frontend` `v2.2` `severity:high` `owner:priyanka` · **Reviewers:** Adrika, Ajendra · **Refs:** AUD-03, AUD-04, v2.2 §3.1, §7.1, §9.4, CR-16, AC-09
+
+**Description** (re-checked 30 Nov)
+- `documents/page.tsx`: labels a record **"Verified"** whenever its supplier is `Complete`; shows a "Verified Compliance" count and a "Verified" filter.
+- `dashboard/page.tsx`: renders `average_readiness` as a **percentage**, `"{score}% Match"` bars, and the copy "verified Chinese demand".
+- `products/page.tsx`: a "Mandarin Translation Verified" card. v2.2 CR-16 allows only Not Available / Draft / Human Reviewed.
+
+**Fix.** Use v2.2 evidence-condition labels (for example "Document Received (Unverified)"); remove readiness percentages and match-score bars (show SCR-01 counts when the API exists); use the CR-16 values; don't rely on colour alone (AC-24).
+
+**Acceptance**
+- [ ] No "Verified" badge, readiness percentage or match percentage anywhere in the UI.
+- [ ] Vitest assertions added.
+
+---
+
+### [Medium] ISSUE-022/023: "Demo session" fallback still fakes a logged-in workspace
+
+**Status:** Partly resolved (login-page demo button and credentials removed, commit `2214651`, 21 Nov)
+**Labels:** `security` `frontend` `M1` `severity:medium` `owner:priyanka` · **Reviewer:** Ajendra · **Refs:** ARCHITECTURE §7, TD-10
+
+**Description.** `(workspace)/layout.tsx` still returns the hard-coded `FALLBACK_DEMO_USER` when `/auth/me/` fails and either `NEXT_PUBLIC_DEMO_MODE=true` or a `sessionid=demo-session` cookie is present. The same cookie satisfies `middleware.ts`. The backend still rejects data calls, but the UI renders a convincing fake session and hides outages.
+
+**Fix.** Remove `FALLBACK_DEMO_USER`, the demo-cookie checks and `NEXT_PUBLIC_DEMO_MODE`. Show an error or retry state for non-401 failures of `/auth/me/`.
+
+**Acceptance**
+- [ ] With the backend down, `/dashboard` shows an error or the login page, never a workspace.
+- [ ] No hard-coded user remains in `src/`.
+
+---
+
+### [Medium] ISSUE-024: Unvalidated `next` parameter after login
+
+**Status:** Open (the demo `window.location.href` path is gone; `router.push(nextUrl)` remains)
+**Labels:** `security` `frontend` `M1` `severity:medium` `owner:priyanka` · **Reviewer:** Ajendra
+
+**Description.** `login/page.tsx` line 21 reads `searchParams.get("next") || "/dashboard"` and passes it to `router.push` without validation.
+
+**Fix.** Accept only values matching `^/(?!/)`; otherwise use `/dashboard`.
+
+**Acceptance**
+- [ ] `/login?next=https://example.org` lands on `/dashboard`.
+- [ ] Unit test for the sanitiser.
+
+---
+
+### [Medium] ISSUE-025: Dashboard counts are wrong beyond 25 records, and errors show as zero
+
+**Status:** Open
+**Labels:** `frontend` `M9` `severity:medium` `owner:priyanka` · **Refs:** v2.2 SCR-01, D-08
+
+**Description.** `/api/v1/dashboard/summary/` does not exist, so the page counts page 1 of suppliers and products (page size 25). Query errors become `[]`, so a failure shows 0.
+
+**Fix.** Use the paginated `count` until the SCR-01 endpoint exists; show an error state on failure and "—" for unknown values.
+
+**Acceptance**
+- [ ] With 30 seeded products the dashboard shows 30.
+- [ ] A failed request shows an error, not 0.
+
+---
+
+### [Medium] ISSUE-043: List pages silently hide records beyond the first 25
+
+**Status:** Open
+**Labels:** `frontend` `api` `M2` `M3` `severity:medium` `owner:priyanka` · **Co-owner:** Abhishek (page size) · **Tester:** Harish
+
+**Description.** Re-verified 30 Nov: with 30 suppliers, `GET /api/v1/suppliers/` returns `count=30` and 25 results. The suppliers, products and requirements pages read only page 1.
+
+**Fix.** Pagination controls (Priyanka), or a list page size that covers the seed, for example 100 (Abhishek), with a test (Harish).
+
+**Acceptance**
+- [ ] Every seeded record is reachable in each list.
+
+---
+
+### [Medium] NEW-16: Requirements page reports success when the server did not save
+
+**Status:** Open
+**Labels:** `frontend` `M5` `severity:medium` `owner:priyanka` · **Refs:** AGENTS §C4 DoD ("success only after the server confirms"), ARCHITECTURE §7, ISSUE-007
+
+**Description.** In `requirements/page.tsx`, when create or update returns **404**, the page stores the record in component state (`localRequirements`) and shows "Requirement saved successfully in your active workspace session" / "Status updated successfully". Nothing reached the backend, and the record disappears on reload. Status changes are also sent as a plain `PATCH requirement_status`, not through the `mark-ready` and `close` actions.
+
+**Fix.** Remove the local fallback; show an error on every failed save. Use `POST {id}/mark-ready/` and `POST {id}/close/` for transitions.
+
+**Acceptance**
+- [ ] A failed save never shows a success message or a client-only record.
+- [ ] Transitions use the action endpoints; Vitest test added.
+
+---
+
+### [Low] NEW-17: Matching and requirement copy still describe weighted and semantic scoring
+
+**Status:** Open
+**Labels:** `frontend` `M6` `v2.2` `severity:low` `owner:priyanka` · **Refs:** D-21
+
+**Description.** `matching/page.tsx` says "weighted scoring, and bounded semantic similarity signals"; `requirements/page.tsx` (line ~1175) says preferences are used "to compute weighted similarity and fit ranking". Under D-21 the MVP shows Pass / Unknown / Fail and "Met X of Y" with no weights.
+
+**Fix.** Align the copy with v2.2 §9.4. Regenerate `src/lib/api/schema.d.ts` once ISSUE-018 lands (it still contains `dashboard/summary` and `average_readiness`).
+
+**Acceptance**
+- [ ] No UI copy promises weights, scores or semantic matching.
+
+---
+
+### [Low] NEW-07: `middleware.ts` route guard vs the TD-10 rendering boundary
+
+**Status:** Open
+**Labels:** `frontend` `architecture` `severity:low` `owner:priyanka` · **Reviewer:** Ajendra · **Refs:** AUD-11, TD-10
+
+**Description.** `middleware.ts` redirects to `/login` when no `sessionid` cookie is present. Any value passes, including the demo cookie. ARCHITECTURE §7 says no Next.js middleware makes authorisation decisions.
+
+**Fix.** Record it in ARCHITECTURE §9 as an accepted UX-only redirect (with Ajendra's review), or remove it.
+
+**Acceptance**
+- [ ] A recorded decision, and code that matches it.
+
+---
+
+### [Low] ISSUE-028: No Content-Security-Policy header (due this week)
+
+**Status:** Open
+**Labels:** `security` `frontend` `severity:low` `owner:priyanka` · **Reviewer:** Ajendra
+
+**Description.** `next.config.ts` sets four security headers but no CSP. ARCHITECTURE §7 requires one in Week 6.
+
+**Acceptance**
+- [ ] CSP added and reviewed by Ajendra; no console CSP errors on the main pages.
+
+**Also co-owner of:** ISSUE-046 (structured criteria inputs), ISSUE-018 step 3 (regenerate types).
+
+---
+
+## Abhishek Kumar
+
+Application Backend and Access-Control Engineer. Area: `backend/config/`, serializers, views, permissions, services and URLs, `docs/api/openapi.yaml`, `requirements*.txt`, `.env.example`, `backend/README.md`.
+
+### [High] NEW-10: Readiness and demand tests are never collected or run
+
+**Status:** Open
+**Labels:** `testing` `M4` `M5` `severity:high` `owner:abhishek` · **Co-owner:** Harish (CI) · **Refs:** AUD-05, ISSUE-013 (closed), AGENTS §B rule 6
+
+**Description.** The tests added in #101 and #104 live in `apps/readiness/tests.py` and `apps/demand/tests.py`. pytest's default pattern (`test_*.py`) does not match `tests.py`, and there is no `pytest.ini`/`pyproject` setting. So `pytest apps` reports 114 passed without running them, and CI's `apps/accounts/tests apps/registry/tests` never touches them. Run explicitly on 30 Nov they pass (16 passed). Coverage is thin for two live modules: no per-role denial tests for every endpoint, no version-conflict or invalid-transition tests for demand.
+
+**Fix.** Move them into `apps/readiness/tests/` and `apps/demand/tests/` packages (`test_*.py`), or add `python_files = tests.py test_*.py` to a pytest config. Add allowed and denied tests per role and endpoint, transition tests and audit assertions.
+
+**Acceptance**
+- [ ] `pytest --ds=config.settings apps` collects the readiness and demand tests.
+- [ ] Per-role allow/deny tests exist for every readiness and demand endpoint.
+
+---
+
+### [Medium] ISSUE-006: A failing audit write still lets the change commit
+
+**Status:** Partly resolved (`record_event(raise_on_error=True)` added and used for evidence verify, `da011e7`, `d427a9f`)
+**Labels:** `audit` `M10` `severity:medium` `owner:abhishek` · **Refs:** ARCHITECTURE §5, TD-03
+
+**Description.** Re-verified 30 Nov: with the audit insert forced to fail, `POST /api/v1/suppliers/` returns **201** and the supplier persists with no audit event. Most callers still use the default `raise_on_error=False` outside `transaction.atomic()`.
+
+**Fix.** Wrap every material save and its audit call in `transaction.atomic()` with `raise_on_error=True` (or enable `ATOMIC_REQUESTS`).
+
+**Acceptance**
+- [ ] A test proves a failing audit insert rolls back supplier, product, requirement and assessment changes.
+
+---
+
+### [Medium] ISSUE-007: Requirement status is still writable; a closed requirement can reopen
+
+**Status:** Partly resolved (a PATCH to `ready_for_matching` now runs the completeness gate; re-verified 400 on an incomplete requirement)
+**Labels:** `workflow` `M5` `severity:medium` `owner:abhishek` · **Refs:** v2.2 §8.2, AC-11, AC-12
+
+**Description.** `requirement_status` is still writable in `BuyerRequirementSerializer` and there is no allowed-transition table, so by source reading a PATCH can move a **closed** requirement back to `draft`. The frontend uses this PATCH path (NEW-16).
+
+**Fix.** Make `requirement_status` read-only; route transitions through `mark_ready` and `close` services with an allowed-transition table (Draft → Ready; Ready → Draft on material edit; Ready → Closed).
+
+**Acceptance**
+- [ ] A direct status PATCH is rejected or ignored.
+- [ ] A closed requirement cannot reopen; negative tests added.
+
+---
+
+### [Medium] ISSUE-009: Product partial update fails when the product already has a price
+
+**Status:** Open
+**Labels:** `bug` `M3` `severity:medium` `owner:abhishek` · **Refs:** QA-003 regression
+
+**Description.** Re-verified 30 Nov: PATCH `{"product_name": "Renamed"}` on a priced USD product returns **400** `currency: Currency is required…`. `ProductSerializer.validate` reads `self.initial_data["currency"]` instead of the effective value.
+
+**Fix.** Use `attrs.get("currency", getattr(self.instance, "currency", None))`; require it in the body only on create or when price fields change.
+
+**Acceptance**
+- [ ] A partial name update on a priced product returns 200; test covers this and QA-003.
+
+---
+
+### [Medium] ISSUE-010: Admins cannot reactivate a user
+
+**Status:** Partly resolved (self role change now 403; create now requires a password — both re-verified 30 Nov)
+**Labels:** `bug` `M1` `severity:medium` `owner:abhishek` · **Refs:** ARCHITECTURE §5, D-12
+
+**Description.** Re-verified 30 Nov: an admin `POST /api/v1/auth/users/{id}/activate/` returns **403**, because `accounts/policy.py` has no `user.activate` entry.
+
+**Fix.** Add `"activate": [Role.PLATFORM_ADMIN]` to the `user` policy (marked UNAPPROVED like the rest).
+
+**Acceptance**
+- [ ] Admin reactivation returns 200 and writes an audit event; test added.
+
+---
+
+### [Medium] ISSUE-011: CSRF failures on authenticated calls return `permission_denied`, not `csrf_failed`
+
+**Status:** Open
+**Labels:** `api` `security` `M1` `severity:medium` `owner:abhishek` · **Reviewer:** Ajendra · **Refs:** ARCHITECTURE §5/§7, TD-06
+
+**Description.** Re-verified 30 Nov: a logged-in POST to `/api/v1/suppliers/` without `X-CSRFToken` returns `403 {"code": "permission_denied", "message": "CSRF Failed: CSRF cookie not set."}`. The frontend's refresh-and-retry only fires on `csrf_failed`.
+
+**Fix.** Map DRF CSRF denials to `csrf_failed` in `custom_exception_handler` (or a `SessionAuthentication` subclass), then confirm the client retry with Priyanka.
+
+**Acceptance**
+- [ ] An authenticated POST without the token returns `csrf_failed`; test added.
+
+---
+
+### [Medium] ISSUE-018: Committed OpenAPI schema is stale; the regeneration went to the duplicate file
+
+**Status:** Open
+**Labels:** `api` `docs` `severity:medium` `owner:abhishek` · **Reviewers:** Priyanka, Harish · **Refs:** AUD-06, ARCHITECTURE §5
+
+**Description.** Commit `2aec577` ("regenerate OpenAPI schema", 29 Nov) rewrote `backend/openapi-schema.yaml`, not `docs/api/openapi.yaml`. Compared on 30 Nov with a fresh `manage.py spectacular`, `docs/api/openapi.yaml` is missing all ten `/assessments/…` and `/assessment-evidence/…` paths and `/evidence/{id}/verify/`, and still lists `/auth/register/`, `/auth/verify/`, `/auth/verify/status/` (removed in #83) and `/dashboard/summary/` (never served). `frontend/src/lib/api/schema.d.ts` is generated from the stale file.
+
+**Fix**
+1. `cd backend && python manage.py spectacular --file ../docs/api/openapi.yaml`.
+2. Delete `backend/openapi-schema.yaml`.
+3. Priyanka runs `npm run generate-types`.
+4. Harish adds the CI drift check (ISSUE-045).
+
+**Acceptance**
+- [ ] `docs/api/openapi.yaml` matches the code; only one schema file exists; types regenerated.
+
+---
+
+### [Medium] ISSUE-041: Insecure configuration defaults
+
+**Status:** Open
+**Labels:** `security` `config` `severity:medium` `owner:abhishek` · **Reviewer:** Ajendra
+
+**Description** (re-checked 30 Nov)
+- `SECRET_KEY` falls back to a hard-coded public default (`config/settings.py` line 10).
+- `DEBUG` defaults to `True` (line 11).
+- Without `DATABASE_URL`, Django silently uses SQLite, where the audit trigger (TD-03) does not exist.
+- Root `.env.example` sets `DJANGO_DEBUG=True`; `backend/.env.example` sets `DEBUG=True`.
+
+**Fix.** Raise `ImproperlyConfigured` when `SECRET_KEY` is unset outside an explicit dev flag; default `DEBUG` to `False`; make SQLite opt-in; set the examples to `False` with a comment.
+
+**Acceptance**
+- [ ] Django refuses to start without `SECRET_KEY`; `check --deploy` shows no DEBUG or secret warnings with production-like values.
+
+---
+
+### [Medium] ISSUE-044: Example passwords still published in `backend/README.md`
+
+**Status:** Partly resolved (frontend demo credentials removed, `2214651`)
+**Labels:** `security` `docs` `severity:medium` `owner:abhishek` · **Co-owner:** Ajendra (gitleaks rule) · **Refs:** AGENTS §B rule 7
+
+**Description.** `backend/README.md` lines 119–128 give fixed passwords (`AdminPass123!`, `AnalystPass123!`) as "seeded credentials" and use them in commands. An environment set up from the README is reachable with publicly known passwords.
+
+**Fix.** Replace them with placeholders (`INITIAL_ADMIN_PASSWORD=<your password>`). Ajendra adds a gitleaks rule for the literals.
+
+**Acceptance**
+- [ ] `git grep -n "Pass123!" -- ':!*/tests/*'` returns nothing.
+
+---
+
+### [Medium] NEW-05: Align the role model with v2.2 (five roles)
+
+**Status:** Blocked — D-22 (BNCS)
+**Labels:** `security` `M1` `v2.2` `severity:medium` `blocked` `owner:abhishek` · **Co-owners:** Vishal (migration), Ajendra (access matrix) · **Refs:** v2.2 §4, §4.2, AC-06, AC-22, SEC-01, SEC-02
+
+**Description.** v2.2 defines Administrator, Data Contributor, Analyst, Reviewer and Viewer. The code has three roles. AC-22 (Viewer denied) and SEC-01 cannot be tested. `policy.py` notes that `start-review` is gated to Reviewer while v2.2 §8.1 names the Analyst.
+
+**Fix.** After D-22: add the roles and implement the §4.2 matrix, or record the approved CRQ that keeps three.
+
+**Acceptance**
+- [ ] `policy.py` matches the decided matrix; per-role tests exist.
+
+---
+
+### [Low] ISSUE-015: OpenAPI schema and Swagger UI are public
+
+**Status:** Open
+**Labels:** `security` `api` `severity:low` `owner:abhishek` · **Reviewer:** Ajendra
+
+**Description.** Re-verified 30 Nov: anonymous `GET /api/schema/` and `/api/docs/` both return **200**. `SPECTACULAR_SETTINGS` has no `SERVE_PERMISSIONS`.
+
+**Fix.** Set `"SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"]`, or mount the routes only when `DEBUG` is on.
+
+**Acceptance**
+- [ ] Anonymous requests return 401; IMPLEMENTATION.md notes a login is needed.
+
+---
+
+### [Low] ISSUE-016: Evidence can be created without a supplier or product
+
+**Status:** Open
+**Labels:** `validation` `M2` `severity:low` `owner:abhishek` · **Co-owner:** Vishal (constraint)
+
+**Description.** Re-verified 30 Nov: `POST /api/v1/evidence/ {"document_type": "X", "evidence_reference": "SYN-2"}` returns **201** with both foreign keys null.
+
+**Fix.** Serializer validation requiring exactly one parent (Abhishek); a `CheckConstraint` in a new migration (Vishal).
+
+**Acceptance**
+- [ ] An orphan create returns 400; test added.
+
+---
+
+### [Low] ISSUE-017: Credentialed CORS still installed, contrary to TD-09
+
+**Status:** Open
+**Labels:** `security` `config` `severity:low` `owner:abhishek` · **Reviewer:** Ajendra
+
+**Description.** `config/settings.py` installs `corsheaders` with `CORS_ALLOW_CREDENTIALS = True` and default origins `localhost:3000`; `backend/.env.example` sets `CORS_ALLOWED_ORIGINS`. The single-origin design needs no CORS.
+
+**Fix.** Remove `django-cors-headers`, its middleware and settings, and the `CORS_ALLOWED_ORIGINS` entries.
+
+**Acceptance**
+- [ ] No CORS headers are returned; the proxy smoke test still passes.
+
+---
+
+### [Low] NEW-19: Backend lint and format are not clean; Django range allows 5.1
+
+**Status:** Open
+**Labels:** `tooling` `severity:low` `owner:abhishek` · **Co-owner:** Alok (`ai_matching`, `apps/matching`: 7 errors) · **Refs:** AGENTS §C5 evidence, ARCHITECTURE §1
+
+**Description.** On 30 Nov `ruff check .` in `backend/` reports **138 errors** (registry 39, accounts 33, demand 21, readiness 18, config 9, audit 8, matching and engine 7, others 3) and `ruff format --check .` would reformat **86 files**. CI does not run Ruff (ISSUE-045). `requirements.txt` pins `Django>=5.1,<5.3`, while the stack is Django 5.2 LTS.
+
+**Fix.** Run `ruff check --fix` and `ruff format` in a formatting-only PR, fix the rest by hand, and pin `Django>=5.2,<5.3`.
+
+**Acceptance**
+- [ ] `ruff check .` and `ruff format --check .` are clean in `backend/`.
+
+**Also co-owner of:** ISSUE-043 (page size), ISSUE-046 (criteria validation), NEW-06 (throttle implementation), ISSUE-042 (schema choice), ISSUE-048 (service auth), NEW-01 (match orchestration with D-26: run `Failed`, versions, audit event with error reference, authorised retry).
+
+---
+
+## Vishal Chauhan
+
+Data and Platform Services Engineer. Area: `models.py` and `migrations/` in every app, `backend/seed/`, `docs/data/`, the `db` service.
+
+### [High] ISSUE-042: Two divergent buyer-requirement schemas; `database/` is still not integrated
+
+**Status:** Open (worse: the 26 Nov dashboard indexes, #80, were added to `database/`, not `backend/`)
+**Labels:** `database` `integration` `M5` `severity:high` `owner:vishal` · **Co-owners:** Abhishek, Alok; Aryan records the decision · **Refs:** v2.2 §2.2, §2.3
+
+**Description.** `database/` is a standalone Django project whose models (versioned requirements, criteria tables, new indexes) the running backend does not use. The backend uses a flat `BuyerRequirement` with JSON criteria and no versions. Work keeps landing in the unused project, and no `MatchRun`, `MatchResult` or disposition model exists in `backend/` for Week 6 (DEP-04).
+
+**Fix.** Choose one schema for `backend/apps/demand` (recommended: migrate the versioned design in, aligned with v2.2 REQ and BYR fields), move the indexes and seed with it, and record what happens to `database/`.
+
+**Acceptance**
+- [ ] One authoritative demand schema in `backend/`; CI tests it; decision recorded.
+
+---
+
+### [Medium] ISSUE-008: Editing a ready requirement overwrites it; no version history
+
+**Status:** Open
+**Labels:** `database` `M5` `severity:medium` `owner:vishal` · **Co-owner:** Abhishek · **Refs:** v2.2 REQ-003, AC-18, AC-21, D-17, D-26
+
+**Description.** `BuyerRequirement.version` is only an optimistic-concurrency counter; edits overwrite the row. Match runs cannot reference the exact input version (AC-18), and D-26 requires a failed run to preserve the input version.
+
+**Fix.** Add a version snapshot model (with ISSUE-042); a material edit to a ready requirement creates a new version or returns it to Draft; runs store the version ID.
+
+**Acceptance**
+- [ ] Old versions are retrievable after an edit; tests added.
+
+---
+
+### [Medium] ISSUE-029: No synthetic demo seed in `backend/`
+
+**Status:** Open
+**Labels:** `database` `demo` `M11` `severity:medium` `owner:vishal` · **Tester:** Harish · **Refs:** AUD-08, v2.2 §3.2, AC-25
+
+**Description.** `seed_demo` exists only in `database/` and seeds buyer requirements only. The demo journey and AC-25 cannot be reproduced on the running backend.
+
+**Fix.** Add `seed_demo` to `backend/` meeting v2.2 §3.2 (≥3 suppliers × 2 products, 3 requirements, 6 runs, at least one Eligible, one Information Required, one Not Eligible, one expired document, one discrepancy; one user per role with `DEMO_USER_PASSWORD`). Use the final categories and product names from the BNCS-approved [shortlist](docs/source-documents/InChi_India_China_Product_Shortlist_Research_Report.pdf) (D-02). All data stays synthetic.
+
+**Acceptance**
+- [ ] `python manage.py seed_demo` runs on an empty database and is idempotent; documented in IMPLEMENTATION.md.
+
+---
+
+### [Medium] ISSUE-030: Product origin defaults to "India"; no certifications field
+
+**Status:** Open
+**Labels:** `database` `M3` `severity:medium` `owner:vishal` · **Co-owners:** Adrika, Alok · **Refs:** v2.2 PRD-016, §10.1
+
+**Description.** Re-verified 30 Nov: a product created without `origin` reads back as `India` (`registry/models.py` line 132); `currency` defaults to USD. A mandatory origin rule could see a false Pass. Certifications exist only in evidence text.
+
+**Fix.** Migration making `origin` blank by default (set it explicitly at creation); agree the certificate representation with Adrika and Alok.
+
+**Acceptance**
+- [ ] Unknown origin is stored and shown as unknown; migration plus impact note.
+
+---
+
+### [Medium] NEW-04: Align category and other controlled values; add the Buyer Organisation entity
+
+**Status:** Open for categories (D-02 decided). Blocked — D-23 for the other code lists and Buyer Organisation.
+**Labels:** `database` `v2.2` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (serializers), Alok (engine category rule), Priyanka (pickers) · **Refs:** D-02, CRQ-001, v2.2 §5.1, BYR-001–003, D-23
+
+**Description**
+- **Categories (decided, D-02):** the final list is the five shortlist categories: **Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products**. `demand.ProductCategory` has seven values (includes Textiles, Engineering Goods, Electronic Goods; no Petroleum Products). `registry.Product.product_category` is free text. Matching rule 2 (category fit) needs one shared list.
+- **Other code lists (D-23 open):** supplier types, units and capacity periods differ from v2.2 §5.1; Buyer Organisation is a name field, not an entity.
+
+**Fix.** Now: one shared category choice list with the five D-02 values in `registry` and `demand` (new migration, data mapping for existing rows, impact note). After D-23: the remaining code lists and `BuyerOrganisation`.
+
+**Acceptance**
+- [ ] Registry, demand and engine share the five D-02 categories; migration plus impact note reviewed by Abhishek, Alok and Harish.
+- [ ] Remaining code lists aligned after D-23.
+
+---
+
+### [Low] ISSUE-031: Seed criteria use `unknown_policy="exclude"` and inconsistent country codes
+
+**Status:** Open
+**Labels:** `database` `severity:low` `owner:vishal` · **Refs:** v2.2 §9.3
+
+**Description.** `database/apps/demand/management/commands/seed_demo.py` (lines 205–206) sets `unknown_policy="exclude"` and compares `"IN"`, while the registry stores "India". Under v2.2 an unknown mandatory value means INFORMATION_REQUIRED.
+
+**Acceptance**
+- [ ] Seeded requirements demonstrate v2.2 unknown handling (moot if ISSUE-029 replaces this seed).
+
+---
+
+### [Low] ISSUE-032: Database integration and backup notes are stale
+
+**Status:** Open
+**Labels:** `docs` `severity:low` `owner:vishal`
+
+**Description.** `database/docs/backend-integration-notes.md` refers to `database_backup_temp/` and `DB_PORT=5433`; `backup-recovery.md` and `test-evidence.md` also cite port 5433. The package is `database/` and Compose uses 5432.
+
+**Acceptance**
+- [ ] The notes work when followed literally.
+
+**Also co-owner of:** NEW-05 (role migration), ISSUE-016 (evidence parent constraint), NEW-01 (`MatchRun`/`MatchResult` storing input version, rules version and error reference for D-26).
+
+---
+
+## Alok Tiwari
+
+AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `backend/ai_matching/`, `docs/ai/`.
+
+> **Message from Aryan (BNCS decisions recorded 30 Nov 2026).** **M6-AC5** must be read as prohibiting a *secondary* "rules-only fallback". It no longer says the MVP cannot use a rules-only engine: that wording conflicted with the approved Baseline v2.2 and has been corrected. Under **D-21** the MVP engine **is** the v2.2 deterministic rules engine. Under **D-26**, if the engine cannot complete deterministic rule evaluation, the run is `Failed`, the input and rules versions are preserved, an audit event with an error reference is recorded, a safe failure message is shown and an authorised retry is allowed. The engine must not produce an eligibility result, bypass a mandatory rule, invoke an alternative engine (semantic or otherwise), or record a disposition. NEW-01 and NEW-21 below are now unblocked.
+
+### [High] NEW-01: Re-base the matching engine on the v2.2 deterministic rules engine
+
+**Status:** Open (unblocked by D-21, 30 Nov 2026)
+**Labels:** `ai-matching` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Abhishek (orchestration), Vishal (storage) · **Refs:** AUD-02, QA-008, v2.2 §9.2–§9.4, §11, AC-13–AC-18, D-21, D-26
+
+**Description.** The engine still makes semantic matching mandatory, computes a weighted hybrid score from `criteria/v0-UNAPPROVED.json`, refuses to score with unapproved weights (QA-008), and evaluates category only when supplied as a criterion.
+
+**Fix**
+- Implement the §9.2 sequence with category fit always evaluated; §9.3 results (NOT_ELIGIBLE on any confirmed Fail, else INFORMATION_REQUIRED on any Unknown, else ELIGIBLE).
+- Return per-criterion Pass / Unknown / Fail, preferences Met / Not Met / Unknown ("Met X of Y"), the rules version and input versions, and a deterministic explanation (§9.4). No weights, scores or percentages; no invented unit or currency conversion (AC-16, AC-17).
+- D-26: on failure return an error with a reference and **no** results; no fallback or alternative engine.
+- Semantic provider off and not required; bump the contract version.
+
+**Acceptance**
+- [ ] AC-13 to AC-18 pass as unit tests; v2.2 worked examples A, B and C reproduce exactly.
+- [ ] A forced engine failure returns an error with a reference and no partial results.
+
+---
+
+### [Medium] ISSUE-048: Unrecorded embedding model in committed defaults; no engine service auth
+
+**Status:** Open
+**Labels:** `ai-matching` `config` `security` `severity:medium` `owner:alok` · **Co-owners:** Ajendra, Abhishek · **Refs:** AUD-07, D-11, D-21
+
+**Description.** Root `.env.example` still sets `EMBEDDING_PROVIDER=sentence_transformers` and `EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2` (lines 80–81), with the comment "semantic matching is mandatory". The `matching` image does not install the library. The engine accepts any caller on the Docker network.
+
+**Fix.** Set `EMBEDDING_PROVIDER=none` and leave `EMBEDDING_MODEL_NAME` empty (not needed after D-21); fix the comment; make `/health` report whether the library is importable; Ajendra and Abhishek decide on a shared-secret header for engine calls (ARCHITECTURE §9).
+
+**Acceptance**
+- [ ] No model name in committed defaults; `/health` reflects reality; service-auth decision recorded.
+
+---
+
+### [Medium] NEW-21: `docs/ai/` and ARCHITECTURE §6 still describe mandatory semantic matching
+
+**Status:** Open
+**Labels:** `ai-matching` `docs` `severity:medium` `owner:alok` · **Refs:** D-21, D-26
+
+**Description.** `docs/ai/README.md`, `EVALUATION_AND_FALLBACK_DESIGN.md`, `MATCHING_CONTRACT.md` and ARCHITECTURE §6.1–§6.3 (Alok's section) still say "semantic matching is mandatory" and describe hybrid scoring and ranking by score. Aryan added a decision banner to ARCHITECTURE §6 on 30 Nov; the content is Alok's to rewrite.
+
+**Fix.** Rewrite them to the v2.2 rules engine and the D-26 failure behaviour; keep any semantic material as the optional v2.2 §3 *Could*, clearly out of MVP scope.
+
+**Acceptance**
+- [ ] No document in `docs/ai/` or ARCHITECTURE §6 requires semantic matching or describes a fallback engine.
+
+**Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (7 Ruff errors in matching code).
+
+---
+
+## Harish Pal
+
+QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github/workflows/`.
+
+### [Medium] ISSUE-045: CI skips most backend suites, Ruff and the OpenAPI drift check
+
+**Status:** Open
+**Labels:** `ci` `testing` `severity:medium` `owner:harish` · **Co-owners:** Alok, Abhishek · **Refs:** AUD-05, ARCHITECTURE §8
+
+**Description.** `ci.yml` runs only `apps/accounts/tests`, `apps/registry/tests`, `e2e/backend/test_controls.py` and the `database/` demand tests. Not run: `apps/matching/tests`, `backend/ai_matching/tests` (148 tests), the readiness and demand tests (NEW-10), Ruff, and an OpenAPI drift check. `REQUIRE_ENGINE_TESTS=1` is not set.
+
+**Fix.** Install `backend/ai_matching/requirements-dev.txt`, set `REQUIRE_ENGINE_TESTS=1`, run `pytest apps` in full and the engine suite; add `ruff check` and `manage.py spectacular` with `git diff --exit-code docs/api/openapi.yaml`. Add the D-26 failed-run case to the matching tests once NEW-01 lands.
+
+**Acceptance**
+- [ ] All suites run on every PR; a drifted schema fails CI.
+
+---
+
+### [Low] ISSUE-038: QA defect register and `e2e/README.md` are out of date
+
+**Status:** Open
+**Labels:** `qa` `docs` `severity:low` `owner:harish`
+
+**Description.** `docs/qa/defects.md` still lists QA-001 to QA-006 as open. Known state: QA-001 fixed for the 401 case (superseded by ISSUE-022/023); QA-003 fixed but caused ISSUE-009; QA-004 (= AUD-01) fixed in #83; QA-005 partly fixed (ISSUE-011); QA-006 fixed. `e2e/README.md` still says `npm ci` is blocked and that the M4 API is missing.
+
+**Fix.** Retest QA-001 to QA-006, record results and follow-up links; refresh `e2e/README.md`.
+
+**Acceptance**
+- [ ] Each QA defect has a retest result and current status.
+
+---
+
+### [Low] NEW-22: v2.2 AC and SEC IDs not traced; Week 1 QA file misplaced
+
+**Status:** Open
+**Labels:** `qa` `docs` `severity:low` `owner:harish` · **Refs:** AUD-12
+
+**Description.** `docs/qa/traceability.md` contains no v2.2 `AC-xx` or `SEC-xx` IDs (0 matches on 30 Nov). `docs/w1.md` (Harish's Week 1 QA deliverables) sits at the `docs/` root instead of `docs/qa/`.
+
+**Fix.** Map AC-01–AC-25 and SEC-01–SEC-06 to `M#-AC#` and tests; move `docs/w1.md` into `docs/qa/` and fix links.
+
+**Acceptance**
+- [ ] Every v2.2 AC and SEC ID appears in the traceability matrix with a coverage status.
+
+**Also co-owner of:** NEW-10 (run the readiness and demand tests in CI), ISSUE-043 (no-hidden-records test), ISSUE-029 (seed verification).
+
+---
+
+## Closed log
+
+Resolved issues, newest first. Each was re-verified on the date shown.
+
+| ID | Owner | Issue | Resolved in | Verified |
+|---|---|---|---|---|
+| ISSUE-001 (AUD-01, QA-004) | Abhishek | Anonymous onboarding routes allowed privilege escalation | PR #83 (merged via #109, 29 Nov) | 30 Nov: routes absent from `accounts/urls.py`; Ajendra's retest record pending (ISSUE-020) |
+| ISSUE-014 | Abhishek | Anonymous account enumeration via `verify/status/` | PR #83 | 30 Nov: route removed |
+| ISSUE-003 (AUD-15) | Abhishek | Django admin stored plaintext passwords; superuser grantable | PR #84, `084eff8` | 30 Nov: `UserAdmin` subclasses Django's; `test_security_posture.py` passes |
+| ISSUE-002 | Abhishek | `DELETE /auth/users/{id}/` hard-deleted accounts | PR #85 | 30 Nov: DELETE → 405, row kept |
+| ISSUE-005 | Abhishek | Analysts could mark evidence verified | PR #86, `d427a9f` | 30 Nov: registry verify tests pass |
+| ISSUE-004 | Abhishek | Material actions not audited; empty `changes` | PR #87, `da011e7` | 30 Nov: evidence create writes 1 event; supplier update diff populated |
+| ISSUE-013 | Abhishek | No readiness or demand tests | #101, #104 | 30 Nov: 16 tests pass when run explicitly; collection gap is NEW-10 |
+| NEW-09 | Aryan | Public exploit detail for open AUD-01 / AUD-15 | Fixes merged (#83, #84) | 30 Nov: both defects closed; README and IMPLEMENTATION warnings updated |
+
+Closed or merged in the 21 Nov triage of the 19 Nov audit: ISSUE-026 (preview fallback removed), 027 (Next.js patched), 033 (matching pipeline merged, #72), 034 and 035 (#72), 039 and 040 (governance registers); ISSUE-012 merged into 041, 036 into NEW-01, 037 into 048; 047 tracked in the [integration plan](docs/governance/INTEGRATION_PLAN.md).

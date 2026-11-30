@@ -10,7 +10,7 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
 
 > [!WARNING]
-> **Known Critical security defect (AUD-01).** Anyone who can reach the app can create a `platform_admin` account through `POST /api/v1/auth/register/`. Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network until the defect is closed. Details: [governance/AUDIT_2026-11-21.md](governance/AUDIT_2026-11-21.md#4-findings-register).
+> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Other open security items remain (settings defaults, CORS, public schema, no login throttling; see [ISSUES.md](../ISSUES.md)). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
 
 **Contents**
 
@@ -303,14 +303,14 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | Path | What it does | Module | Status |
 |---|---|---|---|
 | `config/` | Settings from environment variables, URL routes, structured error handler (`{code, message, field_errors, correlation_id}`), JSON 404 for unknown `/api/` paths | — | Live |
-| `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, marked UNAPPROVED), `create_platform_admin`, restricted Django admin | M1 | Live. **AUD-01 open** (`register/`, `verify/`) |
+| `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, marked UNAPPROVED), `create_platform_admin`, restricted Django admin | M1 | Live. AUD-01 fixed (anonymous `register/` and `verify/` routes removed, PR #83) |
 | `apps/registry/` | Suppliers (draft → complete → archived), products linked to suppliers, evidence metadata; `version` field for 409-on-conflict edits | M2, M3 | Live; 13 tests |
 | `apps/readiness/` | China-readiness assessments: 18 questions (CR-01–CR-18), submission gate, six workflow states, three outcomes, nine evidence conditions, reviewer cannot review own submission | M4 | Live; **no tests** |
 | `apps/demand/` | Buyer requirements: draft → ready_for_matching → closed, `mark-ready` completeness gate, mandatory vs preferred criteria | M5 | Live; **no tests** |
 | `apps/audit/` | Append-only `AuditEvent`, `record_event()`; migration `0002` adds a PostgreSQL trigger that rejects UPDATE/DELETE | M10 | Write side live; no read API |
 | `apps/matching/` | Django side of matching: `supplier_selector.py`, `request_builder.py`, `integrations/ai_engine_client.py`, `result_handler.py`, `weekly_summary.py` | M6 | Code and 62 tests; **no models, views or URLs yet** |
 | `apps/dashboard/`, `apps/opportunities/` | Empty app shells | M9, M8 | Not started |
-| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, similarity, semantic matcher, hybrid scorer, ranking, explainability, pipeline), `providers/` (embedding providers), `criteria/v0-UNAPPROVED.json`, `schemas/`, `tests/` | M6 | Runs; 148 tests. Design pending D-21 |
+| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, similarity, semantic matcher, hybrid scorer, ranking, explainability, pipeline), `providers/` (embedding providers), `criteria/v0-UNAPPROVED.json`, `schemas/`, `tests/` | M6 | Runs; 148 tests. To be re-based on the v2.2 rules engine (D-21, NEW-01) |
 | `Dockerfile` | Two targets: `django` (gunicorn) and `matching` (uvicorn) | — | Live |
 | `docker-entrypoint.sh` | Waits for DB, migrates, collects static, bootstraps admin | — | Live |
 
@@ -415,7 +415,7 @@ Be clear about what is and is not working, so nobody demos something that cannot
 - The `matching` container starts and `/health` responds. Nothing in the UI or the Django API calls it yet: there is no endpoint to run a match and no table to store results.
 - `.env.example` sets `EMBEDDING_PROVIDER=sentence_transformers` and names a model, but the Docker image does **not** include the `sentence-transformers` library. The engine's design makes semantic matching mandatory, so a match run inside Compose would fail explicitly. This is tracked as AUD-07.
 - The scoring configuration `criteria/v0-UNAPPROVED.json` has no approved weights, so the engine refuses to score (QA-008).
-- **Baseline v2.2 (BNCS, 16 Nov 2026) says MVP matching is deterministic and rules-only, with no hidden weights**, and that the journey must work with AI disabled. How the engine is aligned is decision **D-21**, due Monday 23 Nov. Do not build further semantic features until it is recorded.
+- **D-21 is decided (BNCS, recorded 30 Nov 2026): the MVP engine is the Baseline v2.2 deterministic rules engine**, with no hidden weights, and the journey must work with AI disabled. "Semantic matching is mandatory" is withdrawn. A failed run follows **D-26**: status `Failed`, versions preserved, audit event with error reference, safe message, authorised retry, and no fallback engine. Do not build further semantic features; the engine is to be re-based (ISSUES.md NEW-01).
 
 To experiment with semantic matching natively (optional, not needed for the MVP):
 
@@ -491,7 +491,7 @@ Root `.env` (used by Docker Compose). Compose passes each service only the varia
 | `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL_NAME` | `sentence_transformers`, a model name | matching | See §7 and AUD-07. Model not approved (D-11). |
 | `MATCHING_CRITERIA_VERSION`, `MATCHING_ALLOW_UNAPPROVED_CONFIG` | `v0-UNAPPROVED`, `false` | matching (native) | |
 | `HF_HUB_*`, `TRANSFORMERS_OFFLINE`, `TOKENIZERS_PARALLELISM` | offline, telemetry off | matching | Keeps pilot data on the machine. |
-| `FRONTEND_HOST_PORT`, `FRONTEND_BIND` | `3000`, `127.0.0.1` | frontend | `FRONTEND_BIND=0.0.0.0` exposes it on your network. Do not do this while AUD-01 is open. |
+| `FRONTEND_HOST_PORT`, `FRONTEND_BIND` | `3000`, `127.0.0.1` | frontend | `FRONTEND_BIND=0.0.0.0` exposes it on your network. Do not do this while the security items in ISSUES.md are open. |
 | `DB_HOST_PORT` | `5432` | db | Always bound to `127.0.0.1`. |
 | `GUNICORN_WORKERS` | `3` | backend | |
 

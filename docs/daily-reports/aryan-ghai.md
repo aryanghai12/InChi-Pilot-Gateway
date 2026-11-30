@@ -6,6 +6,39 @@ Only Aryan Ghai writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## Week 5 - 23-27 November 2026
+
+**Completed**
+- Merged the Week 4 governance audit and documentation alignment to Baseline v2.2 - merged 23 Nov - evidence: PR #107, [AUDIT_2026-11-21.md](../governance/AUDIT_2026-11-21.md).
+- Reviewed and merged team PRs: #106 (Harish, Week 4 report) and #78 (Priyanka, landing copy aligned to v2.2) on 23 Nov; #80 (Vishal, `database/` dashboard indexes and review evidence) on 26 Nov; #109 (Abhishek, fixes for AUD-01, AUD-15, user deletion, evidence verification, audit events and readiness transitions) on Sun 29 Nov, after the Sprint Review - evidence: `git log origin/main --merges`.
+- Decided to remove `.github/dependabot.yml` (coordinator decision, recorded as TD-12) - merged 23 Nov in #107 - evidence: commit `64f34e2`, [ARCHITECTURE §9](../ARCHITECTURE.md#9-technical-decision-record).
+
+**Meetings, reviews and coordination**
+- Chaired the Sprint Start meeting on Mon 23 Nov and the Sprint Review on Fri 27 Nov - completed - evidence: Aryan's meeting record (not yet in the repository).
+- Conducted the weekly sprint meetings from Tue 24 Nov to Thu 26 Nov on Week 5 matching, disposition and the backend security fixes - completed - evidence: Aryan's meeting record.
+- Ran the Week 5 integration and evaluation review against the exit target ("explainable candidates and a human decision work end-to-end with fallback") - completed - outcome: **target not met**; no match-run, disposition, dashboard or audit-history API exists - evidence: [INTEGRATION_PLAN §4](../governance/INTEGRATION_PLAN.md#4-week-6-integration-sequence-replanned-30-nov-2026).
+- Obtained BNCS decisions and recorded them on 30 Nov with approver (BNCS) and date: **D-01** technology stack approved, including Django and the separate FastAPI engine service; **D-02** final pilot categories (Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products) from the product shortlist report drafted by Adrika, replacing the v2.2 category codes (CRQ-001); **D-19** revised timeline approved; **D-21** the MVP engine is the v2.2 deterministic rules engine ("semantic matching is mandatory" withdrawn); **D-26** match-run technical-failure handling, with M6-AC5 corrected to prohibit a secondary "rules-only fallback"; the shortlist report added to source documents as the final category source - evidence: [REGISTERS §1](../governance/REGISTERS.md#1-decision-register), [MVP_FEATURES M6-AC5](../MVP_FEATURES.md).
+
+**In progress**
+- Week 6 re-audit: per-member [ISSUES.md](../../ISSUES.md) re-verified against the code, AGENTS.md §G fix-and-mark workflow, docs updated for D-19, D-21 and D-26 - branch `governance/week5-audit-and-bncs-decisions` - to be reviewed.
+- Brief Alok on M6-AC5, D-21 and D-26 (message recorded in ISSUES.md, Alok's section) - NEW-01.
+
+**Tests and validation**
+- 30 Nov, `pytest --ds=config.settings apps` (SQLite) -> 114 passed, 1 skipped; `pytest apps/readiness/tests.py apps/demand/tests.py` -> 16 passed (not collected by the first command; NEW-10).
+- 30 Nov, `ai_matching` tests -> 148 passed, 2 skipped; `ruff check .` -> 138 errors; `ruff format --check .` -> 86 files to reformat.
+- 30 Nov, frontend `npm run typecheck` -> clean; `npm run lint` -> clean; `vitest run` -> 42 passed.
+- 30 Nov, `manage.py spectacular` vs `docs/api/openapi.yaml` -> stale (assessment paths missing, removed auth paths still listed; ISSUE-018). Docker Compose and Playwright not run.
+
+**Blocked, dependencies and decisions needed**
+- D-22 (roles), D-23 (controlled values other than category, Buyer Organisation), D-24 (M8 scope), D-25 (approver of record) - waiting on BNCS - since 2026-11-21 - raised in [REGISTERS §1.3](../governance/REGISTERS.md#13-pending-decisions--escalation-list).
+- Gate 2 outcome still unrecorded - waiting on BNCS - since 2026-11-20.
+- M6–M7 APIs - waiting on Vishal (run models, ISSUE-042), Alok (engine re-base, NEW-01) and Abhishek (orchestration) - since 2026-11-23.
+- Weekly reports missing: Ajendra Weeks 3-4, Alok Weeks 1 and 3; Priyanka not in the template - reminders due - [NEW-08](../../ISSUES.md#aryan-ghai).
+
+**Next week**
+- Run Week 6 final integration against the replanned sequence and prepare the Gate 3 feature-freeze decision pack for Fri 4 Dec - revised timeline Week 6.
+- Escalate D-22 to D-25; record the Gate 1 and Gate 2 outcomes - NEW-03.
+
 ## Week 4 - 16-20 November 2026
 
 **Completed**
