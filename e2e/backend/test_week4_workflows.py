@@ -218,9 +218,10 @@ def test_m4_review_actions_require_under_review_state(records, state, action, pa
         f"{ASSESSMENTS}{assessment.pk}/{action}/", payload, format="json"
     )
     assessment.refresh_from_db()
-    assert 400 <= response.status_code < 500, (
-        f"Invalid {state} -> {action} accepted ({response.status_code})"
+    assert response.status_code == 400, (
+        f"Invalid {state} -> {action} returned {response.status_code}, expected 400"
     )
+    assert response.json()["code"] == "invalid_transition"
     assert assessment.workflow_state == state and assessment.version == 1
 
 
@@ -316,6 +317,22 @@ def test_m4_ac2_ac3_analyst_cannot_bypass_review_with_patch(records, field, valu
     assert assessment.workflow_state == "draft", (
         f"Review bypass through {field} ({response.status_code})"
     )
+    assert_protected_patch_is_noop(assessment, response, field)
+
+
+def assert_protected_patch_is_noop(assessment, response, field):
+    # Current contract: protected fields are read-only and silently ignored (200).
+    # A PATCH carrying only protected fields changes nothing, so it must not bump
+    # the concurrency version or write an audit event (W4-06 if it does).
+    assert response.status_code == 200, (
+        f"PATCH {field} returned {response.status_code}, expected 200 (ignored)"
+    )
+    assert assessment.version == 1, (
+        f"No-op PATCH of protected {field} bumped version to {assessment.version} (W4-06)"
+    )
+    assert not AuditEvent.objects.filter(
+        object_id=str(assessment.pk), action="update"
+    ).exists(), f"No-op PATCH of protected {field} wrote an update audit event (W4-06)"
 
 
 def test_m4_gate_requires_referenced_evidence_record(records):
@@ -334,6 +351,75 @@ def test_m4_gate_requires_referenced_evidence_record(records):
     )
     assessment.refresh_from_db()
     assert assessment.workflow_state == "draft"
+
+
+@pytest.mark.parametrize(
+    "evidence_criterion,evidence_name,expected",
+    [
+        ("CR-13", "synthetic-report", 200),  # same criterion and name: linked
+        ("CR-12", "synthetic-report", 400),  # same name, different criterion
+        ("CR-13", "other-report", 400),  # same criterion, different name
+    ],
+)
+def test_m4_gate_referenced_evidence_matching_rule(
+    records, evidence_criterion, evidence_name, expected
+):
+    # Pins main's current matching rule (criterion_id AND document_name), which
+    # models.py marks UNAPPROVED; a rule change must update these cases.
+    assessment = records.assessment
+    assessment.answers["CR-13"] = {
+        "response": "Synthetic report",
+        "evidence_reference": "synthetic-report",
+        "evidence_condition": "document_received_unverified",
+    }
+    assessment.save()
+    AssessmentEvidence.objects.create(
+        assessment=assessment,
+        criterion_id=evidence_criterion,
+        document_name=evidence_name,
+    )
+    response = client_for(records).post(
+        f"{ASSESSMENTS}{assessment.pk}/submit/", {}, format="json"
+    )
+    assert response.status_code == expected, response.json()
+    assessment.refresh_from_db()
+    assert assessment.workflow_state == ("submitted" if expected == 200 else "draft")
+
+
+def test_m4_submit_start_review_complete_review_end_to_end(records):
+    assessment = records.assessment
+    analyst, reviewer = client_for(records), client_for(records, "reviewer")
+    base = f"{ASSESSMENTS}{assessment.pk}"
+    assert analyst.post(f"{base}/submit/", {}, format="json").status_code == 200
+    response = reviewer.post(f"{base}/start-review/", {}, format="json")
+    assert response.status_code == 200
+    assessment.refresh_from_db()
+    assert assessment.workflow_state == "under_review" and assessment.version == 3
+    assert assessment.reviewer_id == records.users["reviewer"].pk
+    event_for(assessment, "start_review")
+    response = reviewer.post(
+        f"{base}/complete-review/",
+        {"readiness_outcome": "information_required", "reviewer_notes": "Synthetic"},
+        format="json",
+    )
+    assert response.status_code == 200
+    assessment.refresh_from_db()
+    assert assessment.workflow_state == "review_complete" and assessment.version == 4
+    assert assessment.readiness_outcome == "information_required"
+    event_for(assessment, "review")
+
+
+@pytest.mark.parametrize("role", ["analyst", "admin"])
+def test_m4_current_policy_denies_start_review(records, role):
+    assessment = records.assessment
+    assessment.workflow_state = "submitted"
+    assessment.save()
+    response = client_for(records, role).post(
+        f"{ASSESSMENTS}{assessment.pk}/start-review/", {}, format="json"
+    )
+    assert response.status_code == 403
+    assessment.refresh_from_db()
+    assert assessment.workflow_state == "submitted" and assessment.version == 1
 
 
 @pytest.mark.parametrize("condition", ["expired", "discrepancy"])
@@ -434,6 +520,7 @@ def test_m4_ac5_analyst_cannot_forge_workflow_actors(records, field):
     assert getattr(assessment, f"{field}_id") is None, (
         f"Forged {field} accepted ({response.status_code})"
     )
+    assert_protected_patch_is_noop(assessment, response, field)
 
 
 @pytest.mark.parametrize(

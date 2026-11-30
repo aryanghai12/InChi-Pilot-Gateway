@@ -15,6 +15,7 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -48,6 +49,8 @@ command = [
     "-rs",
     "apps/accounts/tests",
     "apps/registry/tests",
+    "apps/readiness/tests.py",
+    "apps/demand/tests.py",
     "../e2e/backend/test_controls.py",
     "../e2e/backend/test_week4_workflows.py",
     f"--junitxml={evidence / 'junit.xml'}",
@@ -55,7 +58,19 @@ command = [
 result = subprocess.run(
     command, cwd=ROOT / "backend", env=env, text=True, capture_output=True, check=False
 )
-raw = (result.stdout + result.stderr).replace(env["SECRET_KEY"], "[REDACTED]")
+database_url = env.get("DATABASE_URL", "")
+SECRETS = [
+    v for v in (env["SECRET_KEY"], database_url, urlsplit(database_url).password) if v
+]
+
+
+def redact(text):
+    for value in SECRETS:
+        text = text.replace(value, "[REDACTED]")
+    return text
+
+
+raw = redact(result.stdout + result.stderr)
 (evidence / "pytest.txt").write_text(raw, encoding="utf-8")
 cases = []
 if (evidence / "junit.xml").exists():
@@ -68,9 +83,7 @@ if (evidence / "junit.xml").exists():
                 outcome = {"failure": "failed", "error": "error", "skipped": "blocked"}[
                     tag
                 ]
-                detail = node.attrib.get("message", "").replace(
-                    env["SECRET_KEY"], "[REDACTED]"
-                )
+                detail = redact(node.attrib.get("message", ""))
                 break
         cases.append(
             {
@@ -82,16 +95,20 @@ if (evidence / "junit.xml").exists():
         )
 summary = {
     "executed_utc": datetime.now(UTC).isoformat(),
-    "base_sha": subprocess.check_output(
+    "head_sha": subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
     ).strip(),
     "branch": subprocess.check_output(
         ["git", "branch", "--show-current"], cwd=ROOT, text=True
     ).strip(),
-    "uncommitted_qa_changes": True,
+    "uncommitted_changes": bool(
+        subprocess.check_output(
+            ["git", "status", "--porcelain"], cwd=ROOT, text=True
+        ).strip()
+    ),
     "database": "postgresql" if args.postgres else "sqlite in-memory",
     "python": sys.version.split()[0],
-    "command": "python -m pytest --ds=config.settings --tb=short -q -rs apps/accounts/tests apps/registry/tests ../e2e/backend/test_controls.py ../e2e/backend/test_week4_workflows.py --junitxml=<ignored evidence>/junit.xml",
+    "command": "python -m pytest --ds=config.settings --tb=short -q -rs apps/accounts/tests apps/registry/tests apps/readiness/tests.py apps/demand/tests.py ../e2e/backend/test_controls.py ../e2e/backend/test_week4_workflows.py --junitxml=<ignored evidence>/junit.xml",
     "exit_code": result.returncode,
     "counts": {
         name: sum(c["outcome"] == name for c in cases)
