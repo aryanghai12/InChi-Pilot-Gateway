@@ -1,15 +1,15 @@
 {
-  "executed_utc": "2026-11-30T14:39:48.402016+00:00",
-  "base_sha": "2ab28b3e28c06859012965aae2340b4065d9517b",
+  "executed_utc": "2026-11-30T15:50:06.112063+00:00",
+  "head_sha": "e7dfceed0fd4bad9d4e4c0becd9e09b58b2fce3a",
   "branch": "qa/week4-demand-readiness-boundaries",
-  "uncommitted_qa_changes": true,
+  "uncommitted_changes": false,
   "database": "sqlite in-memory",
   "python": "3.12.0",
-  "command": "python -m pytest --ds=config.settings --tb=short -q -rs apps/accounts/tests apps/registry/tests ../e2e/backend/test_controls.py ../e2e/backend/test_week4_workflows.py --junitxml=<ignored evidence>/junit.xml",
-  "exit_code": 0,
+  "command": "python -m pytest --ds=config.settings --tb=short -q -rs apps/accounts/tests apps/registry/tests apps/readiness/tests.py apps/demand/tests.py ../e2e/backend/test_controls.py ../e2e/backend/test_week4_workflows.py --junitxml=<ignored evidence>/junit.xml",
+  "exit_code": 1,
   "counts": {
-    "passed": 163,
-    "failed": 0,
+    "passed": 179,
+    "failed": 6,
     "blocked": 10,
     "error": 0
   },
@@ -323,6 +323,102 @@
     {
       "suite": "backend.apps.registry.tests.test_registry.EvidenceVerifyAndAuditDiffTests",
       "test": "test_verify_writes_only_review_status",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReviewStateMachineTests",
+      "test": "test_api_only_workflow_create_submit_start_review_complete_review",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReviewStateMachineTests",
+      "test": "test_request_information_reachable_after_start_review",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReviewStateMachineTests",
+      "test": "test_review_actions_require_under_review",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReviewStateMachineTests",
+      "test": "test_start_review_denied_for_analyst",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReviewStateMachineTests",
+      "test": "test_start_review_denied_for_own_submission",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReviewStateMachineTests",
+      "test": "test_start_review_rejected_outside_submitted_state",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReadOnlyWorkflowFieldTests",
+      "test": "test_patch_cannot_set_state_outcome_or_reviewer",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReadOnlyWorkflowFieldTests",
+      "test": "test_update_audit_records_field_diff_including_m2m",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReferencedEvidenceGateTests",
+      "test": "test_evidence_with_different_name_on_same_criterion_does_not_satisfy_gate",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReferencedEvidenceGateTests",
+      "test": "test_matching_criterion_and_name_satisfies_gate",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.readiness.tests.ReferencedEvidenceGateTests",
+      "test": "test_same_name_on_different_criterion_does_not_satisfy_gate",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.demand.tests.BuyerRequirementSpecificationTests",
+      "test": "test_mark_ready_blocked_without_specifications",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.demand.tests.BuyerRequirementSpecificationTests",
+      "test": "test_mark_ready_succeeds_with_specifications",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.demand.tests.BuyerRequirementSpecificationTests",
+      "test": "test_model_readiness_gate_requires_specifications",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.demand.tests.BuyerRequirementSpecificationTests",
+      "test": "test_serializer_rejects_ready_status_with_blank_specifications",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "backend.apps.demand.tests.BuyerRequirementSpecificationTests",
+      "test": "test_update_audit_records_field_diff",
       "outcome": "passed",
       "detail": ""
     },
@@ -641,30 +737,66 @@
     {
       "suite": "e2e.backend.test_week4_workflows",
       "test": "test_m4_ac2_ac3_analyst_cannot_bypass_review_with_patch[readiness_outcome-ready_for_matching]",
-      "outcome": "passed",
-      "detail": ""
+      "outcome": "failed",
+      "detail": "AssertionError: No-op PATCH of protected readiness_outcome bumped version to 2 (W4-06)\nassert 2 == 1\n +  where 2 = <ReadinessAssessment: Assessment for Synthetic Week 4 Supplier [Draft]>.version"
     },
     {
       "suite": "e2e.backend.test_week4_workflows",
       "test": "test_m4_ac2_ac3_analyst_cannot_bypass_review_with_patch[outcome-ready_for_matching]",
-      "outcome": "passed",
-      "detail": ""
+      "outcome": "failed",
+      "detail": "AssertionError: No-op PATCH of protected outcome bumped version to 2 (W4-06)\nassert 2 == 1\n +  where 2 = <ReadinessAssessment: Assessment for Synthetic Week 4 Supplier [Draft]>.version"
     },
     {
       "suite": "e2e.backend.test_week4_workflows",
       "test": "test_m4_ac2_ac3_analyst_cannot_bypass_review_with_patch[workflow_state-review_complete]",
-      "outcome": "passed",
-      "detail": ""
+      "outcome": "failed",
+      "detail": "AssertionError: No-op PATCH of protected workflow_state bumped version to 2 (W4-06)\nassert 2 == 1\n +  where 2 = <ReadinessAssessment: Assessment for Synthetic Week 4 Supplier [Draft]>.version"
     },
     {
       "suite": "e2e.backend.test_week4_workflows",
       "test": "test_m4_ac2_ac3_analyst_cannot_bypass_review_with_patch[status-review_complete]",
+      "outcome": "failed",
+      "detail": "AssertionError: No-op PATCH of protected status bumped version to 2 (W4-06)\nassert 2 == 1\n +  where 2 = <ReadinessAssessment: Assessment for Synthetic Week 4 Supplier [Draft]>.version"
+    },
+    {
+      "suite": "e2e.backend.test_week4_workflows",
+      "test": "test_m4_gate_requires_referenced_evidence_record",
       "outcome": "passed",
       "detail": ""
     },
     {
       "suite": "e2e.backend.test_week4_workflows",
-      "test": "test_m4_gate_requires_referenced_evidence_record",
+      "test": "test_m4_gate_referenced_evidence_matching_rule[CR-13-synthetic-report-200]",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "e2e.backend.test_week4_workflows",
+      "test": "test_m4_gate_referenced_evidence_matching_rule[CR-12-synthetic-report-400]",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "e2e.backend.test_week4_workflows",
+      "test": "test_m4_gate_referenced_evidence_matching_rule[CR-13-other-report-400]",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "e2e.backend.test_week4_workflows",
+      "test": "test_m4_submit_start_review_complete_review_end_to_end",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "e2e.backend.test_week4_workflows",
+      "test": "test_m4_current_policy_denies_start_review[analyst]",
+      "outcome": "passed",
+      "detail": ""
+    },
+    {
+      "suite": "e2e.backend.test_week4_workflows",
+      "test": "test_m4_current_policy_denies_start_review[admin]",
       "outcome": "passed",
       "detail": ""
     },
@@ -719,14 +851,14 @@
     {
       "suite": "e2e.backend.test_week4_workflows",
       "test": "test_m4_ac5_analyst_cannot_forge_workflow_actors[submitted_by]",
-      "outcome": "passed",
-      "detail": ""
+      "outcome": "failed",
+      "detail": "AssertionError: No-op PATCH of protected submitted_by bumped version to 2 (W4-06)\nassert 2 == 1\n +  where 2 = <ReadinessAssessment: Assessment for Synthetic Week 4 Supplier [Draft]>.version"
     },
     {
       "suite": "e2e.backend.test_week4_workflows",
       "test": "test_m4_ac5_analyst_cannot_forge_workflow_actors[reviewer]",
-      "outcome": "passed",
-      "detail": ""
+      "outcome": "failed",
+      "detail": "AssertionError: No-op PATCH of protected reviewer bumped version to 2 (W4-06)\nassert 2 == 1\n +  where 2 = <ReadinessAssessment: Assessment for Synthetic Week 4 Supplier [Draft]>.version"
     },
     {
       "suite": "e2e.backend.test_week4_workflows",

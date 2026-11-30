@@ -1,4 +1,5 @@
 {
+  "recorded_for": "23 November 2026 run only (base main e4e320d). File hashes and issue states describe that run, not the current branch. Current environment: environment-2026-11-30.json.",
   "base_sha": "e4e320dcf8bb23f267e8450c77a109981832adc0",
   "packages": {
     "Django": "5.2.19",

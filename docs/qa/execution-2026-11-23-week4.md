@@ -8,35 +8,39 @@ Branch: `qa/week4-demand-readiness-boundaries`, created from verified GitHub mai
 
 ## Retest on current main, 30 November 2026
 
-Main `61d99ae` (merge of #109) was merged into the QA branch. Product code is main's; this branch still changes only QA tests, scripts, CI collection and docs. The same runner and isolated Python 3.12 environment were used:
+Main `61d99ae` (merge of #109) was merged into the QA branch. Product code is main's; this branch changes only QA tests, scripts, CI collection and docs. After PR review, assertions were tightened (exact `400 invalid_transition` for W4-02; status, version and audit side effects for W4-01) and cases were added (W4-03 matching rule, `start-review` end to end and role denials). The runner and CI now also collect main's `apps/readiness/tests.py` and `apps/demand/tests.py`. Evidence below is from committed `e7dfcee` with a clean working tree, using the same isolated Python 3.12 environment:
 
 ```powershell
 .cache/week4-venv/Scripts/python.exe e2e/scripts/week4-qa.py
 $env:DATABASE_URL = "<disposable synthetic PostgreSQL URL>"; .cache/week4-venv/Scripts/python.exe e2e/scripts/week4-qa.py --postgres
 ```
 
-PostgreSQL was a disposable local `pgvector/pgvector:pg17` container, the same image the backend CI job uses, removed after the run.
+PostgreSQL was a disposable local `pgvector/pgvector:pg17` container (PostgreSQL 17.12), the same image the backend CI job uses, removed after the run. Environment and file hashes: [environment-2026-11-30.json](evidence/week4/environment-2026-11-30.json).
 
 | Suite | SQLite passed / failed / Blocked | PostgreSQL passed / failed / Blocked |
 |---|---:|---:|
-| New Week 4 tests (`e2e/backend/test_week4_workflows.py`) | 107 / 0 / 8 | 107 / 0 / 8 |
-| Existing accounts (now including the #109 follow-up tests) | 32 / 0 / 0 | 32 / 0 / 0 |
+| Week 4 tests (`e2e/backend/test_week4_workflows.py`) | 107 / 6 / 8 | 107 / 6 / 8 |
+| Existing accounts (including the #109 follow-up tests) | 32 / 0 / 0 | 32 / 0 / 0 |
 | Existing registry | 20 / 0 / 0 | 20 / 0 / 0 |
+| Main readiness unit tests (`apps/readiness/tests.py`, newly collected) | 11 / 0 / 0 | 11 / 0 / 0 |
+| Main demand unit tests (`apps/demand/tests.py`, newly collected) | 5 / 0 / 0 | 5 / 0 / 0 |
 | Existing QA backend controls | 4 / 0 / 2 | 6 / 0 / 0 |
-| **Total** | **163 / 0 / 10**, exit 0 | **165 / 0 / 8**, exit 0 |
+| **Total** | **179 / 6 / 10**, exit 1 | **181 / 6 / 8**, exit 1 |
 
-Errors: 0 in both runs. Sanitized per-case results: [SQLite](evidence/week4/retest-2026-11-30-sqlite.json), [PostgreSQL](evidence/week4/retest-2026-11-30-postgres.json). The 17 previously failing cases now pass, and no assertion was weakened, skipped or removed to get there:
+Errors: 0 in both runs. Sanitized per-case results: [SQLite](evidence/week4/retest-2026-11-30-sqlite.json), [PostgreSQL](evidence/week4/retest-2026-11-30-postgres.json). These replace an earlier 30 November run with the looser assertions (163 / 0 / 10 and 165 / 0 / 8). Exit 1 is expected: the six failures are the new finding W4-06, kept as ordinary failing assertions.
 
 | Finding | Issue | Fixed on main by | Retest |
 |---|---|---|---|
-| W4-01 (6 cases) | [#101](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/101), closed 29 Nov | `2827ffd`, `1d0bbe8` | Pass: protected fields are ignored (HTTP 200, values not stored) |
-| W4-02 (8 cases) | [#102](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/102), closed 29 Nov | `1d0bbe8` | Pass: HTTP 400 `invalid_transition`, state and version unchanged |
-| W4-03 (1 case) | [#103](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/103), closed 29 Nov | `1d0bbe8` | Pass |
+| W4-01 (6 cases) | [#101](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/101), closed 29 Nov | `2827ffd`, `1d0bbe8` | Protected values are no longer stored (HTTP 200, field ignored). The same six cases now fail on W4-06 |
+| W4-02 (8 cases) | [#102](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/102), closed 29 Nov | `1d0bbe8` | Pass: HTTP 400 `invalid_transition` asserted exactly, state and version unchanged |
+| W4-03 (1 + 3 cases) | [#103](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/103), closed 29 Nov | `1d0bbe8` | Pass: missing record 400; linked record (same criterion and name) 200; wrong criterion 400; wrong name 400. The matching rule is marked UNAPPROVED in `models.py`, so a rule change must update these cases |
 | W4-05 (2 cases) | [#104](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/104), closed 29 Nov | `939d501` | Pass |
 
-W4-04 remains Blocked. Main now adds a `start-review` transition (Submitted → Under Review). The Week 4 tests still put assessments into Under Review directly, so they do not cover that transition; main's own `backend/apps/readiness/tests.py` covers it. Note that the CI backend job does not collect `apps/*/tests.py` files, so those tests do not currently run in CI.
+**New finding W4-06 (not yet raised as an issue):** a PATCH carrying only protected fields (`readiness_outcome`, `outcome`, `workflow_state`, `status`, `submitted_by`, `reviewer`) returns 200 and stores nothing, but still increments `version` from 1 to 2 and writes an `update` audit event with `changes == {}`. A second client holding version 1 then gets 409 `conflict` on a legitimate edit. Draft: [week4-issue-drafts.md](week4-issue-drafts.md#w4-06-no-op-patch-of-protected-readiness-fields-bumps-version-and-writes-empty-audit-event).
 
-Other checks on the updated branch: `manage.py check` and `makemigrations --check --dry-run` clean on both databases; database model and seed regression (`database/apps/demand/tests`) 11 passed on PostgreSQL. Not run in this retest: frontend, Playwright/E2E and live browser/proxy execution. GitHub Actions results for this branch are reported in the PR, not here.
+W4-04 remains Blocked. `start-review` (Submitted → Under Review) is now covered end to end (submit → start-review → complete-review, with versions and audit events) and by Analyst/Admin denial cases.
+
+Other checks on the updated branch: `manage.py check` and `makemigrations --check --dry-run` clean on both databases; database model and seed regression (`database/apps/demand/tests`) 11 passed on PostgreSQL (run before the review changes, which do not touch `database/`). Not run in this retest: frontend, Playwright/E2E and live browser/proxy execution. GitHub Actions results for this branch are reported in the PR, not here.
 
 ## Execution (23 November 2026, historical)
 
@@ -92,4 +96,4 @@ git diff --check -> exit 0
 python -c "import yaml,pathlib; yaml.safe_load(pathlib.Path('.github/workflows/ci.yml').read_text())" -> parsed successfully
 ```
 
-The final run emitted 132 WhiteNoise warnings because `backend/staticfiles/` is absent in this backend-only environment; no static UI behavior is claimed. Tests alone do not approve the Rule Approval Gate or the pilot. Final review verified every remaining failing case maps to W4-01/02/03/05, retained ordinary failing assertions, and excluded W4-04 from confirmed defects. Commit candidates contain only synthetic test data and sanitized result metadata; raw outputs, credentials and issue-response bodies remain ignored. See [review/commit preparation](delivery/week4-review.md) for the exact file list and Draft PR text.
+The final run emitted 132 WhiteNoise warnings because `backend/staticfiles/` is absent in this backend-only environment; no static UI behavior is claimed. Tests alone do not approve the Rule Approval Gate or the pilot. Final review verified every remaining failing case maps to W4-01/02/03/05, retained ordinary failing assertions, and excluded W4-04 from confirmed defects. Commit candidates contain only synthetic test data and sanitized result metadata; raw outputs, credentials and issue-response bodies remain ignored.

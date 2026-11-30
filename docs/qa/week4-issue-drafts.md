@@ -1,6 +1,6 @@
 # Week 4 issue drafts (historical)
 
-> **Status, 30 November 2026:** these drafts were published as [#101](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/101) (W4-01), [#102](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/102) (W4-02), [#103](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/103) (W4-03) and [#104](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/104) (W4-05). All four were fixed on main and closed on 29 November, and the 30 November retest passes them all ([execution report](execution-2026-11-23-week4.md#retest-on-current-main-30-november-2026)). W4-04 was not published and remains Blocked. The text below is the 23 November draft, kept unchanged as the record.
+> **Status, 30 November 2026:** these drafts were published as [#101](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/101) (W4-01), [#102](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/102) (W4-02), [#103](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/103) (W4-03) and [#104](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/104) (W4-05). All four were fixed on main and closed on 29 November, and the 30 November retest passes them all ([execution report](execution-2026-11-23-week4.md#retest-on-current-main-30-november-2026)). W4-04 was not published and remains Blocked. A new finding from the 30 November PR review, W4-06, is drafted [at the end](#w4-06-no-op-patch-of-protected-readiness-fields-bumps-version-and-writes-empty-audit-event) and has not been raised yet. The W4-01 to W4-05 text below is the 23 November draft, kept unchanged as the record.
 
 Reproduced 23 November 2026 on `main@e4e320d` plus uncommitted QA tests, Python 3.12, Django/DRF and disposable SQLite. All data is synthetic. Run from `backend/` with the isolated environment variables set by `e2e/scripts/week4-qa.py`; the full reproducible command from repository root is:
 
@@ -65,3 +65,17 @@ Reproduction: create a Draft buyer requirement with current category/unit values
 Actual: both requests return 200. Expected: reject readiness with a specification field blocker and keep the requirement Draft. No new commercial rule or criteria vocabulary is needed for this finalized completeness requirement.
 
 Evidence/selector: `ready_gate_cannot_be_bypassed` with `product_specifications` (2 failures). Acceptance: both paths reject incomplete specifications and the valid create/ready/close test continues to pass.
+
+## W4-06: No-op PATCH of protected readiness fields bumps version and writes empty audit event
+
+Status: draft, 30 November 2026, found during PR #105 review. Not yet raised as an issue. Proposed severity Medium; owner Abhishek, security review Ajendra. Related: #101 (protected fields), #87 (empty audit changes).
+
+Requirement: M4-AC5/6, v2.2 AC-23 (material actions audited with meaningful before/after), optimistic concurrency (`version`).
+
+Reproduction (main `61d99ae`, synthetic data): authenticate as a Commercial Analyst; take a Draft assessment at `version` 1; PATCH its detail URL with only a protected field, for example `{"readiness_outcome": "ready_for_matching"}` (same for `outcome`, `workflow_state`, `status`, `submitted_by`, `reviewer`). Reload the record and its audit events. Then, as a second client holding `version` 1, PATCH `{"submission_notes": "...", "version": 1}`.
+
+Actual: the first PATCH returns 200 and stores nothing (correct since #101), but `version` becomes 2 and an `update` AuditEvent is written with `changes == {}`. The second client's legitimate edit returns 409 `conflict`.
+
+Expected: a PATCH that changes nothing must not increment `version` and must not write an `update` audit event. Either ignore it as a no-op (200, version unchanged) or reject protected fields with 400; the API owner should choose and record the contract.
+
+Evidence/selector: `analyst_cannot_bypass_review_with_patch` (4 failures) and `analyst_cannot_forge_workflow_actors` (2 failures), via `e2e/scripts/week4-qa.py`. Acceptance: all six pass, and valid source edits still bump the version and write a non-empty diff.
