@@ -16,7 +16,7 @@ _Recorded on 1 December 2026._
 - Fixed **ISSUE-019** in `.github/workflows/security.yml`: expanded `pip-audit` across all 6 Python requirements manifests (`backend/`, `database/`, `backend/ai_matching/`), added `npm audit` for `e2e/`, and added `python manage.py check --deploy` with production-like environment guards — implemented - evidence: [`.github/workflows/security.yml`](../../.github/workflows/security.yml)
 - Executed Week 6 Configuration Lock, `next.config.ts` Headers, Docker Compose Reference Environment, and Database Backup Protection Review (`AGENTS.md §C2` Week 6) — drafted & locked - evidence: [`docs/security/WEEK6_CONFIG_LOCK_AND_BACKUP_REVIEW.md`](../security/WEEK6_CONFIG_LOCK_AND_BACKUP_REVIEW.md)
 - Locked root [`.env.example`](../../.env.example) (`DJANGO_DEBUG=False`, `EMBEDDING_PROVIDER=none`, empty `EMBEDDING_MODEL_NAME=` per `D-21`/`AUD-07`) and hardened [`.gitignore`](../../.gitignore) against accidental commit of database backup dumps (`*.dump`, `*.sql`, `*.sql.gz`, `*.bak`, `backups/`) — implemented & verified - evidence: [`.env.example`](../../.env.example), [`.gitignore`](../../.gitignore)
-- Expanded security regression suite to **47 tests** in `test_security_posture.py` adding Week 6 regression tests `test_sec_21`–`test_sec_24` (env/gitignore lock, Compose network/secret isolation, readiness `start-review`/`request-information` two-person RBAC, read-only field tamper resistance) — verified - evidence: [`backend/apps/accounts/tests/test_security_posture.py`](../../backend/apps/accounts/tests/test_security_posture.py)
+- Expanded security regression suite to **49 tests** in `test_security_posture.py` covering Week 6 configuration/Compose/readiness locks (`test_sec_21`–`24`), actual Django Admin add-user HTTP flow (`test_sec_15`), strict AUD-01 & privilege-escalation denial (`test_sec_16`), live HTTP 429 throttle + window recovery (`test_sec_20`), and comprehensive cross-role RBAC & two-person review boundaries (`test_sec_25`–`26`) — verified - evidence: [`backend/apps/accounts/tests/test_security_posture.py`](../../backend/apps/accounts/tests/test_security_posture.py)
 - Synchronized **Security & DevSecOps Pack** (`ISSUE-020`, `TD-12`, `D-21`, `D-26`): updated `THREAT_MODEL.md`, `ACCESS_CONTROL_MATRIX.md`, `REMEDIATION_REGISTER.md`, `MATCHING_THREAT_REVIEW.md`, `SECURITY_HEADERS_AND_CONTAINER_REVIEW.md`, `SECURITY_TEST_SPECIFICATIONS.md`, `RESIDUAL_RISK_STATEMENT.md`, and `docs/security/README.md` with merged PRs `#78`–`#109` and 30 Nov BNCS decisions — drafted - evidence: [`docs/security/`](../security/)
 
 **Meetings, reviews and coordination**
@@ -29,7 +29,7 @@ _Recorded on 1 December 2026._
 
 **Tests and validation**
 - `cd backend; .\.venv\Scripts\python.exe manage.py check` -> `System check identified no issues (0 silenced).`
-- `cd backend; .\.venv\Scripts\python.exe -m pytest apps\accounts\tests\test_security_posture.py --ds=config.settings -v` -> `47 passed, 34 warnings, 5 subtests passed in 113.61s`.
+- `cd backend; .\.venv\Scripts\python.exe -m pytest apps\accounts\tests\test_security_posture.py --ds=config.settings -v` -> `49 passed, 37 warnings, 5 subtests passed in 120.53s`.
 - `cd backend; .\.venv\Scripts\python.exe -m pytest --ds=config.settings apps/readiness/tests.py apps/demand/tests.py -v` -> `16 passed, 13 subtests passed in 21.48s`.
 - `python manage.py check --deploy` (with production-like `DEBUG=False`, generated `SECRET_KEY`, secure cookies) -> 0 errors; tracked warnings `security.W004`, `security.W008`, `drf_spectacular.W001`.
 

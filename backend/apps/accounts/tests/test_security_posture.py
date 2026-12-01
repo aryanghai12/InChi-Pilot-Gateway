@@ -231,23 +231,65 @@ class SecurityPostureTests(TestCase):
         self.assertNotIn("password_hash", data)
         self.assertNotIn("verification_token", data)
 
-    def test_sec_15_password_hashing_enforced_on_user_creation(self):
-        """Baseline v2.2 §14.1 & AUD-15: Passwords must be cryptographically hashed with PBKDF2."""
-        raw_password = "SuperSecretPassword123!"
-        user = User.objects.create_user(
-            email="hashed_check@bncs.local",
-            password=raw_password,
-            role=Role.COMMERCIAL_ANALYST,
-        )
-        self.assertTrue(user.password.startswith("pbkdf2_sha256$"))
-        self.assertTrue(user.check_password(raw_password))
-        self.assertFalse(user.check_password("WrongPassword123!"))
-
-    def test_sec_16_aud01_self_registration_blocked_verified_closed(self):
+    def test_sec_15_password_hashing_enforced_through_django_admin_flow(self):
         """
-        Formal AUD-01 Closure Retest (PR #83 / QA-004 / D-12):
-        Verifies anonymous onboarding endpoints remain removed (HTTP 404) and no privileged
-        account can be self-registered.
+        Baseline v2.2 §14.1 & AUD-15: Verify cryptographic PBKDF2 password hashing, superuser denial,
+        and audit logging through the actual Django Admin user-creation HTTP flow (not only create_user).
+        """
+        from django.test import Client
+        from django.urls import reverse
+
+        raw_password = "AdminFlowSecretPassword123!"
+        admin_client = Client()
+        admin_client.force_login(self.admin)
+
+        # Non-admin (non-staff) must be redirected away from the admin add-user page
+        analyst_client = Client()
+        analyst_client.force_login(self.analyst)
+        analyst_get = analyst_client.get(reverse("admin:accounts_user_add"))
+        self.assertEqual(analyst_get.status_code, status.HTTP_302_FOUND)
+        self.assertIn("login", analyst_get.url)
+
+        # Actual Django Admin add-user POST (attempting to smuggle is_superuser=True)
+        response = admin_client.post(
+            reverse("admin:accounts_user_add"),
+            {
+                "email": "admin_created_user@bncs.local",
+                "role": Role.COMMERCIAL_ANALYST,
+                "password1": raw_password,
+                "password2": raw_password,
+                "is_superuser": "on",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+
+        created = User.objects.get(email="admin_created_user@bncs.local")
+        self.assertTrue(created.password.startswith("pbkdf2_sha256$"))
+        self.assertNotEqual(created.password, raw_password)
+        self.assertTrue(created.check_password(raw_password))
+        self.assertFalse(created.check_password("WrongPassword123!"))
+        self.assertTrue(created.is_verified)
+        self.assertFalse(created.is_superuser)
+
+        # Newly admin-created user must be able to authenticate through the API login endpoint
+        login_resp = self.client.post(
+            "/api/v1/auth/login/",
+            {"email": "admin_created_user@bncs.local", "password": raw_password},
+            format="json",
+        )
+        self.assertEqual(login_resp.status_code, status.HTTP_200_OK)
+
+        # Creation is audited without exposing password or hash
+        audit_event = AuditEvent.objects.get(action="admin_create", object_id=str(created.pk))
+        self.assertEqual(audit_event.actor, self.admin)
+        self.assertNotIn(raw_password, str(audit_event.changes) + audit_event.reason)
+        self.assertNotIn("pbkdf2", str(audit_event.changes) + audit_event.reason)
+
+    def test_sec_16_aud01_self_registration_and_privilege_escalation_blocked(self):
+        """
+        Formal AUD-01 Closure Enforcement (PR #83 / QA-004 / D-12):
+        Verifies anonymous onboarding endpoints are removed (strict HTTP 404) and unauthorized
+        callers cannot register or provision privileged accounts on /api/v1/auth/users/.
         """
         payload = {
             "email": "infiltrator@test.local",
@@ -256,12 +298,22 @@ class SecurityPostureTests(TestCase):
             "last_name": "Auditor",
             "role": Role.PLATFORM_ADMIN,
         }
-        reg_response = self.client.post("/api/v1/auth/register/", payload, format="json")
-        self.assertEqual(reg_response.status_code, status.HTTP_404_NOT_FOUND)
-        verify_response = self.client.post("/api/v1/auth/verify/", {"token": "synthetic-token"}, format="json")
-        self.assertEqual(verify_response.status_code, status.HTTP_404_NOT_FOUND)
-        status_response = self.client.get("/api/v1/auth/verify/status/?email=infiltrator@test.local")
-        self.assertEqual(status_response.status_code, status.HTTP_404_NOT_FOUND)
+        # 1. Anonymous self-registration / verification routes strictly do not exist (404)
+        self.assertEqual(self.client.post("/api/v1/auth/register/", payload, format="json").status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.post("/api/v1/auth/verify/", {"token": "synthetic-token"}, format="json").status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.get("/api/v1/auth/verify/status/?email=infiltrator@test.local").status_code, status.HTTP_404_NOT_FOUND)
+
+        # 2. Unauthenticated user provisioning on /api/v1/auth/users/ denied with 401
+        unauth_resp = self.client.post("/api/v1/auth/users/", payload, format="json")
+        self.assertEqual(unauth_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # 3. Non-admin roles cannot escalate privileges by provisioning platform_admin accounts
+        for user in (self.analyst, self.reviewer):
+            role_client = APIClient()
+            role_client.force_login(user)
+            denied_resp = role_client.post("/api/v1/auth/users/", payload, format="json")
+            self.assertEqual(denied_resp.status_code, status.HTTP_403_FORBIDDEN)
+
         self.assertFalse(User.objects.filter(email="infiltrator@test.local").exists())
 
     def test_sec_17_login_throttling_configuration_and_semantics(self):
@@ -328,7 +380,10 @@ class SecurityPostureTests(TestCase):
         self.assertIn('device="cpu"', source)
 
     def test_sec_20_login_rate_limit_blocks_repeated_failed_attempts(self):
-        """TD-04 / NEW-06: 6th consecutive failed login in 1 minute returns 429 throttled; valid logins remain unblocked."""
+        """TD-04 / NEW-06: 6th consecutive failed login in 1 minute returns 429 throttled and recovers after window."""
+        from unittest.mock import patch
+        from apps.accounts.throttling import FailedLoginRateThrottle
+
         # Valid logins alone do not fill the failure bucket (preserves multi-session E2E suites)
         for _ in range(6):
             ok_resp = self.client.post(
@@ -338,17 +393,35 @@ class SecurityPostureTests(TestCase):
             )
             self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
 
-        # 5 failed login attempts return 400 validation_error
+        # 5 failed login attempts return 400 validation_error and emit 5 failure audits
         bad_payload = {"email": "analyst@bncs.local", "password": "WrongPassword!"}
-        for attempt in range(5):
-            fail_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
-            self.assertEqual(fail_resp.status_code, status.HTTP_400_BAD_REQUEST, f"Attempt {attempt + 1} unexpected")
+        with patch.object(FailedLoginRateThrottle, "timer", return_value=1000.0):
+            for attempt in range(5):
+                fail_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
+                self.assertEqual(fail_resp.status_code, status.HTTP_400_BAD_REQUEST, f"Attempt {attempt + 1} unexpected")
 
-        # 6th consecutive failed attempt returns HTTP 429 with Retry-After and throttled code
-        blocked_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
-        self.assertEqual(blocked_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
-        self.assertEqual(blocked_resp.json().get("code"), "throttled")
-        self.assertIn("Retry-After", blocked_resp.headers)
+            failed_audit_count = AuditEvent.objects.filter(action="login", outcome="failure").count()
+            self.assertEqual(failed_audit_count, 5)
+
+            # 6th consecutive failed attempt is blocked BEFORE LoginSerializer / PBKDF2 hashing
+            blocked_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
+            self.assertEqual(blocked_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            self.assertEqual(blocked_resp.json().get("code"), "throttled")
+            self.assertIn("Retry-After", blocked_resp.headers)
+            # Even valid password from the throttled IP during cooldown window is blocked with 429
+            cooldown_resp = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "analyst@bncs.local", "password": "AnalystPassword123!"},
+                format="json",
+            )
+            self.assertEqual(cooldown_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            # Throttled attempts do not trigger extra LoginSerializer validation audits
+            self.assertEqual(AuditEvent.objects.filter(action="login", outcome="failure").count(), 5)
+
+        # After the 60s window expires, login requests are permitted again
+        with patch.object(FailedLoginRateThrottle, "timer", return_value=1061.0):
+            recovered_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
+            self.assertEqual(recovered_resp.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_sec_21_env_example_and_gitignore_configuration_lock(self):
         """Week 6 Configuration Lock (D-21, AUD-07, ISSUE-041): Root .env.example & .gitignore guardrails."""
@@ -456,6 +529,92 @@ class SecurityPostureTests(TestCase):
         assessment.refresh_from_db()
         self.assertEqual(assessment.workflow_state, WorkflowState.DRAFT)
         self.assertNotEqual(assessment.readiness_outcome, ReadinessOutcome.READY_FOR_MATCHING)
+
+    def test_sec_25_comprehensive_rbac_boundaries_across_all_roles(self):
+        """RBAC Validation: Verify Platform Admin, Commercial Analyst, and Reviewer boundaries end-to-end."""
+        from apps.registry.models import EvidenceItem, Product
+
+        supplier = Supplier.objects.create(legal_name="RBAC Boundary Supplier", country_of_registration="IN", created_by=self.analyst)
+        product = Product.objects.create(supplier=supplier, product_name="RBAC Part", product_category="Industrial")
+        evidence = EvidenceItem.objects.create(supplier=supplier, document_type="gst", document_name="GST", review_status="unreviewed")
+        assessment = ReadinessAssessment.objects.create(supplier=supplier, workflow_state=WorkflowState.DRAFT, created_by=self.analyst)
+
+        # 1. Platform Admin: allowed read-only commercial views + user management; denied all commercial writes
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get("/api/v1/auth/users/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/v1/suppliers/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/v1/requirements/").status_code, status.HTTP_200_OK)
+        for method_call in (
+            self.client.post("/api/v1/products/", {"supplier": str(supplier.id), "product_name": "Admin Part"}, format="json"),
+            self.client.post("/api/v1/evidence/", {"supplier": str(supplier.id), "document_type": "x", "evidence_reference": "1"}, format="json"),
+            self.client.post("/api/v1/assessments/", {"supplier": str(supplier.id)}, format="json"),
+            self.client.post(f"/api/v1/suppliers/{supplier.id}/archive/", {}, format="json"),
+            self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", {"reason": "Admin try", "condition": "official_source_checked"}, format="json"),
+        ):
+            self.assertEqual(method_call.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 2. Commercial Analyst: allowed commercial drafting; denied user management and reviewer gates
+        self.client.force_login(self.analyst)
+        self.assertEqual(self.client.get(f"/api/v1/products/{product.id}/").status_code, status.HTTP_200_OK)
+        for denied_call in (
+            self.client.get("/api/v1/auth/users/"),
+            self.client.post("/api/v1/auth/users/", {"email": "new@bncs.local", "password": "Password123!"}, format="json"),
+            self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", {"reason": "Analyst try", "condition": "official_source_checked"}, format="json"),
+            self.client.post(f"/api/v1/assessments/{assessment.id}/start-review/", {}, format="json"),
+        ):
+            self.assertEqual(denied_call.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 3. Reviewer: denied user management and commercial creation/submission
+        self.client.force_login(self.reviewer)
+        for denied_call in (
+            self.client.get("/api/v1/auth/users/"),
+            self.client.post("/api/v1/suppliers/", {"legal_name": "Reviewer Supplier", "country_of_registration": "IN"}, format="json"),
+            self.client.post("/api/v1/products/", {"supplier": str(supplier.id), "product_name": "Reviewer Part"}, format="json"),
+            self.client.post("/api/v1/requirements/", {"buyer_organisation_name": "Buyer", "requirement_title": "Req"}, format="json"),
+            self.client.post(f"/api/v1/assessments/{assessment.id}/submit/", {}, format="json"),
+        ):
+            self.assertEqual(denied_call.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_sec_26_independent_reviewer_allowed_while_self_review_denied(self):
+        """AC-06 Two-Person Rule: Independent reviewer completes review, whereas submitter cannot self-review."""
+        supplier = Supplier.objects.create(legal_name="Two Person Rule Co", country_of_registration="IN", created_by=self.analyst)
+        analyst_submitted = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.SUBMITTED,
+            submitted_by=self.analyst,
+            created_by=self.analyst,
+        )
+
+        # Independent reviewer CAN start-review and complete-review when submitted by analyst
+        self.client.force_login(self.reviewer)
+        start_resp = self.client.post(f"/api/v1/assessments/{analyst_submitted.id}/start-review/", {}, format="json")
+        self.assertEqual(start_resp.status_code, status.HTTP_200_OK)
+        complete_resp = self.client.post(
+            f"/api/v1/assessments/{analyst_submitted.id}/complete-review/",
+            {"readiness_outcome": ReadinessOutcome.INFORMATION_REQUIRED, "reviewer_notes": "Independent check."},
+            format="json",
+        )
+        self.assertEqual(complete_resp.status_code, status.HTTP_200_OK)
+
+        # Same reviewer CANNOT start-review or complete-review on an assessment they submitted themselves
+        self_submitted = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.SUBMITTED,
+            submitted_by=self.reviewer,
+            created_by=self.reviewer,
+        )
+        self.assertEqual(
+            self.client.post(f"/api/v1/assessments/{self_submitted.id}/start-review/", {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/assessments/{self_submitted.id}/complete-review/",
+                {"readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING, "reviewer_notes": "Self-approve attempt."},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
 
     def test_issue_83_anonymous_onboarding_routes_return_404(self):
         """Issue #83 / QA-004 / D-12: Anonymous onboarding routes removed, must return 404."""

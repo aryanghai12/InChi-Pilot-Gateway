@@ -39,8 +39,8 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-11** | §4.2, SEC-01 | Workflow RBAC | `POST /api/v1/assessments/{id}/complete-review/` | T-EP-01 | Commercial Analyst forbidden from completing readiness reviews (`403`) | Abhishek / Ajendra |
 | **SEC-TEST-12** | §4, §4.2 | RBAC | `POST /api/v1/requirements/` | T-EP-02 | Platform Admin forbidden from creating demand records (`403`) | Abhishek / Ajendra |
 | **SEC-TEST-13** | SEC-05 | Info Disclosure | User Serializers & Audit Logs | T-ID-02 | Zero password hashes or verification tokens exposed in user/audit payloads | Abhishek / Ajendra |
-| **SEC-TEST-14** | §14.1, AUD-15 | Password Security | User Model & Django Admin (`CustomUserCreationForm`) | T-ID-04 | Password hashing enforced via PBKDF2 (`pbkdf2_sha256$`); `is_superuser` & self-edit guarded | Abhishek / Ajendra |
-| **SEC-TEST-15** | §14.1, AUD-01 | Elevation Threat | `/api/v1/auth/register/`, `/verify/`, `/verify/status/` | T-EP-03 | **Closed (PR #83):** Anonymous onboarding routes return `404`; unverified logins rejected (`400`) | Abhishek / Ajendra |
+| **SEC-TEST-14** | §14.1, AUD-15 | Password Security | Django Admin Add-User HTTP View (`admin:accounts_user_add`) | T-ID-04 | Actual Django Admin creation enforces PBKDF2 (`pbkdf2_sha256$`), blocks `is_superuser`, audits safely, & supports login | Abhishek / Ajendra |
+| **SEC-TEST-15** | §14.1, AUD-01 | Elevation Threat | `/api/v1/auth/register/`, `/verify/`, `/verify/status/`, `/auth/users/` | T-EP-03 | **Closed (PR #83):** Onboarding routes strictly return `404`; unauthenticated (`401`) & non-admin (`403`) provisioning blocked | Abhishek / Ajendra |
 | **SEC-TEST-16** | SEC-05, T-ID-01 | Secret Leakage | Repository Root & CI | T-ID-01 | Automated Gitleaks scan blocks plaintext secret commits | Ajendra |
 | **SEC-TEST-17** | TD-04, NEW-06 | Rate Limiting | `POST /api/v1/auth/login/` | T-DS-02 | 6th consecutive failed login within 1 minute returns `429 throttled` + `Retry-After` | Ajendra / Abhishek |
 | **SEC-TEST-18** | §4.2, AC-19 | Workflow RBAC | `policy.py` (`disposition.create`) | T-EP-01 | Match dispositions strictly restricted to `Reviewer`; Analyst & Admin denied | Ajendra / Abhishek |
@@ -49,6 +49,8 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-21** | CIS 5.7/5.13, TD-09 | Container Isolation | `docker-compose.yml` | T-EP-02 | Loopback-only host ports, internal `expose` for backend/matching, `CORS_ALLOWED_ORIGINS=""`, fail-fast secrets | Ajendra |
 | **SEC-TEST-22** | AC-06, `1d0bbe8` | Readiness RBAC | `/assessments/{id}/start-review/`, `/request-information/` | T-TM-04 | Commercial Analyst denied (`403`); Reviewer blocked from self-starting review (`403`) | Ajendra / Abhishek |
 | **SEC-TEST-23** | #101, §8.1 | Assessment Integrity | `PATCH /api/v1/assessments/{id}/` | T-TM-04 | Direct PATCH cannot alter `workflow_state` or `readiness_outcome` | Ajendra / Abhishek |
+| **SEC-TEST-24** | §4.2, §14.1 | Full RBAC Matrix | Users, Registry, Readiness, Demand endpoints | T-EP-01/02 | End-to-end validation of Admin commercial-write isolation, Analyst & Reviewer restrictions | Ajendra / Abhishek |
+| **SEC-TEST-25** | AC-06, §8.1 | Two-Person Rule | `start-review/`, `complete-review/` | T-TM-04 | Independent Reviewer completes Analyst-submitted review (`200`), self-review blocked (`403`) | Ajendra / Abhishek |
 
 *(In addition, `test_security_posture.py` includes upstream PR #83–#87 and `PR109ReviewFollowUpTests` coverage for HTTP `405` user deletion prevention, evidence `review_status` PATCH isolation and atomic `/verify/` auditing, failed/successful login auditing, 403 denial auditing, and Django Admin verification/password-change auditing.)*
 
@@ -103,7 +105,7 @@ apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_8
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_analyst_cannot_mark_evidence_verified_via_patch PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_reviewer_can_verify_evidence_with_audit PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_87_logins_and_diffs_are_audited PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_24 (24 tests) PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_26 (26 tests) PASSED
 apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
-======= 47 passed, 34 warnings, 5 subtests passed in 113.61s (0:01:53) =======
+======= 49 passed, 37 warnings, 5 subtests passed in 120.53s (0:02:00) =======
 ```
