@@ -10,17 +10,25 @@ on stored records; nothing is cached, estimated or hard-coded (M9-AC3).
 | total_suppliers            | Supplier          | record_status != archived                                       |
 | suppliers_by_status        | Supplier          | all records, grouped by record_status                           |
 | total_products             | Product           | parent supplier record_status != archived                       |
-| assessments_needing_review | ReadinessAssessment | workflow_state in (submitted, under_review)                   |
-| assessments_by_state       | ReadinessAssessment | all records, grouped by workflow_state                        |
-| readiness_outcomes         | ReadinessAssessment | readiness_outcome set by a reviewer, grouped; null excluded   |
+| assessments_needing_review | ReadinessAssessment | workflow_state in (submitted, under_review); supplier not archived |
+| assessments_by_state       | ReadinessAssessment | grouped by workflow_state; supplier not archived              |
+| readiness_outcomes         | ReadinessAssessment | readiness_outcome set by a reviewer, grouped; null excluded;  |
+|                            |                   | supplier not archived                                           |
 | open_requirements          | BuyerRequirement  | requirement_status in (draft, ready_for_matching)               |
 | requirements_by_status     | BuyerRequirement  | all records, grouped by requirement_status                      |
 | work_queue                 | both              | open assessments (submitted, under_review, information_required)|
-|                            |                   | and open requirements (draft, ready_for_matching); newest       |
+|                            |                   | of non-archived suppliers, and open requirements (draft,        |
+|                            |                   | ready_for_matching); newest                                     |
 |                            |                   | update first; at most WORK_QUEUE_LIMIT rows                     |
 
-Counts are per record: a supplier with two assessments contributes two assessment
-counts. Excluded by SCR-01 scope (Adrika, 29 Nov 2026): numeric readiness
+Archived suppliers: every assessment figure and the work queue exclude assessments whose
+supplier is archived, so they agree with total_suppliers and total_products. Only
+suppliers_by_status reports archived suppliers (as its own "archived" count). Requirements
+are not linked to suppliers and are unaffected.
+
+Counts are per record: a supplier with two assessments contributes two assessment counts.
+UNAPPROVED (D-08): whether readiness_outcomes should count only the latest assessment per
+supplier is an open question for Adrika. Excluded by SCR-01 scope (Adrika, 29 Nov 2026): numeric readiness
 averages, match percentages or counts, and opportunity counts (D-24).
 
 Access (M9-AC4): every role allowed by policy "dashboard.view" may already list
@@ -86,10 +94,16 @@ def _queue_item(*, record, record_type, title, state, state_display, owner, acti
     }
 
 
+def active_assessments():
+    """Assessments whose supplier is not archived: the base for every assessment figure."""
+    return ReadinessAssessment.objects.exclude(supplier__record_status=SupplierStatus.ARCHIVED)
+
+
 def build_work_queue(now, limit=WORK_QUEUE_LIMIT):
     """Open assessments and requirements, most recently updated first, at most ``limit`` rows."""
     assessments = (
-        ReadinessAssessment.objects.filter(workflow_state__in=OPEN_ASSESSMENT_STATES)
+        active_assessments()
+        .filter(workflow_state__in=OPEN_ASSESSMENT_STATES)
         .select_related("supplier", "assigned_analyst", "submitted_by", "reviewer", "created_by")
         .order_by("-updated_at")[:limit]
     )
@@ -137,7 +151,7 @@ def build_work_queue(now, limit=WORK_QUEUE_LIMIT):
 def build_dashboard_summary(now=None):
     """Compute the SCR-01 summary from live records (see module docstring for definitions)."""
     now = now or timezone.now()
-    assessments = ReadinessAssessment.objects.all()
+    assessments = active_assessments()
     requirements = BuyerRequirement.objects.all()
 
     return {

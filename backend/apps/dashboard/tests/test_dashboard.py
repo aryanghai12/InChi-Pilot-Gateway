@@ -229,3 +229,42 @@ class DashboardSummaryTests(DashboardTestBase):
         with CaptureQueriesContext(connection) as large:
             client.get(URL)
         self.assertEqual(len(small.captured_queries), len(large.captured_queries))
+
+
+class DashboardArchivedSupplierTests(DashboardTestBase):
+    """PR #110 review: assessments of archived suppliers are excluded like their suppliers and products."""
+
+    def test_archived_supplier_assessments_excluded_everywhere(self):
+        active = self.make_supplier("Active Supplier", SupplierStatus.COMPLETE)
+        archived = self.make_supplier("Archived Supplier", SupplierStatus.ARCHIVED)
+
+        kept = {
+            WorkflowState.SUBMITTED: self.make_assessment(active, WorkflowState.SUBMITTED),
+            WorkflowState.REVIEW_COMPLETE: self.make_assessment(
+                active, WorkflowState.REVIEW_COMPLETE, ReadinessOutcome.READY_FOR_MATCHING
+            ),
+        }
+        hidden = [
+            self.make_assessment(archived, WorkflowState.SUBMITTED),
+            self.make_assessment(archived, WorkflowState.UNDER_REVIEW, reviewer=self.reviewer),
+            self.make_assessment(archived, WorkflowState.INFORMATION_REQUIRED),
+            self.make_assessment(archived, WorkflowState.REVIEW_COMPLETE, ReadinessOutcome.NOT_CURRENTLY_ELIGIBLE),
+            self.make_assessment(archived, WorkflowState.REVIEW_COMPLETE, ReadinessOutcome.READY_FOR_MATCHING),
+        ]
+
+        data = self.get_summary()
+        self.assertEqual(data["assessments_needing_review"], 1)
+        self.assertEqual(
+            data["assessments_by_state"],
+            {**dict.fromkeys(WorkflowState.values, 0), "submitted": 1, "review_complete": 1},
+        )
+        self.assertEqual(
+            data["readiness_outcomes"],
+            {"ready_for_matching": 1, "information_required": 0, "not_currently_eligible": 0},
+        )
+        queue_ids = {item["record_id"] for item in data["work_queue"]}
+        self.assertEqual(queue_ids, {str(kept[WorkflowState.SUBMITTED].pk)})
+        self.assertFalse(queue_ids & {str(a.pk) for a in hidden})
+        # Supplier figures stay consistent: archived is reported only in suppliers_by_status.
+        self.assertEqual(data["total_suppliers"], 1)
+        self.assertEqual(data["suppliers_by_status"]["archived"], 1)
