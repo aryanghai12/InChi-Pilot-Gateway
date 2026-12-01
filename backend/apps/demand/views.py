@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
-from apps.audit.services import record_event
+from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.demand.models import (
     BuyerRequirement,
     RequirementStatus,
@@ -64,12 +64,14 @@ class BuyerRequirementViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
+        before = capture_field_state(serializer.instance, serializer.validated_data)
         req = serializer.save()
         record_event(
             actor=user,
             action="update",
             obj=req,
             reason=f"Buyer requirement {req.requirement_title or req.id} updated.",
+            changes=build_field_diff(before, req),
             correlation_id=correlation_id,
         )
 

@@ -3,11 +3,8 @@ from config.exceptions import ConflictError
 from apps.readiness.models import (
     ReadinessAssessment,
     AssessmentEvidence,
-    WorkflowState,
     ReadinessOutcome,
-    EvidenceCondition,
 )
-from apps.registry.models import Supplier, Product
 
 
 class AssessmentEvidenceSerializer(serializers.ModelSerializer):
@@ -35,14 +32,17 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
 
 class ReadinessAssessmentSerializer(serializers.ModelSerializer):
     """
-    Serializer for ReadinessAssessment with dual-aliasing for Priyanka's frontend
-    (supports both 'workflow_state' / 'status' and 'readiness_outcome' / 'outcome'),
-    optimistic concurrency, and nested relations.
+    Serializer for ReadinessAssessment with optimistic concurrency and nested relations.
+
+    'status' and 'outcome' are read-only output aliases of 'workflow_state' and
+    'readiness_outcome' for the frontend. All six workflow/review fields are read-only:
+    state changes happen only through the action endpoints (submit, start-review,
+    request-information, complete-review), never through PATCH/PUT.
     """
 
     supplier_name = serializers.CharField(source="supplier.legal_name", read_only=True)
-    status = serializers.CharField(source="workflow_state", required=False)
-    outcome = serializers.CharField(source="readiness_outcome", required=False, allow_null=True)
+    status = serializers.CharField(source="workflow_state", read_only=True)
+    outcome = serializers.CharField(source="readiness_outcome", read_only=True)
     state_display = serializers.CharField(source="get_workflow_state_display", read_only=True)
     outcome_display = serializers.CharField(source="get_readiness_outcome_display", read_only=True)
     completeness = serializers.SerializerMethodField()
@@ -80,8 +80,14 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "id",
+            "workflow_state",
+            "status",
             "state_display",
+            "readiness_outcome",
+            "outcome",
             "outcome_display",
+            "submitted_by",
+            "reviewer",
             "created_by",
             "created_at",
             "updated_at",
@@ -110,27 +116,6 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
                     detail="Assessment has been modified by another transaction. Please reload.",
                     code="concurrency_conflict",
                 )
-
-        # Normalize frontend aliased fields
-        if "status" in self.initial_data and "workflow_state" not in attrs:
-            val = self.initial_data["status"].lower().replace(" ", "_")
-            if val in dict(WorkflowState.choices):
-                attrs["workflow_state"] = val
-
-        if "outcome" in self.initial_data and "readiness_outcome" not in attrs:
-            val = self.initial_data["outcome"]
-            if val:
-                val_norm = val.lower().replace("-", "_").replace(" ", "_")
-                # Map frontend legacy strings if any
-                mapping = {
-                    "china_ready": ReadinessOutcome.READY_FOR_MATCHING,
-                    "ready_for_matching": ReadinessOutcome.READY_FOR_MATCHING,
-                    "more_information_required": ReadinessOutcome.INFORMATION_REQUIRED,
-                    "information_required": ReadinessOutcome.INFORMATION_REQUIRED,
-                    "not_ready": ReadinessOutcome.NOT_CURRENTLY_ELIGIBLE,
-                    "not_currently_eligible": ReadinessOutcome.NOT_CURRENTLY_ELIGIBLE,
-                }
-                attrs["readiness_outcome"] = mapping.get(val_norm, val)
 
         return attrs
 

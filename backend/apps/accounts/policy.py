@@ -57,6 +57,8 @@ PERMISSIONS = {
         "retrieve": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
         "update": [Role.COMMERCIAL_ANALYST],
         "submit": [Role.COMMERCIAL_ANALYST],
+        # "review" also gates start-review (Submitted -> Under Review). UNAPPROVED:
+        # Baseline v2.2 §8.1 names the Analyst for that transition (D-09, Adrika/BNCS).
         "review": [Role.REVIEWER],
         "request_info": [Role.REVIEWER],
     },

@@ -6,6 +6,37 @@ Only Ajendra Nath Tripathi writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## Week 6 - 30 November - 4 December 2026
+
+_Recorded on 1 December 2026._
+
+**Completed**
+- Formally retested and verified closure of **AUD-01** (`PR #83`, routes `/register/`, `/verify/`, `/verify/status/` returning 404, unverified logins rejected) and **AUD-15** (`PR #84` / `084eff8`, Django Admin PBKDF2 hashing, `is_superuser` guard, self-edit/self-deactivation blocks, secret-free password audit) against merged `upstream/main` (`61d99ae`) — verified - evidence: [`backend/apps/accounts/tests/test_security_posture.py`](../../backend/apps/accounts/tests/test_security_posture.py), [`docs/security/REMEDIATION_REGISTER.md`](../security/REMEDIATION_REGISTER.md)
+- Implemented and verified **TD-04 / NEW-06** brute-force protection via `FailedLoginRateThrottle` (`ScopedRateThrottle` on `login` scope at `5/minute`) and HTTP `429 throttled` exception handling while preserving multi-session Playwright E2E login flows — implemented & verified - evidence: [`backend/apps/accounts/throttling.py`](../../backend/apps/accounts/throttling.py), [`backend/apps/accounts/views.py`](../../backend/apps/accounts/views.py), [`docs/security/LOGIN_THROTTLING_DECISION_TD04.md`](../security/LOGIN_THROTTLING_DECISION_TD04.md)
+- Fixed **ISSUE-019** in `.github/workflows/security.yml`: expanded `pip-audit` across all 6 Python requirements manifests (`backend/`, `database/`, `backend/ai_matching/`), added `npm audit` for `e2e/`, and added `python manage.py check --deploy` with production-like environment guards — implemented - evidence: [`.github/workflows/security.yml`](../../.github/workflows/security.yml)
+- Synchronized **Security & DevSecOps Pack** (`ISSUE-020`, `TD-12`, `D-21`, `D-26`): updated `THREAT_MODEL.md`, `ACCESS_CONTROL_MATRIX.md`, `REMEDIATION_REGISTER.md`, `MATCHING_THREAT_REVIEW.md`, `SECURITY_HEADERS_AND_CONTAINER_REVIEW.md`, `SECURITY_TEST_SPECIFICATIONS.md`, and `docs/security/README.md` with merged PRs #78–#109 and 30 Nov BNCS decisions — drafted - evidence: [`docs/security/`](../security/)
+
+**Meetings, reviews and coordination**
+- Reconciled branch `security/devsecops-baseline-and-security-pack` with merged PRs from Abhishek Kumar (`#83`–`#87`, `#101`, `#104`, `#109`), Vishal Chauhan (`#80`), Priyanka Singh (`#78`), and Aryan Ghai (`#107` / `TD-12`).
+- Documented review readiness for remaining open cross-owner security items (`ISSUE-011`, `ISSUE-015`, `ISSUE-017`, `ISSUE-022/023`, `ISSUE-024`, `ISSUE-028`, `ISSUE-041`, `ISSUE-044`, `NEW-05`, `NEW-07`).
+
+**In progress**
+- Awaiting Abhishek Kumar's cleanup of example passwords in `backend/README.md` (`ISSUE-044`) before adding the `Pass123!` literal block rule in `.gitleaks.toml`.
+- Week 6 security review of upcoming Next.js CSP header (`ISSUE-028`) and deterministic `D-21`/`D-26` matching integration (`NEW-01`).
+
+**Tests and validation**
+- `cd backend; .\.venv\Scripts\python.exe manage.py check` -> `System check identified no issues (0 silenced).`
+- `cd backend; .\.venv\Scripts\python.exe -m pytest apps\accounts\tests\test_security_posture.py --ds=config.settings -v` -> `43 passed, 32 warnings, 5 subtests passed in 121.46s`.
+- `python manage.py check --deploy` (with production-like `DEBUG=False`, generated `SECRET_KEY`, secure cookies) -> 0 errors; tracked warnings `security.W004`, `security.W008`, `drf_spectacular.W001`.
+
+**Blocked, dependencies and decisions needed**
+- `D-22` (Five-role RBAC ratification vs CRQ) — awaiting BNCS decision via Aryan — blocks `NEW-05` / `SEC-01` Viewer tests.
+- `ISSUE-044` (Remove example passwords in `backend/README.md`) — waiting on Abhishek Kumar — blocks strict `.gitleaks.toml` rule activation.
+
+**Next week**
+- Week 7: UAT negative security regression, review CSP (`ISSUE-028`), `settings.py` deploy hardening (`ISSUE-041`), and finalize `RESIDUAL_RISK_STATEMENT.md` for Gate 4.
+
+
 ## Week 5 - 23-27 November 2026
 
 _Recorded on 23 November 2026._

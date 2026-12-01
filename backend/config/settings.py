@@ -139,8 +139,8 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.ScopedRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": os.getenv("THROTTLE_ANON_RATE", "100/day"),
-        "user": os.getenv("THROTTLE_USER_RATE", "1000/day"),
+        "anon": os.getenv("THROTTLE_ANON_RATE", "120/minute"),
+        "user": os.getenv("THROTTLE_USER_RATE", "300/minute"),
         "login": os.getenv("THROTTLE_LOGIN_RATE", "5/minute"),
     },
 }
@@ -152,6 +152,11 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "v0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    # One stable name for the v2.2 §7 condition set, shared by assessment evidence
+    # and the registry evidence verify action.
+    "ENUM_NAME_OVERRIDES": {
+        "EvidenceConditionEnum": "apps.readiness.models.EvidenceCondition",
+    },
 }
 
 # Session & Cookie Security

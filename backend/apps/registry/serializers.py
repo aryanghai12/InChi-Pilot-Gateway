@@ -10,6 +10,7 @@ from apps.registry.models import (
     EvidenceItem,
     CurrencyCode,
 )
+from apps.readiness.models import EvidenceCondition
 
 
 class SupplierSerializer(serializers.ModelSerializer):
@@ -372,7 +373,7 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "evidence_id", "created_at", "updated_at"]
+        read_only_fields = ["id", "evidence_id", "review_status", "created_at", "updated_at"]
 
     def to_internal_value(self, data):
         data_copy = data.copy() if hasattr(data, "copy") else dict(data)
@@ -397,3 +398,33 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
             ret["entity_type"] = "product"
             ret["entity_id"] = str(instance.product_id)
         return ret
+
+
+class StrictCharField(serializers.CharField):
+    """CharField that rejects non-string JSON values instead of coercing them (123 -> "123")."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class EvidenceVerifySerializer(serializers.Serializer):
+    """
+    Input for POST /api/v1/evidence/{id}/verify/ (v2.2 §7.1, AC-06).
+
+    UNAPPROVED: provisional condition choices aligned with the v2.2 EvidenceCondition
+    codes, pending formal EVD matrix confirmation (AGENTS.md §B rule 9, D-09). The default
+    of OFFICIAL_SOURCE_CHECKED replaces the old free-text "verified" placeholder.
+    """
+
+    reason = StrictCharField(required=True, allow_blank=False, trim_whitespace=True)
+    condition = serializers.ChoiceField(choices=EvidenceCondition.choices, required=False)
+    evidence_condition = serializers.ChoiceField(choices=EvidenceCondition.choices, required=False)
+
+    def validate(self, attrs):
+        # Precedence kept from the original action: condition -> evidence_condition -> default.
+        attrs["resolved_condition"] = (
+            attrs.get("condition") or attrs.get("evidence_condition") or EvidenceCondition.OFFICIAL_SOURCE_CHECKED
+        )
+        return attrs

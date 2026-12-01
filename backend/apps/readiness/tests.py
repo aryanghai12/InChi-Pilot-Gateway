@@ -1,0 +1,238 @@
+"""
+M4 China Readiness API tests (PR #109 review: B1, M4, #101, #102, #103, #87 diffs).
+
+All users and records are synthetic.
+"""
+
+from django.test import TestCase
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from apps.accounts.models import Role, User
+from apps.audit.models import AuditEvent
+from apps.readiness.models import AssessmentEvidence, ReadinessAssessment, WorkflowState
+from apps.registry.models import Product, Supplier
+
+ASSESSMENTS = "/api/v1/assessments/"
+MANDATORY = ["CR-01", "CR-02", "CR-04", *[f"CR-{i:02d}" for i in range(6, 19)]]
+
+
+class ReadinessWorkflowTestBase(TestCase):
+    def setUp(self):
+        self.analyst = User.objects.create_user(
+            email="analyst-m4@example.test", password="Synthetic-Pass-1!", role=Role.COMMERCIAL_ANALYST, is_verified=True
+        )
+        self.reviewer = User.objects.create_user(
+            email="reviewer-m4@example.test", password="Synthetic-Pass-2!", role=Role.REVIEWER, is_verified=True
+        )
+        self.supplier = Supplier.objects.create(legal_name="Synthetic M4 Supplier", country_of_registration="IN")
+        self.product = Product.objects.create(
+            supplier=self.supplier, product_name="Synthetic Valve", product_category="Engineering Goods"
+        )
+
+    def client_as(self, user):
+        client = APIClient()
+        client.force_login(user)
+        return client
+
+    def complete_answers(self):
+        answers = {key: {"response": "Synthetic response"} for key in MANDATORY}
+        answers["CR-18"] = {"response": "Confirmed"}
+        return answers
+
+    def make_assessment(self, state=WorkflowState.DRAFT, **kwargs):
+        assessment = ReadinessAssessment.objects.create(
+            supplier=self.supplier,
+            answers=kwargs.pop("answers", self.complete_answers()),
+            workflow_state=state,
+            created_by=self.analyst,
+            **kwargs,
+        )
+        assessment.linked_products.add(self.product)
+        return assessment
+
+
+class ReviewStateMachineTests(ReadinessWorkflowTestBase):
+    """B1: the review path is reachable through the API alone (no direct DB state writes)."""
+
+    def test_api_only_workflow_create_submit_start_review_complete_review(self):
+        analyst = self.client_as(self.analyst)
+        reviewer = self.client_as(self.reviewer)
+
+        created = analyst.post(
+            ASSESSMENTS,
+            {"supplier": str(self.supplier.pk), "linked_products": [str(self.product.pk)], "answers": self.complete_answers()},
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.content)
+        assessment_id = created.json()["id"]
+
+        submitted = analyst.post(f"{ASSESSMENTS}{assessment_id}/submit/", {}, format="json")
+        self.assertEqual(submitted.status_code, status.HTTP_200_OK, submitted.content)
+        self.assertEqual(submitted.json()["workflow_state"], WorkflowState.SUBMITTED)
+
+        started = reviewer.post(f"{ASSESSMENTS}{assessment_id}/start-review/", {}, format="json")
+        self.assertEqual(started.status_code, status.HTTP_200_OK, started.content)
+        self.assertEqual(started.json()["workflow_state"], WorkflowState.UNDER_REVIEW)
+        self.assertEqual(started.json()["reviewer"], str(self.reviewer.pk))
+
+        completed = reviewer.post(
+            f"{ASSESSMENTS}{assessment_id}/complete-review/",
+            {"readiness_outcome": "ready_for_matching", "reviewer_notes": "All mandatory criteria answered."},
+            format="json",
+        )
+        self.assertEqual(completed.status_code, status.HTTP_200_OK, completed.content)
+        self.assertEqual(completed.json()["workflow_state"], WorkflowState.REVIEW_COMPLETE)
+        self.assertEqual(completed.json()["readiness_outcome"], "ready_for_matching")
+
+        start_event = AuditEvent.objects.get(action="start_review", object_id=assessment_id)
+        self.assertEqual(start_event.actor, self.reviewer)
+        self.assertEqual(
+            start_event.changes["workflow_state"],
+            {"before": WorkflowState.SUBMITTED, "after": WorkflowState.UNDER_REVIEW},
+        )
+        review_event = AuditEvent.objects.get(action="review", object_id=assessment_id)
+        self.assertEqual(review_event.changes["readiness_outcome"]["after"], "ready_for_matching")
+        self.assertEqual(
+            list(AuditEvent.objects.filter(object_id=assessment_id).order_by("timestamp").values_list("action", flat=True)),
+            ["create", "submit", "start_review", "review"],
+        )
+
+    def test_request_information_reachable_after_start_review(self):
+        assessment = self.make_assessment(WorkflowState.SUBMITTED, submitted_by=self.analyst)
+        reviewer = self.client_as(self.reviewer)
+        self.assertEqual(
+            reviewer.post(f"{ASSESSMENTS}{assessment.pk}/start-review/", {}, format="json").status_code,
+            status.HTTP_200_OK,
+        )
+        response = reviewer.post(
+            f"{ASSESSMENTS}{assessment.pk}/request-information/", {"request_notes": "Clarify CR-09 capacity."}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.INFORMATION_REQUIRED)
+
+    def test_start_review_rejected_outside_submitted_state(self):
+        reviewer = self.client_as(self.reviewer)
+        for state in (
+            WorkflowState.DRAFT,
+            WorkflowState.UNDER_REVIEW,
+            WorkflowState.INFORMATION_REQUIRED,
+            WorkflowState.REVIEW_COMPLETE,
+            WorkflowState.ARCHIVED,
+        ):
+            with self.subTest(state=state):
+                assessment = self.make_assessment(state)
+                response = reviewer.post(f"{ASSESSMENTS}{assessment.pk}/start-review/", {}, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.json()["code"], "invalid_transition")
+                assessment.refresh_from_db()
+                self.assertEqual(assessment.workflow_state, state)
+                self.assertEqual(assessment.version, 1)
+                self.assertFalse(AuditEvent.objects.filter(action="start_review", object_id=str(assessment.pk)).exists())
+
+    def test_start_review_denied_for_analyst(self):
+        assessment = self.make_assessment(WorkflowState.SUBMITTED, submitted_by=self.analyst)
+        response = self.client_as(self.analyst).post(f"{ASSESSMENTS}{assessment.pk}/start-review/", {}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.SUBMITTED)
+
+    def test_start_review_denied_for_own_submission(self):
+        # deny_self_review: a reviewer cannot start review of an assessment they submitted.
+        assessment = self.make_assessment(WorkflowState.SUBMITTED, submitted_by=self.reviewer)
+        response = self.client_as(self.reviewer).post(f"{ASSESSMENTS}{assessment.pk}/start-review/", {}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "permission_denied")
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.SUBMITTED)
+
+    def test_review_actions_require_under_review(self):
+        # #102: complete-review and request-information reject every other state.
+        reviewer = self.client_as(self.reviewer)
+        payloads = {
+            "complete-review": {"readiness_outcome": "ready_for_matching", "reviewer_notes": "Synthetic"},
+            "request-information": {"request_notes": "Synthetic"},
+        }
+        for state in (WorkflowState.DRAFT, WorkflowState.SUBMITTED, WorkflowState.REVIEW_COMPLETE):
+            for action, payload in payloads.items():
+                with self.subTest(state=state, action=action):
+                    assessment = self.make_assessment(state)
+                    response = reviewer.post(f"{ASSESSMENTS}{assessment.pk}/{action}/", payload, format="json")
+                    self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertEqual(response.json()["code"], "invalid_transition")
+                    assessment.refresh_from_db()
+                    self.assertEqual((assessment.workflow_state, assessment.version), (state, 1))
+
+
+class ReadOnlyWorkflowFieldTests(ReadinessWorkflowTestBase):
+    """#101: workflow and review fields cannot be changed through PATCH."""
+
+    def test_patch_cannot_set_state_outcome_or_reviewer(self):
+        assessment = self.make_assessment(WorkflowState.DRAFT)
+        response = self.client_as(self.analyst).patch(
+            f"{ASSESSMENTS}{assessment.pk}/",
+            {
+                "status": "review_complete",
+                "workflow_state": "review_complete",
+                "outcome": "ready_for_matching",
+                "readiness_outcome": "ready_for_matching",
+                "submitted_by": str(self.reviewer.pk),
+                "reviewer": str(self.analyst.pk),
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.DRAFT)
+        self.assertIsNone(assessment.readiness_outcome)
+        self.assertIsNone(assessment.submitted_by)
+        self.assertIsNone(assessment.reviewer)
+
+    def test_update_audit_records_field_diff_including_m2m(self):
+        # #87 follow-up: assessment updates now record before/after changes.
+        assessment = self.make_assessment(WorkflowState.DRAFT)
+        second = Product.objects.create(supplier=self.supplier, product_name="Synthetic Flange", product_category="Engineering Goods")
+        response = self.client_as(self.analyst).patch(
+            f"{ASSESSMENTS}{assessment.pk}/",
+            {"submission_notes": "Updated note", "linked_products": [str(self.product.pk), str(second.pk)]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        event = AuditEvent.objects.get(action="update", object_id=str(assessment.pk))
+        self.assertEqual(event.changes["submission_notes"], {"before": "", "after": "Updated note"})
+        self.assertEqual(event.changes["linked_products"]["before"], [str(self.product.pk)])
+        self.assertEqual(event.changes["linked_products"]["after"], sorted([str(self.product.pk), str(second.pk)]))
+
+
+class ReferencedEvidenceGateTests(ReadinessWorkflowTestBase):
+    """#103 / M4: a referenced document needs evidence on the same criterion with the same name."""
+
+    def submit(self, assessment):
+        return self.client_as(self.analyst).post(f"{ASSESSMENTS}{assessment.pk}/submit/", {}, format="json")
+
+    def assessment_referencing(self, document_name):
+        answers = self.complete_answers()
+        answers["CR-13"] = {"response": "Test report available", "evidence_reference": document_name}
+        return self.make_assessment(answers=answers)
+
+    def test_evidence_with_different_name_on_same_criterion_does_not_satisfy_gate(self):
+        assessment = self.assessment_referencing("missing-report")
+        AssessmentEvidence.objects.create(assessment=assessment, criterion_id="CR-13", document_name="other-report")
+        response = self.submit(assessment)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("missing-report", str(response.json()["blocking_reasons"]))
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.DRAFT)
+
+    def test_same_name_on_different_criterion_does_not_satisfy_gate(self):
+        assessment = self.assessment_referencing("missing-report")
+        AssessmentEvidence.objects.create(assessment=assessment, criterion_id="CR-10", document_name="missing-report")
+        self.assertEqual(self.submit(assessment).status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_matching_criterion_and_name_satisfies_gate(self):
+        assessment = self.assessment_referencing("lab-report-2026")
+        AssessmentEvidence.objects.create(assessment=assessment, criterion_id="CR-13", document_name="lab-report-2026")
+        response = self.submit(assessment)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual(response.json()["workflow_state"], WorkflowState.SUBMITTED)

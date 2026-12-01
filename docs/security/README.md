@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Workstream Owner** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Active Working Baseline (v0.1 Pilot) |
+| **Status** | Active Working Baseline (Synced with `upstream/main` PRs #83–#87, #107, #109 — 1 Dec 2026) |
 | **Authority & Governance** | [`../../AGENTS.md`](../../AGENTS.md) §C2, [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §8, M11, [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §1, §8 |
 | **Reviewers** | Aryan Ghai (Coordination), Abhishek Kumar (Backend), Vishal Chauhan (Data) |
 
@@ -26,17 +26,17 @@ This directory comprises the mandatory **Security Handover Pack** defined in [`d
 
 | Document | Purpose & Scope | Status |
 |---|---|---|
-| **[THREAT_MODEL.md](THREAT_MODEL.md)** | STRIDE Threat Model evaluating data flows, trust boundaries, IDOR, AI matching inputs, and session hijacking. | Baseline Complete |
+| **[THREAT_MODEL.md](THREAT_MODEL.md)** | STRIDE Threat Model synced with PRs #83–#87, #109, TD-04, and BNCS Decisions D-21 / D-26. | Active Baseline (Synced 1 Dec) |
 | **[DATA_CLASSIFICATION.md](DATA_CLASSIFICATION.md)** | Sensitivity classification for all 15 core entities (MVP_FEATURES §6), synthetic data rules, and zero-secrets mandate. | Baseline Complete |
-| **[ACCESS_CONTROL_MATRIX.md](ACCESS_CONTROL_MATRIX.md)** | Object-level RBAC matrix across Baseline v2.2 five-role standard (Administrator, Data Contributor, Analyst, Reviewer, Viewer) and interim 3-role transition (D-22). | Baseline Updated (v2.2) |
+| **[ACCESS_CONTROL_MATRIX.md](ACCESS_CONTROL_MATRIX.md)** | Object-level RBAC matrix across Baseline v2.2 five-role standard and interim 3-role mapping (`D-22` / `NEW-05`), updated for PRs #83–#86 & `1d0bbe8`. | Baseline Updated (Synced 1 Dec) |
 | **[AUTH_THREAT_REVIEW.md](AUTH_THREAT_REVIEW.md)** | Threat review covering Django Session Auth, CSRF bootstrap, single-origin Next.js proxying (TD-09), and 401/403 semantics. | Baseline Complete |
-| **[SECURITY_HEADERS_AND_CONTAINER_REVIEW.md](SECURITY_HEADERS_AND_CONTAINER_REVIEW.md)** | Comprehensive audit of Next.js edge security headers (CSP, HSTS, X-Frame-Options) and CIS Docker benchmarks for container hardening. | Baseline Complete |
-| **[REMEDIATION_REGISTER.md](REMEDIATION_REGISTER.md)** | Central vulnerability ledger tracking issues, severity (Critical/High/Medium/Low), owners, fixes, and retest evidence (incorporates Week 4 audit findings AUD-01 and AUD-15). | Active Ledger (Updated W4) |
+| **[SECURITY_HEADERS_AND_CONTAINER_REVIEW.md](SECURITY_HEADERS_AND_CONTAINER_REVIEW.md)** | Audit of Next.js security headers (`ISSUE-028` CSP gap, `ISSUE-022/023`) and CIS Docker benchmarks for all 4 containers. | Baseline Complete (Synced 1 Dec) |
+| **[REMEDIATION_REGISTER.md](REMEDIATION_REGISTER.md)** | Central vulnerability ledger tracking AUD-01 / AUD-15 closure retests, TD-12, `ISSUE-019`, `NEW-06` (TD-04), and open cross-owner security findings. | Active Ledger (Updated 1 Dec) |
 | **[STAGING_CHECKLIST.md](STAGING_CHECKLIST.md)** | Pre-deployment verification checklist for optional hosted staging environments (pending D-16). | Pending D-16 |
 | **[RESIDUAL_RISK_STATEMENT.md](RESIDUAL_RISK_STATEMENT.md)** | Explicit non-production risk boundary statement for final Gate 4/5 acceptance. | Formal Baseline |
-| **[SECURITY_TEST_SPECIFICATIONS.md](SECURITY_TEST_SPECIFICATIONS.md)** | Automated negative security test cases, CSRF, IDOR, RBAC boundary assertions, and pytest reference suite (with Harish). | Approved Baseline |
-| **[MATCHING_THREAT_REVIEW.md](MATCHING_THREAT_REVIEW.md)** | Security threat review of matching architecture: input manipulation, logging sanitization, Reviewer disposition RBAC, embedding model review (D-11), and zero-LLM verification (D-20). | Formal Baseline (Week 5) |
-| **[LOGIN_THROTTLING_DECISION_TD04.md](LOGIN_THROTTLING_DECISION_TD04.md)** | Technical decision record for TD-04: DRF ScopedRateThrottle (`5/minute` on `/auth/login/`) preventing brute-force authentication attacks. | Resolved (TD-04) |
+| **[SECURITY_TEST_SPECIFICATIONS.md](SECURITY_TEST_SPECIFICATIONS.md)** | Automated negative security test specs and pytest execution evidence (43 passed in `test_security_posture.py`). | Approved Baseline (Updated 1 Dec) |
+| **[MATCHING_THREAT_REVIEW.md](MATCHING_THREAT_REVIEW.md)** | Threat review of deterministic rules-only MVP matching (`D-21`), fail-closed error handling (`D-26`), disposition RBAC, optional `D-11`, and zero-LLM check (`D-20`). | Formal Baseline (Updated 1 Dec) |
+| **[LOGIN_THROTTLING_DECISION_TD04.md](LOGIN_THROTTLING_DECISION_TD04.md)** | Technical decision record for TD-04 (`NEW-06`): `FailedLoginRateThrottle` (`5/minute` on `/auth/login/`) with HTTP 429 uniform envelope. | Resolved (TD-04 / 1 Dec) |
 
 ---
 
@@ -44,10 +44,12 @@ This directory comprises the mandatory **Security Handover Pack** defined in [`d
 
 Security gates are continuously enforced via GitHub Actions in [`.github/workflows/security.yml`](../../.github/workflows/security.yml):
 1. **Secret Leak Detection**: Continuous scanning across repository history via `gitleaks` configured with [`.gitleaks.toml`](../../.gitleaks.toml).
-2. **Frontend Dependency Auditing**: `npm audit --audit-level=high` on all Next.js packages.
-3. **Backend Dependency Auditing**: `pip-audit` scanning for known CVEs in Python libraries.
+2. **Node.js Dependency Auditing**: `npm audit --omit=dev --audit-level=high` on `frontend/` and `npm audit --audit-level=high` on `e2e/` (`ISSUE-019`).
+3. **Python Dependency Auditing**: `pip-audit` scanning all 6 Python requirements manifests (`backend/`, `database/`, `backend/ai_matching/`) (`ISSUE-019`, `TD-12`).
 4. **Static Application Security Testing (SAST)**: Automated Python SAST (`bandit`).
-5. **Continuous Dependency Updates**: Automated monitoring via [`.github/dependabot.yml`](../../.github/dependabot.yml).
+5. **Deploy Security Check**: `python manage.py check --deploy` executed against production-like environment flags (`ISSUE-019`).
+
+*(Note per **TD-12**: `.github/dependabot.yml` was removed on 23 Nov 2026 by coordinator decision `64f34e2`; dependency vulnerability monitoring is enforced by the CI `pip-audit` and `npm audit` gates above.)*
 
 ---
 
@@ -57,4 +59,3 @@ Per **AGENTS.md §C2**:
 * **No Direct Code Modifications**: Security does not rewrite application business logic or frontend code to fix findings. Security authors negative test cases, reproduction steps, and remediation guidance. Component owners (Abhishek, Priyanka, Vishal, Alok) implement the fixes.
 * **No Unilateral Risk Acceptance**: Material residual security risk is accepted only by BNCS or the Senior Technical Mentor through Aryan.
 * **Non-Intrusive Testing**: Security scans and negative tests execute only against local non-production containerized environments.
-

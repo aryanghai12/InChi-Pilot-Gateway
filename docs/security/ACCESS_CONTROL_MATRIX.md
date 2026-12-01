@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Governing Authority** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §4, §4.2; [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §5 |
-| **Status** | Governing Baseline: **Baseline v2.2 Five-Role Standard** / Interim Code: **3 Roles (Pending Decision D-22)** |
+| **Status** | Governing Baseline: **Baseline v2.2 Five-Role Standard** / Interim Code: **3 Roles (Blocked on Decision D-22 / `NEW-05`)** |
 | **Enforcement Point** | `backend/apps/accounts/policy.py` (Abhishek Kumar) |
 | **Reviewers** | Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
 
@@ -13,11 +13,11 @@
 ## 1. Principles of Access Control
 
 The InChi Pilot Gateway enforces access control strictly according to these foundational engineering rules:
-1. **The Backend is the Single Authority**: Client-side UI route guarding only provides usability guidance. The Django REST Framework backend enforces 100% of authentication, role verification, and object-level scoping (AGENTS.md §B rule 10).
-2. **Deny-by-Default Architecture**: Any action or resource not explicitly permitted to an authenticated role is denied with an HTTP 403 `permission_denied` response.
-3. **No Anonymous Access / No Self-Registration**: In accordance with Baseline v2.2 §14.1 and D-12, all application functionality requires an authenticated internal session. **Public registration is prohibited** (see critical vulnerability AUD-01).
+1. **The Backend is the Single Authority**: Client-side UI route guarding (`frontend/src/middleware.ts`) only provides usability guidance (`TD-10`, open audit item `NEW-07`). The Django REST Framework backend enforces 100% of authentication, role verification, and object-level scoping (AGENTS.md §B rule 10).
+2. **Deny-by-Default Architecture**: Any action or resource not explicitly permitted to an authenticated role is denied with an HTTP 403 `permission_denied` response (and logged automatically to `AuditEvent` per PR #87 / `config/exceptions.py`).
+3. **No Anonymous Access / No Self-Registration (`D-12`)**: In accordance with Baseline v2.2 §14.1 and D-12, all application functionality requires an authenticated internal session. **Public registration routes were removed in PR #83** (`f20ca31`, merged 29 Nov 2026) and unverified login attempts are rejected across both DRF and Django Admin (`084eff8`).
 4. **Least Privilege**: Users are granted access only to data and operations strictly required for their role.
-5. **Separation of Assessment Submission and Review**: A user who submitted an assessment cannot review or approve that same assessment (`submitted_by != reviewed_by`).
+5. **Separation of Assessment Submission and Review (`AC-06`)**: A user who submitted an assessment cannot review or approve that same assessment (`submitted_by != reviewed_by`).
 
 ---
 
@@ -53,49 +53,53 @@ This matrix governs product behavior for the MVP build. Any deviation requires a
 
 ---
 
-## 4. Current As-Built Implementation & Transition (Decision D-22)
+## 4. Current As-Built Implementation & Transition (`D-22` / `NEW-05`)
 
 ### 4.1 Interim 3-Role Mapping in Code (`policy.py`)
 
-As discovered in the Week 4 Repository Audit (`docs/governance/AUDIT_2026-11-21.md` §3), the current codebase implements three roles:
+As verified in the 30 Nov 2026 re-audit (`ISSUES.md` `NEW-05`), `backend/apps/accounts/models.py` and `policy.py` currently implement three roles:
 * `Role.PLATFORM_ADMIN`
 * `Role.COMMERCIAL_ANALYST`
 * `Role.REVIEWER`
 
-Under **Decision D-22** (escalated to BNCS on 21 Nov 2026), the team will transition to the v2.2 five-role model. Until D-22 is formally closed, the interim roles map to the baseline as follows:
+**Notable Merged Updates (PRs #83–#87, #109, `1d0bbe8`):**
+- **User Provisioning & Soft Delete (`PR #83`, `#85`, `084eff8`)**: `POST /api/v1/auth/users/` is restricted to `Role.PLATFORM_ADMIN`; `DELETE /auth/users/{id}/` is disallowed (`405 Method Not Allowed`). Note: `user.activate` policy entry remains tracked under `ISSUE-010`.
+- **Evidence Verification Gate (`PR #86`, `d427a9f`)**: Only `Role.REVIEWER` may invoke `/api/v1/evidence/{id}/verify/`; Analysts cannot bypass via plain `PATCH`.
+- **Readiness Start-Review (`1d0bbe8`)**: `assessment.review` gates `/start-review/`, `/request-information/`, and `/complete-review/` to `Role.REVIEWER` (annotated `UNAPPROVED` in `policy.py` as Baseline v2.2 §8.1 assigns `start-review` to Analyst, pending `D-09`/`D-22`).
+- **Disposition Policy**: `disposition.create` is gated strictly to `Role.REVIEWER` (`test_sec_18`).
+
+Under **Decision D-22** (overdue BNCS escalation), the team will either transition to the v2.2 five-role model (`Data Contributor`, `Analyst`, `Viewer`, `Reviewer`, `Administrator`) or record an approved CRQ retaining three roles:
 
 | Baseline v2.2 Target Role | Current Interim Role in Code | Temporary Permission Compromise |
 |---|---|---|
-| **Administrator** | `platform_admin` | Matches baseline; user management and configuration. |
-| **Data Contributor** & **Analyst** | `commercial_analyst` (Combined) | Current code allows `commercial_analyst` to both draft and set evidence metadata, which will be separated once D-22 merges. |
-| **Reviewer** | `reviewer` | Matches baseline; records readiness outcomes and match dispositions. |
-| **Viewer** | *Unimplemented in code* | Currently blocked from API by default; must be added to `accounts.models.Role`. |
+| **Administrator** | `platform_admin` | Matches baseline for user management; blocked from commercial creates (`test_sec_06`, `13`, `18`). |
+| **Data Contributor** & **Analyst** | `commercial_analyst` (Combined) | Currently combines contributor drafting with commercial analysis (`NEW-05`). |
+| **Reviewer** | `reviewer` | Matches baseline; records readiness outcomes, evidence verification, and match dispositions. |
+| **Viewer** | *Unimplemented in code* | Unauthenticated calls return 401; read-only Viewer role cannot be tested (`AC-22`, `SEC-01`) until `D-22` resolves. |
 
 ---
 
 ## 5. Separation of Duties & Conflict-of-Interest Guardrails
 
-To prevent insider misuse and maintain commercial integrity, the backend enforces the following controls:
-
-1. **Separation of Assessment Submission and Review (AC-06 / SEC-TEST-06)**:
-   - A Reviewer who originally drafted or submitted a China-readiness assessment for a supplier is blocked from approving or setting the final outcome on that same assessment (`submitted_by != reviewed_by`).
+1. **Separation of Assessment Submission and Review (`AC-06` / `SEC-TEST-06`)**:
+   - A Reviewer who submitted a China-readiness assessment is blocked from approving or setting the outcome on that assessment (`submitted_by != reviewed_by`, verified by `test_sec_11`).
 2. **Exclusion of Administrator from Commercial Editing**:
-   - Platform Administrators possess zero create, edit, or approval permissions on suppliers, products, buyer requirements, or opportunities.
-3. **Disposition Exclusivity (AC-19 / M7-AC1)**:
-   - Analysts and Contributors cannot mark match dispositions as `ACCEPT_FOR_FOLLOW_UP`, `HOLD_FOR_INFORMATION`, or `REJECT`. Only Reviewers hold disposition authority, and a mandatory text reason is required.
-4. **Append-Only Audit Immutability (AC-23 / SEC-06 / TD-03)**:
-   - No user (including Administrator) possesses permissions to edit or purge `AuditEvent` records. The PostgreSQL database trigger rejects all SQL `UPDATE` and `DELETE` queries.
-5. **No Self-Registration or Role Elevation (AUD-01)**:
-   - User creation is strictly restricted to authenticated Administrators via `UserAdmin` or CLI `create_platform_admin`. Any anonymous endpoint capable of creating accounts with arbitrary roles is a Critical defect.
+   - Platform Administrators possess zero create/edit/disposition permissions on suppliers, products, buyer requirements, or match dispositions (`test_sec_06`, `test_sec_13`, `test_sec_18`) and cannot alter their own role or deactivate themselves (`test_sec_07`, `PR109ReviewFollowUpTests`).
+3. **Disposition & Evidence Verification Exclusivity (`AC-19` / `PR #86`)**:
+   - Analysts cannot mark evidence verified (`test_issue_86_*`) or create dispositions (`test_sec_18`). Both require mandatory justification reasons.
+4. **Append-Only Audit Immutability (`AC-23` / `SEC-06` / `TD-03`)**:
+   - PostgreSQL trigger rejects SQL `UPDATE` and `DELETE` on `AuditEvent` (`test_sec_09`, `test_m10_ac2`).
+5. **No Self-Registration or Role Elevation (`AUD-01` Closed)**:
+   - Public registration routes removed in PR #83 (`test_sec_16`, `test_issue_83_*`).
 
 ---
 
 ## 6. Backend Enforcement Architecture
 
-Every DRF view class must enforce permissions via:
+Every DRF view class enforces permissions via:
 ```python
 # Standard view configuration pattern (ARCHITECTURE.md §5)
 permission_classes = [IsAuthenticated, RolePermission]
 policy_resource = "<resource_name>"
 ```
-Where `RolePermission` checks the requesting user's `role` against the policy in `backend/apps/accounts/policy.py`. Object-level scoping is implemented within `check_object_permissions()` and `get_queryset()` to ensure users never retrieve or mutate records outside their authorization boundary.
+Where `RolePermission` checks the requesting user's `role` against `backend/apps/accounts/policy.py`, and requests with unsupported HTTP methods fall through cleanly to DRF `405 Method Not Allowed` (`fc7cdd0`, PR #85).

@@ -1,10 +1,11 @@
+from django.db import transaction
 from rest_framework import viewsets, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
-from apps.audit.services import record_event
+from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.registry.models import (
     Supplier,
     SupplierStatus,
@@ -15,6 +16,7 @@ from apps.registry.serializers import (
     SupplierSerializer,
     ProductSerializer,
     EvidenceItemSerializer,
+    EvidenceVerifySerializer,
 )
 
 
@@ -63,12 +65,16 @@ class SupplierViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
+        before = capture_field_state(serializer.instance, serializer.validated_data)
         supplier = serializer.save()
+        changes = build_field_diff(before, supplier)
+
         record_event(
             actor=user,
             action="update",
             obj=supplier,
             reason="Supplier record updated.",
+            changes=changes,
             correlation_id=correlation_id,
         )
 
@@ -197,12 +203,16 @@ class ProductViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
+        before = capture_field_state(serializer.instance, serializer.validated_data)
         product = serializer.save()
+        changes = build_field_diff(before, product)
+
         record_event(
             actor=user,
             action="update",
             obj=product,
             reason=f"Product {product.product_name} updated.",
+            changes=changes,
             correlation_id=correlation_id,
         )
 
@@ -211,6 +221,7 @@ class EvidenceItemViewSet(viewsets.ModelViewSet):
     """
     Evidence metadata viewset (EVD-01 to EVD-10).
     Allows linking supporting evidence references to suppliers or products.
+    Restricts verification to Reviewers with mandatory reason and audit event logging (v2.2 §7.1, AC-06).
     """
 
     queryset = EvidenceItem.objects.all().order_by("-created_at")
@@ -229,3 +240,73 @@ class EvidenceItemViewSet(viewsets.ModelViewSet):
             qs = qs.filter(product__id=product_id)
 
         return qs
+
+    def perform_create(self, serializer):
+        user = self.request.user if self.request.user.is_authenticated else None
+        correlation_id = getattr(self.request, "correlation_id", "")
+        evidence = serializer.save()
+        record_event(
+            actor=user,
+            action="create",
+            obj=evidence,
+            outcome="success",
+            reason=f"Evidence item {evidence.document_name} created.",
+            changes={"document_type": {"before": None, "after": evidence.document_type}},
+            correlation_id=correlation_id,
+        )
+
+    def perform_update(self, serializer):
+        user = self.request.user if self.request.user.is_authenticated else None
+        correlation_id = getattr(self.request, "correlation_id", "")
+        before = capture_field_state(serializer.instance, serializer.validated_data)
+        evidence = serializer.save()
+        changes = build_field_diff(before, evidence)
+
+        record_event(
+            actor=user,
+            action="update",
+            obj=evidence,
+            outcome="success",
+            reason=f"Evidence item {evidence.document_name} updated.",
+            changes=changes,
+            correlation_id=correlation_id,
+        )
+
+    @extend_schema(
+        summary="Verify Evidence Item",
+        description=(
+            "Restricted action for Reviewers to record an evidence condition with a mandatory reason "
+            "(v2.2 §7.1, AC-06). The status change and its audit event commit together."
+        ),
+        request=EvidenceVerifySerializer,
+        responses={200: EvidenceItemSerializer, 400: OpenApiResponse(description="Validation error.")},
+    )
+    @action(detail=True, methods=["post"], url_path="verify")
+    def verify(self, request, pk=None):
+        evidence = self.get_object()
+
+        verify_serializer = EvidenceVerifySerializer(data=request.data)
+        verify_serializer.is_valid(raise_exception=True)
+        reason = verify_serializer.validated_data["reason"]
+        condition = verify_serializer.validated_data["resolved_condition"]
+
+        user = request.user if request.user.is_authenticated else None
+        with transaction.atomic():
+            locked = EvidenceItem.objects.select_for_update().get(pk=evidence.pk)
+            old_status = locked.review_status
+            locked.review_status = condition
+            # Write only the changed column so a concurrent metadata edit is not overwritten.
+            locked.save(update_fields=["review_status", "updated_at"])
+            record_event(
+                actor=user,
+                action="verify",
+                obj=locked,
+                outcome="success",
+                reason=reason,
+                changes={"review_status": {"before": old_status, "after": condition}},
+                correlation_id=getattr(request, "correlation_id", ""),
+                raise_on_error=True,
+            )
+
+        locked.refresh_from_db()
+        return Response(EvidenceItemSerializer(locked).data)

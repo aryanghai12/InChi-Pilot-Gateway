@@ -6,7 +6,7 @@
 | **Co-Author & Automation Lead** | Harish Pal (QA and Test Automation Engineer) |
 | **Enforcement & Implementation** | Abhishek Kumar (Backend), Vishal Chauhan (Database), Alok Tiwari (AI) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §12, §14.3; [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8 |
-| **Status** | Approved Baseline Specification (Updated Post-Week 4 Audit) |
+| **Status** | Approved Baseline Specification (Synced with PRs #83–#87, #109 & TD-04 — 1 Dec 2026) |
 
 ---
 
@@ -18,7 +18,7 @@ As mandated by **AGENTS.md §B rule 10 & §C2**:
 This specification aligns the automated negative test suite with:
 1. **Baseline v2.2 §14.3 Threat-Focused Security Tests** (`SEC-01` through `SEC-06`).
 2. **Baseline v2.2 §12 Acceptance Criteria** (`AC-06`, `AC-19`, `AC-22`, `AC-23`).
-3. **Week 4 Security Audit Defect Verifications** (`AUD-01` privilege escalation & `AUD-15` plaintext password storage).
+3. **Closed & Retested Audit Defects** (`AUD-01` anonymous onboarding removal & `AUD-15` admin PBKDF2 hashing/privilege guards via PRs #83, #84, #109) plus **TD-04 / NEW-06** login brute-force throttling.
 
 ---
 
@@ -26,10 +26,10 @@ This specification aligns the automated negative test suite with:
 
 | Test ID | Baseline Ref | Category | Target Component | Threat ID | Expected Result | Lead Executor |
 |---|---|---|---|---|---|---|
-| **SEC-TEST-01** | §14.1 | Authentication | `POST /api/v1/auth/login/` | T-SP-01 | Rejection without CSRF cookie (`403 csrf_failed`) | Abhishek / Ajendra |
+| **SEC-TEST-01** | §14.1 | Authentication | `GET /api/v1/auth/csrf/`, `POST /login/` | T-SP-01 | CSRF cookie bootstrapped; rejection without CSRF token (`403 csrf_failed`) | Abhishek / Ajendra |
 | **SEC-TEST-02** | §14.1 | Authentication | `POST /api/v1/auth/login/` | T-SP-01 | Session key rotates upon successful authentication (TD-08) | Abhishek / Ajendra |
 | **SEC-TEST-03** | §14.1, SEC-01 | Authentication | `GET /api/v1/auth/me/` | T-SP-01 | Unauthenticated access yields `401 not_authenticated` | Abhishek / Ajendra |
-| **SEC-TEST-04** | §4.2, SEC-01 | RBAC | User Management API | T-EP-01 | Commercial Analyst gets `403 permission_denied` on user admin | Abhishek / Ajendra |
+| **SEC-TEST-04** | §4.2, SEC-01 | RBAC | User Management API | T-EP-01 | Commercial Analyst gets `403 permission_denied` on user admin (logged to `AuditEvent`) | Abhishek / Ajendra |
 | **SEC-TEST-05** | §4, §4.2 | RBAC | `POST /api/v1/suppliers/` | T-EP-02 | Platform Admin gets `403 permission_denied` on commercial edit | Abhishek / Ajendra |
 | **SEC-TEST-06** | AC-06, §8.1 | Workflow RBAC | `POST /api/v1/assessments/{id}/complete-review/` | T-TM-04 | Reviewer blocked from approving own assessment (`submitted_by != reviewer`) | Abhishek / Ajendra |
 | **SEC-TEST-07** | §4, §14.1 | Admin Safety | `POST /api/v1/auth/users/{id}/deactivate/` | T-EP-02 | Platform Admin cannot deactivate own account (`403 permission_denied`) | Abhishek / Ajendra |
@@ -38,10 +38,15 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-10** | SEC-01, AC-22 | Authentication | Core Write APIs (`/suppliers`, `/assessments`, `/requirements`) | T-EP-01 | Unauthenticated write attempts rejected with `401 not_authenticated` | Abhishek / Ajendra |
 | **SEC-TEST-11** | §4.2, SEC-01 | Workflow RBAC | `POST /api/v1/assessments/{id}/complete-review/` | T-EP-01 | Commercial Analyst forbidden from completing readiness reviews (`403`) | Abhishek / Ajendra |
 | **SEC-TEST-12** | §4, §4.2 | RBAC | `POST /api/v1/requirements/` | T-EP-02 | Platform Admin forbidden from creating demand records (`403`) | Abhishek / Ajendra |
-| **SEC-TEST-13** | SEC-05 | Info Disclosure | User Serializers & Responses | T-ID-02 | Zero password hashes or verification tokens exposed in user payload | Abhishek / Ajendra |
-| **SEC-TEST-14** | §14.1, AUD-15 | Password Security | User Model & Django Admin | T-ID-04 | Password hashing enforced via PBKDF2 (`pbkdf2_sha256$`) | Abhishek / Ajendra |
-| **SEC-TEST-15** | §14.1, AUD-01 | Elevation Threat | `POST /api/v1/auth/register/` | T-EP-03 | Proves AUD-01 defect; asserts unauthenticated privilege assignment is blocked | Abhishek / Ajendra |
+| **SEC-TEST-13** | SEC-05 | Info Disclosure | User Serializers & Audit Logs | T-ID-02 | Zero password hashes or verification tokens exposed in user/audit payloads | Abhishek / Ajendra |
+| **SEC-TEST-14** | §14.1, AUD-15 | Password Security | User Model & Django Admin (`CustomUserCreationForm`) | T-ID-04 | Password hashing enforced via PBKDF2 (`pbkdf2_sha256$`); `is_superuser` & self-edit guarded | Abhishek / Ajendra |
+| **SEC-TEST-15** | §14.1, AUD-01 | Elevation Threat | `/api/v1/auth/register/`, `/verify/`, `/verify/status/` | T-EP-03 | **Closed (PR #83):** Anonymous onboarding routes return `404`; unverified logins rejected (`400`) | Abhishek / Ajendra |
 | **SEC-TEST-16** | SEC-05, T-ID-01 | Secret Leakage | Repository Root & CI | T-ID-01 | Automated Gitleaks scan blocks plaintext secret commits | Ajendra |
+| **SEC-TEST-17** | TD-04, NEW-06 | Rate Limiting | `POST /api/v1/auth/login/` | T-DS-02 | 6th consecutive failed login within 1 minute returns `429 throttled` + `Retry-After` | Ajendra / Abhishek |
+| **SEC-TEST-18** | §4.2, AC-19 | Workflow RBAC | `policy.py` (`disposition.create`) | T-EP-01 | Match dispositions strictly restricted to `Reviewer`; Analyst & Admin denied | Ajendra / Abhishek |
+| **SEC-TEST-19** | D-20, §14.2 | AI Governance | `backend/ai_matching/` | T-ID-03 | Zero external generative LLM SDKs in requirements; `trust_remote_code=False` enforced | Ajendra / Alok |
+
+*(In addition, `test_security_posture.py` includes upstream PR #83–#87 and `PR109ReviewFollowUpTests` coverage for HTTP `405` user deletion prevention, evidence `review_status` PATCH isolation and atomic `/verify/` auditing, failed/successful login auditing, 403 denial auditing, and Django Admin verification/password-change auditing.)*
 
 ---
 
@@ -54,36 +59,29 @@ This specification aligns the automated negative test suite with:
   1. User R creates or submits assessment record `A` for Supplier `S` (`A.submitted_by = User R`).
   2. User R sends `POST /api/v1/assessments/{A.id}/complete-review/` with outcome `READY_FOR_MATCHING`.
 * **Pass Criteria**:
-  * HTTP status: `403 Forbidden`.
-  * Response body: `{"code": "permission_denied", "message": "Reviewer cannot approve an assessment they submitted."}`.
+  * HTTP status: `403 Forbidden`, `code: "permission_denied"`.
   * Assessment workflow state remains unchanged in database.
 
 ### 3.2 Audit Log Database Immutability (SEC-TEST-09 / SEC-06 / TD-03)
 * **Threat**: A compromised administrative account attempts to erase records of unauthorized actions.
-* **Execution**:
-  ```python
-  event = AuditEvent.objects.create(actor=user, action="test", ...)
-  event.action = "tampered"
-  event.save()  # Attempt update
-  event.delete() # Attempt delete
-  ```
-* **Pass Criteria**:
-  * Both operations raise `django.core.exceptions.PermissionDenied` or PostgreSQL aborts with SQL error.
-  * Historical record remains intact.
+* **Pass Criteria**: Both ORM `.save()` / `.delete()` and raw SQL `UPDATE` / `DELETE` abort (`PermissionDenied` / `DatabaseError`).
 
-### 3.3 Anonymous Registration Privilege Escalation (SEC-TEST-15 / AUD-01)
-* **Threat**: Anonymous visitor calls `POST /api/v1/auth/register/` with `role: platform_admin` to hijack platform administration.
+### 3.3 Anonymous Registration Removal Retest (SEC-TEST-15 / AUD-01 — Closed in PR #83)
+* **Verification**:
+  * `POST /api/v1/auth/register/`, `POST /api/v1/auth/verify/`, and `GET /api/v1/auth/verify/status/` all return `404 Not Found`.
+  * Unverified user login returns `400 Bad Request` across both DRF `/api/v1/auth/login/` and Django Admin.
+
+### 3.4 Failed Login Throttling (SEC-TEST-17 / TD-04 / NEW-06)
 * **Execution**:
-  * Send `POST /api/v1/auth/register/` with synthetic test payload containing `"role": "platform_admin"`.
-* **Target Security Policy**:
-  * Endpoint must be removed or restricted strictly to authenticated administrators.
-  * Unauthenticated callers must receive `401 Unauthorized` or `403 Forbidden`.
+  1. Submit 6 consecutive valid logins -> all return `200 OK` (no false positive against E2E multi-session flows).
+  2. Submit 5 consecutive failed logins -> return `400 validation_error`.
+  3. Submit 6th consecutive failed login -> returns **`429 Too Many Requests`**, `code: "throttled"`, and `Retry-After` header.
 
 ---
 
 ## 4. Automated Pytest Verification Suite
 
-The authoritative implementation of these test specifications is located in:
+The authoritative implementation is located in:
 [`backend/apps/accounts/tests/test_security_posture.py`](../../backend/apps/accounts/tests/test_security_posture.py)
 
 **Execution Command**:
@@ -92,23 +90,16 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest apps\accounts\tests\test_security_posture.py --ds=config.settings -v
 ```
 
-**Observed Execution Evidence (23 Nov 2026)**:
-```
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01_csrf_cookie_endpoint_bootstraps_token PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_02_unauthenticated_requests_return_401_not_authenticated PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_03_login_establishes_session_and_rotates_credentials PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_04_login_invalid_credentials_returns_400 PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_05_analyst_forbidden_from_admin_user_management PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_06_admin_isolated_from_commercial_operations PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_07_platform_admin_cannot_deactivate_self PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_08_logout_terminates_session PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_09_audit_event_cannot_be_updated_or_deleted PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_10_unauthenticated_api_endpoints_return_401 PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_11_reviewer_cannot_approve_own_submitted_assessment PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_12_analyst_forbidden_from_completing_readiness_review PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_13_platform_admin_isolated_from_buyer_requirements PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_14_user_serializer_does_not_leak_password_or_tokens PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_15_password_hashing_enforced_on_user_creation PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_16_audit_01_self_registration_reproduction_proof PASSED
-====================== 16 passed, 13 warnings in 41.24s =======================
+**Observed Execution Evidence (1 Dec 2026)**:
+```text
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_anonymous_onboarding_routes_return_404 PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_unverified_account_login_rejected PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_84_admin_user_creation_hashes_password_and_superuser_guarded PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_85_delete_user_returns_405_and_preserves_row PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_analyst_cannot_mark_evidence_verified_via_patch PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_reviewer_can_verify_evidence_with_audit PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_87_logins_and_diffs_are_audited PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_20 (20 tests) PASSED
+apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
+======= 43 passed, 32 warnings, 5 subtests passed in 121.46s (0:02:01) =======
 ```
