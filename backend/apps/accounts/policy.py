@@ -104,12 +104,38 @@ PERMISSIONS = {
     },
 
     # Audit Events (M10)
-    # UNAPPROVED (D-09): GET /api/v1/audit/events/ and /{id}/. Commercial Analysts are excluded.
+    # UNAPPROVED (D-09): GET /api/v1/audit/events/ and /{id}/. MVP_FEATURES §5 "Audit history":
+    # Admin V (all), Analyst V (on records they can view) [OPEN], Reviewer V (all). M10 also makes
+    # the record History tab mandatory, so all three roles may read; what each role sees is
+    # narrowed by AUDIT_FULL_VISIBILITY_ROLES and BUSINESS_AUDIT_OBJECT_TYPES below.
     "audit_event": {
-        "list": [Role.PLATFORM_ADMIN, Role.REVIEWER],
-        "retrieve": [Role.PLATFORM_ADMIN, Role.REVIEWER],
+        "list": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
+        "retrieve": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
     },
 }
+
+# Audit history scoping (M10-AC3, M10-AC4). UNAPPROVED (D-09).
+# Roles that see every audit event, including authentication ("login"), account-management
+# ("user") and access-denial ("access_control") events, which hold emails and account details.
+AUDIT_FULL_VISIBILITY_ROLES = [Role.PLATFORM_ADMIN]
+
+# Every other role allowed by "audit_event" sees only events on these business records, all of
+# which those roles can already list. Hiding auth events from Reviewers narrows MVP_FEATURES §5
+# "V (all)" as requested in the PR #110 review (item 3); Ajendra to confirm.
+# Values are the lower-cased model class names that audit.services.record_event() writes.
+BUSINESS_AUDIT_OBJECT_TYPES = (
+    "supplier", "product", "evidenceitem",  # registry (M2, M3)
+    "readinessassessment", "assessmentevidence",  # readiness (M4)
+    "buyerrequirement",  # demand (M5)
+    # Matching (M6, M7): planned models named in ARCHITECTURE.md; none exist yet.
+    # Confirm these names when Vishal adds the models.
+    "matchrun", "matchresult", "matchdisposition",
+)
+
+
+def sees_all_audit_events(role: str) -> bool:
+    """True if the role may read every audit event, not only business-record history."""
+    return role in AUDIT_FULL_VISIBILITY_ROLES
 
 # Object-Level Authorization Restrictions
 OBJECT_RULES = {

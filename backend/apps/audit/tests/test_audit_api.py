@@ -1,19 +1,28 @@
 """
 M10 Audit history read API tests (IF-06 read side, Baseline v2.2 SCR-07; M10-AC2 to M10-AC4).
 
+Role scoping (UNAPPROVED, D-09): Platform Admin sees every event; Commercial Analyst and
+Reviewer see only business-record events, never login / user / access_control events.
+
 All users and records are synthetic.
 """
 
 from datetime import UTC, datetime, timedelta
 
+from django.apps import apps as django_apps
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
+from apps.accounts.policy import BUSINESS_AUDIT_OBJECT_TYPES
 from apps.audit.models import AuditEvent
 
 LIST_URL = "/api/v1/audit/events/"
+BUSINESS_TYPES = [
+    "supplier", "product", "evidenceitem", "readinessassessment", "assessmentevidence", "buyerrequirement",
+]
+AUTH_TYPES = ["login", "user", "access_control"]
 EXPECTED_FIELDS = {
     "id", "timestamp", "actor", "actor_email", "actor_role", "action", "object_type", "object_id",
     "outcome", "reason", "changes", "correlation_id", "user_email", "event_type", "summary",
@@ -64,18 +73,9 @@ class AuditAccessTests(AuditApiTestBase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(response.json()["code"], "not_authenticated")
 
-    def test_commercial_analyst_gets_403_on_list_and_detail(self):
+    def test_all_three_roles_get_200_on_business_events(self):
         event = self.event()
-        client = self.client_as(self.analyst)
-        for url in (LIST_URL, f"{LIST_URL}{event.pk}/"):
-            with self.subTest(url=url):
-                response = client.get(url)
-                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-                self.assertEqual(response.json()["code"], "permission_denied")
-
-    def test_admin_and_reviewer_get_200(self):
-        event = self.event()
-        for user in (self.admin, self.reviewer):
+        for user in (self.admin, self.analyst, self.reviewer):
             with self.subTest(role=user.role):
                 client = self.client_as(user)
                 self.assertEqual(client.get(LIST_URL).status_code, status.HTTP_200_OK)
@@ -118,11 +118,12 @@ class AuditListTests(AuditApiTestBase):
         self.assertEqual(page2["results"][-1]["id"], str(events[-1].pk))  # oldest
 
     def test_exact_filters(self):
-        target = self.event(action="Verify", object_type="EvidenceItem", object_id="ev-9", outcome="success")
+        # record_event() always stores object_type lower-cased; the query parameter is case-insensitive.
+        target = self.event(action="Verify", object_type="evidenceitem", object_id="ev-9", outcome="success")
         self.event(action="update", object_type="supplier", object_id="ev-9", outcome="failure")
         self.event(action="verify", object_type="evidenceitem", object_id="other", outcome="denied")
 
-        self.assertEqual(self.list_ids("?object_id=ev-9&object_type=evidenceitem"), [str(target.pk)])
+        self.assertEqual(self.list_ids("?object_id=ev-9&object_type=EvidenceItem"), [str(target.pk)])
         self.assertEqual(len(self.list_ids("?action=VERIFY")), 2)
         self.assertEqual(len(self.list_ids("?outcome=Failure")), 1)
         self.assertEqual(len(self.list_ids("?object_type=SUPPLIER")), 1)
@@ -192,7 +193,7 @@ class AuditDetailTests(AuditApiTestBase):
 
     def test_system_event_without_actor(self):
         event = self.event(actor=None, action="login", object_type="login", object_id="unknown", outcome="failure")
-        body = self.client_as(self.reviewer).get(f"{LIST_URL}{event.pk}/").json()
+        body = self.client_as(self.admin).get(f"{LIST_URL}{event.pk}/").json()
         self.assertIsNone(body["actor"])
         self.assertIsNone(body["actor_email"])
         self.assertIsNone(body["actor_role"])
@@ -211,3 +212,87 @@ class AuditDetailTests(AuditApiTestBase):
     def test_unknown_id_returns_404(self):
         response = self.client_as(self.reviewer).get(f"{LIST_URL}00000000-0000-0000-0000-000000000000/")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class AuditRoleScopingTests(AuditApiTestBase):
+    """Review items 2 and 3 (PR #110): non-admins see business-record history only."""
+
+    def setUp(self):
+        super().setUp()
+        self.business = {
+            object_type: self.event(object_type=object_type, object_id=f"{object_type}-1", days=-i)
+            for i, object_type in enumerate(BUSINESS_TYPES)
+        }
+        self.auth = {
+            "login": self.event(
+                object_type="login", object_id="someone@example.test", action="login", outcome="failure",
+                changes={"attempted_email": "someone@example.test"}, days=1,
+            ),
+            "user": self.event(object_type="user", object_id=str(self.analyst.pk), action="admin_update", days=2),
+            "access_control": self.event(
+                object_type="access_control", object_id="/api/v1/auth/users/", action="denied", outcome="denied",
+                days=3,
+            ),
+        }
+
+    def assert_business_only(self, user):
+        client = self.client_as(user)
+        body = client.get(LIST_URL).json()
+        self.assertEqual(body["count"], len(BUSINESS_TYPES))
+        self.assertEqual({row["object_type"] for row in body["results"]}, set(BUSINESS_TYPES))
+        for object_type, event in self.business.items():
+            with self.subTest(role=user.role, visible=object_type):
+                self.assertEqual(client.get(f"{LIST_URL}{event.pk}/").status_code, status.HTTP_200_OK)
+        for object_type, event in self.auth.items():
+            with self.subTest(role=user.role, hidden=object_type):
+                filtered = client.get(f"{LIST_URL}?object_type={object_type}")
+                self.assertEqual(filtered.status_code, status.HTTP_200_OK)
+                self.assertEqual(filtered.json()["count"], 0)
+                self.assertEqual(filtered.json()["results"], [])
+                self.assertEqual(client.get(f"{LIST_URL}{event.pk}/").status_code, status.HTTP_404_NOT_FOUND)
+        # Hidden events cannot leak through search, actor or outcome filters either.
+        for query in ("?search=someone", "?outcome=denied", "?action=login", "?object_id=/api/v1/auth/users/"):
+            with self.subTest(role=user.role, query=query):
+                self.assertEqual(client.get(f"{LIST_URL}{query}").json()["count"], 0)
+
+    def test_commercial_analyst_sees_business_events_only(self):
+        self.assert_business_only(self.analyst)
+
+    def test_reviewer_sees_business_events_only(self):
+        self.assert_business_only(self.reviewer)
+
+    def test_platform_admin_sees_all_events(self):
+        client = self.client_as(self.admin)
+        body = client.get(LIST_URL).json()
+        self.assertEqual(body["count"], len(BUSINESS_TYPES) + len(AUTH_TYPES))
+        self.assertEqual({row["object_type"] for row in body["results"]}, set(BUSINESS_TYPES) | set(AUTH_TYPES))
+        for object_type, event in self.auth.items():
+            with self.subTest(visible=object_type):
+                self.assertEqual(client.get(f"{LIST_URL}?object_type={object_type}").json()["count"], 1)
+                detail = client.get(f"{LIST_URL}{event.pk}/")
+                self.assertEqual(detail.status_code, status.HTTP_200_OK)
+                self.assertEqual(detail.json()["object_type"], object_type)
+
+    def test_allowlist_covers_every_business_model(self):
+        # Guard against drift: every model in the business apps must be in the allowlist,
+        # using the object_type record_event() writes (lower-cased class name).
+        for label in ("registry", "readiness", "demand"):
+            for model in django_apps.get_app_config(label).get_models():
+                with self.subTest(model=model.__name__):
+                    self.assertIn(model.__name__.lower(), BUSINESS_AUDIT_OBJECT_TYPES)
+        self.assertFalse(set(AUTH_TYPES) & set(BUSINESS_AUDIT_OBJECT_TYPES))
+
+
+class AuditPaginationStabilityTests(AuditApiTestBase):
+    def test_identical_timestamps_are_ordered_by_id_across_pages(self):
+        events = [self.event(object_id=f"same-{i}") for i in range(27)]  # all at self.base
+        expected = sorted((str(e.pk) for e in events), reverse=True)
+        client = self.client_as(self.reviewer)
+        page1 = [row["id"] for row in client.get(LIST_URL).json()["results"]]
+        page2 = [row["id"] for row in client.get(f"{LIST_URL}?page=2").json()["results"]]
+        self.assertEqual(len(page1), 25)
+        self.assertEqual(len(page2), 2)
+        self.assertFalse(set(page1) & set(page2))
+        self.assertEqual(page1 + page2, expected)
+        # Repeated requests return the same order.
+        self.assertEqual([row["id"] for row in client.get(LIST_URL).json()["results"]], page1)
