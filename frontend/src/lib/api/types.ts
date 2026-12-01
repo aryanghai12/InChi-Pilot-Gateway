@@ -443,6 +443,98 @@ export interface BuyerRequirement {
 
 /**
  * ============================================================================
+ * M6 & M7: Explainable Matching Engine & Reviewer Disposition Types
+ * (Baseline v2.2 - Hard gates Pass/Fail/Unknown, Categorical Ranks, M7-AC5)
+ * ============================================================================
+ */
+export type MatchingEligibility = "eligible" | "insufficient_data" | "excluded";
+export type CriterionGateOutcome = "pass" | "fail" | "insufficient_data";
+export type ReviewerDisposition = "Accept for Follow-up" | "Hold for Information" | "Reject" | "Pending Review";
+
+export interface CriterionEvaluation {
+  criterion_key: string;
+  criterion_name: string;
+  outcome: CriterionGateOutcome;
+  required_value: string;
+  declared_value: string;
+  detail: string;
+}
+
+export interface PreferenceEvaluation {
+  preference_key: string;
+  preference_name: string;
+  is_met: boolean;
+  preferred_condition: string;
+  supplier_capability: string;
+}
+
+export interface CandidateWarning {
+  flag: string;
+  field: string;
+  message: string;
+}
+
+export interface DispositionHistoryEntry {
+  id: string;
+  outcome: ReviewerDisposition;
+  rationale: string;
+  actor: string;
+  timestamp: string;
+}
+
+export interface RankedCandidate {
+  candidate_id: string;
+  supplier_id: string;
+  supplier_name: string;
+  product_id?: string;
+  product_name?: string;
+  eligibility: MatchingEligibility;
+  rank: number | null; // M6-AC1: only eligible candidates carry rank; unranked for excluded/insufficient
+  readiness_status: AssessmentOutcome;
+  preferences_met_count: number;
+  preferences_total_count: number;
+  declared_price?: string;
+  moq?: string;
+  fob_port?: string;
+  lead_time?: string;
+  criteria: CriterionEvaluation[];
+  preferences: PreferenceEvaluation[];
+  warnings: CandidateWarning[];
+  explanation: string[];
+  disposition: ReviewerDisposition;
+  disposition_rationale?: string;
+  disposition_actor?: string;
+  disposition_timestamp?: string;
+  history?: DispositionHistoryEntry[];
+}
+
+export interface MatchRun {
+  run_id: string;
+  requirement_id: string;
+  requirement_title: string;
+  requirement_version: number;
+  criteria_version: string;
+  status: "completed" | "in_progress" | "failed";
+  created_at: string;
+  total_candidates: number;
+  eligible_count: number;
+  insufficient_data_count: number;
+  excluded_count: number;
+  ranked: RankedCandidate[];
+  insufficient_data: RankedCandidate[];
+  excluded: RankedCandidate[];
+}
+
+export interface DispositionRequest {
+  match_run_id: string;
+  candidate_id: string;
+  outcome: ReviewerDisposition;
+  rationale: string;
+  actor?: string;
+}
+
+/**
+ * ============================================================================
  * OpenAPI 3.0.3 Generated Type Aliases
  * ============================================================================
  */

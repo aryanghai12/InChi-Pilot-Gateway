@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import styles from "./dashboard.module.css";
 import { apiFetch } from "@/lib/api/client";
-import { unwrapPaginated, PaginatedResponse } from "@/lib/api/types";
+import { unwrapPaginated, PaginatedResponse, SupplierAssessment } from "@/lib/api/types";
 import { EmptyState } from "@/components/feedback/EmptyState";
+import { StatusBadge } from "@/components/feedback/StatusBadge";
 
 interface DashboardMetrics {
   total_suppliers?: number;
@@ -19,7 +20,9 @@ interface RecentMatchItem {
   id: string;
   supplier_name: string;
   category: string;
-  score: number;
+  status?: "Eligible" | "Information Required" | "Not Eligible" | string;
+  preferences_summary?: string;
+  score?: number;
 }
 
 interface DashboardSummaryResponse {
@@ -27,7 +30,11 @@ interface DashboardSummaryResponse {
   total_products?: number;
   active_matches?: number;
   open_opportunities?: number;
-  average_readiness?: number;
+  readiness_breakdown?: {
+    ready_for_matching?: number;
+    information_required?: number;
+    not_eligible?: number;
+  };
   metrics?: DashboardMetrics;
   recent_matches?: RecentMatchItem[];
 }
@@ -74,6 +81,20 @@ export default function DashboardPage() {
     retry: false,
   });
 
+  const { data: assessments = [] } = useQuery<SupplierAssessment[]>({
+    queryKey: ["assessments"],
+    queryFn: async () => {
+      try {
+        const res = await apiFetch<SupplierAssessment[] | PaginatedResponse<SupplierAssessment>>("/api/v1/assessments/");
+        return unwrapPaginated(res);
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+
   const isLoading = isSummaryLoading && isSuppliersLoading && isProductsLoading;
   const metrics = summaryData?.metrics;
   const totalSuppliers = summaryData?.total_suppliers ?? metrics?.total_suppliers ?? suppliers.length;
@@ -81,7 +102,11 @@ export default function DashboardPage() {
   const activeMatches = summaryData?.active_matches ?? metrics?.active_matches ?? 0;
   const openOpportunities = summaryData?.open_opportunities ?? metrics?.open_opportunities ?? 0;
   const recentMatches = summaryData?.recent_matches || [];
-  const readinessScore = summaryData?.average_readiness ?? 0;
+
+  const readyAssessments = summaryData?.readiness_breakdown?.ready_for_matching ?? assessments.filter((a) => a.outcome === "Ready for Matching").length;
+  const infoRequiredAssessments = summaryData?.readiness_breakdown?.information_required ?? assessments.filter((a) => a.outcome === "Information Required").length;
+  const notEligibleAssessments = summaryData?.readiness_breakdown?.not_eligible ?? assessments.filter((a) => a.outcome === "Not Currently Eligible").length;
+  const totalAssessments = readyAssessments + infoRequiredAssessments + notEligibleAssessments;
 
   return (
     <div className={styles.dashboardContainer}>
@@ -194,7 +219,12 @@ export default function DashboardPage() {
         {/* Left Card: China Readiness Widget */}
         <div className={styles.cardWidget}>
           <div className={styles.cardHeader}>
-            <h2 className={styles.cardTitle}>China Readiness</h2>
+            <div>
+              <h2 className={styles.cardTitle}>China Readiness</h2>
+              <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
+                Deterministic evaluations under 18-question criteria (SCR-01)
+              </span>
+            </div>
             <Link href="/readiness" className={styles.cardHeaderLink} aria-label="View China Readiness assessments">
               <span>View All</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -203,53 +233,43 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          <div className={styles.readinessContent}>
-            {/* Dynamic Circular Gauge */}
-            <div className={styles.gaugeContainer}>
-              <svg className={styles.gaugeSvg} viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="40" className={styles.gaugeBgCircle} />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  className={styles.gaugeProgressCircle}
-                  strokeDasharray="251.2"
-                  strokeDashoffset={251.2 * (1 - Math.min(1, Math.max(0, readinessScore / 100)))}
-                />
-              </svg>
-              <div className={styles.gaugeTextContainer}>
-                <span className={styles.gaugeScore}>
-                  {readinessScore > 0 ? `${Math.round(readinessScore)}%` : "0%"}
-                </span>
-                <span className={styles.gaugeLabel}>
-                  {readinessScore > 0 ? "Average Score" : "No Assessments"}
-                </span>
-              </div>
+          <div className={styles.readinessStatusGrid}>
+            <div className={`${styles.statusCard} ${styles.statusCardReady}`}>
+              <span className={styles.statusCardNumber} style={{ color: "var(--color-success-text)" }}>
+                {readyAssessments}
+              </span>
+              <span className={styles.statusCardLabel}>Ready for Matching</span>
+              <span className={styles.statusCardDesc}>Mandatory criteria met</span>
             </div>
 
-            {/* Readiness Checklist / Status */}
-            <ul className={styles.readinessChecklist}>
-              <li className={styles.checkItem}>
-                <span className={styles.checkIconPending} />
-                <span style={{ color: "var(--color-text-muted)" }}>Company & Compliance</span>
-              </li>
-              <li className={styles.checkItem}>
-                <span className={styles.checkIconPending} />
-                <span style={{ color: "var(--color-text-muted)" }}>Product & Quality Standards</span>
-              </li>
-              <li className={styles.checkItem}>
-                <span className={styles.checkIconPending} />
-                <span style={{ color: "var(--color-text-muted)" }}>Export Documentation</span>
-              </li>
-              <li className={styles.checkItem}>
-                <span className={styles.checkIconPending} />
-                <span style={{ color: "var(--color-text-muted)" }}>China Market Requirements</span>
-              </li>
-              <li className={styles.checkItem}>
-                <span className={styles.checkIconPending} />
-                <span style={{ color: "var(--color-text-muted)" }}>Missing Information Verification</span>
-              </li>
-            </ul>
+            <div className={`${styles.statusCard} ${styles.statusCardInfo}`}>
+              <span className={styles.statusCardNumber} style={{ color: "var(--color-warning-text)" }}>
+                {infoRequiredAssessments}
+              </span>
+              <span className={styles.statusCardLabel}>Information Required</span>
+              <span className={styles.statusCardDesc}>Missing evidence on record</span>
+            </div>
+
+            <div className={`${styles.statusCard} ${styles.statusCardExcluded}`}>
+              <span className={styles.statusCardNumber} style={{ color: "var(--color-danger-text)" }}>
+                {notEligibleAssessments}
+              </span>
+              <span className={styles.statusCardLabel}>Not Eligible</span>
+              <span className={styles.statusCardDesc}>Export constraints active</span>
+            </div>
+          </div>
+
+          <div className={styles.readinessNote}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span>
+              {totalAssessments > 0
+                ? `${totalAssessments} total supplier assessment${totalAssessments > 1 ? "s" : ""} on record`
+                : "No assessments completed yet. Evaluate a registered supplier to begin."}
+            </span>
           </div>
         </div>
 
@@ -279,10 +299,12 @@ export default function DashboardPage() {
                   </div>
                   <div className={styles.matchRight}>
                     <div className={styles.matchScoreContainer}>
-                      <span className={styles.matchScoreText}>{match.score}% Match</span>
-                      <div className={styles.matchBarBg}>
-                        <div className={styles.matchBarFill} style={{ width: `${match.score}%` }} />
-                      </div>
+                      <StatusBadge
+                        status={match.status || (match.score && match.score >= 80 ? "Eligible" : "Information Required")}
+                      />
+                      <span className={styles.matchPreferenceMeta}>
+                        {match.preferences_summary || "Hard Gates Evaluated"}
+                      </span>
                     </div>
                     <svg className={styles.matchArrow} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="9 18 15 12 9 6" />
@@ -326,7 +348,7 @@ export default function DashboardPage() {
               </svg>
             </div>
             <span className={styles.stepLabel} style={{ color: "var(--color-primary)", fontWeight: 700 }}>
-              Register & Verify
+              Register Supplier
             </span>
           </div>
 
