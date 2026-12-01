@@ -5,14 +5,14 @@
 **Status:** Implemented in backend (`backend/apps/dashboard/`, `backend/apps/audit/`). Metric filters are **UNAPPROVED** pending D-08; role access is **UNAPPROVED** pending D-09.  
 **Base URLs:** `/api/v1/dashboard/summary/`, `/api/v1/audit/events/`  
 **Contract:** `docs/api/openapi.yaml` (regenerated 29 Nov 2026). Run `npm run generate-types` to refresh `src/lib/api/schema.d.ts`.  
-**Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (9) and `apps/audit/tests/test_audit_api.py` (14)
+**Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (10) and `apps/audit/tests/test_audit_api.py` (18), both run in CI on PostgreSQL
 
 ---
 
 ## 1. Overview & Architecture Alignment
 
 - **M9 Dashboard (IF-07, Baseline v2.2 SCR-01):** one read-only endpoint returning current-state counts and a bounded work queue. Every figure is a live query; an empty database returns zeros and an empty queue (M9-AC3).
-- **M10 Audit History (IF-06 read side, SCR-07):** a read-only list and detail of append-only audit events, newest first, with filters and search. There is no create, update or delete path (M10-AC2).
+- **M10 Audit History (IF-06 read side, SCR-07):** a read-only list and detail of append-only audit events, newest first, with filters and search. There is no create, update or delete path (M10-AC2). What each role sees is scoped on the server (section 4B).
 
 ### Baseline v2.2 SCR-01 exclusions (Adrika, 29 Nov 2026)
 
@@ -33,8 +33,10 @@ Show `readiness_outcomes` as three labelled counts instead.
 | Method | Endpoint | Description | Allowed roles | Other responses |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/dashboard/summary/` | Counts and work queue | Admin, Analyst, Reviewer | 401 anonymous; 405 for any write method |
-| `GET` | `/api/v1/audit/events/` | Paginated audit events, newest first | Admin, Reviewer | 401 anonymous; **403 Commercial Analyst**; 400 bad date |
-| `GET` | `/api/v1/audit/events/{id}/` | One audit event | Admin, Reviewer | 401; 403 Analyst; 404 unknown id |
+| `GET` | `/api/v1/audit/events/` | Paginated audit events, newest first | Admin (all events); Analyst and Reviewer (business-record events only) | 401 anonymous; 400 bad date |
+| `GET` | `/api/v1/audit/events/{id}/` | One audit event | Admin (any event); Analyst and Reviewer (business-record events only) | 401; 404 unknown id, or an auth event requested by a non-admin |
+
+Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_control` events are **Platform Admin only**: other roles never receive them, in the list or by id (section 4B). Role access is UNAPPROVED pending D-09.
 
 `POST`, `PUT`, `PATCH` and `DELETE` on any of these return **405** `method_not_allowed`. Errors use the standard shape `{code, message, field_errors, correlation_id}`.
 
@@ -95,14 +97,16 @@ Show `readiness_outcomes` as three labelled counts instead.
 | `total_suppliers` | Suppliers whose `record_status` is not `archived`. |
 | `suppliers_by_status` | All suppliers per `record_status` (archived included, so the three sum to all records). |
 | `total_products` | Products whose parent supplier is not archived. |
-| `assessments_needing_review` | Assessments in `submitted` or `under_review`. |
-| `assessments_by_state` | All assessments per `workflow_state`. |
-| `readiness_outcomes` | Assessments per reviewer-recorded `readiness_outcome`; assessments without an outcome are not counted. |
+| `assessments_needing_review` | Assessments in `submitted` or `under_review`, excluding archived suppliers. |
+| `assessments_by_state` | Assessments per `workflow_state`, excluding archived suppliers. |
+| `readiness_outcomes` | Assessments per reviewer-recorded `readiness_outcome`, excluding archived suppliers; assessments without an outcome are not counted. |
 | `open_requirements` | Requirements in `draft` or `ready_for_matching`. |
 | `requirements_by_status` | All requirements per `requirement_status`. |
-| `work_queue` | Assessments in `submitted`, `under_review`, `information_required` and requirements in `draft`, `ready_for_matching`; most recently updated first; at most 20 rows. |
+| `work_queue` | Assessments in `submitted`, `under_review`, `information_required` (archived suppliers excluded) and requirements in `draft`, `ready_for_matching`; most recently updated first; at most 20 rows. |
 
-Counts are per record: a supplier with two assessments counts twice in assessment figures.
+Archived suppliers appear only as the `archived` count in `suppliers_by_status`. Every other supplier, product and assessment figure, and the work queue, leaves them out, so the numbers agree with each other.
+
+Counts are per record: a supplier with two assessments counts twice in assessment figures. **Open question (D-08, Adrika):** should `readiness_outcomes` count only the latest assessment per supplier? Until it is answered, it counts every assessment.
 
 ### C. Work queue columns (SCR-01: Record ID | Type | State | Owner | Age | Action)
 
@@ -139,9 +143,18 @@ Counts are per record: a supplier with two assessments counts twice in assessmen
 
 A malformed date, or `date_to` earlier than `date_from`, returns 400 `validation_error` with the parameter in `field_errors`. URL-encode `+` in a timezone offset (`%2B`) or use `Z`.
 
-Record History tab: `GET /api/v1/audit/events/?object_id=<record id>`.
+Record History tab: `GET /api/v1/audit/events/?object_id=<record id>`. Results are ordered newest first, with ties broken by id, so paging is stable.
 
-### B. Sample list response
+### B. Role scoping (UNAPPROVED, D-09)
+
+| Role | Sees |
+|---|---|
+| Platform Admin | Every event, including `login` (sign-in attempts), `user` (account management) and `access_control` (denied requests). |
+| Commercial Analyst, Reviewer | Only business-record events: `supplier`, `product`, `evidenceitem`, `readinessassessment`, `assessmentevidence`, `buyerrequirement` (plus `matchrun`, `matchresult`, `matchdisposition` once matching exists). |
+
+For a non-admin, filtering by `object_type=login`, `user` or `access_control` returns `count: 0` (not an error), and fetching such an event by id returns 404. Do not show "login", "user" or "denied" filter options to non-admins; use `/api/v1/auth/me/` to read the role.
+
+### C. Sample list response
 ```json
 {
   "count": 42,
@@ -245,7 +258,7 @@ export interface AuditEventItem {
 
 ### `src/app/(workspace)/audit/page.tsx`
 1. The endpoint is now live, so remove the "under backend development" message.
-2. Analysts get **403 `permission_denied`**: show the access-denied state (keep the session), not an empty list.
+2. All three roles now get **200**. Analysts and Reviewers receive business-record events only, so an empty result for them may just mean no business activity matches. Show "No matching events", not an access-denied message. Offer the `login`/`user`/`access_control` filters to Platform Admins only.
 3. Wire filters to the query parameters in section 4A, and paginate with `next`/`previous` or `page`.
 4. The API provides no cryptographic verification or hash chain. Remove wording that claims records are "cryptographically verifiable".
 
@@ -253,7 +266,7 @@ export interface AuditEventItem {
 1. The existing `AuditEventItem` fields (`id`, `event_type`, `timestamp`, `user_email`, `summary`, `action`) are all returned, so the current mapping works.
 2. Map the period buttons to `date_from`: `7d` → today minus 7 days, `30d` → today minus 30 days, `all` → omit.
 3. `unwrapPaginated` returns only the first 25 rows. "Events Recorded" should use the response `count`, and the CSV export should follow `next` (or state that it covers the current page only).
-4. Don't turn a 403 into `[]`; show the access-denied state for analysts.
+4. All three roles get 200 here too. Only Platform Admins see sign-in, account and denied-request events, so label the export "Business record activity" for other roles. Keep the generic error state for real failures (5xx), and don't turn them into `[]`.
 5. The backend has no hash chain or integrity check. Remove "100% Intact", "Tamper-evident hash chain active" and "cryptographically verifiable" (v2.2 §9.4: no unsupported claims). Immutability comes from the application having no edit path plus the PostgreSQL trigger (TD-03).
 
 ### Regenerate types
@@ -267,6 +280,6 @@ npm run generate-types   # openapi-typescript ../docs/api/openapi.yaml -o src/li
 ## 7. Troubleshooting & Frontend Tips
 
 1. **Credentials:** use `apiFetch()` (same-origin session cookie). These are GET-only endpoints, so no CSRF token is needed.
-2. **401 vs 403:** log out only on 401 `not_authenticated`. A 403 `permission_denied` on the audit endpoints is expected for Commercial Analysts.
+2. **401 vs 403:** log out only on 401 `not_authenticated`. The audit endpoints no longer return 403 to any of the three roles; a 404 on an event id means it does not exist or is not visible to that role.
 3. **Freshness:** the dashboard is computed on every request; a `staleTime` of about 30 seconds in TanStack Query is enough.
 4. **Dates:** all timestamps are UTC ISO 8601. Format them in the user's locale for display only.

@@ -525,7 +525,12 @@ paths:
   /api/v1/audit/events/:
     get:
       operationId: v1_audit_events_list
-      description: Newest first, 25 per page. Platform Admin and Reviewer only.
+      description: Newest first (ties broken by id), 25 per page. Platform Admin sees
+        every event. Commercial Analyst and Reviewer see only business-record events
+        (supplier, product, evidenceitem, readinessassessment, assessmentevidence,
+        buyerrequirement, and the planned matching types); login, user and access_control
+        events are Platform Admin only and are never returned to other roles. Role
+        scoping is UNAPPROVED (D-09).
       summary: List Audit Events
       parameters:
       - in: query
@@ -593,6 +598,8 @@ paths:
   /api/v1/audit/events/{id}/:
     get:
       operationId: v1_audit_events_retrieve
+      description: 'Same role scoping as the list: a non-admin requesting a login,
+        user or access_control event gets 404.'
       summary: Retrieve Audit Event
       parameters:
       - in: path
@@ -1903,7 +1910,7 @@ components:
       - document_name
     AssessmentsByState:
       type: object
-      description: Readiness assessments per workflow_state.
+      description: Readiness assessments per workflow_state, excluding archived suppliers.
       properties:
         draft:
           type: integer
@@ -2311,7 +2318,8 @@ components:
         assessments_needing_review:
           type: integer
           minimum: 0
-          description: Assessments in submitted or under_review.
+          description: Assessments in submitted or under_review whose supplier is
+            not archived.
         assessments_by_state:
           $ref: '#/components/schemas/AssessmentsByState'
         readiness_outcomes:
@@ -2326,7 +2334,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WorkQueueItem'
-          description: Up to 20 open items, most recently updated first.
+          description: Up to 20 open items (assessments of non-archived suppliers
+            and open requirements), most recently updated first.
       required:
       - assessments_by_state
       - assessments_needing_review
@@ -3483,8 +3492,8 @@ components:
       - supplier
     ReadinessOutcomeCounts:
       type: object
-      description: Assessments per reviewer-recorded readiness_outcome. Categorical
-        counts only; no percentage or score.
+      description: Assessments per reviewer-recorded readiness_outcome, excluding
+        archived suppliers. Categorical counts only; no percentage or score.
       properties:
         ready_for_matching:
           type: integer
