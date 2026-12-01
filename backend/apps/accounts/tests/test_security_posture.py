@@ -350,6 +350,113 @@ class SecurityPostureTests(TestCase):
         self.assertEqual(blocked_resp.json().get("code"), "throttled")
         self.assertIn("Retry-After", blocked_resp.headers)
 
+    def test_sec_21_env_example_and_gitignore_configuration_lock(self):
+        """Week 6 Configuration Lock (D-21, AUD-07, ISSUE-041): Root .env.example & .gitignore guardrails."""
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
+        gitignore = (repo_root / ".gitignore").read_text(encoding="utf-8")
+
+        # Root .env.example must keep DJANGO_DEBUG=False and no unapproved embedding model default
+        self.assertIn("DJANGO_DEBUG=False", env_example)
+        self.assertIn("EMBEDDING_PROVIDER=none", env_example)
+        self.assertRegex(env_example, r"(?m)^EMBEDDING_MODEL_NAME=$")
+
+        # .gitignore must block env files, private keys, and local backup dump files
+        for pattern in (".env", ".env.*", "*.pem", "*.key", "*.dump", "*.sql", "backups/"):
+            self.assertIn(pattern, gitignore, f"Missing gitignore pattern: {pattern}")
+
+    def test_sec_22_docker_compose_network_and_secret_guardrails(self):
+        """Week 6 Compose Reference Review (CIS 5.7, 5.13, TD-09): Internal services & loopback binds."""
+        from pathlib import Path
+        import yaml
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        compose = yaml.safe_load((repo_root / "docker-compose.yml").read_text(encoding="utf-8"))
+        services = compose["services"]
+
+        # Only frontend & db expose host ports, both restricted to 127.0.0.1 by default
+        db_ports = services["db"].get("ports", [])
+        self.assertTrue(any(str(p).startswith("127.0.0.1:") for p in db_ports))
+        fe_ports = services["frontend"].get("ports", [])
+        self.assertTrue(any("127.0.0.1" in str(p) for p in fe_ports))
+
+        # Backend & matching must only use internal `expose` (never published `ports`)
+        self.assertNotIn("ports", services["backend"])
+        self.assertNotIn("ports", services["matching"])
+        self.assertEqual(services["backend"].get("expose"), ["8000"])
+        self.assertEqual(services["matching"].get("expose"), ["8001"])
+
+        # CORS disabled on Compose backend (TD-09 single origin) & required secrets fail fast
+        backend_env = services["backend"]["environment"]
+        self.assertEqual(backend_env.get("CORS_ALLOWED_ORIGINS"), "")
+        self.assertIn(":?", str(backend_env.get("SECRET_KEY", "")))
+        self.assertIn(":?", str(services["db"]["environment"].get("POSTGRES_PASSWORD", "")))
+
+    def test_sec_23_readiness_review_transitions_enforce_rbac_and_two_person_rule(self):
+        """Week 6 Regression (1d0bbe8 / AC-06): Analyst denied review transitions; Reviewer cannot self-start review."""
+        supplier = Supplier.objects.create(
+            legal_name="Week 6 Readiness Lock Supplier",
+            country_of_registration="IN",
+            created_by=self.analyst,
+        )
+        submitted_by_reviewer = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.SUBMITTED,
+            submitted_by=self.reviewer,
+            created_by=self.reviewer,
+        )
+
+        # Commercial Analyst cannot start review or request information
+        self.client.force_login(self.analyst)
+        self.assertEqual(
+            self.client.post(f"/api/v1/assessments/{submitted_by_reviewer.id}/start-review/", {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/assessments/{submitted_by_reviewer.id}/request-information/",
+                {"reviewer_notes": "Analyst bypass attempt"},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Reviewer cannot start review on an assessment they submitted themselves
+        self.client.force_login(self.reviewer)
+        self.assertEqual(
+            self.client.post(f"/api/v1/assessments/{submitted_by_reviewer.id}/start-review/", {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_sec_24_assessment_readonly_fields_cannot_be_tampered_via_patch(self):
+        """Week 6 Regression (#101 / T-TM-04): Direct PATCH cannot mutate workflow_state or readiness_outcome."""
+        supplier = Supplier.objects.create(
+            legal_name="Week 6 Assessment Integrity Supplier",
+            country_of_registration="IN",
+            created_by=self.analyst,
+        )
+        assessment = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.DRAFT,
+            created_by=self.analyst,
+        )
+
+        self.client.force_login(self.analyst)
+        response = self.client.patch(
+            f"/api/v1/assessments/{assessment.id}/",
+            {
+                "workflow_state": WorkflowState.REVIEW_COMPLETE,
+                "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.DRAFT)
+        self.assertNotEqual(assessment.readiness_outcome, ReadinessOutcome.READY_FOR_MATCHING)
+
     def test_issue_83_anonymous_onboarding_routes_return_404(self):
         """Issue #83 / QA-004 / D-12: Anonymous onboarding routes removed, must return 404."""
         response = self.client.post("/api/v1/auth/register/", {"email": "attacker@evil.com", "role": "platform_admin"}, format="json")
