@@ -369,7 +369,8 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         self.url = f"/api/v1/evidence/{self.evidence.id}/verify/"
 
     def verify(self, payload):
-        self.client.force_login(self.reviewer)
+        # NEW-27: the Analyst records evidence conditions (v2.2 §4.2, §7.1).
+        self.client.force_login(self.analyst)
         return self.client.post(self.url, payload, format="json")
 
     def test_invalid_reason_values_return_400(self):
@@ -429,10 +430,23 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         self.evidence.refresh_from_db()
         self.assertEqual(self.evidence.review_status, "unreviewed")
 
-    def test_analyst_still_denied(self):
-        self.client.force_login(self.analyst)
-        response = self.client.post(self.url, {"reason": "Self check"}, format="json")
+    def test_reviewer_denied_and_admin_allowed(self):
+        # NEW-27: Reviewers only review evidence; Analyst and Admin record the condition.
+        self.client.force_login(self.reviewer)
+        response = self.client.post(self.url, {"reason": "Reviewer check"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.review_status, "unreviewed")
+
+        admin = User.objects.create_user(
+            email="admin-evd@bncs.local", password="Password123!", role=Role.PLATFORM_ADMIN, is_verified=True
+        )
+        self.client.force_login(admin)
+        response = self.client.post(self.url, {"reason": "Admin checked GACC registry"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        event = AuditEvent.objects.get(action="verify", object_id=str(self.evidence.id))
+        self.assertEqual(event.actor, admin)
+        self.assertEqual(event.reason, "Admin checked GACC registry")
 
     def test_foreign_key_diff_records_primary_keys(self):
         # Two suppliers with the same display name must still give a distinguishable diff.
