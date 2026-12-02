@@ -5,13 +5,14 @@ Defines domain exceptions: MatchingEngineError, MatchingEngineConnectionError,
 MatchingEngineTimeoutError, MatchingEngineResponseError and
 InvalidMatchingPayloadError.
 
-Every exception carries a stable `code`. The DRF view layer (Abhishek, C5) maps
-them to the standard error envelope and records the run as failed (M6-AC5).
+Every exception carries a stable `code`. run_matching() turns engine-side
+failures into a failed run with an error reference and no results (D-26); the
+DRF view layer (Abhishek, C5) maps them to the standard error envelope.
 Messages never contain payload values, URLs with credentials or secrets.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Week 2 implementation.
+Status: Contract 0.3.0-proposed.
 """
 
 
@@ -45,10 +46,18 @@ class MatchingEngineResponseError(MatchingEngineError):
 
     code = "matching_engine_rejected"
 
-    def __init__(self, status_code: int, engine_code: str, message: str, field_errors: dict | None = None):
+    def __init__(
+        self,
+        status_code: int,
+        engine_code: str,
+        message: str,
+        field_errors: dict | None = None,
+        error_reference: str = "",
+    ):
         self.status_code = status_code
         self.engine_code = engine_code
         self.field_errors = field_errors or {}
+        self.error_reference = error_reference
         super().__init__(message)
 
 

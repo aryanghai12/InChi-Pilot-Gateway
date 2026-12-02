@@ -2,17 +2,18 @@
 Matching Response Payload Schemas.
 
 Represents data payloads received by Django from the FastAPI matching engine:
-MatchingResponsePayload, RankedSupplierPayload, EligibilityResultPayload,
-ScoreBreakdownPayload and MatchWarningPayload.
+MatchingResponsePayload, CandidateResultPayload, MandatoryFindingPayload,
+PreferenceFindingPayload, MatchWarningPayload and EngineErrorPayload.
 
 from_dict() validates the response against the contract before anything is
-handed to the result handler. A response that does not satisfy the contract
-raises InvalidMatchingPayloadError, so it can never be persisted as a result.
+handed to the result handler. Django re-checks the Baseline v2.2 §9.3 result
+logic and the rule-10 preference boundary itself, so a response that breaks
+them can never be persisted. A violation raises InvalidMatchingPayloadError,
+which run_matching() records as a failed run (D-26).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.2.0-proposed (docs/ai/MATCHING_CONTRACT.md). A real
-successful response requires an approved scoring configuration (D-04, D-05).
+Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from __future__ import annotations
@@ -21,12 +22,16 @@ from dataclasses import dataclass
 from typing import Any
 
 from apps.matching.exceptions.matching_exceptions import InvalidMatchingPayloadError
-from apps.matching.schemas.matching_request import CONTRACT_VERSION
+from apps.matching.schemas.matching_request import CONTRACT_VERSION, RULES_VERSION
 
-ELIGIBILITY_OUTCOMES = {"eligible", "excluded", "insufficient_data"}
-CRITERION_OUTCOMES = {"pass", "fail", "insufficient_data"}
-PREFERENCE_OUTCOMES = {"satisfied", "not_satisfied", "insufficient_data", "not_scored"}
-CONFIGURATION_STATUSES = {"approved", "unapproved"}
+ENGINE = "deterministic_rules"
+ELIGIBILITY_RESULTS = ("ELIGIBLE", "INFORMATION_REQUIRED", "NOT_ELIGIBLE")
+CRITERION_OUTCOMES = {"PASS", "UNKNOWN", "FAIL"}
+PREFERENCE_OUTCOMES = {"MET", "NOT_MET", "UNKNOWN"}
+MATCHING_RULES = {
+    "CATEGORY_FIT", "TECHNICAL_SPECIFICATION", "QUANTITY_CAPACITY", "MOQ", "LEAD_TIME_DELIVERY",
+    "REQUIRED_EVIDENCE", "COMMERCIAL_FIT", "EXPORT_LANGUAGE", "UNSTRUCTURED_CRITERION",
+}
 
 
 def _require(data: Any, key: str, kind: type | tuple[type, ...], where: str) -> Any:
@@ -39,87 +44,59 @@ def _require(data: Any, key: str, kind: type | tuple[type, ...], where: str) -> 
     return value
 
 
-def _unit_interval(data: dict, key: str, where: str) -> float:
-    value = float(_require(data, key, (int, float), where))
-    if not 0.0 <= value <= 1.0:
-        raise InvalidMatchingPayloadError(f"Engine response field '{where}.{key}' is outside [0, 1].")
+def _optional_int(data: dict, key: str, where: str) -> int | None:
+    value = data.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise InvalidMatchingPayloadError(f"Engine response field '{where}.{key}' must be a positive integer.")
     return value
 
 
-def _optional_unit_interval(data: dict, key: str, where: str) -> float | None:
-    if not isinstance(data, dict) or data.get(key) is None:
-        return None
-    return _unit_interval(data, key, where)
+def _optional_str(data: dict, key: str) -> str | None:
+    value = data.get(key)
+    return None if value is None else str(value)
+
+
+def result_for(outcomes: set[str]) -> str:
+    """v2.2 §9.3: any FAIL -> NOT_ELIGIBLE; else any UNKNOWN -> INFORMATION_REQUIRED; else ELIGIBLE."""
+    if "FAIL" in outcomes:
+        return "NOT_ELIGIBLE"
+    if "UNKNOWN" in outcomes:
+        return "INFORMATION_REQUIRED"
+    return "ELIGIBLE"
 
 
 @dataclass(frozen=True)
-class EligibilityResultPayload:
+class MandatoryFindingPayload:
+    rule: str
     criterion_key: str
     outcome: str
     detail: str
-    operator: str = ""
 
     @classmethod
-    def from_dict(cls, data: Any, where: str) -> EligibilityResultPayload:
+    def from_dict(cls, data: Any, where: str) -> MandatoryFindingPayload:
+        rule = _require(data, "rule", str, where)
         outcome = _require(data, "outcome", str, where)
+        if rule not in MATCHING_RULES:
+            raise InvalidMatchingPayloadError(f"Unknown rule at '{where}'.")
         if outcome not in CRITERION_OUTCOMES:
             raise InvalidMatchingPayloadError(f"Unknown criterion outcome at '{where}'.")
-        return cls(_require(data, "criterion_key", str, where), outcome, str(data.get("detail", "")),
-                   str(data.get("operator", "")))
+        return cls(rule, _require(data, "criterion_key", str, where), outcome, str(data.get("detail", "")))
 
 
 @dataclass(frozen=True)
-class ScoreContributionPayload:
+class PreferenceFindingPayload:
     preference_key: str
-    weight_key: str
-    weight: float | None
     outcome: str
-    contribution: float
     detail: str
 
     @classmethod
-    def from_dict(cls, data: Any, where: str) -> ScoreContributionPayload:
+    def from_dict(cls, data: Any, where: str) -> PreferenceFindingPayload:
         outcome = _require(data, "outcome", str, where)
         if outcome not in PREFERENCE_OUTCOMES:
             raise InvalidMatchingPayloadError(f"Unknown preference outcome at '{where}'.")
-        weight = data.get("weight")
-        return cls(
-            preference_key=_require(data, "preference_key", str, where),
-            weight_key=str(data.get("weight_key", "")),
-            weight=float(weight) if weight is not None else None,
-            outcome=outcome,
-            contribution=_unit_interval(data, "contribution", where),
-            detail=str(data.get("detail", "")),
-        )
-
-
-@dataclass(frozen=True)
-class ScoreBreakdownPayload:
-    rule_score: float | None
-    semantic_cosine: float
-    semantic_score: float
-    hybrid_score: float
-    rule_weight: float
-    semantic_weight: float
-    contributions: tuple[ScoreContributionPayload, ...]
-
-    @classmethod
-    def from_dict(cls, data: Any, where: str) -> ScoreBreakdownPayload:
-        cosine = float(_require(data, "semantic_cosine", (int, float), where))
-        if not -1.0 <= cosine <= 1.0:
-            raise InvalidMatchingPayloadError(f"Engine response field '{where}.semantic_cosine' is outside [-1, 1].")
-        return cls(
-            rule_score=_optional_unit_interval(data, "rule_score", where),
-            semantic_cosine=cosine,
-            semantic_score=_unit_interval(data, "semantic_score", where),
-            hybrid_score=_unit_interval(data, "hybrid_score", where),
-            rule_weight=_unit_interval(data, "rule_weight", where),
-            semantic_weight=_unit_interval(data, "semantic_weight", where),
-            contributions=tuple(
-                ScoreContributionPayload.from_dict(item, f"{where}.contributions[{i}]")
-                for i, item in enumerate(data.get("contributions", []))
-            ),
-        )
+        return cls(_require(data, "preference_key", str, where), outcome, str(data.get("detail", "")))
 
 
 @dataclass(frozen=True)
@@ -130,40 +107,72 @@ class MatchWarningPayload:
 
 
 @dataclass(frozen=True)
-class RankedSupplierPayload:
+class CandidateResultPayload:
     candidate_id: str
     supplier_id: str
-    eligibility: str
-    rank: int | None
-    criteria: tuple[EligibilityResultPayload, ...]
-    scores: ScoreBreakdownPayload | None
+    supplier_version: int | None
+    product_version: int | None
+    assessment_id: str | None
+    assessment_version: int | None
+    readiness_outcome: str | None
+    eligibility_result: str
+    mandatory_findings: tuple[MandatoryFindingPayload, ...]
+    preferences_evaluated: bool
+    preference_findings: tuple[PreferenceFindingPayload, ...]
+    preferences_met: int
+    preferences_total: int
     explanation: tuple[str, ...]
     warnings: tuple[MatchWarningPayload, ...]
-    readiness_status: str | None
 
     @classmethod
-    def from_dict(cls, data: Any, where: str) -> RankedSupplierPayload:
-        eligibility = _require(data, "eligibility", str, where)
-        if eligibility not in ELIGIBILITY_OUTCOMES:
-            raise InvalidMatchingPayloadError(f"Unknown eligibility outcome at '{where}'.")
-        scores_raw = data.get("scores")
+    def from_dict(cls, data: Any, where: str) -> CandidateResultPayload:
+        result = _require(data, "eligibility_result", str, where)
+        if result not in ELIGIBILITY_RESULTS:
+            raise InvalidMatchingPayloadError(f"Unknown eligibility result at '{where}'.")
+        findings = tuple(
+            MandatoryFindingPayload.from_dict(item, f"{where}.mandatory_findings[{i}]")
+            for i, item in enumerate(_require(data, "mandatory_findings", list, where))
+        )
+        if not findings:
+            raise InvalidMatchingPayloadError(f"'{where}' has no mandatory findings.")
+        if result != result_for({f.outcome for f in findings}):
+            raise InvalidMatchingPayloadError(f"'{where}' result does not follow the v2.2 §9.3 logic.")
+
+        evaluated = _require(data, "preferences_evaluated", bool, where)
+        preferences = tuple(
+            PreferenceFindingPayload.from_dict(item, f"{where}.preference_findings[{i}]")
+            for i, item in enumerate(_require(data, "preference_findings", list, where))
+        )
+        if result != "ELIGIBLE" and (evaluated or preferences):
+            raise InvalidMatchingPayloadError(f"'{where}' has preferences but is not ELIGIBLE (v2.2 §9.2 rule 10).")
+        met = _require(data, "preferences_met", int, where)
+        total = _require(data, "preferences_total", int, where)
+        if total != len(preferences) or met != sum(1 for p in preferences if p.outcome == "MET"):
+            raise InvalidMatchingPayloadError(f"'{where}' preference counts do not match its findings.")
+        explanation = tuple(str(line) for line in _require(data, "explanation", list, where))
+        if not explanation:
+            raise InvalidMatchingPayloadError(f"'{where}' has no explanation (v2.2 §9.4).")
+
         return cls(
             candidate_id=_require(data, "candidate_id", str, where),
             supplier_id=_require(data, "supplier_id", str, where),
-            eligibility=eligibility,
-            rank=data.get("rank"),
-            criteria=tuple(
-                EligibilityResultPayload.from_dict(item, f"{where}.criteria[{i}]")
-                for i, item in enumerate(data.get("criteria", []))
-            ),
-            scores=ScoreBreakdownPayload.from_dict(scores_raw, f"{where}.scores") if scores_raw else None,
-            explanation=tuple(str(line) for line in data.get("explanation", [])),
+            supplier_version=_optional_int(data, "supplier_version", where),
+            product_version=_optional_int(data, "product_version", where),
+            assessment_id=_optional_str(data, "assessment_id"),
+            assessment_version=_optional_int(data, "assessment_version", where),
+            readiness_outcome=_optional_str(data, "readiness_outcome"),
+            eligibility_result=result,
+            mandatory_findings=findings,
+            preferences_evaluated=evaluated,
+            preference_findings=preferences,
+            preferences_met=met,
+            preferences_total=total,
+            explanation=explanation,
             warnings=tuple(
                 MatchWarningPayload(str(w.get("flag", "")), str(w.get("field", "")), str(w.get("message", "")))
                 for w in data.get("warnings", [])
                 if isinstance(w, dict)
             ),
-            readiness_status=data.get("readiness_status"),
         )
 
 
@@ -171,18 +180,17 @@ class RankedSupplierPayload:
 class MatchingResponsePayload:
     contract_version: str
     status: str
-    mode: str
+    engine: str
+    rules_version: str
+    evaluation_date: str
     requirement_id: str
     requirement_version: int
-    criteria_version: str
-    configuration_status: str
-    embedding_model_id: str
-    embedding_text_template_version: str
-    ranked: tuple[RankedSupplierPayload, ...]
-    excluded: tuple[RankedSupplierPayload, ...]
-    insufficient_data: tuple[RankedSupplierPayload, ...]
+    results: tuple[CandidateResultPayload, ...]
     run_warnings: tuple[str, ...]
     metrics: dict[str, int]
+
+    def count(self, eligibility_result: str) -> int:
+        return sum(1 for r in self.results if r.eligibility_result == eligibility_result)
 
     @classmethod
     def from_dict(cls, data: Any) -> MatchingResponsePayload:
@@ -190,43 +198,28 @@ class MatchingResponsePayload:
             raise InvalidMatchingPayloadError("Engine response uses an unsupported contract version.")
         if _require(data, "status", str, "response") != "completed":
             raise InvalidMatchingPayloadError("A successful engine response must have status 'completed'.")
+        if _require(data, "engine", str, "response") != ENGINE:
+            raise InvalidMatchingPayloadError("Engine response does not come from the deterministic rules engine.")
+        if _require(data, "rules_version", str, "response") != RULES_VERSION:
+            raise InvalidMatchingPayloadError("Engine response uses an unexpected rules version.")
 
-        def _list(key: str, expected: str) -> tuple[RankedSupplierPayload, ...]:
-            items = tuple(
-                RankedSupplierPayload.from_dict(item, f"{key}[{i}]")
-                for i, item in enumerate(_require(data, key, list, "response"))
-            )
-            if any(item.eligibility != expected for item in items):
-                raise InvalidMatchingPayloadError(f"'{key}' contains a candidate with the wrong eligibility.")
-            return items
-
-        ranked = _list("ranked", "eligible")
-        # M6-AC1: only eligible candidates may carry a rank and scores.
-        if any(item.rank is None or item.scores is None for item in ranked):
-            raise InvalidMatchingPayloadError("Every ranked candidate must have a rank and scores.")
-        excluded = _list("excluded", "excluded")
-        insufficient = _list("insufficient_data", "insufficient_data")
-        if any(item.rank is not None or item.scores is not None for item in excluded + insufficient):
-            raise InvalidMatchingPayloadError("Ineligible candidates must not be ranked or scored (M6-AC1, M6-AC4).")
-        if [item.rank for item in ranked] != list(range(1, len(ranked) + 1)):
-            raise InvalidMatchingPayloadError("Ranks must be consecutive from 1 in list order.")
-        configuration_status = _require(data, "configuration_status", str, "response")
-        if configuration_status not in CONFIGURATION_STATUSES:
-            raise InvalidMatchingPayloadError("Unknown configuration status in engine response.")
+        results = tuple(
+            CandidateResultPayload.from_dict(item, f"results[{i}]")
+            for i, item in enumerate(_require(data, "results", list, "response"))
+        )
+        ids = [r.candidate_id for r in results]
+        if len(ids) != len(set(ids)):
+            raise InvalidMatchingPayloadError("Engine response lists a candidate more than once.")
 
         return cls(
             contract_version=data["contract_version"],
             status=data["status"],
-            mode=_require(data, "mode", str, "response"),
+            engine=data["engine"],
+            rules_version=data["rules_version"],
+            evaluation_date=_require(data, "evaluation_date", str, "response"),
             requirement_id=_require(data, "requirement_id", str, "response"),
             requirement_version=_require(data, "requirement_version", int, "response"),
-            criteria_version=_require(data, "criteria_version", str, "response"),
-            configuration_status=configuration_status,
-            embedding_model_id=_require(data, "embedding_model_id", str, "response"),
-            embedding_text_template_version=_require(data, "embedding_text_template_version", str, "response"),
-            ranked=ranked,
-            excluded=excluded,
-            insufficient_data=insufficient,
+            results=results,
             run_warnings=tuple(str(w) for w in data.get("run_warnings", [])),
             metrics=dict(_require(data, "metrics", dict, "response")),
         )
@@ -234,12 +227,13 @@ class MatchingResponsePayload:
 
 @dataclass(frozen=True)
 class EngineErrorPayload:
-    """The error envelope the engine returns on any non-2xx response."""
+    """The error envelope the engine returns on any non-2xx response (D-26: carries an error reference)."""
 
     code: str
     message: str
     field_errors: dict[str, list[str]]
     correlation_id: str
+    error_reference: str = ""
 
     @classmethod
     def from_dict(cls, data: Any) -> EngineErrorPayload:
@@ -251,4 +245,5 @@ class EngineErrorPayload:
             message=str(data.get("message", "The matching engine returned an error.")),
             field_errors=field_errors,
             correlation_id=str(data.get("correlation_id", "")),
+            error_reference=str(data.get("error_reference", ""))[:100],
         )

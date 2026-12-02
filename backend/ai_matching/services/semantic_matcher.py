@@ -1,9 +1,10 @@
 """
-Semantic Matching Coordinator.
+Semantic Similarity Coordinator — OPTIONAL module, OUT OF MVP SCOPE.
 
-Coordinates embedding generation and similarity computation.
-Non-negotiable principle: semantic matching is mandatory; semantic processing failure
-explicitly fails the run (no silent fallback to rules-only).
+Under D-21 the MVP engine is the Baseline v2.2 deterministic rules engine; it does
+not call this module, and matching never requires it. Semantic similarity is only
+a v2.2 §3 "Could": a suggestion that needs explicit human confirmation, never an
+eligibility input and never a fallback or alternative engine (D-26).
 
 compute_semantic_similarities() embeds the requirement text and every candidate
 text in one provider call, validates the provider output, and returns raw cosine
@@ -12,12 +13,10 @@ no partial or default result.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Week 3 foundation. Not yet wired into the pipeline: semantic matching runs
-after mandatory eligibility (Stage 2), which is pending D-04.
+Status: Kept, unused by the pipeline, for a possible approved v2.2 §14.2 experiment.
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# PENDING DECISION: D-11 (Embedding Model Selection).
-# PENDING DECISION: rules-only fallback conflict (docs/ai/EVALUATION_AND_FALLBACK_DESIGN.md).
+# D-11 (embedding model) is not recorded; any use needs BNCS approval (v2.2 §14.2).
 """
 
 from __future__ import annotations
