@@ -3,7 +3,8 @@ Unit Tests: Vector Similarity Computation and Semantic Coordinator.
 
 Tests cosine similarity math, orthogonal vectors, identical vectors,
 negative similarity, and dimension mismatch errors, plus explicit failure of
-the semantic coordinator when the provider fails (MVP_FEATURES M6-AC5).
+the semantic coordinator when the provider fails. The semantic module is
+optional and out of MVP scope (v2.2 §3 "Could"); the rules engine never uses it.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)

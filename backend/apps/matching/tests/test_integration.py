@@ -2,8 +2,9 @@
 Integration Tests: Django -> FastAPI engine communication (mock engine over HTTP).
 
 A local HTTP stub server stands in for the engine so the real urllib client is
-exercised end to end: success parsing, error envelopes, invalid JSON, timeouts,
-unreachable engine and correlation-ID propagation (M6-AC5 explicit failure).
+exercised end to end: success parsing, error envelopes with their error
+reference (D-26), invalid JSON, timeouts, unreachable engine and correlation-ID
+propagation. Every failure is explicit and typed; none yields results.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
@@ -28,7 +29,12 @@ from apps.matching.exceptions.matching_exceptions import (
 from apps.matching.integrations.ai_engine_client import AIEngineClient
 from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services.request_builder import build_matching_request
-from apps.matching.tests.helpers import candidate, engine_success_response, requirement
+from apps.matching.tests.helpers import (
+    EVALUATION_DATE,
+    candidate,
+    engine_success_response,
+    requirement,
+)
 
 
 class _StubEngine(BaseHTTPRequestHandler):
@@ -62,7 +68,7 @@ class AIEngineClientTests(SimpleTestCase):
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.client = AIEngineClient(f"http://127.0.0.1:{self.server.server_port}", timeout_seconds=2)
-        self.payload = build_matching_request(requirement(), [candidate(1)], "criteria-v1", "corr-123")
+        self.payload = build_matching_request(requirement(), [candidate(1)], EVALUATION_DATE, "corr-123")
 
     def tearDown(self):
         self.server.shutdown()
@@ -75,20 +81,23 @@ class AIEngineClientTests(SimpleTestCase):
         self._reply(200, engine_success_response())
         result = self.client.match(self.payload)
         self.assertIsInstance(result, MatchingResponsePayload)
-        self.assertEqual(result.ranked[0].rank, 1)
-        self.assertEqual(self.server.received_body["criteria_version"], "criteria-v1")
+        self.assertEqual(result.results[0].eligibility_result, "ELIGIBLE")
+        self.assertEqual(self.server.received_body["rules_version"], "v2.2-rules-r1")
+        self.assertEqual(self.server.received_body["evaluation_date"], "2026-12-01")
 
     def test_correlation_id_is_forwarded(self):
         self._reply(200, engine_success_response())
         self.client.match(self.payload)
         self.assertEqual(self.server.received_correlation_id, "corr-123")
 
-    def test_engine_error_envelope_raises_typed_error(self):
-        self._reply(503, {"code": "stage_not_available", "message": "pending", "field_errors": {}, "correlation_id": "x"})
+    def test_engine_error_envelope_raises_typed_error_with_reference(self):
+        self._reply(500, {"code": "rule_evaluation_failed", "message": "failed", "field_errors": {},
+                          "correlation_id": "x", "error_reference": "MER-0123456789ABCDEF0123"})
         with self.assertRaises(MatchingEngineResponseError) as ctx:
             self.client.match(self.payload)
-        self.assertEqual(ctx.exception.status_code, 503)
-        self.assertEqual(ctx.exception.engine_code, "stage_not_available")
+        self.assertEqual(ctx.exception.status_code, 500)
+        self.assertEqual(ctx.exception.engine_code, "rule_evaluation_failed")
+        self.assertEqual(ctx.exception.error_reference, "MER-0123456789ABCDEF0123")
 
     def test_non_json_error_still_raises_response_error(self):
         self._reply(500, b"<html>gateway error</html>")
@@ -143,9 +152,9 @@ class AIEngineClientConfigurationTests(SimpleTestCase):
 
     def test_environment_configuration(self):
         client = AIEngineClient.from_environment(
-            {"FASTAPI_MATCHING_URL": "http://backend:8001/", "MATCHING_ENGINE_TIMEOUT_SECONDS": "5"}
+            {"FASTAPI_MATCHING_URL": "http://matching:8001/", "MATCHING_ENGINE_TIMEOUT_SECONDS": "5"}
         )
-        self.assertEqual(client.base_url, "http://backend:8001")
+        self.assertEqual(client.base_url, "http://matching:8001")
         self.assertEqual(client.timeout_seconds, 5.0)
 
     def test_invalid_timeout_rejected(self):
