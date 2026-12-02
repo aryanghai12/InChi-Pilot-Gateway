@@ -38,20 +38,20 @@ Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
 ## Current status
 
-Position: **start of Week 6** (30 Nov – 4 Dec 2026: opportunity, dashboard and feature freeze; Gate 3 on Fri 4 Dec). Week 5's target (explainable matching and a human decision end-to-end) was **not met**. Re-verified on 30 Nov 2026 against the test suites and source; the Compose stack was not run (Docker was unavailable). Open issues by owner: [ISSUES.md](ISSUES.md).
+Position: **Week 6** (30 Nov – 4 Dec 2026: opportunity, dashboard and feature freeze; Gate 3 on Fri 4 Dec). Week 5's target (explainable matching and a human decision end-to-end) was **not met**. Re-verified on 2 Dec 2026 (after PR #110) against the test suites and source; the Compose stack was not run (Docker was unavailable). Open issues by owner: [ISSUES.md](ISSUES.md).
 
-| Module | What it covers | State on 30 Nov 2026 |
+| Module | What it covers | State on 2 Dec 2026 |
 |---|---|---|
 | **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** Anonymous sign-up removed and admin passwords hashed (AUD-01, AUD-15 fixed 29 Nov). Open: reactivation denied, CSRF error code, settings defaults (ISSUES.md). Role model pending D-22 (v2.2 defines five roles). |
-| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Evidence verification restricted to Reviewers with reason and audit. Open: product partial-update bug, orphan evidence, origin defaults to India. Categories to align with the final five (Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products; D-02). |
-| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live API and UI.** Backend tests exist in `apps/readiness/tests.py`, but `pytest` does not collect them by default and CI does not run them (NEW-10). |
+| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Evidence condition changes (`verify`) need a reason and are audited, but are currently Reviewer-only, whereas v2.2 §4.2 and §7.1 give them to the Analyst or Administrator (NEW-27). Open: product partial-update bug, orphan evidence, origin defaults to India. Categories to align with the final five (Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products; D-02). |
+| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live API and UI.** The question text served by `criteria/` does not yet match v2.2 §6 (NEW-23); a reviewed assessment can still be edited (NEW-24); evidence-condition edits are not audited (NEW-25). Backend tests exist in `apps/readiness/tests.py`, but `pytest` does not collect them by default and CI does not run them (NEW-10). |
 | **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live API and UI.** Same test-collection gap as M4. Status can still be changed by a plain PATCH (ISSUE-007). |
 | **M6** Matching | FastAPI engine and Django integration client | **Engine runs (148 tests); Django client has tests. Not wired into the API or UI.** **D-21 decided:** the MVP engine is the v2.2 deterministic rules engine; the current engine (mandatory semantic, weighted hybrid) must be re-based. Failure handling: D-26. |
 | **M7** Disposition | Accept for Follow-up / Hold for Information / Reject, with reason | Not started (was due Week 5) |
 | **M8** Opportunities | Opportunity pipeline | Not started. Scope pending D-24. |
-| **M9** Dashboard | v2.2 SCR-01 counts and work queue | Not started (API missing; page shows empty state) |
-| **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Write side live.** History screen API not started. |
-| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI covers accounts, registry and frontend; not readiness, demand, matching, engine or Ruff (ISSUE-045, NEW-10). Dependabot removed on 23 Nov by coordinator decision (TD-12). |
+| **M9** Dashboard | v2.2 SCR-01 counts and work queue | **API live** (`GET /api/v1/dashboard/summary/`, PR #110, 1 Dec). The page does not use it yet and still shows a readiness percentage (ISSUE-025, NEW-02). |
+| **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Write side and read API live** (`GET /api/v1/audit/events/`, role-scoped, PR #110). The `/audit` screen is not wired yet. |
+| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI covers accounts, registry, dashboard, audit and frontend; not readiness, demand, matching, engine, Ruff or an OpenAPI drift check (ISSUE-045, NEW-10). Dependabot removed on 23 Nov by coordinator decision (TD-12). |
 
 **Gates.** Gate 1 (6 Nov) was demonstrated. The Gate 2 review was held on 20 Nov; its outcome is not yet recorded. D-01, D-02, D-19, D-21 and D-26 are decided (recorded 30 Nov); D-22 to D-25 are open. Gate 3 (integrated MVP and feature freeze) is on **4 Dec 2026**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
 
@@ -140,13 +140,13 @@ Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository
 
 ## Tests
 
-| Suite | Command | Result on 30 Nov 2026 |
+| Suite | Command | Result on 2 Dec 2026 |
 |---|---|---|
-| Backend (Django) | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps` | 114 passed, 1 skipped (SQLite) |
+| Backend (Django) | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps` | 137 passed, 6 skipped (SQLite; includes the PR #110 dashboard and audit tests) |
 | Readiness and demand | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps/readiness/tests.py apps/demand/tests.py` | 16 passed (not collected by the command above) |
 | Matching engine | `cd backend/ai_matching && python -m pytest tests` | 148 passed, 2 skipped |
 | Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 42 passed |
-| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **138 errors; 86 files need formatting** |
+| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **146 errors; 93 files need formatting** (Ruff 0.17.5) |
 | End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | not run (no Docker stack) |
 
 Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEMENTATION.md#6-running-tests-and-quality-checks).

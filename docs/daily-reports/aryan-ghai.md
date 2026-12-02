@@ -21,6 +21,7 @@ Only Aryan Ghai writes in this file. Newest report first.
 
 **In progress**
 - Week 6 re-audit: per-member [ISSUES.md](../../ISSUES.md) re-verified against the code, AGENTS.md §G fix-and-mark workflow, docs updated for D-19, D-21 and D-26 - branch `governance/week5-audit-and-bncs-decisions` - to be reviewed.
+- 2 Dec: addressed the PR #111 review. Merged `origin/main` (PR #110), closed ISSUE-018 and AUD-06, marked the dashboard and audit read APIs live, corrected the D-03 gap note, added NEW-23 to NEW-27 for Abhishek (reproduced with scratch tests), added the §G formatting-only PR exception - branch `governance/week5-audit-and-bncs-decisions` - PR #111.
 - Brief Alok on M6-AC5, D-21 and D-26 (message recorded in ISSUES.md, Alok's section) - NEW-01.
 
 **Tests and validation**

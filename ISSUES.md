@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Re-verified on** | 30 November 2026 (start of Week 6), on branch `governance/week5-audit-and-bncs-decisions` from `origin/main` at `61d99ae` (merge of PR #109) |
+| **Re-verified on** | 30 November 2026 (start of Week 6), on branch `governance/week5-audit-and-bncs-decisions` from `origin/main` at `61d99ae` (merge of PR #109). **Updated 2 December 2026** after merging `origin/main` at `d841195` (PR #110: dashboard and audit read APIs, OpenAPI regenerated) and the PR #111 review: ISSUE-018 closed, NEW-23 to NEW-27 added, ISSUE-005 note corrected. |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
-| **How verified** | Backend: `pytest --ds=config.settings apps` (SQLite) → 114 passed, 1 skipped; `pytest apps/readiness/tests.py apps/demand/tests.py` → 16 passed; `ai_matching` tests → 148 passed, 2 skipped; `ruff check .` → 138 errors; `ruff format --check .` → 86 files to reformat; `makemigrations --check` → no changes; `manage.py spectacular` compared with `docs/api/openapi.yaml`. Frontend: `npm run typecheck` → clean, `npm run lint` → clean, `vitest run` → 42 passed. Plus 16 scratch reproduction tests (Django test client, outside the repository) and source reading. **Not run:** the Docker Compose stack, PostgreSQL-only behaviour (audit trigger) and the Playwright E2E suite (Docker unavailable). |
+| **How verified** | Backend: `pytest --ds=config.settings apps` (SQLite) → 114 passed, 1 skipped; `pytest apps/readiness/tests.py apps/demand/tests.py` → 16 passed; `ai_matching` tests → 148 passed, 2 skipped; `ruff check .` → 138 errors; `ruff format --check .` → 86 files to reformat; `makemigrations --check` → no changes; `manage.py spectacular` compared with `docs/api/openapi.yaml`. Frontend: `npm run typecheck` → clean, `npm run lint` → clean, `vitest run` → 42 passed. Plus 16 scratch reproduction tests (Django test client, outside the repository) and source reading. **2 Dec re-run:** `pytest --ds=config.settings apps` → 137 passed, 6 skipped; readiness and demand `tests.py` → 16 passed; `apps/dashboard/tests apps/audit/tests` → 28 passed; `ai_matching` → 148 passed, 2 skipped; `ruff check .` → 146 errors, `ruff format --check .` → 93 files (Ruff 0.17.5); fresh `manage.py spectacular` matches `docs/api/openapi.yaml`; frontend lint and typecheck clean, 42 tests passed; 4 scratch reproductions for NEW-24 to NEW-27 (deleted after the run). **Not run:** the Docker Compose stack, PostgreSQL-only behaviour (audit trigger) and the Playwright E2E suite (Docker unavailable). |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
 | **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) for readiness, matching, disposition and permissions, plus BNCS decisions D-01, D-02, D-19, D-21 and D-26 (recorded 30 Nov 2026, [decision register](docs/governance/REGISTERS.md#11-business-decisions)). |
 | **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs (#83–#87, #101, #104 via #109) and confirmed against the code. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
@@ -26,7 +26,7 @@
 | [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | ISSUE-019 (Medium), ISSUE-020, NEW-06 (Low) |
 | [Adrika T Kumar](#adrika-t-kumar) | ISSUE-021, ISSUE-046, NEW-15 (Medium) |
 | [Priyanka Singh](#priyanka-singh) | NEW-02 (High), ISSUE-022/023, ISSUE-024, ISSUE-025, ISSUE-043, NEW-16 (Medium), NEW-07, NEW-17, ISSUE-028 (Low) |
-| [Abhishek Kumar](#abhishek-kumar) | NEW-10 (High), ISSUE-006, ISSUE-007, ISSUE-009, ISSUE-010, ISSUE-011, ISSUE-018, ISSUE-041, ISSUE-044, NEW-05 (Medium, blocked), ISSUE-015, ISSUE-016, ISSUE-017, NEW-19 (Low) |
+| [Abhishek Kumar](#abhishek-kumar) | NEW-10 (High), NEW-23, NEW-24, NEW-25, NEW-27, ISSUE-006, ISSUE-007, ISSUE-009, ISSUE-010, ISSUE-011, ISSUE-041, ISSUE-044, NEW-05 (Medium, blocked), ISSUE-015, ISSUE-016, ISSUE-017, NEW-19, NEW-26 (Low) |
 | [Vishal Chauhan](#vishal-chauhan) | ISSUE-042 (High), ISSUE-008, ISSUE-029, ISSUE-030, NEW-04 (Medium, categories now unblocked), ISSUE-031, ISSUE-032 (Low) |
 | [Alok Tiwari](#alok-tiwari) | NEW-01 (High), ISSUE-048, NEW-21 (Medium) |
 | [Harish Pal](#harish-pal) | ISSUE-045 (Medium), ISSUE-038, NEW-22 (Low) |
@@ -133,7 +133,7 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 - [ ] Repeated failed logins return 429.
 - [ ] Test added; TD-04 updated.
 
-**Also co-owner of:** ISSUE-048 (D-11 review, engine service auth), NEW-05 (access matrix), ISSUE-044 (gitleaks rule). **Reviewer of:** ISSUE-011, 015, 017, 022/023, 024, 028, 041, NEW-07.
+**Also co-owner of:** ISSUE-048 (D-11 review, engine service auth), NEW-05 (access matrix), ISSUE-044 (gitleaks rule). **Reviewer of:** ISSUE-011, 015, 017, 022/023, 024, 028, 041, NEW-07, NEW-25 (audit), NEW-27 (policy change); confirm the PR #110 audit-history role scoping in `policy.py` (`AUDIT_FULL_VISIBILITY_ROLES`).
 
 ---
 
@@ -249,9 +249,9 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 **Status:** Open
 **Labels:** `frontend` `M9` `severity:medium` `owner:priyanka` · **Refs:** v2.2 SCR-01, D-08
 
-**Description.** `/api/v1/dashboard/summary/` does not exist, so the page counts page 1 of suppliers and products (page size 25). Query errors become `[]`, so a failure shows 0.
+**Description.** *Updated 2 Dec:* `GET /api/v1/dashboard/summary/` now exists (PR #110) and returns the SCR-01 fields `total_suppliers`, `total_products`, `assessments_needing_review`, `open_requirements` and a `work_queue` (see `backend/FRONTEND_INTEGRATION_M9_M10_DASHBOARD_AUDIT.md`). `dashboard/page.tsx` does not use them: it reads `average_readiness` (not in the response) and counts page 1 of suppliers and products (page size 25). Query errors become `[]`, so a failure shows 0.
 
-**Fix.** Use the paginated `count` until the SCR-01 endpoint exists; show an error state on failure and "—" for unknown values.
+**Fix.** Read the SCR-01 fields and the work queue from `/api/v1/dashboard/summary/`; drop the page-1 counting fallback and `average_readiness`; show an error state on failure and "—" for unknown values.
 
 **Acceptance**
 - [ ] With 30 seeded products the dashboard shows 30.
@@ -295,7 +295,7 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 **Description.** `matching/page.tsx` says "weighted scoring, and bounded semantic similarity signals"; `requirements/page.tsx` (line ~1175) says preferences are used "to compute weighted similarity and fit ranking". Under D-21 the MVP shows Pass / Unknown / Fail and "Met X of Y" with no weights.
 
-**Fix.** Align the copy with v2.2 §9.4. Regenerate `src/lib/api/schema.d.ts` once ISSUE-018 lands (it still contains `dashboard/summary` and `average_readiness`).
+**Fix.** Align the copy with v2.2 §9.4. Run `npm run generate-types`: `docs/api/openapi.yaml` was regenerated in PR #110 (ISSUE-018 closed), but `src/lib/api/schema.d.ts` still holds the old schema (`average_readiness` on 2 Dec).
 
 **Acceptance**
 - [ ] No UI copy promises weights, scores or semantic matching.
@@ -326,7 +326,7 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 **Acceptance**
 - [ ] CSP added and reviewed by Ajendra; no console CSP errors on the main pages.
 
-**Also co-owner of:** ISSUE-046 (structured criteria inputs), ISSUE-018 step 3 (regenerate types).
+**Also co-owner of:** ISSUE-046 (structured criteria inputs). Wire the `/audit` page (SCR-07) to `GET /api/v1/audit/events/` (PR #110, IF-06).
 
 ---
 
@@ -420,21 +420,60 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-### [Medium] ISSUE-018: Committed OpenAPI schema is stale; the regeneration went to the duplicate file
+### [Medium] NEW-23: Readiness question text served by `criteria/` is not the v2.2 §6 questionnaire
 
-**Status:** Open
-**Labels:** `api` `docs` `severity:medium` `owner:abhishek` · **Reviewers:** Priyanka, Harish · **Refs:** AUD-06, ARCHITECTURE §5
+**Status:** Open (raised in the PR #111 review by Abhishek; verified 2 Dec 2026)
+**Labels:** `api` `M4` `v2.2` `severity:medium` `owner:abhishek` · **Reviewer:** Adrika · **Refs:** v2.2 §6, D-03, AC-10, R-03
 
-**Description.** Commit `2aec577` ("regenerate OpenAPI schema", 29 Nov) rewrote `backend/openapi-schema.yaml`, not `docs/api/openapi.yaml`. Compared on 30 Nov with a fresh `manage.py spectacular`, `docs/api/openapi.yaml` is missing all ten `/assessments/…` and `/assessment-evidence/…` paths and `/evidence/{id}/verify/`, and still lists `/auth/register/`, `/auth/verify/`, `/auth/verify/status/` (removed in #83) and `/dashboard/summary/` (never served). `frontend/src/lib/api/schema.d.ts` is generated from the stale file.
+**Description.** `CRITERIA_METADATA` in `apps/readiness/views.py` (served by `GET /api/v1/assessments/criteria/`) uses the right IDs but mostly different questions. Only CR-03 (GSTIN), CR-04 (IEC), CR-18 (limitation confirmation) and part of CR-01 (legal identity) match v2.2 §6. The others ask about CIN, facility verification, GACC registration, CIQ, GB labelling, traceability, food-safety certificates, cold chain, shelf life, export experience, Mandarin capability, L/C settlement, CIETAC and sanctions, instead of v2.2's supplier type, export countries, linked product, category and HS code, specification completeness, capacity, MOQ and lead time, price, packaging, certificates, expired or discrepant documents, China-specific requirements, Mandarin-ready fields and logistics. The `mandatory` flags differ too (v2.2 marks CR-05 Required). The frontend already uses the §6 wording, so API and UI disagree.
 
-**Fix**
-1. `cd backend && python manage.py spectacular --file ../docs/api/openapi.yaml`.
-2. Delete `backend/openapi-schema.yaml`.
-3. Priyanka runs `npm run generate-types`.
-4. Harish adds the CI drift check (ISSUE-045).
+**Fix.** Replace the question titles, descriptions, response types and required flags with v2.2 §6 (pp. 11–12), keeping the IDs. Add a test that checks each ID's text and required flag against the baseline. Adrika confirms the wording.
 
 **Acceptance**
-- [ ] `docs/api/openapi.yaml` matches the code; only one schema file exists; types regenerated.
+- [ ] `criteria/` returns the 18 v2.2 §6 questions with their response types and required flags; test added.
+- [ ] REGISTERS D-03 gap note updated to "implemented".
+
+---
+
+### [Medium] NEW-24: A reviewed assessment can still be edited by PATCH
+
+**Status:** Open (raised in the PR #111 review by Abhishek; reproduced 2 Dec 2026)
+**Labels:** `workflow` `M4` `v2.2` `severity:medium` `owner:abhishek` · **Refs:** v2.2 §8.1 ("Lock assessment version"), §4.2 Reviewer boundary, AC-10
+
+**Description.** Reproduced 2 Dec: an Analyst `PATCH /api/v1/assessments/{id}/` with new `answers` on a `review_complete` assessment returns **200**. `ReadinessAssessmentViewSet.perform_update` and `ReadinessAssessmentSerializer.validate` have no workflow-state guard, and `answers` is writable. v2.2 §8.1 locks the assessment version at Review Complete; reassessment creates a new version (Administrator, approved trigger).
+
+**Fix.** Allow PATCH/PUT only in `draft` and `information_required`; return 400 `invalid_transition` (or 409) otherwise. Reassessment, if needed, creates a new assessment version.
+
+**Acceptance**
+- [ ] PATCH on `submitted`, `under_review` and `review_complete` assessments is rejected and the record is unchanged; tests added.
+
+---
+
+### [Medium] NEW-25: Changing an assessment evidence condition is not audited
+
+**Status:** Open (raised in the PR #111 review by Abhishek; reproduced 2 Dec 2026)
+**Labels:** `audit` `M4` `M10` `v2.2` `severity:medium` `owner:abhishek` · **Reviewer:** Ajendra · **Refs:** v2.2 §7.1, §14.1, AC-23, ISSUE-006
+
+**Description.** Reproduced 2 Dec: `PATCH /api/v1/assessment-evidence/{id}/` changing `evidence_condition` to `expired` returns **200** and writes **0** audit events. `AssessmentEvidenceViewSet` overrides only `perform_create`. v2.2 §7.1: "Changing an evidence condition creates a new audit event with actor, timestamp and reason." Delete is also unaudited.
+
+**Fix.** Add `perform_update` (and `perform_destroy`, or disallow delete) that records an audit event with a before/after diff inside `transaction.atomic()` with `raise_on_error=True`; require a reason when `evidence_condition` changes.
+
+**Acceptance**
+- [ ] Each evidence-condition change writes one audit event with actor, before/after and reason; test added.
+
+---
+
+### [Medium] NEW-27: Evidence condition recording (`verify`) is Reviewer-only; v2.2 gives it to the Analyst or Administrator
+
+**Status:** Open (raised in the PR #111 review by Abhishek; reproduced 2 Dec 2026)
+**Labels:** `security` `M2` `v2.2` `severity:medium` `owner:abhishek` · **Reviewer:** Ajendra (permission change) · **Refs:** v2.2 §4.2, §7.1, AC-10, ISSUE-005 (closed log), D-09, D-22
+
+**Description.** `policy.py` sets `"evidence": {"verify": [Role.REVIEWER]}`; reproduced 2 Dec, an Analyst `POST /api/v1/evidence/{id}/verify/` returns **403**. v2.2 §4.2 lets the Analyst "record evidence conditions" and §7.1 says "Only an authorised Analyst or Administrator may record Official Source Checked". ISSUE-005 (PR #86) moved this permission away from the Analyst; that change does not follow v2.2.
+
+**Fix.** Set `verify` to `[Role.COMMERCIAL_ANALYST, Role.PLATFORM_ADMIN]` (still marked UNAPPROVED under D-09; full five-role alignment stays with NEW-05 and D-22). Keep the mandatory reason and audit event. Update the tests and the `verify` schema description. Ajendra reviews.
+
+**Acceptance**
+- [ ] Analyst and Admin can record an evidence condition with a reason and an audit event; Reviewer is denied; tests updated.
 
 ---
 
@@ -531,12 +570,26 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 **Status:** Open
 **Labels:** `tooling` `severity:low` `owner:abhishek` · **Co-owner:** Alok (`ai_matching`, `apps/matching`: 7 errors) · **Refs:** AGENTS §C5 evidence, ARCHITECTURE §1
 
-**Description.** On 30 Nov `ruff check .` in `backend/` reports **138 errors** (registry 39, accounts 33, demand 21, readiness 18, config 9, audit 8, matching and engine 7, others 3) and `ruff format --check .` would reformat **86 files**. CI does not run Ruff (ISSUE-045). `requirements.txt` pins `Django>=5.1,<5.3`, while the stack is Django 5.2 LTS.
+**Description.** On 30 Nov `ruff check .` in `backend/` reported **138 errors** (registry 39, accounts 33, demand 21, readiness 18, config 9, audit 8, matching and engine 7, others 3) and `ruff format --check .` would reformat **86 files**. Re-run on 2 Dec after PR #110 (Ruff 0.17.5): **146 errors, 93 files**. CI does not run Ruff (ISSUE-045). `requirements.txt` pins `Django>=5.1,<5.3`, while the stack is Django 5.2 LTS.
 
-**Fix.** Run `ruff check --fix` and `ruff format` in a formatting-only PR, fix the rest by hand, and pin `Django>=5.2,<5.3`.
+**Fix.** Run `ruff check --fix` and `ruff format` in a **separate formatting-only PR** (AGENTS.md §G exception; §B rule 5), after the logic fixes in this section merge, fix the rest by hand, and pin `Django>=5.2,<5.3`.
 
 **Acceptance**
 - [ ] `ruff check .` and `ruff format --check .` are clean in `backend/`.
+
+---
+
+### [Low] NEW-26: A decimal-string `version` crashes assessment updates with 500
+
+**Status:** Open (raised in the PR #111 review by Abhishek; reproduced 2 Dec 2026)
+**Labels:** `bug` `api` `M4` `severity:low` `owner:abhishek` · **Refs:** ARCHITECTURE §5 (structured errors)
+
+**Description.** `ReadinessAssessmentSerializer.validate` calls `int(self.initial_data["version"])`. Reproduced 2 Dec: `"version": "abc"` returns 400 `validation_error` (the `IntegerField` rejects it first), but `"version": "1.0"` passes the field and then raises `ValueError`, returning **500** `internal_error`.
+
+**Fix.** Compare against the validated value (`attrs.get("version")`) instead of `int(initial_data[...])`. (The registry and demand serializers compare `initial_data["version"]` without `int()`, so they do not crash; using the validated value there too would keep the four consistent.)
+
+**Acceptance**
+- [ ] `"version": "1.0"` returns 400 or 409, never 500; test added.
 
 **Also co-owner of:** ISSUE-043 (page size), ISSUE-046 (criteria validation), NEW-06 (throttle implementation), ISSUE-042 (schema choice), ISSUE-048 (service auth), NEW-01 (match orchestration with D-26: run `Failed`, versions, audit event with error reference, authorised retry).
 
@@ -709,7 +762,7 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 **Status:** Open
 **Labels:** `ci` `testing` `severity:medium` `owner:harish` · **Co-owners:** Alok, Abhishek · **Refs:** AUD-05, ARCHITECTURE §8
 
-**Description.** `ci.yml` runs only `apps/accounts/tests`, `apps/registry/tests`, `e2e/backend/test_controls.py` and the `database/` demand tests. Not run: `apps/matching/tests`, `backend/ai_matching/tests` (148 tests), the readiness and demand tests (NEW-10), Ruff, and an OpenAPI drift check. `REQUIRE_ENGINE_TESTS=1` is not set.
+**Description.** `ci.yml` runs only `apps/accounts/tests`, `apps/registry/tests`, `apps/dashboard/tests` and `apps/audit/tests` (the last two added by PR #110, 1 Dec), `e2e/backend/test_controls.py` and the `database/` demand tests. Not run: `apps/matching/tests`, `backend/ai_matching/tests` (148 tests), the readiness and demand tests (NEW-10), Ruff, and an OpenAPI drift check. `REQUIRE_ENGINE_TESTS=1` is not set.
 
 **Fix.** Install `backend/ai_matching/requirements-dev.txt`, set `REQUIRE_ENGINE_TESTS=1`, run `pytest apps` in full and the engine suite; add `ruff check` and `manage.py spectacular` with `git diff --exit-code docs/api/openapi.yaml`. Add the D-26 failed-run case to the matching tests once NEW-01 lands.
 
@@ -754,11 +807,12 @@ Resolved issues, newest first. Each was re-verified on the date shown.
 
 | ID | Owner | Issue | Resolved in | Verified |
 |---|---|---|---|---|
+| ISSUE-018 (AUD-06) | Abhishek | Committed OpenAPI schema stale; regeneration went to a duplicate file | PR #110 (`e5f9297`, merged 1 Dec) | 2 Dec: fresh `manage.py spectacular` matches `docs/api/openapi.yaml` (assessment, dashboard and audit paths present; removed auth paths gone); `backend/openapi-schema.yaml` deleted. Frontend types still to regenerate (NEW-17); CI drift check still open (ISSUE-045) |
 | ISSUE-001 (AUD-01, QA-004) | Abhishek | Anonymous onboarding routes allowed privilege escalation | PR #83 (merged via #109, 29 Nov) | 30 Nov: routes absent from `accounts/urls.py`; Ajendra's retest record pending (ISSUE-020) |
 | ISSUE-014 | Abhishek | Anonymous account enumeration via `verify/status/` | PR #83 | 30 Nov: route removed |
 | ISSUE-003 (AUD-15) | Abhishek | Django admin stored plaintext passwords; superuser grantable | PR #84, `084eff8` | 30 Nov: `UserAdmin` subclasses Django's; `test_security_posture.py` passes |
 | ISSUE-002 | Abhishek | `DELETE /auth/users/{id}/` hard-deleted accounts | PR #85 | 30 Nov: DELETE → 405, row kept |
-| ISSUE-005 | Abhishek | Analysts could mark evidence verified | PR #86, `d427a9f` | 30 Nov: registry verify tests pass |
+| ISSUE-005 | Abhishek | Analysts could mark evidence verified | PR #86, `d427a9f` | 30 Nov: registry verify tests pass. **Note (2 Dec):** the reason and audit event are correct, but restricting `verify` to Reviewers does not follow v2.2 §4.2 and §7.1 (Analyst or Administrator). Reopened as NEW-27. |
 | ISSUE-004 | Abhishek | Material actions not audited; empty `changes` | PR #87, `da011e7` | 30 Nov: evidence create writes 1 event; supplier update diff populated |
 | ISSUE-013 | Abhishek | No readiness or demand tests | #101, #104 | 30 Nov: 16 tests pass when run explicitly; collection gap is NEW-10 |
 | NEW-09 | Aryan | Public exploit detail for open AUD-01 / AUD-15 | Fixes merged (#83, #84) | 30 Nov: both defects closed; README and IMPLEMENTATION warnings updated |

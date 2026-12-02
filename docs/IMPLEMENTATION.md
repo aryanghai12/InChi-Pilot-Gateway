@@ -305,11 +305,12 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | `config/` | Settings from environment variables, URL routes, structured error handler (`{code, message, field_errors, correlation_id}`), JSON 404 for unknown `/api/` paths | — | Live |
 | `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, marked UNAPPROVED), `create_platform_admin`, restricted Django admin | M1 | Live. AUD-01 fixed (anonymous `register/` and `verify/` routes removed, PR #83) |
 | `apps/registry/` | Suppliers (draft → complete → archived), products linked to suppliers, evidence metadata; `version` field for 409-on-conflict edits | M2, M3 | Live; 13 tests |
-| `apps/readiness/` | China-readiness assessments: 18 questions (CR-01–CR-18), submission gate, six workflow states, three outcomes, nine evidence conditions, reviewer cannot review own submission | M4 | Live; **no tests** |
-| `apps/demand/` | Buyer requirements: draft → ready_for_matching → closed, `mark-ready` completeness gate, mandatory vs preferred criteria | M5 | Live; **no tests** |
-| `apps/audit/` | Append-only `AuditEvent`, `record_event()`; migration `0002` adds a PostgreSQL trigger that rejects UPDATE/DELETE | M10 | Write side live; no read API |
+| `apps/readiness/` | China-readiness assessments: 18 questions (CR-01–CR-18), submission gate, six workflow states, three outcomes, nine evidence conditions, reviewer cannot review own submission | M4 | Live. Tests in `tests.py`, not collected by default (NEW-10). Question text not yet v2.2 §6 (NEW-23) |
+| `apps/demand/` | Buyer requirements: draft → ready_for_matching → closed, `mark-ready` completeness gate, mandatory vs preferred criteria | M5 | Live. Tests in `tests.py`, not collected by default (NEW-10) |
+| `apps/audit/` | Append-only `AuditEvent`, `record_event()`; migration `0002` adds a PostgreSQL trigger that rejects UPDATE/DELETE; read-only, role-scoped history API | M10 | Live (write and read, PR #110); tests in `tests/` |
+| `apps/dashboard/` | SCR-01 summary: supplier, product, assessments-needing-review and open-requirement counts, plus the work queue | M9 | API live (PR #110); tests in `tests/` |
 | `apps/matching/` | Django side of matching: `supplier_selector.py`, `request_builder.py`, `integrations/ai_engine_client.py`, `result_handler.py`, `weekly_summary.py` | M6 | Code and 62 tests; **no models, views or URLs yet** |
-| `apps/dashboard/`, `apps/opportunities/` | Empty app shells | M9, M8 | Not started |
+| `apps/opportunities/` | Empty app shell | M8 | Not started (scope pending D-24) |
 | `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, similarity, semantic matcher, hybrid scorer, ranking, explainability, pipeline), `providers/` (embedding providers), `criteria/v0-UNAPPROVED.json`, `schemas/`, `tests/` | M6 | Runs; 148 tests. To be re-based on the v2.2 rules engine (D-21, NEW-01) |
 | `Dockerfile` | Two targets: `django` (gunicorn) and `matching` (uvicorn) | — | Live |
 | `docker-entrypoint.sh` | Waits for DB, migrates, collects static, bootstraps admin | — | Live |
@@ -320,8 +321,10 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 |---|---|
 | Auth | `GET /api/v1/auth/csrf/`, `POST /api/v1/auth/login/`, `POST /api/v1/auth/logout/`, `GET /api/v1/auth/me/`, `/api/v1/auth/users/` |
 | Registry | `/api/v1/suppliers/` (+ `{id}/complete/`, `{id}/archive/`), `/api/v1/products/`, `/api/v1/evidence/` |
-| Readiness | `/api/v1/assessments/` (+ `criteria/`, `{id}/submission-gate/`, `{id}/submit/`, `{id}/request-information/`, `{id}/complete-review/`), `/api/v1/assessment-evidence/` |
+| Readiness | `/api/v1/assessments/` (+ `criteria/`, `{id}/submission-gate/`, `{id}/submit/`, `{id}/start-review/`, `{id}/request-information/`, `{id}/complete-review/`), `/api/v1/assessment-evidence/` |
 | Demand | `/api/v1/requirements/` (+ `{id}/mark-ready/`, `{id}/close/`) |
+| Dashboard | `GET /api/v1/dashboard/summary/` |
+| Audit | `GET /api/v1/audit/events/`, `GET /api/v1/audit/events/{id}/` |
 | Ops | `GET /api/v1/health/`, `GET /api/schema/`, `GET /api/docs/` |
 
 ### 5.2 Frontend — `frontend/src/`
@@ -332,7 +335,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | `app/(workspace)/` | Signed-in area: `dashboard`, `suppliers`, `products`, `readiness`, `requirements`, `documents`, `reports`, `matching`, `opportunities`, `audit` |
 | `middleware.ts` | Redirects to `/login` when there is no session cookie (convenience only; the backend enforces access) |
 | `lib/api/client.ts` | `apiFetch()`: same-origin cookies, `X-CSRFToken`, standard error parsing, 401 → login |
-| `lib/api/schema.d.ts` | Types generated from `docs/api/openapi.yaml` (currently stale, AUD-06) |
+| `lib/api/schema.d.ts` | Types generated from `docs/api/openapi.yaml` (`openapi.yaml` was regenerated in PR #110; these types still need regenerating with `npm run generate-types`, NEW-17) |
 | `lib/readiness/`, `lib/requirements/` | Client-side display helpers (with tests). The server remains the authority. |
 | `components/` | Shared form, table, feedback and navigation components |
 

@@ -37,12 +37,13 @@ This is the shared instruction manual for every team member and every AI coding 
 
 **How success is judged.** Success means the full priority journey can be demonstrated on synthetic data, with its limitations stated honestly, including one denied-access case and one controlled failure case (a failed match run handled per D-26, with no fallback engine), plus clean handover packs. The cohort is judged on evidence, reliability, usability and reusability, not on how much code it writes.
 
-**Current repository state (start of Week 6, 30 November 2026; re-verified for [`ISSUES.md`](ISSUES.md)).** Application code exists and runs as four Docker Compose services (`db`, `matching`, `backend`, `frontend`). Do not describe planned features as implemented.
-- **Live (API and UI):** `accounts` (M1: session auth, CSRF, three roles, `policy.py`, `create_platform_admin`), `registry` (M2–M3), `readiness` (M4, Baseline v2.2 questionnaire and review), `demand` (M5), `audit` write side (M10, append-only with a DB trigger).
+**Current repository state (Week 6, re-verified 2 December 2026 after PR #110; see [`ISSUES.md`](ISSUES.md)).** Application code exists and runs as four Docker Compose services (`db`, `matching`, `backend`, `frontend`). Do not describe planned features as implemented, and do not rebuild what is listed as live.
+- **Live (API and UI):** `accounts` (M1: session auth, CSRF, three roles, `policy.py`, `create_platform_admin`), `registry` (M2–M3), `readiness` (M4: v2.2 question IDs, submission gate and review workflow; the served question text does not yet match v2.2 §6, NEW-23), `demand` (M5), `audit` write side (M10, append-only with a DB trigger).
+- **Live API, frontend not yet wired (PR #110, 1 Dec 2026):** dashboard summary `GET /api/v1/dashboard/summary/` (M9, v2.2 SCR-01 counts and work queue) and the read-only audit history `GET /api/v1/audit/events/` (M10, role-scoped). `docs/api/openapi.yaml` is regenerated and is the only schema file.
 - **Built but not integrated:** the FastAPI engine in `backend/ai_matching/` and the Django client in `backend/apps/matching/` (no models, views or URLs yet). The engine still implements mandatory semantic matching with hybrid scoring, which D-21 has withdrawn; it must be re-based on the v2.2 rules engine.
-- **Not started:** match runs and disposition (M6–M7 API), opportunities (M8), dashboard API (M9), audit-history API, `seed_demo` in `backend/`.
+- **Not started:** match runs and disposition (M6–M7 API), opportunities (M8), `seed_demo` in `backend/`.
 - **Fixed since the Week 4 audit:** AUD-01 (anonymous self-registration) and AUD-15 (plaintext admin passwords), PRs #83 and #84, merged via #109 on 29 Nov 2026. Readiness and demand now have backend tests, but in `tests.py` files that `pytest` does not collect and CI does not run.
-- **Open defects:** see [`ISSUES.md`](ISSUES.md), grouped by member. No Critical issue is open on 30 Nov 2026.
+- **Open defects:** see [`ISSUES.md`](ISSUES.md), grouped by member. No Critical issue is open on 2 Dec 2026.
 - **Gates:** Gate 1 demonstrated. Gate 2 review held on 20 Nov 2026; outcome not yet recorded. Do not write "Gate 2 passed" until the gate register records it with an approver. Gate 3 is Fri 4 Dec 2026.
 
 **Technology stack (team-selected, revised 28 Oct 2026; D-01).** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) is authoritative for the stack, layout, ownership, conventions and technical decisions. This table is a summary only.
@@ -848,6 +849,7 @@ Fix the ISSUES.md issues for <member>   (only together with that member's Role: 
    - `Open — <reason it was not fixed>` or `Blocked — <decision or owner>`.
    It never edits another member's section. If it finds a new problem elsewhere, it lists it in the PR description for Aryan to add.
 6. **Raises one PR** titled `fix(<area>): resolve ISSUES.md items for <Full Name> (<IDs>)`. The description uses the §B template and adds an **Issues** table (ID, outcome, evidence). The reviewer is the reviewer named on each issue (Ajendra for security issues). Critical issues are never self-approved.
+   - **Exception: formatting-only and tooling-only issues** (for example NEW-19: `ruff check --fix`, `ruff format`, version pins) go in a **separate PR** titled `chore(<area>): <issue ID> formatting only`, containing no logic change, so that §B rule 5 holds and the logic PR stays reviewable. Raise the logic PR first if both touch the same files, then rebase the formatting PR on it. Each PR updates the `ISSUES.md` status of its own issues.
 7. **Reports truthfully** (§B rule 13). An issue is `Resolved` only if its acceptance checks were run and passed in this session. Anything untested stays `Partly resolved` or `Open`.
 
 **After merge.** At the weekly re-audit Aryan moves `Resolved` entries into the closed log at the end of `ISSUES.md` (one line each, with the PR) and updates the summary table, the [issue register](docs/governance/REGISTERS.md#3-issue-register) and any linked risk or decision.
