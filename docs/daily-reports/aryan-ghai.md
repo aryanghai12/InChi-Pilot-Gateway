@@ -22,6 +22,7 @@ Only Aryan Ghai writes in this file. Newest report first.
 **In progress**
 - Week 6 re-audit: per-member [ISSUES.md](../../ISSUES.md) re-verified against the code, AGENTS.md §G fix-and-mark workflow, docs updated for D-19, D-21 and D-26 - branch `governance/week5-audit-and-bncs-decisions` - to be reviewed.
 - 2 Dec: addressed the PR #111 review. Merged `origin/main` (PR #110), closed ISSUE-018 and AUD-06, marked the dashboard and audit read APIs live, corrected the D-03 gap note, added NEW-23 to NEW-27 for Abhishek (reproduced with scratch tests), added the §G formatting-only PR exception - branch `governance/week5-audit-and-bncs-decisions` - PR #111.
+- 2 Dec: added the three BNCS-approved field dictionaries (M2/M3 of 4 Nov, Buyer Requirement v1.4 of 11–13 Nov, v1 of 29 Oct) to `docs/source-documents/`. Indexed them, compared them with Baseline v2.2 and the code, recorded the conflicts as DS-23 and the workbook-ID clash as DS-24, and raised D-27 for BNCS - PR #111. The approval date is still to be recorded.
 - Brief Alok on M6-AC5, D-21 and D-26 (message recorded in ISSUES.md, Alok's section) - NEW-01.
 
 **Tests and validation**

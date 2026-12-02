@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Re-verified on** | 30 November 2026 (start of Week 6), on branch `governance/week5-audit-and-bncs-decisions` from `origin/main` at `61d99ae` (merge of PR #109). **Updated 2 December 2026** after merging `origin/main` at `d841195` (PR #110: dashboard and audit read APIs, OpenAPI regenerated) and the PR #111 review: ISSUE-018 closed, NEW-23 to NEW-27 added, ISSUE-005 note corrected. |
+| **Re-verified on** | 30 November 2026 (start of Week 6), on branch `governance/week5-audit-and-bncs-decisions` from `origin/main` at `61d99ae` (merge of PR #109). **Updated 2 December 2026** after merging `origin/main` at `d841195` (PR #110: dashboard and audit read APIs, OpenAPI regenerated) and the PR #111 review: ISSUE-018 closed, NEW-23 to NEW-27 added, ISSUE-005 note corrected. Later on 2 December: the three BNCS-approved field dictionaries (`.xlsx`) added to `docs/source-documents/`; ISSUE-021 partly resolved; D-27, DS-23 and DS-24 raised. |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
 | **How verified** | Backend: `pytest --ds=config.settings apps` (SQLite) → 114 passed, 1 skipped; `pytest apps/readiness/tests.py apps/demand/tests.py` → 16 passed; `ai_matching` tests → 148 passed, 2 skipped; `ruff check .` → 138 errors; `ruff format --check .` → 86 files to reformat; `makemigrations --check` → no changes; `manage.py spectacular` compared with `docs/api/openapi.yaml`. Frontend: `npm run typecheck` → clean, `npm run lint` → clean, `vitest run` → 42 passed. Plus 16 scratch reproduction tests (Django test client, outside the repository) and source reading. **2 Dec re-run:** `pytest --ds=config.settings apps` → 137 passed, 6 skipped; readiness and demand `tests.py` → 16 passed; `apps/dashboard/tests apps/audit/tests` → 28 passed; `ai_matching` → 148 passed, 2 skipped; `ruff check .` → 146 errors, `ruff format --check .` → 93 files (Ruff 0.17.5); fresh `manage.py spectacular` matches `docs/api/openapi.yaml`; frontend lint and typecheck clean, 42 tests passed; 4 scratch reproductions for NEW-24 to NEW-27 (deleted after the run). **Not run:** the Docker Compose stack, PostgreSQL-only behaviour (audit trigger) and the Playwright E2E suite (Docker unavailable). |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
@@ -31,7 +31,7 @@
 | [Alok Tiwari](#alok-tiwari) | NEW-01 (High), ISSUE-048, NEW-21 (Medium) |
 | [Harish Pal](#harish-pal) | ISSUE-045 (Medium), ISSUE-038, NEW-22 (Low) |
 
-No Critical issue is open. NEW-05 is blocked on D-22; the non-category part of NEW-04 is blocked on D-23.
+No Critical issue is open. NEW-05 is blocked on D-22; the non-category part of NEW-04 is blocked on D-27, then D-23.
 
 ---
 
@@ -46,6 +46,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 **Description.** Still open on 30 Nov:
 - **D-22** (roles), **D-23** (controlled values other than category, and Buyer Organisation), **D-24** (is M8 in scope?) and **D-25** (approver of record, CRQ process). All were due 23–25 Nov.
+- **D-27** (new, 2 Dec): the three field dictionaries are recorded as BNCS-approved on the coordinator's statement, but the **approval date and approver name are not yet recorded**, and BNCS must say whether v2.2 or the dictionary governs each DS-23 conflict.
 - **Gate 2** (20 Nov) outcome, approver and conditions are not recorded. Gate 1 has no signed record.
 - Gate 3 is Fri 4 Dec: the feature-freeze decision pack is due.
 
@@ -54,6 +55,8 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 **Acceptance**
 - [x] D-01, D-02, D-19, D-21, D-26 recorded with approver and date.
 - [ ] D-22, D-23, D-24 and D-25 recorded with approver and date.
+- [x] Three BNCS-approved field dictionaries added to `docs/source-documents/` and indexed (2 Dec 2026, PR #111).
+- [ ] Field-dictionary approval date and approver added; D-27 decided with approver and date.
 - [ ] Gate 1 and Gate 2 records exist in `docs/governance/`.
 - [ ] Feature-freeze decision pack published for Gate 3.
 
@@ -143,14 +146,16 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 ### [Medium] ISSUE-021: Product artefacts missing from the repository
 
-**Status:** Open (weekly reports for Weeks 1–4 now filed, #88)
-**Labels:** `docs` `product` `severity:medium` `owner:adrika` · **Refs:** AGENTS §C3, AUD-13
+**Status:** Partly resolved (2 Dec 2026): the three BNCS-approved field dictionaries, including the "Buyer Requirement Field Dictionary v1.4" cited by `backend/apps/demand`, are now in `docs/source-documents/` (PR #111). Weekly reports for Weeks 1–4 filed (#88).
+**Labels:** `docs` `product` `severity:medium` `owner:adrika` · **Refs:** AGENTS §C3, AUD-13, D-27, DS-23, DS-24
 
-**Description.** `docs/product/` does not exist. The "Buyer Requirement Field Dictionary v1.4" cited by `backend/apps/demand` is not in the repository. No workflow state maps or criteria drafts are committed. The field dictionary must reconcile v2.2 field IDs (SUP, PRD, BYR, REQ, ASM, EVD, MCH, DSP) with the implemented fields.
+**Description.** The approved source workbooks are now in the repository, but they predate Baseline v2.2 and differ from it on the points in [DS-23](docs/governance/REGISTERS.md#8-source-discrepancy-register). Their open-decision IDs (`D-01`…, `BUY-D01`…) are local and collide with repository IDs (DS-24). `docs/product/` still does not exist: there is no working dictionary that maps the approved field IDs (SUP-01…, PRD-01…, BUY-001…) to v2.2 field IDs (SUP-001…, PRD-001…, BYR, REQ, ASM, EVD, MCH, DSP), no workflow state maps and no criteria drafts.
 
-**Fix.** Commit to `docs/product/`: the field dictionary (v2.2-aligned, gaps marked), workflow state maps, the criteria vocabulary (ISSUE-046) and the v2.2 AC mapping for MVP_FEATURES modules.
+**Fix.** For D-27, prepare a one-page comparison for BNCS: each DS-23 item, the dictionary rule, the v2.2 rule, what is built and a recommendation. Then commit to `docs/product/`: a Markdown field dictionary that maps the approved dictionaries to v2.2 IDs, with conflicts marked "pending D-27"; the workflow state maps; the criteria vocabulary (ISSUE-046); and the v2.2 AC mapping for the MVP_FEATURES modules. Leave the source `.xlsx` files unedited.
 
 **Acceptance**
+- [x] Approved source dictionaries are in the repository (`docs/source-documents/`, 2 Dec 2026).
+- [ ] D-27 comparison given to Aryan for BNCS.
 - [ ] `docs/product/` exists with versioned artefacts linked from MVP_FEATURES.
 
 ---
@@ -648,7 +653,9 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Description.** Re-verified 30 Nov: a product created without `origin` reads back as `India` (`registry/models.py` line 132); `currency` defaults to USD. A mandatory origin rule could see a false Pass. Certifications exist only in evidence text.
 
-**Fix.** Migration making `origin` blank by default (set it explicitly at creation); agree the certificate representation with Adrika and Alok.
+**Note (2 Dec).** v2.2 PRD field `origin_country` is required with the rule "India for pilot products", and the BNCS-approved M2/M3 dictionary (PRD-07) makes origin conditional with granularity to be defined. A silent default still hides "not entered"; whether India may be pre-filled is part of D-27.
+
+**Fix.** Migration making `origin` blank by default (set it explicitly at creation, or pre-fill India visibly if D-27 allows); agree the certificate representation with Adrika and Alok.
 
 **Acceptance**
 - [ ] Unknown origin is stored and shown as unknown; migration plus impact note.
@@ -657,12 +664,12 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-04: Align category and other controlled values; add the Buyer Organisation entity
 
-**Status:** Open for categories (D-02 decided). Blocked — D-23 for the other code lists and Buyer Organisation.
+**Status:** Open for categories (D-02 decided). Blocked — D-27 then D-23 for the other code lists and Buyer Organisation.
 **Labels:** `database` `v2.2` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (serializers), Alok (engine category rule), Priyanka (pickers) · **Refs:** D-02, CRQ-001, v2.2 §5.1, BYR-001–003, D-23
 
 **Description**
-- **Categories (decided, D-02):** the final list is the five shortlist categories: **Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products**. `demand.ProductCategory` has seven values (includes Textiles, Engineering Goods, Electronic Goods; no Petroleum Products). `registry.Product.product_category` is free text. Matching rule 2 (category fit) needs one shared list.
-- **Other code lists (D-23 open):** supplier types, units and capacity periods differ from v2.2 §5.1; Buyer Organisation is a name field, not an entity.
+- **Categories (decided, D-02):** the final list is the five shortlist categories: **Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products**. `demand.ProductCategory` has seven values (includes Textiles, Engineering Goods, Electronic Goods; no Petroleum Products), taken from the v1.4 buyer dictionary's seven *working* groups. That dictionary is now in `docs/source-documents/`; D-02 supersedes its categories, and its own Product Scope sheet marks them "pending finalisation". Update the model docstring that cites v1.4. `registry.Product.product_category` is free text. Matching rule 2 (category fit) needs one shared list.
+- **Other code lists (D-23 open, D-27 first):** supplier types, units and capacity periods differ from v2.2 §5.1; Buyer Organisation is a name field, not an entity. The built values follow the BNCS-approved M2/M3 and v1.4 field dictionaries, so do not change them until D-27 says whether v2.2 or the dictionary governs (DS-23).
 
 **Fix.** Now: one shared category choice list with the five D-02 values in `registry` and `demand` (new migration, data mapping for existing rows, impact note). After D-23: the remaining code lists and `BuyerOrganisation`.
 

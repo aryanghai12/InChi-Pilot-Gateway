@@ -473,7 +473,7 @@ Rules, weights and question sets have no editing UI in the MVP. They change only
 
 ## 6. Core data entities
 
-Requirements-level only. Vishal owns the physical schema, migrations and data dictionary. Field meanings come from Adrika's field dictionary, and engineers must not invent them [SRC].
+Requirements-level only. Vishal owns the physical schema, migrations and data dictionary. Field meanings come from Adrika's field dictionary, and engineers must not invent them [SRC]. The BNCS-approved field dictionaries are in [`source-documents/`](source-documents/README.md): M2/M3 (`DOC-20261104-WA0000.xlsx`, 4 Nov), Buyer Requirement v1.4 (11–13 Nov) and v1 (29 Oct, historical). Baseline v2.2 §5 governs where they conflict until D-27 is decided (DS-23).
 
 | Entity | Key relationships | Notes |
 |---|---|---|
@@ -679,7 +679,7 @@ These are business-owned. Until one is decided, implement only reversible placeh
 
 | ID | Decision | Status | Decided value or working assumption | Approver · date |
 |---|---|---|---|---|
-| D-02 | Pilot sector and category list | **Decided (final)** | Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products, from the BNCS-approved product shortlist drafted by Adrika (replaces v2.2 §5.1 codes, CRQ-001); Indian supply to Chinese demand | BNCS · recorded 30 Nov 2026 |
+| D-02 | Pilot sector and category list | **Decided (final)** | Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products, from the BNCS-approved product shortlist drafted by Adrika (replaces v2.2 §5.1 codes, CRQ-001, and the seven working categories of the v1.4 buyer field dictionary); Indian supply to Chinese demand | BNCS · recorded 30 Nov 2026 |
 | D-03 | Readiness questions, criteria, outcomes | **Decided (v2.2 §6, §7)** | CR-01–CR-18, submission gate, three categorical outcomes, nine evidence conditions, no numeric score | BNCS-PA · 16 Nov 2026 |
 | D-04 | Mandatory eligibility and unknown values | **Decided (v2.2 §9.2, §9.3)** | Fixed rule sequence; confirmed fail → NOT_ELIGIBLE; unknown → INFORMATION_REQUIRED; no invented conversions | BNCS-PA · 16 Nov 2026 |
 | D-05 | Preference criteria and weights; semantic weight | **Decided (v2.2 §3, §9.2)** | No weights. Preferences as Met X of Y for eligible candidates only. Semantic similarity only an optional, human-confirmed *Could*. | BNCS-PA · 16 Nov 2026 |
@@ -688,7 +688,7 @@ These are business-owned. Until one is decided, implement only reversible placeh
 | D-08 | Dashboard metrics | **Decided (v2.2 SCR-01)** | Suppliers, Products, Assessments needing review, Open buyer requirements; work queue | BNCS-PA · 16 Nov 2026 |
 | D-09 | Permission matrix | **Decided (v2.2 §4, §4.2)** | Five roles and the v2.2 matrix. Implemented: three roles (gap, D-22). | BNCS-PA · 16 Nov 2026 |
 | D-13 | Buyer "verification status" | **Decided (not in v2.2)** | No verification field; minimal Buyer Organisation (BYR-001–003) | BNCS-PA · 16 Nov 2026 |
-| D-14 | Mandarin-ready fields | **Decided in part (v2.2 PRD-004, CR-16)** | `product_name_zh_draft`; status Not Available / Draft / Human Reviewed | BNCS-PA · 16 Nov 2026 |
+| D-14 | Mandarin-ready fields | **Decided in part (v2.2 PRD-004, CR-16)** | `product_name_zh_draft`; status Not Available / Draft / Human Reviewed. The BNCS-approved M2/M3 dictionary and the code use `product_name_zh`, `short_description_zh` and Not provided / Provided – unreviewed / Reviewed: which applies is D-27 | BNCS-PA · 16 Nov 2026 |
 | D-15 | Does a Reviewer approve a requirement before matching? | **Decided (v2.2 §8.2)** | No. An Analyst marks it Ready for Matching when complete. | BNCS-PA · 16 Nov 2026 |
 | D-19 | Revised programme dates and final acceptance date | **Decided** | Revised timeline 26 Oct – 18 Dec 2026 approved; gates 6 Nov, 20 Nov, 4 Dec, 11 Dec, 18 Dec | BNCS · recorded 30 Nov 2026 |
 | **D-21** | Matching approach | **Decided** | v2.2 deterministic rules engine. "Semantic matching is mandatory" withdrawn. Semantic similarity only the optional, human-confirmed v2.2 §3 *Could*. | BNCS · recorded 30 Nov 2026 |
@@ -697,6 +697,7 @@ These are business-owned. Until one is decided, implement only reversible placeh
 | **D-23** | Controlled values and Buyer Organisation entity | Open | Adopt v2.2 §5.1 codes and entity, or change request | BNCS-PA · — |
 | **D-24** | Opportunity pipeline (M8) in MVP scope | Open | v2.2 silent; build manual includes it | BNCS Product Lead · — |
 | **D-25** | Approver of record and change control | Open | Confirm VBD + CPO as approver; adopt CRQ process | BNCS Programme Sponsor · — |
+| **D-27** | Approved field dictionaries vs Baseline v2.2 | Open | The M2/M3 (4 Nov), Buyer Requirement v1.4 (11–13 Nov) and v1 (29 Oct) field dictionaries are BNCS-approved (recorded 2 Dec 2026; [source documents](source-documents/README.md)) and govern where v2.2 is silent. For each conflict listed in [DS-23](governance/REGISTERS.md#8-source-discrepancy-register) (supplier status and Complete gate, Mandarin labels, Buyer Organisation, Ready-for-matching gate fields, target market, assessment product link, evidence status), BNCS decides whether v2.2 or the dictionary governs; the dictionary prevails only through a CRQ | BNCS-PA · — |
 
 *BNCS-PA = BNCS Product Authority named in v2.2 (Venture Build Director and Chief Product Officer).* The previous version of this table marked D-02, D-06, D-09, D-13, D-14 and D-15 as approved or resolved with values that had no recorded approver, and D-02 and D-06 values that v2.2 contradicts. Those entries are withdrawn.
 

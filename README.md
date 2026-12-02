@@ -170,7 +170,7 @@ Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEM
 | Matching engine design | [docs/ai/](docs/ai/README.md) |
 | Data dictionary, schema, backup | [database/docs/](database/docs/) |
 | Weekly progress | [docs/daily-reports/](docs/daily-reports/README.md) |
-| Original source PDFs and precedence | [docs/source-documents/](docs/source-documents/README.md) |
+| Original source documents (PDFs and the BNCS-approved field dictionaries) and precedence | [docs/source-documents/](docs/source-documents/README.md) |
 
 **Which source wins.** Baseline v2.2 (BNCS, 16 Nov 2026) governs readiness, buyer requirements, matching and disposition. The revised ownership and timeline govern people and dates. The build manual governs everything else.
 
