@@ -5,108 +5,48 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import styles from "./dashboard.module.css";
 import { apiFetch } from "@/lib/api/client";
-import { unwrapPaginated, PaginatedResponse, SupplierAssessment } from "@/lib/api/types";
+import { DashboardSummaryResponse, ApiError } from "@/lib/api/types";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { StatusBadge } from "@/components/feedback/StatusBadge";
+import { AlertBanner } from "@/components/feedback/AlertBanner";
 
-interface DashboardMetrics {
-  total_suppliers?: number;
-  total_products?: number;
-  active_matches?: number;
-  open_opportunities?: number;
-}
-
-interface RecentMatchItem {
-  id: string;
-  supplier_name: string;
-  category: string;
-  status?: "Eligible" | "Information Required" | "Not Eligible" | string;
-  preferences_summary?: string;
-  score?: number;
-}
-
-interface DashboardSummaryResponse {
-  total_suppliers?: number;
-  total_products?: number;
-  active_matches?: number;
-  open_opportunities?: number;
-  readiness_breakdown?: {
-    ready_for_matching?: number;
-    information_required?: number;
-    not_eligible?: number;
-  };
-  metrics?: DashboardMetrics;
-  recent_matches?: RecentMatchItem[];
-}
+const ACTION_LABELS: Record<string, string> = {
+  start_review: "Start Review",
+  complete_review: "Complete Review",
+  submit_assessment: "Update & Submit",
+  mark_ready: "Mark Ready",
+  ready_for_matching: "Awaiting Match Run",
+};
 
 export default function DashboardPage() {
-  const { data: summaryData, isLoading: isSummaryLoading } = useQuery<DashboardSummaryResponse | null>({
+  const {
+    data: summaryData,
+    isLoading,
+    isError,
+    error,
+  } = useQuery<DashboardSummaryResponse>({
     queryKey: ["dashboardSummary"],
-    queryFn: async () => {
-      try {
-        return await apiFetch<DashboardSummaryResponse>("/api/v1/dashboard/summary/");
-      } catch {
-        return null;
-      }
-    },
-    staleTime: 60 * 1000,
+    queryFn: async () => apiFetch<DashboardSummaryResponse>("/api/v1/dashboard/summary/"),
+    staleTime: 30 * 1000,
     retry: false,
   });
 
-  const { data: suppliers = [], isLoading: isSuppliersLoading } = useQuery<unknown[]>({
-    queryKey: ["suppliers"],
-    queryFn: async () => {
-      try {
-        const res = await apiFetch<unknown[] | PaginatedResponse<unknown>>("/api/v1/suppliers/");
-        return unwrapPaginated(res);
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60 * 1000,
-    retry: false,
-  });
+  const formatMetric = (value: number | undefined): string => {
+    if (isLoading || isError || value === undefined) return "—";
+    return String(value);
+  };
 
-  const { data: products = [], isLoading: isProductsLoading } = useQuery<unknown[]>({
-    queryKey: ["all_products"],
-    queryFn: async () => {
-      try {
-        const res = await apiFetch<unknown[] | PaginatedResponse<unknown>>("/api/v1/products/");
-        return unwrapPaginated(res);
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60 * 1000,
-    retry: false,
-  });
+  const readyAssessments = summaryData?.readiness_outcomes?.ready_for_matching;
+  const infoRequiredAssessments = summaryData?.readiness_outcomes?.information_required;
+  const notEligibleAssessments = summaryData?.readiness_outcomes?.not_currently_eligible;
+  const totalOutcomes =
+    readyAssessments !== undefined &&
+    infoRequiredAssessments !== undefined &&
+    notEligibleAssessments !== undefined
+      ? readyAssessments + infoRequiredAssessments + notEligibleAssessments
+      : undefined;
 
-  const { data: assessments = [] } = useQuery<SupplierAssessment[]>({
-    queryKey: ["assessments"],
-    queryFn: async () => {
-      try {
-        const res = await apiFetch<SupplierAssessment[] | PaginatedResponse<SupplierAssessment>>("/api/v1/assessments/");
-        return unwrapPaginated(res);
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60 * 1000,
-    retry: false,
-  });
-
-  const isLoading = isSummaryLoading && isSuppliersLoading && isProductsLoading;
-  const metrics = summaryData?.metrics;
-  const totalSuppliers = summaryData?.total_suppliers ?? metrics?.total_suppliers ?? suppliers.length;
-  const totalProducts = summaryData?.total_products ?? metrics?.total_products ?? products.length;
-  const activeMatches = summaryData?.active_matches ?? metrics?.active_matches ?? 0;
-  const openOpportunities = summaryData?.open_opportunities ?? metrics?.open_opportunities ?? 0;
-  const recentMatches = summaryData?.recent_matches || [];
-
-  const readyAssessments = summaryData?.readiness_breakdown?.ready_for_matching ?? assessments.filter((a) => a.outcome === "Ready for Matching").length;
-  const infoRequiredAssessments = summaryData?.readiness_breakdown?.information_required ?? assessments.filter((a) => a.outcome === "Information Required").length;
-  const notEligibleAssessments = summaryData?.readiness_breakdown?.not_eligible ?? assessments.filter((a) => a.outcome === "Not Currently Eligible").length;
-  const totalAssessments = readyAssessments + infoRequiredAssessments + notEligibleAssessments;
+  const workQueue = summaryData?.work_queue || [];
 
   return (
     <div className={styles.dashboardContainer}>
@@ -121,7 +61,7 @@ export default function DashboardPage() {
             <span className={styles.heroTitleItalic}>More Than Trade</span>
           </h1>
           <p className={styles.heroSubtitle}>
-            A supervised B2B gateway to connect Indian suppliers with verified Chinese demand.
+            A supervised B2B gateway connecting Indian suppliers with approved Chinese buyer requirements.
           </p>
           <Link href="/suppliers" className={styles.heroCta}>
             <span>View Suppliers</span>
@@ -133,8 +73,21 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {isError && (
+        <AlertBanner
+          type="error"
+          title="Unable to Load Dashboard Summary"
+          message={
+            error instanceof ApiError
+              ? error.message
+              : "Failed to retrieve live counts from /api/v1/dashboard/summary/. Please check backend connectivity."
+          }
+          correlationId={error instanceof ApiError ? error.correlationId : undefined}
+        />
+      )}
+
       {/* ====================================================================
-          2. METRICS ROW: Live database counts
+          2. METRICS ROW: Live database counts (SCR-01 / M9-AC2)
           ==================================================================== */}
       <section className={styles.statsRow} aria-label="Key Platform Metrics">
         {/* Suppliers Stat */}
@@ -148,11 +101,9 @@ export default function DashboardPage() {
             </svg>
           </div>
           <div className={styles.statBody}>
-            <span className={styles.statLabel}>Suppliers</span>
+            <span className={styles.statLabel}>Active Suppliers</span>
             <div className={styles.statValues}>
-              <span className={styles.statNumber}>
-                {isLoading ? "—" : totalSuppliers}
-              </span>
+              <span className={styles.statNumber}>{formatMetric(summaryData?.total_suppliers)}</span>
             </div>
           </div>
         </div>
@@ -167,33 +118,32 @@ export default function DashboardPage() {
             </svg>
           </div>
           <div className={styles.statBody}>
-            <span className={styles.statLabel}>Products</span>
+            <span className={styles.statLabel}>Active Products</span>
             <div className={styles.statValues}>
-              <span className={styles.statNumber}>
-                {isLoading ? "—" : totalProducts}
-              </span>
+              <span className={styles.statNumber}>{formatMetric(summaryData?.total_products)}</span>
             </div>
           </div>
         </div>
 
-        {/* AI Matches Stat */}
+        {/* Assessments Needing Review Stat */}
         <div className={styles.statCard}>
           <div className={styles.statIconWrapper}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <polyline points="9 12 11 14 15 10" />
             </svg>
           </div>
           <div className={styles.statBody}>
-            <span className={styles.statLabel}>AI Matches</span>
+            <span className={styles.statLabel}>Assessments Needing Review</span>
             <div className={styles.statValues}>
               <span className={styles.statNumber}>
-                {isLoading ? "—" : activeMatches}
+                {formatMetric(summaryData?.assessments_needing_review)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Opportunities Stat */}
+        {/* Open Requirements Stat */}
         <div className={styles.statCard}>
           <div className={styles.statIconWrapper}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -202,27 +152,25 @@ export default function DashboardPage() {
             </svg>
           </div>
           <div className={styles.statBody}>
-            <span className={styles.statLabel}>Opportunities</span>
+            <span className={styles.statLabel}>Open Buyer Requirements</span>
             <div className={styles.statValues}>
-              <span className={styles.statNumber}>
-                {isLoading ? "—" : openOpportunities}
-              </span>
+              <span className={styles.statNumber}>{formatMetric(summaryData?.open_requirements)}</span>
             </div>
           </div>
         </div>
       </section>
 
       {/* ====================================================================
-          3. MIDDLE GRID: China Readiness & Recent AI Matches
+          3. MIDDLE GRID: China Readiness Outcomes & SCR-01 Work Queue
           ==================================================================== */}
       <section className={styles.middleGrid}>
-        {/* Left Card: China Readiness Widget */}
+        {/* Left Card: China Readiness Categorical Breakdown */}
         <div className={styles.cardWidget}>
           <div className={styles.cardHeader}>
             <div>
-              <h2 className={styles.cardTitle}>China Readiness</h2>
+              <h2 className={styles.cardTitle}>China Readiness Outcomes</h2>
               <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
-                Deterministic evaluations under 18-question criteria (SCR-01)
+                Categorical outcomes under 18-question criteria (SCR-01)
               </span>
             </div>
             <Link href="/readiness" className={styles.cardHeaderLink} aria-label="View China Readiness assessments">
@@ -236,7 +184,7 @@ export default function DashboardPage() {
           <div className={styles.readinessStatusGrid}>
             <div className={`${styles.statusCard} ${styles.statusCardReady}`}>
               <span className={styles.statusCardNumber} style={{ color: "var(--color-success-text)" }}>
-                {readyAssessments}
+                {formatMetric(readyAssessments)}
               </span>
               <span className={styles.statusCardLabel}>Ready for Matching</span>
               <span className={styles.statusCardDesc}>Mandatory criteria met</span>
@@ -244,7 +192,7 @@ export default function DashboardPage() {
 
             <div className={`${styles.statusCard} ${styles.statusCardInfo}`}>
               <span className={styles.statusCardNumber} style={{ color: "var(--color-warning-text)" }}>
-                {infoRequiredAssessments}
+                {formatMetric(infoRequiredAssessments)}
               </span>
               <span className={styles.statusCardLabel}>Information Required</span>
               <span className={styles.statusCardDesc}>Missing evidence on record</span>
@@ -252,10 +200,10 @@ export default function DashboardPage() {
 
             <div className={`${styles.statusCard} ${styles.statusCardExcluded}`}>
               <span className={styles.statusCardNumber} style={{ color: "var(--color-danger-text)" }}>
-                {notEligibleAssessments}
+                {formatMetric(notEligibleAssessments)}
               </span>
-              <span className={styles.statusCardLabel}>Not Eligible</span>
-              <span className={styles.statusCardDesc}>Export constraints active</span>
+              <span className={styles.statusCardLabel}>Not Currently Eligible</span>
+              <span className={styles.statusCardDesc}>Mandatory gate not met</span>
             </div>
           </div>
 
@@ -266,19 +214,26 @@ export default function DashboardPage() {
               <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
             <span>
-              {totalAssessments > 0
-                ? `${totalAssessments} total supplier assessment${totalAssessments > 1 ? "s" : ""} on record`
-                : "No assessments completed yet. Evaluate a registered supplier to begin."}
+              {totalOutcomes === undefined
+                ? "Readiness outcome counts unavailable."
+                : totalOutcomes > 0
+                  ? `${totalOutcomes} reviewed supplier assessment${totalOutcomes > 1 ? "s" : ""} on record`
+                  : "No reviewed assessments recorded yet."}
             </span>
           </div>
         </div>
 
-        {/* Right Card: Recent AI Matches Widget */}
+        {/* Right Card: SCR-01 Work Queue */}
         <div className={styles.cardWidget}>
           <div className={styles.cardHeader}>
-            <h2 className={styles.cardTitle}>Recent AI Matches</h2>
-            <Link href="/matching" className={styles.cardHeaderLink}>
-              <span>Match Desk</span>
+            <div>
+              <h2 className={styles.cardTitle}>Work Queue</h2>
+              <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
+                Open assessments and buyer requirements needing attention
+              </span>
+            </div>
+            <Link href="/readiness" className={styles.cardHeaderLink}>
+              <span>Assessments</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" />
                 <polyline points="12 5 19 12 12 19" />
@@ -286,24 +241,31 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          {recentMatches.length > 0 ? (
+          {workQueue.length > 0 ? (
             <div className={styles.matchList}>
-              {recentMatches.map((match) => (
-                <Link key={match.id} href={`/matching`} className={styles.matchItem}>
+              {workQueue.map((item) => (
+                <Link
+                  key={`${item.type}-${item.record_id}`}
+                  href={`${item.route}?id=${encodeURIComponent(item.record_id)}`}
+                  className={styles.matchItem}
+                >
                   <div className={styles.matchLeft}>
-                    <div className={styles.matchThumb}>📦</div>
+                    <div className={styles.matchThumb}>
+                      {item.type === "readiness_assessment" ? "📋" : "📑"}
+                    </div>
                     <div className={styles.matchInfo}>
-                      <span className={styles.matchName}>{match.supplier_name}</span>
-                      <span className={styles.matchMeta}>{match.category} · Candidate Match</span>
+                      <span className={styles.matchName}>{item.title}</span>
+                      <span className={styles.matchMeta}>
+                        {item.type === "readiness_assessment" ? "Readiness Assessment" : "Buyer Requirement"}
+                        {item.owner ? ` · ${item.owner}` : " · Unassigned"} · {item.age_days}d ago
+                      </span>
                     </div>
                   </div>
                   <div className={styles.matchRight}>
                     <div className={styles.matchScoreContainer}>
-                      <StatusBadge
-                        status={match.status || (match.score && match.score >= 80 ? "Eligible" : "Information Required")}
-                      />
+                      <StatusBadge status={item.state_display || item.state} />
                       <span className={styles.matchPreferenceMeta}>
-                        {match.preferences_summary || "Hard Gates Evaluated"}
+                        {ACTION_LABELS[item.action] || item.action}
                       </span>
                     </div>
                     <svg className={styles.matchArrow} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -315,8 +277,8 @@ export default function DashboardPage() {
             </div>
           ) : (
             <EmptyState
-              title="No Recent AI Matches"
-              guidance="Candidate matches will appear here once buyer requirements and matching runs are evaluated."
+              title="Work Queue Empty"
+              guidance="Open readiness assessments and draft or ready buyer requirements will appear here once created."
               action={
                 <Link href="/requirements" className={styles.heroCta} style={{ padding: "0.5rem 1rem", fontSize: "0.78rem" }}>
                   <span>Capture First Requirement</span>
@@ -333,13 +295,13 @@ export default function DashboardPage() {
       <section className={styles.stepperCard} aria-labelledby="journey-title">
         <div className={styles.stepperHeader}>
           <h2 id="journey-title" className={styles.stepperTitle}>Your Trade Journey</h2>
-          <p className={styles.stepperDesc}>From supplier registration to successful commercial opportunities</p>
+          <p className={styles.stepperDesc}>From supplier registration to approved commercial opportunities</p>
         </div>
 
         <div className={styles.stepperTrack}>
           <div className={styles.stepperLine} />
 
-          {/* Step 1: Active Initial Step */}
+          {/* Step 1 */}
           <div className={styles.stepNode}>
             <div className={styles.stepCircleActive} aria-current="step">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9824B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -382,7 +344,7 @@ export default function DashboardPage() {
                 <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
               </svg>
             </div>
-            <span className={`${styles.stepLabel} ${styles.stepLabelPending}`}>Get AI Matches</span>
+            <span className={`${styles.stepLabel} ${styles.stepLabelPending}`}>Evaluate Matches</span>
           </div>
 
           {/* Step 5 */}

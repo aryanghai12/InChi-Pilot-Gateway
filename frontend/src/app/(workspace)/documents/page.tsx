@@ -108,9 +108,9 @@ export default function DocumentsPage() {
           <span className={styles.statSubtext}>In analyst review queue</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Storage Integrity</span>
-          <span className={styles.statValue}>SHA-256</span>
-          <span className={styles.statSubtext}>Tamper-resistant audit record</span>
+          <span className={styles.statLabel}>Evidence Model</span>
+          <span className={styles.statValue}>Metadata Only</span>
+          <span className={styles.statSubtext}>Document references on record (D-10)</span>
         </div>
       </section>
 

@@ -535,6 +535,138 @@ export interface DispositionRequest {
 
 /**
  * ============================================================================
+ * M8: Commercial Opportunity Pipeline Types
+ * Stages: Initial contact | Clarification | Commercial discussion | Closed
+ * Closure Outcomes: Won | Lost | Withdrawn
+ * ============================================================================
+ */
+export type OpportunityStage =
+  | "Initial contact"
+  | "Clarification"
+  | "Commercial discussion"
+  | "Closed";
+
+export type OpportunityClosureOutcome = "Won" | "Lost" | "Withdrawn";
+
+export interface OpportunityActivityEntry {
+  id: string;
+  action: string;
+  from_stage?: OpportunityStage;
+  to_stage?: OpportunityStage;
+  actor: string;
+  timestamp: string;
+  notes?: string;
+}
+
+export interface Opportunity {
+  opportunity_id: string;
+  title: string;
+  owner: string;
+  stage: OpportunityStage;
+  is_blocked: boolean;
+  blocked_reason?: string;
+  supplier_id: string;
+  supplier_name: string;
+  product_id?: string;
+  product_name?: string;
+  requirement_id: string;
+  requirement_title: string;
+  match_run_id: string;
+  candidate_id: string;
+  disposition_id?: string;
+  next_action: string;
+  due_date: string;
+  notes?: string;
+  closure_outcome?: OpportunityClosureOutcome;
+  closure_reason?: string;
+  history: OpportunityActivityEntry[];
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * ============================================================================
+ * M9: Dashboard Summary Types (IF-07, Baseline v2.2 SCR-01)
+ * ============================================================================
+ */
+export type DashboardWorkflowState =
+  | "draft"
+  | "submitted"
+  | "under_review"
+  | "information_required"
+  | "review_complete"
+  | "archived";
+
+export type DashboardReadinessOutcome =
+  | "ready_for_matching"
+  | "information_required"
+  | "not_currently_eligible";
+
+export type DashboardRequirementStatus = "draft" | "ready_for_matching" | "closed";
+
+export interface WorkQueueItem {
+  record_id: string;
+  type: "readiness_assessment" | "buyer_requirement";
+  title: string;
+  state: DashboardWorkflowState | DashboardRequirementStatus;
+  state_display: string;
+  owner: string | null;
+  age_days: number;
+  updated_at: string;
+  action:
+    | "start_review"
+    | "complete_review"
+    | "submit_assessment"
+    | "mark_ready"
+    | "ready_for_matching";
+  route: "/readiness" | "/requirements";
+}
+
+export interface DashboardSummaryResponse {
+  generated_at: string;
+  total_suppliers: number;
+  suppliers_by_status: Record<"draft" | "complete" | "archived", number>;
+  total_products: number;
+  assessments_needing_review: number;
+  assessments_by_state: Record<DashboardWorkflowState, number>;
+  readiness_outcomes: Record<DashboardReadinessOutcome, number>;
+  open_requirements: number;
+  requirements_by_status: Record<DashboardRequirementStatus, number>;
+  work_queue: WorkQueueItem[];
+}
+
+/**
+ * ============================================================================
+ * M10: Immutable Audit History Types (IF-06 read side, SCR-07)
+ * ============================================================================
+ */
+export interface AuditFieldChange {
+  before?: unknown;
+  after?: unknown;
+  before_display?: string;
+  after_display?: string;
+}
+
+export interface AuditEventItem {
+  id: string;
+  timestamp: string;
+  actor: string | null;
+  actor_email: string | null;
+  actor_role: UserRole | null;
+  action: string;
+  object_type: string;
+  object_id: string;
+  outcome: string;
+  reason: string;
+  changes: Record<string, AuditFieldChange>;
+  correlation_id: string;
+  user_email: string | null;
+  event_type: string;
+  summary: string;
+}
+
+/**
+ * ============================================================================
  * OpenAPI 3.0.3 Generated Type Aliases
  * ============================================================================
  */
