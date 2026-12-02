@@ -119,8 +119,34 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
 
         return attrs
 
+    @staticmethod
+    def changed_fields(instance, validated_data):
+        """
+        Names of fields in ``validated_data`` whose value differs from ``instance``.
+
+        ``version`` is the client's concurrency token, not data, so it never counts.
+        Read-only fields (status, outcome, workflow_state, readiness_outcome,
+        submitted_by, reviewer) are never in ``validated_data`` at all.
+        """
+        changed = []
+        for name, value in validated_data.items():
+            if name == "version":
+                continue
+            field = instance._meta.get_field(name)
+            if field.many_to_many:
+                current = set(getattr(instance, name).values_list("pk", flat=True))
+                if current != {getattr(item, "pk", item) for item in value}:
+                    changed.append(name)
+            elif getattr(instance, name) != value:
+                changed.append(name)
+        return changed
+
     def update(self, instance, validated_data):
-        # Increment version for optimistic concurrency
+        # W4-06 (#112) contract: a PATCH that changes nothing (for example one carrying only
+        # read-only workflow fields, which DRF ignores) is a no-op: 200, version unchanged,
+        # nothing saved. Only a real change bumps the optimistic-concurrency version.
+        if not self.changed_fields(instance, validated_data):
+            return instance
         validated_data["version"] = instance.version + 1
         return super().update(instance, validated_data)
 

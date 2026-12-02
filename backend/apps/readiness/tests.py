@@ -236,3 +236,89 @@ class ReferencedEvidenceGateTests(ReadinessWorkflowTestBase):
         response = self.submit(assessment)
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         self.assertEqual(response.json()["workflow_state"], WorkflowState.SUBMITTED)
+
+
+class NoOpPatchTests(ReadinessWorkflowTestBase):
+    """
+    #112 (W4-06): a PATCH that changes nothing must not bump version or write an update audit event.
+    Contract: protected workflow fields are read-only and ignored, so such a PATCH returns 200 as a no-op.
+    """
+
+    PROTECTED = {
+        "readiness_outcome": "ready_for_matching",
+        "outcome": "ready_for_matching",
+        "workflow_state": "review_complete",
+        "status": "review_complete",
+    }
+
+    def assert_noop(self, assessment, response):
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.version, 1)
+        self.assertEqual(response.json()["version"], 1)
+        self.assertFalse(AuditEvent.objects.filter(object_id=str(assessment.pk), action="update").exists())
+
+    def test_protected_field_only_patch_is_noop(self):
+        analyst = self.client_as(self.analyst)
+        for field, value in self.PROTECTED.items():
+            with self.subTest(field=field):
+                assessment = self.make_assessment(WorkflowState.DRAFT)
+                response = analyst.patch(f"{ASSESSMENTS}{assessment.pk}/", {field: value}, format="json")
+                self.assert_noop(assessment, response)
+                self.assertEqual(assessment.workflow_state, WorkflowState.DRAFT)
+                self.assertIsNone(assessment.readiness_outcome)
+
+    def test_forged_actor_patch_is_noop(self):
+        analyst = self.client_as(self.analyst)
+        for field in ("submitted_by", "reviewer"):
+            with self.subTest(field=field):
+                assessment = self.make_assessment(WorkflowState.DRAFT)
+                response = analyst.patch(f"{ASSESSMENTS}{assessment.pk}/", {field: str(self.reviewer.pk)}, format="json")
+                self.assert_noop(assessment, response)
+                self.assertIsNone(getattr(assessment, f"{field}_id"))
+
+    def test_unchanged_values_and_version_only_are_noop(self):
+        assessment = self.make_assessment(WorkflowState.DRAFT, submission_notes="Same")
+        analyst = self.client_as(self.analyst)
+        for payload in (
+            {"version": 1},
+            {"submission_notes": "Same", "version": 1},
+            {"answers": assessment.answers},
+            {"linked_products": [str(self.product.pk)]},
+        ):
+            with self.subTest(payload=list(payload)):
+                self.assert_noop(assessment, analyst.patch(f"{ASSESSMENTS}{assessment.pk}/", payload, format="json"))
+
+    def test_second_client_edit_is_not_blocked_by_a_noop(self):
+        # Step 4 of the issue: a client still holding version 1 must not get a false 409.
+        assessment = self.make_assessment(WorkflowState.DRAFT)
+        analyst = self.client_as(self.analyst)
+        analyst.patch(f"{ASSESSMENTS}{assessment.pk}/", {"readiness_outcome": "ready_for_matching"}, format="json")
+        response = analyst.patch(
+            f"{ASSESSMENTS}{assessment.pk}/", {"submission_notes": "edit", "version": 1}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual(response.json()["version"], 2)
+
+    def test_real_edit_still_bumps_version_and_audits_diff(self):
+        assessment = self.make_assessment(WorkflowState.DRAFT)
+        response = self.client_as(self.analyst).patch(
+            f"{ASSESSMENTS}{assessment.pk}/",
+            {"submission_notes": "Real change", "readiness_outcome": "ready_for_matching", "version": 1},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.version, 2)
+        self.assertIsNone(assessment.readiness_outcome)  # protected field still ignored
+        event = AuditEvent.objects.get(object_id=str(assessment.pk), action="update")
+        self.assertEqual(event.changes["submission_notes"], {"before": "", "after": "Real change"})
+        self.assertEqual(event.changes["version"], {"before": 1, "after": 2})
+        self.assertNotIn("readiness_outcome", event.changes)
+
+    def test_stale_version_still_conflicts(self):
+        assessment = self.make_assessment(WorkflowState.DRAFT)
+        analyst = self.client_as(self.analyst)
+        analyst.patch(f"{ASSESSMENTS}{assessment.pk}/", {"submission_notes": "first", "version": 1}, format="json")
+        response = analyst.patch(f"{ASSESSMENTS}{assessment.pk}/", {"submission_notes": "second", "version": 1}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
