@@ -465,22 +465,42 @@ function MatchingDeskContent() {
         title: "Match Run Completed",
         message: `Evaluation completed successfully against criteria ${res.criteria_version}. Found ${res.eligible_count} eligible candidates.`,
       });
-    } catch {
-      // Offline fallback: simulate evaluation cycle with canonical baseline
-      setTimeout(() => {
-        setLocalMatchRun({
-          ...CANONICAL_BASELINE_RUN,
-          run_id: `RUN-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 900) + 100)}`,
-          created_at: new Date().toISOString(),
-        });
-        setIsRunningEvaluation(false);
-        setNotification({
-          type: "success",
-          title: "Deterministic Match Run Evaluated",
-          message: `Candidate match evaluated against 18-question China Readiness rules and buyer hard gates.`,
-        });
-      }, 700);
-      return;
+    } catch (err) {
+      // D-21: Never fall back to an alternative engine or synthetic results on evaluation failure.
+      // Mark run Failed, retain input/rules versions and error reference, and permit retry.
+      const errorRef =
+        err instanceof ApiError && err.correlationId
+          ? err.correlationId
+          : `ERR-MATCH-${Date.now()}`;
+      const errorMsg =
+        err instanceof ApiError
+          ? err.message
+          : "Deterministic matching evaluation could not be completed.";
+
+      setLocalMatchRun({
+        run_id: `RUN-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 900) + 100)}`,
+        requirement_id: activeRequirement.requirement_id,
+        requirement_title: activeRequirement.requirement_title,
+        requirement_version: activeRequirement.version,
+        criteria_version: "v2.2-approved",
+        status: "failed",
+        error_reference: errorRef,
+        error_message: errorMsg,
+        created_at: new Date().toISOString(),
+        total_candidates: 0,
+        eligible_count: 0,
+        insufficient_data_count: 0,
+        excluded_count: 0,
+        ranked: [],
+        insufficient_data: [],
+        excluded: [],
+      });
+      setActiveCandidate(null);
+      setNotification({
+        type: "error",
+        title: "Matching Run Failed (D-21)",
+        message: `${errorMsg} (Ref: ${errorRef}). No eligibility results or dispositions were generated.`,
+      });
     } finally {
       setIsRunningEvaluation(false);
     }
@@ -670,10 +690,14 @@ function MatchingDeskContent() {
         <div className={styles.runInfoGroup}>
           <div className={styles.runTitleRow}>
             <span className={styles.runIdTag}>{currentMatchRun.run_id}</span>
-            <span className={styles.runStatusBadge}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
+            <span
+              className={styles.runStatusBadge}
+              style={
+                currentMatchRun.status === "failed"
+                  ? { backgroundColor: "var(--color-danger-bg)", color: "var(--color-danger-text)" }
+                  : undefined
+              }
+            >
               <span>{currentMatchRun.status.toUpperCase()}</span>
             </span>
             <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text-main)" }}>
@@ -682,9 +706,13 @@ function MatchingDeskContent() {
           </div>
 
           <div className={styles.runMetaDetails}>
-            <span>Criteria: <strong>{currentMatchRun.criteria_version}</strong></span>
+            <span>Requirement Version: <strong>v{currentMatchRun.requirement_version}</strong></span>
+            <span>Rules Version: <strong>{currentMatchRun.criteria_version}</strong></span>
             <span>Evaluated: {new Date(currentMatchRun.created_at).toLocaleString()}</span>
-            <span>Mode: <strong>Deterministic Hard Gates + Preference Comparison</strong></span>
+            <span>Mode: <strong>Deterministic Rules-Only (Neutral Order, No Preference Weights)</strong></span>
+            {currentMatchRun.error_reference && (
+              <span>Error Ref: <strong>{currentMatchRun.error_reference}</strong></span>
+            )}
           </div>
         </div>
 
@@ -714,8 +742,32 @@ function MatchingDeskContent() {
         </div>
       </section>
 
-      {/* Categorical Roster Tabs */}
-      <div className={styles.tabsContainer} role="tablist" aria-label="Matching Evaluation Categories">
+      {/* D-21: Explicit Failure State (no eligibility results or fallback) */}
+      {currentMatchRun.status === "failed" ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <AlertBanner
+            type="error"
+            title="Deterministic Matching Run Failed"
+            message={
+              currentMatchRun.error_message ||
+              "Evaluation could not be completed. Per D-21, no fallback engine or partial eligibility results are shown."
+            }
+            correlationId={currentMatchRun.error_reference}
+          />
+          <div>
+            <Button
+              variant="primary"
+              onClick={handleExecuteMatchRun}
+              disabled={isRunningEvaluation || !activeRequirement.matching_ready}
+            >
+              {isRunningEvaluation ? "Retrying Match Run..." : "Retry Match Run"}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Categorical Roster Tabs */}
+          <div className={styles.tabsContainer} role="tablist" aria-label="Matching Evaluation Categories">
         <button
           type="button"
           role="tab"
@@ -769,12 +821,12 @@ function MatchingDeskContent() {
               <div className={styles.candidateHeader}>
                 <div className={styles.candidateIdentity}>
                   {candidate.rank !== null ? (
-                    <div className={styles.rankBadge} title="Candidate Rank">
+                    <div className={styles.rankBadge} title="Neutral Deterministic Order (D-05)">
                       #{candidate.rank}
                     </div>
                   ) : (
-                    <div className={styles.unrankedBadge} title="Unranked per M6-AC4">
-                      Unranked
+                    <div className={styles.unrankedBadge} title="Unordered per M6-AC4">
+                      —
                     </div>
                   )}
 
@@ -871,6 +923,8 @@ function MatchingDeskContent() {
             </article>
           ))}
         </div>
+      )}
+        </>
       )}
 
       {/* ======================================================================

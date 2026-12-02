@@ -377,7 +377,7 @@ export interface SupplierAssessment {
  * M5: Buyer Requirement Types (from Buyer Requirement Field Dictionary v1.2)
  * ============================================================================
  */
-export type RequirementStatus = "Draft" | "In Review" | "Ready for Matching" | "Closed" | "Archived";
+export type RequirementStatus = "Draft" | "Ready for Matching" | "Closed";
 export type CompletenessStatus = "Complete" | "Incomplete";
 export type OrderFrequency = "One-off" | "Monthly" | "Quarterly" | "Annual";
 
@@ -429,7 +429,6 @@ export interface BuyerRequirement {
   preferred_criteria?: RequirementCriterion[]; // BUY-023
   buyer_preferences?: string; // BUY-025
   requirement_notes?: string; // BUY-026
-  buyer_verification_status?: string; // BUY-027
   requirement_status: RequirementStatus; // BUY-028
   completeness_status: CompletenessStatus; // BUY-029
   version: number; // BUY-030
@@ -515,6 +514,8 @@ export interface MatchRun {
   requirement_version: number;
   criteria_version: string;
   status: "completed" | "in_progress" | "failed";
+  error_reference?: string;
+  error_message?: string;
   created_at: string;
   total_candidates: number;
   eligible_count: number;
