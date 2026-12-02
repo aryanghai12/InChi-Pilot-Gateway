@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from config.exceptions import ConflictError
+from config.exceptions import ensure_version_current
 from apps.readiness.models import (
     ReadinessAssessment,
     AssessmentEvidence,
@@ -9,6 +9,15 @@ from apps.readiness.models import (
 
 class AssessmentEvidenceSerializer(serializers.ModelSerializer):
     condition_display = serializers.CharField(source="get_evidence_condition_display", read_only=True)
+    # NEW-25 / v2.2 §7.1: "Changing an evidence condition creates a new audit event with actor,
+    # timestamp and reason." Not stored on the record; it goes into the audit event.
+    change_reason = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        trim_whitespace=True,
+        help_text="Required when evidence_condition changes on update; recorded in the audit event.",
+    )
 
     class Meta:
         model = AssessmentEvidence
@@ -24,10 +33,31 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
             "issue_date",
             "expiry_date",
             "notes",
+            "change_reason",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        condition_changes = (
+            self.instance is not None
+            and "evidence_condition" in attrs
+            and attrs["evidence_condition"] != self.instance.evidence_condition
+        )
+        if condition_changes and not attrs.get("change_reason"):
+            raise serializers.ValidationError(
+                {"change_reason": ["A reason is required when the evidence condition changes."]}
+            )
+        return attrs
+
+    def create(self, validated_data):
+        validated_data.pop("change_reason", None)
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        validated_data.pop("change_reason", None)
+        return super().update(instance, validated_data)
 
 
 class ReadinessAssessmentSerializer(serializers.ModelSerializer):
@@ -109,13 +139,11 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         # Concurrency check
-        if self.instance and "version" in self.initial_data:
-            client_version = self.initial_data.get("version")
-            if client_version is not None and int(client_version) != self.instance.version:
-                raise ConflictError(
-                    detail="Assessment has been modified by another transaction. Please reload.",
-                    code="concurrency_conflict",
-                )
+        # NEW-26: compare the validated integer ("1.0" is already 1; "abc" was rejected with 400),
+        # never int() of the raw request value, which raised 500.
+        ensure_version_current(
+            self.instance, attrs.get("version"), "Assessment has been modified by another transaction. Please reload."
+        )
 
         return attrs
 

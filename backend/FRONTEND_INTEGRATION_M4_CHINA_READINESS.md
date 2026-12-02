@@ -81,39 +81,32 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
 
 ---
 
-## 4. The 18 China Readiness Criteria Baseline (§6)
+## 4. The 18 China Readiness Questions (Baseline v2.2 §6)
 
-The frontend can dynamically fetch this list from `GET /api/v1/assessments/criteria/`, or use this static reference:
+`GET /api/v1/assessments/criteria/` returns these 18 questions verbatim from Baseline v2.2 §6 (NEW-23), in the same wording as `frontend/src/lib/readiness/evaluation.ts`. Each item has: `id`, `question_text` (also `title`), `response` (the baseline's Response column) and machine `response_type`, `options` (for choice questions), `required` (`yes` / `conditional`) and `mandatory` (boolean), `in_submission_gate` (checked by `submit/`, §6.1), `evidence_rule` (also `description`) and `category` (UI grouping only). The response also carries `questionnaire_version: "2.2"`.
 
-| ID | Category | Title | Mandatory | Evidence Req. |
-| :--- | :--- | :--- | :---: | :---: |
-| **CR-01** | Corporate & Legal Identity | Indian Legal Entity Identity & Verification | Yes | Yes |
-| **CR-02** | Corporate & Legal Identity | CIN / Corporate Registration Details | Yes | Yes |
-| **CR-03** | Tax & Export Identity | GSTIN Registration & Tax Compliance | No | No |
-| **CR-04** | Tax & Export Identity | IEC Validity & DGFT Authorisation | Yes | Yes |
-| **CR-05** | Manufacturing & Capacity | Production Plant & Infrastructure | No | No |
-| **CR-06** | Customs & Sanitary | GACC Registration Status (Decree 248/249) | Yes | Yes |
-| **CR-07** | Customs & Sanitary | CIQ Phytosanitary / Sanitary Compliance | Yes | Yes |
-| **CR-08** | Packaging & Regulatory | Chinese GB Labeling & Packaging (GB 7718/5296) | Yes | Yes |
-| **CR-09** | Traceability & Quality | Lot Traceability & Recall Protocols | Yes | No |
-| **CR-10** | Certifications | Quality Accreditations (ISO 22000, HACCP, BRCGS) | Yes | Yes |
-| **CR-11** | Cold-Chain & Logistics | Reefer / Cold Storage Temperature Integrity | Yes | No |
-| **CR-12** | Cold-Chain & Logistics | Shelf-Life Buffer & Sea Transit Window | Yes | No |
-| **CR-13** | Commercial Experience | Historical Export Experience to East Asia | Yes | No |
-| **CR-14** | Communication | Mandarin Technical & Commercial Interface | Yes | No |
-| **CR-15** | Banking & Currency | Cross-Border Settlement (L/C, RMB, USD) | Yes | No |
-| **CR-16** | Legal & Governance | International Dispute Resolution (SIAC, CIETAC) | Yes | No |
-| **CR-17** | Legal & Governance | Sanctions & Customs Blacklist Absence Declaration | Yes | Yes |
-| **CR-18** | Legal Declaration | China Readiness Limitation Confirmation | Yes | No |
+| ID | Question | Response | Required (§6) | In submission gate (§6.1) | Evidence and validation rule |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| **CR-01** | What is the supplier legal name and registered Indian address? | Text | Yes | Yes | No evidence required at draft; identity document may be referenced. |
+| **CR-02** | What is the supplier type and its relationship to the product? | Enum + text | Yes | Yes | If not manufacturer, record authorisation or supply relationship as self-declared or document received. |
+| **CR-03** | What GSTIN applies? | Text / N/A | Conditional | No | Required when legally applicable. Syntax check only; no legal conclusion. |
+| **CR-04** | What IEC applies to the proposed export? | Text / Unknown | Yes | Yes | Unknown permitted in draft; blocks Ready for Matching when export is proposed. |
+| **CR-05** | Which countries or regions has the supplier exported to in the last three years? | List / None | Yes | No | Self-declaration is sufficient for MVP; optional document reference. |
+| **CR-06** | What specific product, model, grade or variant is being assessed? | Linked product | Yes | Yes | Must link at least one Product record. |
+| **CR-07** | What product category and declared HS code apply? | Enum + text | Yes | Yes | Category required. HS code may be Unknown and is never treated as customs confirmation. |
+| **CR-08** | Are the technical specifications complete enough for buyer comparison? | Yes / No / Partial | Yes | Yes | No or Partial produces Information Required. |
+| **CR-09** | What available capacity can be supplied and over what period? | Number + unit + period | Yes | Yes | All three values required; value must be greater than zero. |
+| **CR-10** | What are the MOQ and declared lead time? | Number + unit + days | Yes | Yes | MOQ and lead time must be positive and use approved units. |
+| **CR-11** | What indicative price, currency and price basis apply? | Amount + text / Unknown | Conditional | Yes | Required only when the buyer requirement includes price as mandatory. |
+| **CR-12** | What packaging and shipping configuration is offered? | Text | Yes | Yes | Must state pack size and shipping unit. |
+| **CR-13** | Which quality certificates, test reports or product documents are available? | Multi-select | Yes | Yes | None is allowed but must be explicit; each referenced item receives an evidence condition. |
+| **CR-14** | Are any required documents expired, inconsistent or limited in scope? | Yes / No / Unknown | Yes | Yes | Yes requires a note and condition Expired or Discrepancy. |
+| **CR-15** | What is known about China-specific product or market requirements? | Text / Unknown | Yes | Yes | A declaration only; no automatic regulatory or customs conclusion. |
+| **CR-16** | Are English product information and Mandarin-ready fields available? | Status pair | Yes | Yes | Mandarin may be Not Available, Draft or Human Reviewed. Machine output alone is Draft. |
+| **CR-17** | What logistics route, dispatch point and proposed Incoterm are available? | Text / Unknown | Yes | Yes | Unknown is allowed but may block a requirement with mandatory delivery terms. |
+| **CR-18** | Has the contributor declared all known limitations and discrepancies? | Checkbox + text | Yes | Yes | Submission blocked until checked. Notes required when any limitation exists. |
 
-> **Section 6.1 Submission Gate Rule:**
-> To submit, the assessment must have:
-> 1. Linked Supplier
-> 2. $\ge 1$ Linked Product
-> 3. Mandatory criteria answered: `CR-01`, `CR-02`, `CR-04`, `CR-06` through `CR-18`
-> 4. `CR-18` response explicitly confirmed (`"confirmed"`, `"yes"`, or `"true"`).
-
----
+> CR-05 is "Required" in the §6 table but is not in the §6.1 gate list; the gate follows §6.1. This is an open question for Adrika.
 
 ## 5. Request & Response Payload Examples
 
@@ -316,3 +309,9 @@ export interface ReadinessAssessment {
    Always submit the current `version` integer when sending `PATCH` updates. If another user edited the assessment concurrently, the backend will respond with HTTP 409 Conflict.
 4. **Submission Gate Validation:**  
    Use `/submission-gate/` to display real-time feedback (e.g., an alert banner with remaining criteria) so the user doesn't hit a submission error unexpectedly.
+5. **Locked After Submission (NEW-24, v2.2 §8.1):**  
+   `PATCH`/`PUT` on an assessment works only in `draft` and `information_required`. In `submitted`, `under_review`, `review_complete` or `archived` it returns **400** `invalid_transition` and nothing changes. Disable the edit form outside those two states.
+6. **Evidence Condition Changes Need a Reason (NEW-25, v2.2 §7.1):**  
+   When `PATCH /api/v1/assessment-evidence/{id}/` changes `evidence_condition`, send `change_reason` (text). Without it the API returns **400** with `field_errors.change_reason`. Every evidence change writes an audit event (the reason is stored there, not on the record). Evidence cannot be deleted (**405**).
+7. **CSRF Errors (ISSUE-011):**  
+   A signed-in request without a valid `X-CSRFToken` now returns **403** `csrf_failed` (not `permission_denied`), so the client's refresh-and-retry applies.
