@@ -1,8 +1,9 @@
 """
-Synthetic payload helpers for Django matching integration tests.
+Synthetic payload helpers for Django matching integration tests (contract 0.3.0-proposed).
 
-All values are synthetic. Criterion keys mirror the demand seed data shape only;
-they are not approved criteria (D-04).
+All values are synthetic. The baseline requirement and candidate are ELIGIBLE
+under the v2.2 rules; criterion keys are examples of the data shape, not
+approved business criteria.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 """
@@ -10,10 +11,12 @@ Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 from __future__ import annotations
 
 import copy
+from datetime import date
 from decimal import Decimal
 
 from apps.matching.schemas.matching_request import (
     CONTRACT_VERSION,
+    RULES_VERSION,
     BuyerRequirementPayload,
     EvidenceCriterionPayload,
     EvidencePayload,
@@ -22,93 +25,97 @@ from apps.matching.schemas.matching_request import (
     SupplierCandidatePayload,
 )
 
+EVALUATION_DATE = date(2026, 12, 1)
+
 
 def requirement(**overrides) -> BuyerRequirementPayload:
-    fields = dict(
-        requirement_id="00000000-0000-4000-8000-000000000004",
-        requirement_version=1,
-        title="Synthetic demand requirement 004",
-        product_category="ELECTRONICS",
-        specification_text="Synthetic electronic components for test matching only.",
-        target_market="IN",
-        quantity_value=Decimal(2000),
-        quantity_unit="KG",
-        currency_code="USD",
-        delivery_country="CN",
-        required_lead_time_value=34,
-        required_lead_time_unit="days",
-        mandatory_criteria=(MandatoryCriteriaPayload("origin_country", "equals", {"value": "IN"}, "exclude"),),
-        preference_criteria=(PreferenceCriteriaPayload("shorter_lead_time", {"preferred_max_days": 45}, "lead_time"),),
-        evidence_criteria=(EvidenceCriterionPayload("QUALITY_CERTIFICATE", "mandatory"),),
-    )
+    fields = {
+        "requirement_id": "00000000-0000-4000-8000-000000000004",
+        "requirement_version": 1,
+        "requirement_status": "ready_for_matching",
+        "title": "Synthetic valve bodies",
+        "product_category": "ENG_COMPONENT",
+        "specification_text": "Synthetic stainless steel valve body.",
+        "target_market": "China",
+        "quantity_value": Decimal(8000),
+        "quantity_unit": "PIECES",
+        "required_lead_time_value": 45,
+        "required_lead_time_unit": "days",
+        "mandatory_criteria": (MandatoryCriteriaPayload("spec.material_grade", "equals", {"value": "SS316"}),),
+        "preference_criteria": (PreferenceCriteriaPayload("free_text_1", {"text": "Fast delivery"}),),
+        "evidence_criteria": (EvidenceCriterionPayload("TEST_REPORT", "mandatory"),),
+    }
     fields.update(overrides)
     return BuyerRequirementPayload(**fields)
 
 
 def candidate(index: int = 1, **overrides) -> SupplierCandidatePayload:
-    fields = dict(
-        candidate_id=f"11111111-1111-4111-8111-{index:012d}",
-        supplier_id=f"22222222-2222-4222-8222-{index:012d}",
-        product_name="Synthetic Circuit Board",
-        supplier_name="Synthetic Supplier",
-        supplier_country="IN",
-        supplier_record_status="complete",
-        product_category="Electronic Goods",
-        description="Synthetic printed circuit board.",
-        origin="India",
-        moq_value=Decimal("100.00"),
-        moq_unit="PIECES",
-        price_min=Decimal("10.00"),
-        price_max=Decimal("20.00"),
-        currency="USD",
-        lead_time_value=30,
-        lead_time_unit="DAYS",
-        evidence=(EvidencePayload("QUALITY_CERTIFICATE", "provided", "unreviewed"),),
-    )
+    fields = {
+        "candidate_id": f"11111111-1111-4111-8111-{index:012d}",
+        "supplier_id": f"22222222-2222-4222-8222-{index:012d}",
+        "supplier_version": 1,
+        "product_version": 1,
+        "product_name": "Synthetic valve body",
+        "supplier_name": "Synthetic Supplier",
+        "supplier_country": "IN",
+        "product_category": "Engineering Component",
+        "description": "Synthetic stainless steel valve body.",
+        "origin": "India",
+        "moq_value": Decimal("1000.00"),
+        "moq_unit": "PIECES",
+        "capacity_quantity": Decimal("10000.00"),
+        "capacity_unit": "PIECES",
+        "capacity_period": "MONTH",
+        "lead_time_value": 28,
+        "lead_time_unit": "DAYS",
+        "declared_attributes": {"spec.material_grade": "SS316"},
+        "evidence": (EvidencePayload("TEST_REPORT", "DOCUMENT_RECEIVED_UNVERIFIED"),),
+    }
     fields.update(overrides)
     return SupplierCandidatePayload(**fields)
 
 
-_RANKED = {
+_ELIGIBLE_RESULT = {
     "candidate_id": "11111111-1111-4111-8111-000000000001",
     "supplier_id": "22222222-2222-4222-8222-000000000001",
-    "eligibility": "eligible",
-    "rank": 1,
-    "criteria": [{"criterion_key": "origin_country", "operator": "equals", "outcome": "pass", "detail": ""}],
-    "scores": {
-        "rule_score": 0.5, "semantic_cosine": 0.5, "semantic_score": 0.5, "hybrid_score": 0.5,
-        "rule_weight": 0.5, "semantic_weight": 0.5,
-        "contributions": [{"preference_key": "lead_time", "weight_key": "lead_time", "weight": 1.0,
-                           "outcome": "satisfied", "contribution": 0.5, "detail": ""}],
-    },
-    "explanation": ["Synthetic explanation line."],
+    "supplier_version": 1,
+    "product_version": 1,
+    "assessment_id": None,
+    "assessment_version": None,
+    "readiness_outcome": None,
+    "eligibility_result": "ELIGIBLE",
+    "mandatory_findings": [
+        {"rule": "CATEGORY_FIT", "criterion_key": "category_code", "outcome": "PASS", "detail": "Synthetic."},
+        {"rule": "MOQ", "criterion_key": "requested_quantity_vs_moq", "outcome": "PASS", "detail": "Synthetic."},
+    ],
+    "preferences_evaluated": True,
+    "preference_findings": [{"preference_key": "free_text_1", "outcome": "UNKNOWN", "detail": "Synthetic."}],
+    "preferences_met": 0,
+    "preferences_total": 1,
+    "explanation": ["Result ELIGIBLE: all 2 mandatory criteria passed."],
     "warnings": [],
-    "readiness_status": None,
 }
 
 
+def eligible_result(**overrides) -> dict:
+    result = copy.deepcopy(_ELIGIBLE_RESULT)
+    result.update(overrides)
+    return result
+
+
 def engine_success_response(**overrides) -> dict:
-    """A synthetic, contract-shaped success body. Score values are placeholders, not weights."""
+    """A synthetic, contract-shaped success body from the v2.2 rules engine."""
     body = {
         "contract_version": CONTRACT_VERSION,
         "status": "completed",
-        "mode": "hybrid",
+        "engine": "deterministic_rules",
+        "rules_version": RULES_VERSION,
+        "evaluation_date": EVALUATION_DATE.isoformat(),
         "requirement_id": "00000000-0000-4000-8000-000000000004",
         "requirement_version": 1,
-        "criteria_version": "criteria-v1",
-        "configuration_status": "approved",
-        "embedding_model_id": "test-double",
-        "embedding_text_template_version": "embedding-text-v0",
-        "ranked": [copy.deepcopy(_RANKED)],
-        "excluded": [],
-        "insufficient_data": [],
+        "results": [eligible_result()],
         "run_warnings": [],
-        "metrics": {
-            "candidates_received": 1,
-            "candidates_eligible": 1,
-            "candidates_excluded": 0,
-            "candidates_insufficient_data": 0,
-        },
+        "metrics": {"candidates_received": 1, "eligible": 1, "information_required": 0, "not_eligible": 0},
     }
     body.update(overrides)
     return body

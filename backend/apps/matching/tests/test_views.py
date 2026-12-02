@@ -13,10 +13,12 @@ Architecture: Component A (Django Integration Layer)
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest import mock
 
 from django.test import TestCase
 
@@ -27,11 +29,12 @@ from apps.matching.exceptions.matching_exceptions import (
     MatchingEngineResponseError,
     MatchingEngineTimeoutError,
 )
+from apps.matching.schemas.matching_request import RULES_VERSION
 from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services import result_handler, weekly_summary
-from apps.matching.services.matching_service import run_matching
+from apps.matching.services.matching_service import SAFE_FAILURE_MESSAGE, run_matching
 from apps.matching.services.request_builder import requirement_payload_from_model
-from apps.matching.tests.helpers import engine_success_response
+from apps.matching.tests.helpers import EVALUATION_DATE, engine_success_response
 from apps.registry.models import Product, Supplier, SupplierStatus
 
 
@@ -56,31 +59,30 @@ class _FakePersister:
 
 
 def _ready_requirement(**overrides) -> BuyerRequirement:
-    fields = dict(
-        buyer_organisation_name="Synthetic Buyer Ltd",
-        requirement_title="Synthetic circuit boards",
-        target_market="China",
-        product_category="Electronic Goods",
-        product_specifications="Synthetic two-layer boards.",
-        quantity_value=Decimal(500),
-        quantity_unit="PIECES",
-        delivery_location="Synthetic Port",
-        requirement_status=RequirementStatus.READY_FOR_MATCHING,
-        mandatory_criteria=[
+    fields = {
+        "buyer_organisation_name": "Synthetic Buyer Ltd",
+        "requirement_title": "Synthetic circuit boards",
+        "target_market": "China",
+        "product_category": "Electronic Goods",
+        "product_specifications": "Synthetic two-layer boards.",
+        "quantity_value": Decimal(500),
+        "quantity_unit": "PIECES",
+        "delivery_location": "Synthetic Port",
+        "requirement_status": RequirementStatus.READY_FOR_MATCHING,
+        "mandatory_criteria": [
             {"criterion_key": "origin_country", "operator": "equals", "value": {"value": "IN"}},
             {"id": "m-1", "name": "Synthetic ISO certificate", "type": "mandatory"},
         ],
-        preferred_criteria=[{"id": "p-1", "name": "Fast delivery", "type": "preferred"}],
-        required_evidence=[{"id": "e-1", "document_name": "QUALITY_CERTIFICATE", "is_mandatory": True}],
-    )
+        "preferred_criteria": [{"id": "p-1", "name": "Fast delivery", "type": "preferred"}],
+        "required_evidence": [{"id": "e-1", "document_name": "QUALITY_CERTIFICATE", "is_mandatory": True}],
+    }
     fields.update(overrides)
     return BuyerRequirement.objects.create(**fields)
 
 
 class RequirementAdapterTests(TestCase):
     def test_structured_criteria_pass_through(self):
-        payload = requirement_payload_from_model(_ready_requirement())
-        first = payload.mandatory_criteria[0]
+        first = requirement_payload_from_model(_ready_requirement()).mandatory_criteria[0]
         self.assertEqual((first.criterion_key, first.operator, first.value), ("origin_country", "equals", {"value": "IN"}))
 
     def test_free_text_criterion_becomes_manual_review(self):
@@ -88,18 +90,24 @@ class RequirementAdapterTests(TestCase):
         self.assertEqual(second.operator, "manual_review")
         self.assertEqual(second.value, {"text": "Synthetic ISO certificate"})
 
-    def test_free_text_preference_is_unscored(self):
+    def test_free_text_preference_has_no_operator(self):
         pref = requirement_payload_from_model(_ready_requirement()).preference_criteria[0]
-        self.assertEqual(pref.weight_key, "")
-        self.assertNotIn("operator", pref.value)
+        self.assertEqual(pref.value, {"text": "Fast delivery"})
 
-    def test_evidence_and_core_fields(self):
+    def test_structured_preference_passes_through(self):
+        req = _ready_requirement(preferred_criteria=[
+            {"preference_key": "lead_time", "value": {"operator": "lte", "value": 20, "unit": "DAYS"}},
+        ])
+        pref = requirement_payload_from_model(req).preference_criteria[0]
+        self.assertEqual((pref.preference_key, pref.value["operator"]), ("lead_time", "lte"))
+
+    def test_evidence_status_and_core_fields(self):
         payload = requirement_payload_from_model(_ready_requirement())
         self.assertEqual(payload.evidence_criteria[0].evidence_type, "QUALITY_CERTIFICATE")
         self.assertEqual(payload.evidence_criteria[0].classification, "mandatory")
+        self.assertEqual(payload.requirement_status, "ready_for_matching")
         self.assertEqual(payload.specification_text, "Synthetic two-layer boards.")
         self.assertEqual(payload.quantity_value, Decimal("500.00"))
-        self.assertEqual(payload.delivery_country, "")  # never derived from free-text location
 
     def test_oversized_specification_rejected(self):
         with self.assertRaises(InvalidMatchingPayloadError):
@@ -108,8 +116,7 @@ class RequirementAdapterTests(TestCase):
     def test_long_free_text_criterion_is_capped(self):
         """ISSUE-034: free-text criteria stay within the engine's value bound."""
         req = _ready_requirement(mandatory_criteria=[{"id": "m-1", "name": "y" * 3000, "type": "mandatory"}])
-        criterion = requirement_payload_from_model(req).mandatory_criteria[0]
-        self.assertEqual(len(criterion.value["text"]), 500)
+        self.assertEqual(len(requirement_payload_from_model(req).mandatory_criteria[0].value["text"]), 500)
 
 
 class MatchingServiceTests(TestCase):
@@ -120,101 +127,124 @@ class MatchingServiceTests(TestCase):
                                               product_category="Electronic Goods", origin="India")
         self.requirement = _ready_requirement()
 
+    def _run(self, client, **kw):
+        return run_matching(self.requirement, [self.product], evaluation_date=EVALUATION_DATE, client=client, **kw)
+
     def test_completed_run(self):
         client = _FakeClient(MatchingResponsePayload.from_dict(engine_success_response()))
-        outcome = run_matching(self.requirement, [self.product], criteria_version="test-v1",
-                               correlation_id="corr-9", client=client)
+        outcome = self._run(client, correlation_id="corr-9")
         self.assertTrue(outcome.succeeded)
-        self.assertEqual(outcome.candidates_submitted, 1)
+        self.assertEqual((outcome.candidates_submitted, outcome.rules_version), (1, RULES_VERSION))
         sent = client.requests[0]
-        self.assertEqual(sent.criteria_version, "test-v1")
+        self.assertEqual((sent.rules_version, sent.evaluation_date), (RULES_VERSION, "2026-12-01"))
         self.assertEqual(sent.requirement.requirement_id, str(self.requirement.id))
 
-    def test_engine_error_becomes_failed_outcome_without_results(self):
-        error = MatchingEngineResponseError(503, "stage_not_available", "pending")
-        outcome = run_matching(self.requirement, [self.product], criteria_version="v", client=_FakeClient(error=error))
+    def test_engine_error_becomes_failed_outcome_with_engine_reference_and_no_results(self):
+        """D-26: failed, no results, input and rules versions preserved, error reference, safe message."""
+        error = MatchingEngineResponseError(500, "rule_evaluation_failed", "failed", error_reference="MER-ENGINE-REF")
+        outcome = self._run(_FakeClient(error=error))
         self.assertEqual(outcome.status, "failed")
         self.assertIsNone(outcome.response)
-        self.assertEqual(outcome.engine_error_code, "stage_not_available")
+        self.assertEqual((outcome.engine_error_code, outcome.error_reference), ("rule_evaluation_failed", "MER-ENGINE-REF"))
+        self.assertEqual(outcome.rules_version, RULES_VERSION)
+        self.assertEqual(outcome.requirement_version, self.requirement.version)
+        self.assertEqual([v.candidate_id for v in outcome.input_versions], [str(self.product.id)])
+        self.assertEqual(outcome.error_message, SAFE_FAILURE_MESSAGE)
 
-    def test_timeout_becomes_failed_outcome(self):
-        outcome = run_matching(self.requirement, [self.product], criteria_version="v",
-                               client=_FakeClient(error=MatchingEngineTimeoutError()))
+    def test_timeout_gets_a_local_error_reference(self):
+        outcome = self._run(_FakeClient(error=MatchingEngineTimeoutError()))
         self.assertEqual(outcome.error_code, "matching_engine_timeout")
+        self.assertRegex(outcome.error_reference, r"^MRD-[0-9A-F]{20}$")
+
+    def test_contract_violating_response_becomes_failed_outcome(self):
+        client = _FakeClient(error=InvalidMatchingPayloadError("bad body"))
+        self.assertEqual(self._run(client).status, "failed")
 
     def test_missing_engine_url_becomes_failed_outcome(self):
-        with self.settings():
-            import os
-            saved = os.environ.pop("FASTAPI_MATCHING_URL", None)
-            try:
-                outcome = run_matching(self.requirement, [self.product], criteria_version="v")
-            finally:
-                if saved is not None:
-                    os.environ["FASTAPI_MATCHING_URL"] = saved
+        saved = os.environ.pop("FASTAPI_MATCHING_URL", None)
+        try:
+            outcome = run_matching(self.requirement, [self.product], evaluation_date=EVALUATION_DATE)
+        finally:
+            if saved is not None:
+                os.environ["FASTAPI_MATCHING_URL"] = saved
         self.assertEqual(outcome.error_code, "matching_engine_unavailable")
 
-    def test_not_ready_requirement_rejected_before_any_call(self):
+    def test_not_ready_requirement_creates_no_run(self):
+        """v2.2 AC-12."""
         draft = _ready_requirement(requirement_status=RequirementStatus.DRAFT)
-        client = _FakeClient()
+        client, persister = _FakeClient(), _FakePersister()
         with self.assertRaises(InvalidMatchingPayloadError):
-            run_matching(draft, [self.product], criteria_version="v", client=client)
-        self.assertEqual(client.requests, [])
+            run_matching(draft, [self.product], client=client, persister=persister)
+        self.assertEqual((client.requests, persister.saved), ([], []))
+        self.assertFalse(AuditEvent.objects.filter(action="match_run").exists())
 
     def test_requirement_with_blockers_rejected(self):
         blocked = _ready_requirement(quantity_value=None)
         with self.assertRaises(InvalidMatchingPayloadError):
-            run_matching(blocked, [self.product], criteria_version="v", client=_FakeClient())
-
-    def test_criteria_version_required(self):
-        import os
-        saved = os.environ.pop("MATCHING_CRITERIA_VERSION", None)
-        try:
-            with self.assertRaises(InvalidMatchingPayloadError):
-                run_matching(self.requirement, [self.product], client=_FakeClient())
-        finally:
-            if saved is not None:
-                os.environ["MATCHING_CRITERIA_VERSION"] = saved
+            run_matching(blocked, [self.product], client=_FakeClient())
 
     def test_persister_receives_record_and_audit_event_written(self):
         persister = _FakePersister()
         client = _FakeClient(MatchingResponsePayload.from_dict(engine_success_response()))
-        run_matching(self.requirement, [self.product], criteria_version="v", client=client, persister=persister)
-        self.assertEqual(len(persister.saved), 1)
+        self._run(client, persister=persister)
         self.assertEqual(persister.saved[0].status, "completed")
-        self.assertTrue(AuditEvent.objects.filter(action="match_run", outcome="success").exists())
+        event = AuditEvent.objects.get(action="match_run")
+        self.assertEqual((event.outcome, event.changes["rules_version"]), ("success", RULES_VERSION))
 
-    def test_failed_run_persisted_with_no_results_and_failure_audit(self):
+    def test_failed_run_persisted_with_no_results_and_audit_with_error_reference(self):
         persister = _FakePersister()
-        error = MatchingEngineResponseError(503, "stage_not_available", "pending")
-        run_matching(self.requirement, [self.product], criteria_version="v",
-                     client=_FakeClient(error=error), persister=persister)
+        error = MatchingEngineResponseError(500, "rule_evaluation_failed", "failed", error_reference="MER-REF-1")
+        self._run(_FakeClient(error=error), persister=persister)
         record = persister.saved[0]
-        self.assertEqual(record.status, "failed")
-        self.assertEqual(record.results, ())
-        self.assertTrue(AuditEvent.objects.filter(action="match_run", outcome="failure").exists())
+        self.assertEqual((record.status, record.results, record.error_reference), ("failed", (), "MER-REF-1"))
+        self.assertEqual(record.input_versions[0]["candidate_id"], str(self.product.id))
+        event = AuditEvent.objects.get(action="match_run")
+        self.assertEqual(event.outcome, "failure")
+        self.assertEqual(event.changes["error_reference"], "MER-REF-1")
+        self.assertIn("MER-REF-1", event.reason)
+
+    def test_audit_failure_is_not_silent(self):
+        """The run and its audit event are stored together or not at all (raise_on_error)."""
+        client = _FakeClient(MatchingResponsePayload.from_dict(engine_success_response()))
+        with mock.patch.object(AuditEvent.objects, "create", side_effect=RuntimeError("synthetic")), \
+                self.assertRaises(RuntimeError):
+            self._run(client, persister=_FakePersister())
+
+    def test_retry_after_failure_is_a_new_independent_run(self):
+        persister = _FakePersister()
+        self._run(_FakeClient(error=MatchingEngineTimeoutError()), persister=persister)
+        self._run(_FakeClient(MatchingResponsePayload.from_dict(engine_success_response())), persister=persister)
+        self.assertEqual([r.status for r in persister.saved], ["failed", "completed"])
 
 
 class ResultRecordTests(TestCase):
-    def test_completed_record_carries_m6_ac6_fields(self):
-        outcome = SimpleNamespace(
-            response=MatchingResponsePayload.from_dict(engine_success_response()),
-            requirement_id="r", requirement_version=1, criteria_version="criteria-v1", actor_id=None,
-            correlation_id="c", started_at=datetime(2026, 11, 19, tzinfo=UTC),
-            finished_at=datetime(2026, 11, 19, tzinfo=UTC), candidates_submitted=1,
-            error_code="", error_message="",
+    def _run_outcome(self, response):
+        return SimpleNamespace(
+            response=response, requirement_id="r", requirement_version=1, rules_version=RULES_VERSION,
+            evaluation_date=EVALUATION_DATE, actor_id=None, correlation_id="c",
+            started_at=datetime(2026, 12, 1, tzinfo=UTC), finished_at=datetime(2026, 12, 1, tzinfo=UTC),
+            candidates_submitted=1, input_versions=(), error_code="", error_message="", error_reference="",
         )
-        record = result_handler.build_run_record(outcome)
-        self.assertEqual((record.status, record.criteria_version, record.embedding_model_id, record.mode),
-                         ("completed", "criteria-v1", "test-double", "hybrid"))
-        self.assertEqual(record.results[0].rank, 1)
-        self.assertEqual(record.results[0].contributions[0]["outcome"], "satisfied")
+
+    def test_completed_record_carries_versions_findings_and_counts(self):
+        record = result_handler.build_run_record(
+            self._run_outcome(MatchingResponsePayload.from_dict(engine_success_response())))
+        self.assertEqual((record.status, record.engine, record.rules_version), ("completed", "deterministic_rules",
+                                                                               RULES_VERSION))
+        self.assertEqual((record.candidates_eligible, record.candidates_information_required,
+                          record.candidates_not_eligible), (1, 0, 0))
+        result = record.results[0]
+        self.assertEqual((result.eligibility_result, result.supplier_version, result.product_version),
+                         ("ELIGIBLE", 1, 1))
+        self.assertEqual(result.mandatory_findings[0]["outcome"], "PASS")
+        self.assertEqual((result.preferences_met, result.preferences_total), (0, 1))
 
 
-def _record(day: date, status="completed", error_code="", config="approved", ranked=1):
+def _record(day: date, status="completed", error_code="", eligible=1):
     return SimpleNamespace(
         started_at=datetime(day.year, day.month, day.day, 10, tzinfo=UTC), status=status,
-        requirement_id=f"req-{day.isoformat()}", candidates_submitted=3, candidates_ranked=ranked,
-        candidates_excluded=1, candidates_insufficient_data=1, configuration_status=config, error_code=error_code,
+        requirement_id=f"req-{day.isoformat()}", candidates_submitted=3, candidates_eligible=eligible,
+        candidates_information_required=1, candidates_not_eligible=1, error_code=error_code,
     )
 
 
@@ -228,7 +258,7 @@ class WeeklySummaryTests(TestCase):
         records = [
             _record(date(2026, 11, 16)),
             _record(date(2026, 11, 18), status="failed", error_code="matching_engine_timeout"),
-            _record(date(2026, 11, 20), config="unapproved"),
+            _record(date(2026, 11, 20)),
             _record(date(2026, 11, 24)),
         ]
         weeks = weekly_summary.summarise_weekly(records)
@@ -236,17 +266,18 @@ class WeeklySummaryTests(TestCase):
         week4 = weeks[0]
         self.assertEqual((week4.runs_total, week4.runs_completed, week4.runs_failed), (3, 2, 1))
         self.assertEqual(week4.failure_codes["matching_engine_timeout"], 1)
-        self.assertEqual(week4.runs_with_unapproved_config, 1)
-        self.assertEqual(week4.candidates_ranked, 2)  # failed runs contribute no results
+        self.assertEqual(week4.candidates_eligible, 2)  # failed runs contribute no results
         self.assertEqual(week4.week_start, date(2026, 11, 16))
         self.assertEqual(week4.week_end, date(2026, 11, 22))
 
     def test_report_lines(self):
         lines = weekly_summary.summarise_weekly(
-            [_record(date(2026, 11, 18), status="failed", error_code="stage_not_available")]
+            [_record(date(2026, 11, 18)), _record(date(2026, 11, 18), status="failed", error_code="rule_evaluation_failed")]
         )[0].to_report_lines()
-        self.assertIn("1 match run(s) — 0 completed, 1 failed", lines[0])
-        self.assertIn("stage_not_available ×1", lines[2])
+        self.assertIn("2 match run(s) — 1 completed, 1 failed", lines[0])
+        self.assertIn("1 eligible, 1 information required, 1 not eligible", lines[1])
+        self.assertIn("rule_evaluation_failed ×1", lines[2])
+        self.assertNotIn("score", " ".join(lines).lower())
 
     def test_configurable_programme_start(self):
         weeks = weekly_summary.summarise_weekly([_record(date(2026, 11, 18))], programme_start=date(2026, 10, 19))
