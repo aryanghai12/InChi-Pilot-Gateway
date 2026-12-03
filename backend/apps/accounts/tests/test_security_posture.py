@@ -207,16 +207,18 @@ class SecurityPostureTests(TestCase):
         # Value must NOT have changed to verified
         self.assertNotEqual(evidence.review_status, "verified")
 
-        # Analyst calling /verify/ action directly must be denied with 403
+        # NEW-27 (v2.2 §4.2, §7.1): a Reviewer calling /verify/ is denied with 403;
+        # the Analyst records conditions through /verify/ (with a reason), never by PATCH.
+        self.client.force_login(self.reviewer)
         verify_response = self.client.post(
             f"/api/v1/evidence/{evidence.id}/verify/",
-            {"reason": "Analyst attempting verification", "condition": "verified"},
+            {"reason": "Reviewer attempting verification", "condition": "official_source_checked"},
             format="json",
         )
         self.assertEqual(verify_response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_issue_86_reviewer_can_verify_evidence_with_audit(self):
-        """Issue #86 / §7.1: Reviewer can verify evidence with mandatory reason and audit trail."""
+    def test_issue_86_analyst_can_verify_evidence_with_audit(self):
+        """Issue #86, NEW-27 / v2.2 §7.1: the Analyst records the condition with a mandatory reason and audit trail."""
         from apps.registry.models import Supplier, EvidenceItem
         supplier = Supplier.objects.create(legal_name="Test Supplier 2", country_of_registration="IN")
         evidence = EvidenceItem.objects.create(
@@ -225,7 +227,7 @@ class SecurityPostureTests(TestCase):
             document_name="GACC Decree 248",
             review_status="unreviewed",
         )
-        self.client.force_login(self.reviewer)
+        self.client.force_login(self.analyst)
 
         # Missing reason must fail with 400
         fail_response = self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", {}, format="json")

@@ -5,12 +5,14 @@ from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
+from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.readiness.models import (
     ReadinessAssessment,
     AssessmentEvidence,
     WorkflowState,
 )
+from config.exceptions import InvalidTransition
 from apps.readiness.serializers import (
     ReadinessAssessmentSerializer,
     AssessmentEvidenceSerializer,
@@ -19,156 +21,90 @@ from apps.readiness.serializers import (
     AssessmentCompleteReviewSerializer,
 )
 
-# Reference definitions for the 18 China Readiness Criteria per Mentor Baseline v2.2 §6
+# The 18 China Readiness questions, verbatim from Baseline v2.2 §6 (pp. 11-13); NEW-23.
+# "response" and "required" are the baseline's Response and Required columns; "evidence_rule"
+# is its "Evidence and validation rule" column. "category" is the frontend's display grouping
+# (frontend/src/lib/readiness/evaluation.ts), not a baseline field. "in_submission_gate"
+# mirrors the §6.1 gate enforced by ReadinessAssessment.evaluate_submission_gate()
+# (CR-01, CR-02, CR-04, CR-06 to CR-18). Note: §6 marks CR-05 Required while §6.1 omits it
+# from the gate; open question for Adrika (Reviewer of NEW-23).
+SUBMISSION_GATE_CRITERIA = {"CR-01", "CR-02", "CR-04", *(f"CR-{i:02d}" for i in range(6, 19))}
+
+_QUESTIONNAIRE_V22 = [
+    ("CR-01", "Legal & Business Identity", "What is the supplier legal name and registered Indian address?",
+     "Text", "text", "yes", "No evidence required at draft; identity document may be referenced.", None),
+    ("CR-02", "Legal & Business Identity", "What is the supplier type and its relationship to the product?",
+     "Enum + text", "enum_text", "yes",
+     "If not manufacturer, record authorisation or supply relationship as self-declared or document received.", None),
+    ("CR-03", "Legal & Business Identity", "What GSTIN applies?",
+     "Text / N/A", "text_or_na", "conditional",
+     "Required when legally applicable. Syntax check only; no legal conclusion.", None),
+    ("CR-04", "Export Authorization", "What IEC applies to the proposed export?",
+     "Text / Unknown", "text_or_unknown", "yes",
+     "Unknown permitted in draft; blocks Ready for Matching when export is proposed.", None),
+    ("CR-05", "Export Authorization", "Which countries or regions has the supplier exported to in the last three years?",
+     "List / None", "list_or_none", "yes",
+     "Self-declaration is sufficient for MVP; optional document reference.", None),
+    ("CR-06", "Product & Specification", "What specific product, model, grade or variant is being assessed?",
+     "Linked product", "linked_product", "yes", "Must link at least one Product record.", None),
+    ("CR-07", "Product & Specification", "What product category and declared HS code apply?",
+     "Enum + text", "enum_text", "yes",
+     "Category required. HS code may be Unknown and is never treated as customs confirmation.", None),
+    ("CR-08", "Product & Specification", "Are the technical specifications complete enough for buyer comparison?",
+     "Yes / No / Partial", "choice", "yes", "No or Partial produces Information Required.", ["Yes", "No", "Partial"]),
+    ("CR-09", "Production & Commercial Terms", "What available capacity can be supplied and over what period?",
+     "Number + unit + period", "number_unit_period", "yes",
+     "All three values required; value must be greater than zero.", None),
+    ("CR-10", "Production & Commercial Terms", "What are the MOQ and declared lead time?",
+     "Number + unit + days", "number_unit_days", "yes",
+     "MOQ and lead time must be positive and use approved units.", None),
+    ("CR-11", "Production & Commercial Terms", "What indicative price, currency and price basis apply?",
+     "Amount + text / Unknown", "amount_text_unknown", "conditional",
+     "Required only when the buyer requirement includes price as mandatory.", None),
+    ("CR-12", "Packaging & Logistics", "What packaging and shipping configuration is offered?",
+     "Text", "text", "yes", "Must state pack size and shipping unit.", None),
+    ("CR-13", "Quality & Regulatory Evidence",
+     "Which quality certificates, test reports or product documents are available?",
+     "Multi-select", "multi_select", "yes",
+     "None is allowed but must be explicit; each referenced item receives an evidence condition.", None),
+    ("CR-14", "Quality & Regulatory Evidence", "Are any required documents expired, inconsistent or limited in scope?",
+     "Yes / No / Unknown", "choice", "yes", "Yes requires a note and condition Expired or Discrepancy.",
+     ["Yes", "No", "Unknown"]),
+    ("CR-15", "China Market Preparedness", "What is known about China-specific product or market requirements?",
+     "Text / Unknown", "text_or_unknown", "yes",
+     "A declaration only; no automatic regulatory or customs conclusion.", None),
+    ("CR-16", "China Market Preparedness", "Are English product information and Mandarin-ready fields available?",
+     "Status pair", "status_pair", "yes",
+     "Mandarin may be Not Available, Draft or Human Reviewed. Machine output alone is Draft.",
+     ["Not Available", "Draft", "Human Reviewed"]),
+    ("CR-17", "Packaging & Logistics", "What logistics route, dispatch point and proposed Incoterm are available?",
+     "Text / Unknown", "text_or_unknown", "yes",
+     "Unknown is allowed but may block a requirement with mandatory delivery terms.", None),
+    ("CR-18", "Contributor Declaration", "Has the contributor declared all known limitations and discrepancies?",
+     "Checkbox + text", "declaration_checkbox", "yes",
+     "Submission blocked until checked. Notes required when any limitation exists.", None),
+]
+
 CRITERIA_METADATA = [
     {
-        "id": "CR-01",
-        "category": "Corporate & Legal Identity",
-        "title": "Indian Legal Entity Identity & Verification",
-        "mandatory": True,
-        "evidence_required": True,
-        "description": "Verification of corporate identity, registered business name, and active incorporation.",
-    },
-    {
-        "id": "CR-02",
-        "category": "Corporate & Legal Identity",
-        "title": "Corporate Identification Number (CIN) / Registration Details",
-        "mandatory": True,
-        "evidence_required": True,
-        "description": "Registered CIN, ROC filing verification, and director identity verification.",
-    },
-    {
-        "id": "CR-03",
-        "category": "Tax & Export Identity",
-        "title": "Goods & Services Tax Identification Number (GSTIN)",
-        "mandatory": False,
-        "evidence_required": False,
-        "description": "Active GSTIN registration and tax compliance standing.",
-    },
-    {
-        "id": "CR-04",
-        "category": "Tax & Export Identity",
-        "title": "Importer Exporter Code (IEC) Validity & Authorisation",
-        "mandatory": True,
-        "evidence_required": True,
-        "description": "Active Directorate General of Foreign Trade (DGFT) Import-Export Code.",
-    },
-    {
-        "id": "CR-05",
-        "category": "Manufacturing & Capacity",
-        "title": "Manufacturing Facility & Production Site Verification",
-        "mandatory": False,
-        "evidence_required": False,
-        "description": "Verification of plant address, ownership status, and physical production infrastructure.",
-    },
-    {
-        "id": "CR-06",
-        "category": "China Customs & Sanitary Compliance",
-        "title": "GACC Registration Status (Decree 248 / 249)",
-        "mandatory": True,
-        "evidence_required": True,
-        "description": "General Administration of Customs of China (GACC) import registration or qualification track.",
-    },
-    {
-        "id": "CR-07",
-        "category": "China Customs & Sanitary Compliance",
-        "title": "CIQ Inspection & Sanitary/Phytosanitary Protocol Compliance",
-        "mandatory": True,
-        "evidence_required": True,
-        "description": "Compliance with China Inspection and Quarantine (CIQ) pest risk and phytosanitary clearance protocols.",
-    },
-    {
-        "id": "CR-08",
-        "category": "Packaging & Regulatory Standards",
-        "title": "Chinese GB Standard Packaging & Labeling Compliance (GB 7718 / GB 5296)",
-        "mandatory": True,
-        "evidence_required": True,
-        "description": "Simplified Chinese label layout, ingredient declarations, net quantity, and manufacturer address in Mandarin.",
-    },
-    {
-        "id": "CR-09",
-        "category": "Traceability & Quality Assurance",
-        "title": "Lot Traceability, Batch Records & Recall Protocols",
-        "mandatory": True,
-        "evidence_required": False,
-        "description": "Demonstrated digital or physical batch tracing capability from raw materials to export container.",
-    },
-    {
-        "id": "CR-10",
-        "category": "Quality & Food Safety Certifications",
-        "title": "International Quality & Food Safety Accreditations",
-        "mandatory": True,
-        "evidence_required": True,
-        "description": "Active accredited third-party certification: ISO 22000, HACCP, FSSC 22000, BRCGS, or GMP.",
-    },
-    {
-        "id": "CR-11",
-        "category": "Logistics & Cold-Chain Capacity",
-        "title": "Export Cold-Chain & Temperature Integrity Infrastructure",
-        "mandatory": True,
-        "evidence_required": False,
-        "description": "Continuous cold storage, Reefer container booking, and automated temperature data logging capabilities.",
-    },
-    {
-        "id": "CR-12",
-        "category": "Logistics & Cold-Chain Capacity",
-        "title": "Shelf-Life Viability & Transit Window Feasibility",
-        "mandatory": True,
-        "evidence_required": False,
-        "description": "Product shelf-life buffer exceeding ocean freight transit + customs clearance times to Chinese ports.",
-    },
-    {
-        "id": "CR-13",
-        "category": "Commercial & Market Experience",
-        "title": "Export Experience to East Asia / Greater China Region",
-        "mandatory": True,
-        "evidence_required": False,
-        "description": "Demonstrated historical trade track record, Bill of Lading history, or export experience.",
-    },
-    {
-        "id": "CR-14",
-        "category": "Commercial & Communication Readiness",
-        "title": "Mandarin Commercial & Technical Communication Capability",
-        "mandatory": True,
-        "evidence_required": False,
-        "description": "Mandarin product documentation, WeChat business interface, or designated bilingual trade coordinator.",
-    },
-    {
-        "id": "CR-15",
-        "category": "Banking, Currency & Settlement",
-        "title": "Cross-Border Settlement & Payment Term Compatibility (L/C, RMB, USD)",
-        "mandatory": True,
-        "evidence_required": False,
-        "description": "Capacity to transact via Irrevocable Documentary Letter of Credit (L/C), RMB cross-border CIPS, or USD.",
-    },
-    {
-        "id": "CR-16",
-        "category": "Legal & Risk Governance",
-        "title": "Dispute Resolution & Trade Contract Jurisdiction",
-        "mandatory": True,
-        "evidence_required": False,
-        "description": "Agreed contract clauses referencing neutral international arbitration (CIETAC, SIAC, or UNCITRAL).",
-    },
-    {
-        "id": "CR-17",
-        "category": "Legal & Risk Governance",
-        "title": "Regulatory Sanctions, Blacklist & Compliance Declaration",
-        "mandatory": True,
-        "evidence_required": True,
-        "description": "Absence of customs penalties, anti-dumping citations, or regulatory import bans.",
-    },
-    {
-        "id": "CR-18",
-        "category": "Legal & Risk Governance",
-        "title": "China Readiness Assessment Limitation Confirmation",
-        "mandatory": True,
-        "evidence_required": False,
-        "description": "Explicit declaration acknowledging assessment reflects documentary evaluation and does not guarantee customs clearance or commercial agreement.",
-    },
+        "id": qid,
+        "category": category,
+        "question_text": question,
+        "title": question,  # kept for older clients; same as question_text
+        "response": response,
+        "response_type": response_type,
+        "options": options or [],
+        "required": required,
+        "mandatory": required == "yes",
+        "in_submission_gate": qid in SUBMISSION_GATE_CRITERIA,
+        "evidence_rule": evidence_rule,
+        "description": evidence_rule,  # kept for older clients; same as evidence_rule
+    }
+    for qid, category, question, response, response_type, required, evidence_rule, options in _QUESTIONNAIRE_V22
 ]
 
 
-class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
+class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     M4: China Readiness Assessment ViewSet.
     Manages assessment questionnaires, submission gate validation,
@@ -220,6 +156,27 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
 
         return qs
 
+    # NEW-24 / v2.2 §8.1 "Lock assessment version": answers and links can change only while the
+    # contributor owns the record. Submitted, Under Review, Review Complete and Archived are locked.
+    EDITABLE_STATES = (WorkflowState.DRAFT, WorkflowState.INFORMATION_REQUIRED)
+
+    @extend_schema(
+        responses={
+            200: ReadinessAssessmentSerializer,
+            400: OpenApiResponse(description="invalid_transition: assessment is locked in its current state."),
+        }
+    )
+    def update(self, request, *args, **kwargs):
+        """PUT/PATCH an assessment. Allowed only in Draft or Information Required (400 invalid_transition otherwise)."""
+        with transaction.atomic():
+            locked = self._lock(self.get_object())
+            if locked.workflow_state not in self.EDITABLE_STATES:
+                raise InvalidTransition(
+                    f"Assessment is locked in state '{locked.get_workflow_state_display()}'. "
+                    "It can be edited only in Draft or Information Required."
+                )
+            return super().update(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
@@ -254,7 +211,7 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"], url_path="criteria")
     def list_criteria(self, request):
         """Returns the full 18-question criteria baseline per Mentor Baseline v2.2 §6."""
-        return Response({"criteria": CRITERIA_METADATA})
+        return Response({"questionnaire_version": "2.2", "criteria": CRITERIA_METADATA})
 
     @action(detail=True, methods=["get"], url_path="submission-gate")
     def check_submission_gate(self, request, pk=None):
@@ -478,7 +435,7 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
         return Response(ReadinessAssessmentSerializer(assessment).data)
 
 
-class AssessmentEvidenceViewSet(viewsets.ModelViewSet):
+class AssessmentEvidenceViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     CRUD ViewSet for AssessmentEvidence items.
     """
@@ -487,6 +444,9 @@ class AssessmentEvidenceViewSet(viewsets.ModelViewSet):
     serializer_class = AssessmentEvidenceSerializer
     permission_classes = [RolePermission]
     policy_resource = "evidence"
+    # NEW-25: evidence history is never deleted (v2.2 §4.2 "cannot silently alter ... evidence
+    # history"), so DELETE is not an allowed method (405).
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -507,4 +467,27 @@ class AssessmentEvidenceViewSet(viewsets.ModelViewSet):
             obj=evidence,
             reason=f"Evidence {evidence.document_name} attached to criterion {evidence.criterion_id}.",
             correlation_id=getattr(self.request, "correlation_id", ""),
+        )
+
+    def perform_update(self, serializer):
+        """
+        NEW-25 / v2.2 §7.1: every evidence change writes one audit event with a before/after
+        diff. A changed evidence_condition needs change_reason (enforced by the serializer),
+        recorded as the event reason. Runs inside the AtomicMutationMixin transaction.
+        """
+        user = self.request.user if self.request.user.is_authenticated else None
+        reason = serializer.validated_data.get("change_reason", "")
+        before = capture_field_state(serializer.instance, serializer.validated_data)
+        evidence = serializer.save()
+        changes = build_field_diff(before, evidence)
+        if not changes:
+            return
+        record_event(
+            actor=user,
+            action="update",
+            obj=evidence,
+            reason=reason or f"Evidence {evidence.document_name} on criterion {evidence.criterion_id} updated.",
+            changes=changes,
+            correlation_id=getattr(self.request, "correlation_id", ""),
+            raise_on_error=True,
         )

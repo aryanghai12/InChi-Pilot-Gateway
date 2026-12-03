@@ -21,6 +21,7 @@ PERMISSIONS = {
         "retrieve": [Role.PLATFORM_ADMIN],
         "update": [Role.PLATFORM_ADMIN],
         "deactivate": [Role.PLATFORM_ADMIN],
+        "activate": [Role.PLATFORM_ADMIN],  # ISSUE-010: reactivate a deactivated account
     },
 
     # Supplier Registry (M2)
@@ -47,7 +48,10 @@ PERMISSIONS = {
         "create": [Role.COMMERCIAL_ANALYST],
         "retrieve": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
         "update": [Role.COMMERCIAL_ANALYST],
-        "verify": [Role.REVIEWER],
+        # NEW-27: v2.2 §4.2 and §7.1 - only an Analyst or Administrator may record an evidence
+        # condition such as Official Source Checked; the Reviewer only reviews. UNAPPROVED
+        # (D-09); full five-role alignment (Contributor vs Analyst, SEC-02) waits for D-22 / NEW-05.
+        "verify": [Role.COMMERCIAL_ANALYST, Role.PLATFORM_ADMIN],
     },
 
     # China Readiness Assessment (M4)

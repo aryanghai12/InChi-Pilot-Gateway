@@ -22,6 +22,12 @@ Module M5 manages commercial buyer procurement requirements based on **Buyer Req
 4. **Central RBAC Policy:**
    - Commercial Analysts can create, edit, mark ready, and close requirements.
    - Platform Admins and Reviewers have read-only inspection access.
+5. **Status Changes Only Through Actions (ISSUE-007, v2.2 §8.2):**
+   - Allowed: `draft` -> `ready_for_matching` (`POST mark-ready/`, gate must pass) and `ready_for_matching` -> `closed` (`POST close/`). A closed requirement cannot reopen.
+   - Any other action returns **400** `invalid_transition` (for example `close/` on a Draft, or `mark-ready/` on a Closed requirement).
+   - `PATCH` that **changes** `requirement_status` returns **400** `invalid_transition`; sending the current value back (a full-form save) is accepted and ignored. Use the action endpoints to change status.
+   - On create, `requirement_status` may be `draft`, or `ready_for_matching` when the gate passes; never `closed`.
+   - Each transition writes an audit event with a `requirement_status` before/after diff.
 
 ---
 
@@ -34,7 +40,7 @@ Module M5 manages commercial buyer procurement requirements based on **Buyer Req
 | `GET` | `/api/v1/requirements/{id}/` | Retrieve full requirement details | Session Auth (Any Role) |
 | `PATCH` | `/api/v1/requirements/{id}/` | Update requirement fields | Commercial Analyst |
 | `POST` | `/api/v1/requirements/{id}/mark-ready/` | Validate gate and transition to `ready_for_matching` | Commercial Analyst |
-| `POST` | `/api/v1/requirements/{id}/close/` | Transition requirement to `closed` | Commercial Analyst |
+| `POST` | `/api/v1/requirements/{id}/close/` | `ready_for_matching` -> `closed` (400 `invalid_transition` from any other state) | Commercial Analyst |
 
 ---
 

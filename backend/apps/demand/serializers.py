@@ -1,6 +1,6 @@
 from decimal import Decimal
 from rest_framework import serializers
-from config.exceptions import ConflictError
+from config.exceptions import InvalidTransition, ensure_version_current
 from apps.demand.models import (
     BuyerRequirement,
     RequirementStatus,
@@ -168,6 +168,22 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
         if w_start and w_end and w_start > w_end:
             errors["delivery_window_end"] = ["Delivery window end date cannot precede start date."]
 
+        # ISSUE-007: status changes only through POST mark-ready / close (apps/demand/services.py).
+        # On update, a PATCH that tries to change requirement_status is rejected (400
+        # invalid_transition); sending the current value back (a full-form save) is ignored.
+        # On create, a requirement may start as Draft, or as Ready for Matching when the gate
+        # below passes; it can never be created Closed.
+        if "requirement_status" in attrs:
+            requested = attrs["requirement_status"]
+            if self.instance is not None:
+                if requested != self.instance.requirement_status:
+                    raise InvalidTransition(
+                        "requirement_status cannot be changed by PATCH. Use POST mark-ready/ or close/."
+                    )
+                attrs.pop("requirement_status")
+            elif requested == RequirementStatus.CLOSED:
+                raise InvalidTransition("A requirement cannot be created Closed.")
+
         # Full validation gate when target status is Ready for Matching
         status_val = attrs.get("requirement_status", getattr(self.instance, "requirement_status", RequirementStatus.DRAFT))
         if status_val == RequirementStatus.READY_FOR_MATCHING:
@@ -193,11 +209,12 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
         return attrs
 
     def update(self, instance, validated_data):
-        # Concurrency check (BUY-030)
-        if "version" in self.initial_data:
-            client_version = self.initial_data.get("version")
-            if client_version != instance.version:
-                raise ConflictError("This requirement record has been modified by another process. Please refresh.")
+        # Concurrency check (BUY-030); NEW-26: compare the validated integer, not the raw value.
+        ensure_version_current(
+            instance,
+            validated_data.get("version"),
+            "This requirement record has been modified by another process. Please refresh.",
+        )
 
         validated_data["version"] = instance.version + 1
         return super().update(instance, validated_data)

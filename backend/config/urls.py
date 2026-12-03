@@ -5,6 +5,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from config.exceptions import api_catchall_404, custom_404_handler
+import config.schema_extensions  # noqa: F401  (registers the cookieAuth scheme for the custom authenticator)
 
 # API-aware 404 handler for production
 handler404 = "config.exceptions.custom_404_handler"
