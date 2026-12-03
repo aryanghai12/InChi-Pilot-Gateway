@@ -95,17 +95,45 @@ jobs:
       DJANGO_SETTINGS_MODULE: config.settings
       DATABASE_URL: postgresql://postgres@localhost:5432/inchi_ci
       ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      # Engine contract tests must run, not skip, in CI (ISSUE-045).
+      REQUIRE_ENGINE_TESTS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements-dev.txt -r ../database/requirements.txt
+      - run: python -m pip install -r requirements-dev.txt -r ../database/requirements.txt -r ai_matching/requirements-dev.txt
       - name: Generate ephemeral CI signing key
         run: python -c "import secrets, os; open(os.environ['GITHUB_ENV'], 'a').write('SECRET_KEY=' + secrets.token_urlsafe(48) + '\n')"
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
-      - run: python -m pytest --ds=config.settings apps/accounts/tests apps/registry/tests apps/readiness/tests.py apps/demand/tests.py apps/dashboard/tests apps/audit/tests ../e2e/backend/test_controls.py ../e2e/backend/test_week4_workflows.py --junitxml=test-results/backend.xml
+
+      # Every step below is blocking. `if: !cancelled()` only lets later steps still run
+      # (and report) after an earlier one fails; the job still fails. Known product
+      # failures are tracked in docs/qa/defects.md, not hidden here (ISSUE-045).
+
+      # Full backend suite. pytest's default pattern skips apps/readiness/tests.py and
+      # apps/demand/tests.py (NEW-10); the override collects them from `pytest apps`.
+      - name: Backend app suites (pytest apps, incl. readiness and demand)
+        run: python -m pytest --ds=config.settings -o "python_files=tests.py test_*.py" apps --junitxml=test-results/backend.xml
+
+      - name: Matching engine tests (FastAPI, ai_matching)
+        if: ${{ !cancelled() }}
+        run: python -m pytest ai_matching/tests --junitxml=test-results/engine.xml
+
+      - name: QA cross-stack suites (controls, Week 4, Week 5 matching, Week 6 regression)
+        if: ${{ !cancelled() }}
+        run: python -m pytest --ds=config.settings -rs ../e2e/backend/test_controls.py ../e2e/backend/test_week4_workflows.py ../e2e/backend/test_week5_matching.py ../e2e/backend/test_week6_regression.py --junitxml=test-results/qa.xml
+
+      - name: Ruff (backend and QA Python)
+        if: ${{ !cancelled() }}
+        run: python -m ruff check . ../e2e
+
+      - name: OpenAPI drift check
+        if: ${{ !cancelled() }}
+        run: |
+          python manage.py spectacular --file ../docs/api/openapi.yaml
+          git diff --exit-code -- ../docs/api/openapi.yaml
 
       - name: Database model and seed regression
         if: ${{ !cancelled() }}

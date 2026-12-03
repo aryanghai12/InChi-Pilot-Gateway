@@ -1,0 +1,264 @@
+{
+  "executed_utc": "2026-12-03T18:07:41.760365+00:00",
+  "head_sha": "0432d31a4bc1e257285d3042e3f6973b0ff17e19",
+  "uncommitted_changes": true,
+  "command": "cd frontend; npx vitest run",
+  "node": "v22.19.0",
+  "counts": {
+    "passed": 45,
+    "failed": 5,
+    "total": 50
+  },
+  "cases": [
+    {
+      "file": "src/app/(workspace)/list-pagination.qa.test.tsx",
+      "test": "ISSUE-043: list pages do not hide records beyond the first page suppliers page makes all 30 seeded suppliers reachable",
+      "outcome": "failed"
+    },
+    {
+      "file": "src/app/(workspace)/workspace-states.qa.test.tsx",
+      "test": "workspace pages: a failed request is not shown as an empty result matching page requests its documented resource endpoint",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/app/(workspace)/workspace-states.qa.test.tsx",
+      "test": "workspace pages: a failed request is not shown as an empty result audit page requests its documented resource endpoint",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/app/(workspace)/workspace-states.qa.test.tsx",
+      "test": "workspace pages: a failed request is not shown as an empty result opportunities page requests its documented resource endpoint",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/app/(workspace)/workspace-states.qa.test.tsx",
+      "test": "workspace pages: a failed request is not shown as an empty result matching page does not show its empty state when the API returns 500",
+      "outcome": "failed"
+    },
+    {
+      "file": "src/app/(workspace)/workspace-states.qa.test.tsx",
+      "test": "workspace pages: a failed request is not shown as an empty result audit page does not show its empty state when the API returns 500",
+      "outcome": "failed"
+    },
+    {
+      "file": "src/app/(workspace)/workspace-states.qa.test.tsx",
+      "test": "workspace pages: a failed request is not shown as an empty result opportunities page does not show its empty state when the API returns 500",
+      "outcome": "failed"
+    },
+    {
+      "file": "src/app/(workspace)/workspace-states.qa.test.tsx",
+      "test": "workspace pages: a failed request is not shown as an empty result audit page does not claim 'No Audit Records' when the API returns events",
+      "outcome": "failed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "unwrapPaginated extracts results from a DRF PaginatedResponse envelope",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "unwrapPaginated returns the original array when given a direct array response",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "unwrapPaginated returns an empty array when given null, undefined, or empty envelope",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "getCookie extracts cookie by name",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "getCookie returns null if cookie does not exist",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "apiFetch sends credentials same-origin and attaches X-CSRFToken on POST requests",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "apiFetch parses structured error response and throws ApiError",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "apiFetch retries once when receiving 403 csrf_failed",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "apiFetch 401 unauthenticated redirect handling redirects unauthenticated 401 requests to /login?next=<path>",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "apiFetch 401 unauthenticated redirect handling redirects 401 with standard DRF detail without code",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "apiFetch 401 unauthenticated redirect handling does not redirect when skipAuthRedirect is true",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/api/client.test.ts",
+      "test": "apiFetch 401 unauthenticated redirect handling does not redirect when already on /login",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine verifies questionnaire version 2.2 and exactly 18 baseline questions",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine identifies all unanswered mandatory questions when answers are empty",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine marks assessment as Complete when all mandatory questions are answered including CR-18 confirmation",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine enforces Section 6.1 Submission Gate: blocks submission if CR-18 declaration is unconfirmed",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine enforces Section 6.1: blocks submission if referenced document has no evidence condition",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine allows submission when all mandatory questions, CR-18 declaration, and evidence conditions are valid",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine Section 6.2 Readiness Outcome Rule (Rule-based, No Numeric Score) evaluates to 'Ready for Matching' when all criteria pass and no discrepancies exist",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine Section 6.2 Readiness Outcome Rule (Rule-based, No Numeric Score) evaluates to 'Information Required' when IEC is Unknown",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine Section 6.2 Readiness Outcome Rule (Rule-based, No Numeric Score) evaluates to 'Information Required' when technical specs are Partial",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine Section 6.2 Readiness Outcome Rule (Rule-based, No Numeric Score) evaluates to 'Information Required' when evidence has condition EXPIRED or DISCREPANCY",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine Section 4 Reviewer Decision Audit Validation (M4-AC3) fails validation if reviewer decision reason is empty",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine Section 4 Reviewer Decision Audit Validation (M4-AC3) fails validation if decision reason is whitespace",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine Section 4 Reviewer Decision Audit Validation (M4-AC3) passes validation when a valid reason and outcome are provided",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/readiness/evaluation.test.ts",
+      "test": "China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine Section 4 Reviewer Decision Audit Validation (M4-AC3) requires reason when requesting clarification / more info",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/components/feedback/StatusBadge.test.tsx",
+      "test": "StatusBadge renders status text and formats underscores",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/components/feedback/StatusBadge.test.tsx",
+      "test": "StatusBadge applies correct variant styling for success statuses",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/components/feedback/StatusBadge.test.tsx",
+      "test": "StatusBadge applies correct variant styling for danger statuses",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/components/feedback/StatusBadge.test.tsx",
+      "test": "StatusBadge applies correct variant styling for warning statuses",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) marks requirement as Matching Ready and Complete when all mandatory gates are met",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) blocks matching readiness if buyer organisation name is missing",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) blocks matching readiness if quantity is 0 or negative",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) blocks matching readiness if delivery destination is missing",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) enforces M5-AC1/BUY-022: blocks matching readiness if zero mandatory eligibility rules exist",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) validatePriceBounds validates when min price is less than max price",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) validatePriceBounds validates when min price equals max price",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) validatePriceBounds fails when min price exceeds max price",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/lib/requirements/completeness.test.ts",
+      "test": "M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2) validatePriceBounds passes when either bound is omitted",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/components/forms/Button.test.tsx",
+      "test": "Button renders children text",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/components/forms/Button.test.tsx",
+      "test": "Button shows loading text and is disabled when isLoading is true",
+      "outcome": "passed"
+    },
+    {
+      "file": "src/components/forms/Button.test.tsx",
+      "test": "Button is disabled when disabled prop is passed",
+      "outcome": "passed"
+    }
+  ]
+}

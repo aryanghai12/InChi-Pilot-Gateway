@@ -3,13 +3,12 @@ import secrets
 import uuid
 
 import pytest
+from apps.accounts.models import Role, User
+from apps.audit.models import AuditEvent
 from django.contrib.sessions.models import Session
 from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
-
-from apps.accounts.models import Role, User
-from apps.audit.models import AuditEvent
 
 
 @pytest.fixture
@@ -81,11 +80,10 @@ def test_m10_ac2_database_trigger_blocks_raw_mutation(account, operation):
         pytest.skip("Blocked: PostgreSQL required to prove the TD-03 trigger")
     user, _ = account
     event = AuditEvent.objects.create(actor=user, action="qa_control", object_type="qa", object_id="synthetic", outcome="success")
-    with pytest.raises(DatabaseError), transaction.atomic():
-        with connection.cursor() as cursor:
-            if operation == "UPDATE":
-                cursor.execute("UPDATE audit_auditevent SET action = %s WHERE id = %s", ["tampered", event.pk])
-            else:
-                cursor.execute("DELETE FROM audit_auditevent WHERE id = %s", [event.pk])
+    with pytest.raises(DatabaseError), transaction.atomic(), connection.cursor() as cursor:
+        if operation == "UPDATE":
+            cursor.execute("UPDATE audit_auditevent SET action = %s WHERE id = %s", ["tampered", event.pk])
+        else:
+            cursor.execute("DELETE FROM audit_auditevent WHERE id = %s", [event.pk])
     event.refresh_from_db()
     assert event.action == "qa_control"
