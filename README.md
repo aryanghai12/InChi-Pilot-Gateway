@@ -2,10 +2,10 @@
 
 A private internal web application for authorised users at **BNCS Biz N Consumer Solutions Pte Ltd**. It helps them register Indian suppliers and products, assess their **China readiness**, capture defined **Chinese buyer requirements**, run **explainable, deterministic matching**, and record a **human decision** with a complete audit history.
 
-> **Supervised, non-production pilot (v0.1).** Built by eight interns over eight weeks (26 Oct – 18 Dec 2026, proposed revised timeline, D-19 pending). Synthetic data only. AI only advises; a person makes every material decision. Not a marketplace, certification service, customs system or transaction platform.
+> **Supervised, non-production pilot (v0.1).** Built by eight interns over eight weeks (26 Oct – 18 Dec 2026, revised timeline approved by BNCS, D-19). Synthetic data only. AI only advises; a person makes every material decision. Not a marketplace, certification service, customs system or transaction platform.
 
 > [!WARNING]
-> **Open Critical security defect (AUD-01, 21 Nov 2026).** The API currently lets an anonymous visitor create a `platform_admin` account. Run the stack only on your own machine (the default binds to `127.0.0.1`) until it is fixed. See the [audit](docs/governance/AUDIT_2026-11-21.md#4-findings-register).
+> **Local use only.** The Critical anonymous sign-up defect (AUD-01) and the plaintext-password defect (AUD-15) were fixed on 29 Nov 2026 (PRs #83 and #84) and re-verified on 30 Nov. Other open security items remain, including insecure settings defaults (`DEBUG` on, a fallback `SECRET_KEY`), credentialed CORS, a public API schema, no login throttling and published example passwords. Keep the stack bound to `127.0.0.1` (the default). Open issues by owner: [ISSUES.md](ISSUES.md).
 
 ---
 
@@ -38,22 +38,22 @@ Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
 ## Current status
 
-Position: **end of Week 4** (16–20 Nov 2026). Week 5 (23–27 Nov) targets explainable matching and the human decision. Verified on 21 Nov 2026 against the running stack and test suites ([audit §1](docs/governance/AUDIT_2026-11-21.md#1-checks-actually-run)).
+Position: **Week 6** (30 Nov – 4 Dec 2026: opportunity, dashboard and feature freeze; Gate 3 on Fri 4 Dec). Week 5's target (explainable matching and a human decision end-to-end) was **not met**. Re-verified on 2 Dec 2026 (after PR #110) against the test suites and source; the Compose stack was not run (Docker was unavailable). Open issues by owner: [ISSUES.md](ISSUES.md).
 
-| Module | What it covers | State on 21 Nov 2026 |
+| Module | What it covers | State on 2 Dec 2026 |
 |---|---|---|
-| **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** 9 tests. **Open defects:** AUD-01 (anonymous admin sign-up), AUD-15 (admin-created users get plaintext passwords). Role model pending D-22 (v2.2 defines five roles). |
-| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** 13 tests. Controlled values to align with v2.2 (D-23). |
-| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live API and UI. No backend tests yet.** |
-| **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live API and UI. No backend tests yet.** |
-| **M6** Matching | FastAPI engine and Django integration client | **Engine runs (148 tests); Django client has 62 tests. Not wired into the API or UI.** Approach pending **D-21** (v2.2 requires rules-only, no hidden weights). |
-| **M7** Disposition | Accept for Follow-up / Hold for Information / Reject, with reason | Not started (Week 5) |
+| **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** Anonymous sign-up removed and admin passwords hashed (AUD-01, AUD-15 fixed 29 Nov). Open: reactivation denied, CSRF error code, settings defaults (ISSUES.md). Role model pending D-22 (v2.2 defines five roles). |
+| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Evidence condition changes (`verify`) need a reason and are audited, but are currently Reviewer-only, whereas v2.2 §4.2 and §7.1 give them to the Analyst or Administrator (NEW-27). Open: product partial-update bug, orphan evidence, origin defaults to India. Categories to align with the final five (Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products; D-02). |
+| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live API and UI.** The question text served by `criteria/` does not yet match v2.2 §6 (NEW-23); a reviewed assessment can still be edited (NEW-24); evidence-condition edits are not audited (NEW-25). Backend tests exist in `apps/readiness/tests.py`, but `pytest` does not collect them by default and CI does not run them (NEW-10). |
+| **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live API and UI.** Same test-collection gap as M4. Status can still be changed by a plain PATCH (ISSUE-007). |
+| **M6** Matching | FastAPI engine and Django integration client | **Engine runs (148 tests); Django client has tests. Not wired into the API or UI.** **D-21 decided:** the MVP engine is the v2.2 deterministic rules engine; the current engine (mandatory semantic, weighted hybrid) must be re-based. Failure handling: D-26. |
+| **M7** Disposition | Accept for Follow-up / Hold for Information / Reject, with reason | Not started (was due Week 5) |
 | **M8** Opportunities | Opportunity pipeline | Not started. Scope pending D-24. |
-| **M9** Dashboard | v2.2 SCR-01 counts and work queue | Not started (API missing; page shows empty state) |
-| **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Write side live.** History screen API not started. |
-| **M11** Quality | CI, security scans, Playwright, Compose reference environment | Compose verified (4 healthy services). CI covers accounts, registry and frontend; not readiness, demand or matching (AUD-05). |
+| **M9** Dashboard | v2.2 SCR-01 counts and work queue | **API live** (`GET /api/v1/dashboard/summary/`, PR #110, 1 Dec). The page does not use it yet and still shows a readiness percentage (ISSUE-025, NEW-02). |
+| **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Write side and read API live** (`GET /api/v1/audit/events/`, role-scoped, PR #110). The `/audit` screen is not wired yet. |
+| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI covers accounts, registry, dashboard, audit and frontend; not readiness, demand, matching, engine, Ruff or an OpenAPI drift check (ISSUE-045, NEW-10). Dependabot removed on 23 Nov by coordinator decision (TD-12). |
 
-**Gates.** Gate 1 (6 Nov) was demonstrated. The Gate 2 review was held on 20 Nov; its outcome is not yet recorded, and decisions D-21 to D-25 are open. Gate 3 (integrated MVP and feature freeze) is on **4 Dec 2026**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
+**Gates.** Gate 1 (6 Nov) was demonstrated. The Gate 2 review was held on 20 Nov; its outcome is not yet recorded. D-01, D-02, D-19, D-21 and D-26 are decided (recorded 30 Nov); D-22 to D-25 are open. Gate 3 (integrated MVP and feature freeze) is on **4 Dec 2026**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
 
 **Decisions pending now:** see the [escalation list](docs/governance/REGISTERS.md#13-pending-decisions--escalation-list).
 
@@ -104,10 +104,10 @@ Browser ──► Next.js (frontend, :3000) ──/api/*, /admin/*, /static/*─
 | Database | PostgreSQL 17 with pgvector (`pgvector/pgvector:0.8.6-pg17-bookworm`) | Schema owned by Django migrations. |
 | Matching engine | FastAPI, Pydantic, uvicorn (`backend/ai_matching/`) | Separate Compose service (TD-11). Embedding library optional; model not decided (D-11). |
 | Tests | pytest + pytest-django, Vitest + React Testing Library, Playwright | |
-| Tooling | GitHub Actions, gitleaks, pip-audit, bandit, npm audit, Dependabot | |
+| Tooling | GitHub Actions, gitleaks, pip-audit, bandit, npm audit | Dependabot removed 23 Nov 2026 (TD-12). |
 | Environment | Docker Compose v2: `db`, `matching`, `backend`, `frontend` | The demo and UAT environment (D-16). |
 
-The stack is the team's selection (D-01). **Django instead of the build manual's Spring Boot still needs BNCS and mentor approval** ([ARCHITECTURE §10](docs/ARCHITECTURE.md#10-build-manual-deviations-and-pending-approvals)).
+The stack (D-01), including Django instead of the build manual's Spring Boot, is **approved by BNCS** (recorded 30 Nov 2026; [ARCHITECTURE §10](docs/ARCHITECTURE.md#10-build-manual-deviations-and-pending-approvals)).
 
 ---
 
@@ -130,7 +130,7 @@ The stack is the team's selection (D-01). **Django instead of the build manual's
 ├── frontend/                           Next.js app (src/app, src/components, src/lib/api)
 ├── e2e/                                Playwright suite
 ├── database/                           data-workstream prototype project (not part of the running stack)
-├── .github/                            CI, security workflow, Dependabot
+├── .github/                            CI and security workflows
 └── docs/                               all documentation (map below)
 ```
 
@@ -140,12 +140,14 @@ Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository
 
 ## Tests
 
-| Suite | Command | Result on 21 Nov 2026 |
+| Suite | Command | Result on 2 Dec 2026 |
 |---|---|---|
-| Backend (Django) | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps` | 84 passed, 1 skipped |
-| Matching engine | `cd backend && python -m pytest ai_matching/tests` | 148 passed, 2 skipped |
+| Backend (Django) | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps` | 137 passed, 6 skipped (SQLite; includes the PR #110 dashboard and audit tests) |
+| Readiness and demand | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps/readiness/tests.py apps/demand/tests.py` | 16 passed (not collected by the command above) |
+| Matching engine | `cd backend/ai_matching && python -m pytest tests` | 148 passed, 2 skipped |
 | Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 42 passed |
-| End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | not run in the audit |
+| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **146 errors; 93 files need formatting** (Ruff 0.17.5) |
+| End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | not run (no Docker stack) |
 
 Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEMENTATION.md#6-running-tests-and-quality-checks).
 
@@ -168,7 +170,7 @@ Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEM
 | Matching engine design | [docs/ai/](docs/ai/README.md) |
 | Data dictionary, schema, backup | [database/docs/](database/docs/) |
 | Weekly progress | [docs/daily-reports/](docs/daily-reports/README.md) |
-| Original source PDFs and precedence | [docs/source-documents/](docs/source-documents/README.md) |
+| Original source documents (PDFs and the BNCS-approved field dictionaries) and precedence | [docs/source-documents/](docs/source-documents/README.md) |
 
 **Which source wins.** Baseline v2.2 (BNCS, 16 Nov 2026) governs readiness, buyer requirements, matching and disposition. The revised ownership and timeline govern people and dates. The build manual governs everything else.
 

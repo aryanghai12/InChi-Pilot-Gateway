@@ -238,12 +238,16 @@ class ReadinessAssessmentViewSet(viewsets.ModelViewSet):
         correlation_id = getattr(self.request, "correlation_id", "")
         before = capture_field_state(serializer.instance, serializer.validated_data)
         assessment = serializer.save()
+        changes = build_field_diff(before, assessment)
+        if not changes:
+            # W4-06 (#112): nothing was stored, so there is no material edit to audit.
+            return
         record_event(
             actor=user,
             action="update",
             obj=assessment,
             reason=f"Readiness assessment updated (Version {assessment.version}).",
-            changes=build_field_diff(before, assessment),
+            changes=changes,
             correlation_id=correlation_id,
         )
 

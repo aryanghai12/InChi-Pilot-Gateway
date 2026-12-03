@@ -12,8 +12,8 @@
 | Frontend types generated from the committed file | `frontend/src/lib/api/schema.d.ts` |
 | Endpoint list with wiring status | [governance/INTEGRATION_PLAN.md §2](../governance/INTEGRATION_PLAN.md#2-contracts) |
 
-> [!WARNING]
-> **The committed `openapi.yaml` is out of date (AUD-06, 21 Nov 2026).** It is missing all `/api/v1/assessments/…` and `/api/v1/assessment-evidence/…` paths and `/api/v1/requirements/{id}/close/`, and it lists a `/api/v1/dashboard/summary/` path the backend does not serve. A second, different copy exists at `backend/openapi-schema.yaml`. Until the owner regenerates the file, treat Swagger at `/api/docs/` as the accurate description.
+> [!NOTE]
+> **`openapi.yaml` was regenerated on 29 Nov 2026 (closes AUD-06).** It now covers every live route, including `/api/v1/assessments/…` (with `start-review/`), `/api/v1/assessment-evidence/…`, `/api/v1/requirements/{id}/close/`, `/api/v1/evidence/{id}/verify/`, `/api/v1/dashboard/summary/` and `/api/v1/audit/events/`. The removed onboarding routes (`/auth/register/`, `/auth/verify/`) are gone. The duplicate `backend/openapi-schema.yaml` has been deleted, so this file is the only committed schema. Frontend types must be regenerated from it (`npm run generate-types`).
 
 ## Regenerating the schema and the frontend types
 
@@ -24,6 +24,13 @@ cd backend
 python manage.py spectacular --file ../docs/api/openapi.yaml
 cd ../frontend
 npm run generate-types        # openapi-typescript ../docs/api/openapi.yaml -o src/lib/api/schema.d.ts
+```
+
+If `manage.py spectacular` fails with `ModuleNotFoundError: No module named 'rpds.rpds'` (a broken `rpds-py` wheel in the local venv), either reinstall it (`python -m pip install --force-reinstall rpds-py`) or run the same generator and renderer directly. The 29 Nov 2026 file was produced this way:
+
+```bash
+cd backend
+python manage.py shell -c "from drf_spectacular.generators import SchemaGenerator; from drf_spectacular.renderers import OpenApiYamlRenderer; s = SchemaGenerator().get_schema(request=None, public=True); open('../docs/api/openapi.yaml', 'wb').write(OpenApiYamlRenderer().render(s, renderer_context={}))"
 ```
 
 ## Conventions (ARCHITECTURE.md §5)
