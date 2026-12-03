@@ -139,10 +139,10 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
   * *Threat*: An Analyst or Contributor performs Reviewer actions (evidence verification, readiness outcome, match disposition) or Admin user provisioning.
   * *Impact*: High (Circumvention of two-person workflow integrity).
   * *Mitigation*: Deny-by-default DRF permission classes backed by `backend/apps/accounts/policy.py`. Note `NEW-05` (`D-22`): transition from interim 3 roles to Baseline v2.2 5 roles pending BNCS approval.
-* **T-EP-02: Administrator Interference in Commercial Operations**
-  * *Threat*: Platform Admin alters commercial records or deactivates self.
+* **T-EP-02: Administrator Interference in Commercial Operations / Self-Privilege Guard**
+  * *Threat*: Platform Admin alters commercial records outside interim policy, escalates to `is_superuser`, or deactivates/re-roles self.
   * *Impact*: Medium (Violation of least-privilege).
-  * *Mitigation*: Admin blocked from supplier/product/requirement/disposition creation (`test_sec_06`, `test_sec_13`, `test_sec_18`) and blocked from self-deactivation or self-role-change (`test_sec_07`, `PR109ReviewFollowUpTests`).
+  * *Mitigation*: Under the active interim 3-role policy (`policy.py` / `MVP_FEATURES §5`, pending `D-22` reconciliation with v2.2 §4.2), `platform_admin` is blocked from supplier/product/requirement/disposition creation (`test_sec_06`, `test_sec_13`, `test_sec_18`, `test_sec_25`), blocked from granting `is_superuser` (`test_sec_15`), and blocked from self-deactivation or self-role-change (`test_sec_07`, `PR109ReviewFollowUpTests`). Under Target Baseline v2.2 §4, Administrators remain blocked from altering historical match results or self-approving configuration changes.
 * **T-EP-03: Anonymous Self-Registration Privilege Escalation (`AUD-01` — RESOLVED)**
   * *Threat*: Anonymous visitor calling `POST /api/v1/auth/register/` with `role: platform_admin` and verifying via `/verify/`.
   * *Impact*: **Critical** (Closed).

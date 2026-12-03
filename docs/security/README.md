@@ -28,15 +28,15 @@ This directory comprises the mandatory **Security Handover Pack** defined in [`d
 |---|---|---|
 | **[THREAT_MODEL.md](THREAT_MODEL.md)** | STRIDE Threat Model synced with PRs #83–#87, #109, TD-04, and BNCS Decisions D-21 / D-26. | Active Baseline (Synced 1 Dec) |
 | **[DATA_CLASSIFICATION.md](DATA_CLASSIFICATION.md)** | Sensitivity classification for all 15 core entities (MVP_FEATURES §6), synthetic data rules, and zero-secrets mandate. | Baseline Complete |
-| **[ACCESS_CONTROL_MATRIX.md](ACCESS_CONTROL_MATRIX.md)** | Object-level RBAC matrix across Baseline v2.2 five-role standard and interim 3-role mapping (`D-22` / `NEW-05`), updated for PRs #83–#86 & `1d0bbe8`. | Baseline Updated (Synced 1 Dec) |
-| **[AUTH_THREAT_REVIEW.md](AUTH_THREAT_REVIEW.md)** | Threat review covering Django Session Auth, CSRF bootstrap, single-origin Next.js proxying (TD-09), and 401/403 semantics. | Baseline Complete |
+| **[ACCESS_CONTROL_MATRIX.md](ACCESS_CONTROL_MATRIX.md)** | Dual-model RBAC matrix reconciling Target Baseline v2.2 (5 roles) vs Currently Implemented `policy.py` (3 roles, pending `D-22`). | Updated 3 Dec (`D-22`) |
+| **[AUTH_THREAT_REVIEW.md](AUTH_THREAT_REVIEW.md)** | Threat review covering Django Session Auth, CSRF bootstrap, single-origin Next.js proxying (TD-09), 401/403 semantics, and TD-04 throttling UX. | Updated 3 Dec |
 | **[SECURITY_HEADERS_AND_CONTAINER_REVIEW.md](SECURITY_HEADERS_AND_CONTAINER_REVIEW.md)** | Audit of Next.js security headers (`ISSUE-028` CSP gap, `ISSUE-022/023`) and CIS Docker benchmarks for all 4 containers. | Baseline Complete (Synced 1 Dec) |
 | **[REMEDIATION_REGISTER.md](REMEDIATION_REGISTER.md)** | Central vulnerability ledger tracking AUD-01 / AUD-15 closure retests, TD-12, `ISSUE-019`, `NEW-06` (TD-04), and open cross-owner security findings. | Active Ledger (Updated 1 Dec) |
 | **[STAGING_CHECKLIST.md](STAGING_CHECKLIST.md)** | Pre-deployment verification checklist for optional hosted staging environments (pending D-16). | Pending D-16 |
 | **[RESIDUAL_RISK_STATEMENT.md](RESIDUAL_RISK_STATEMENT.md)** | Explicit non-production risk boundary statement for final Gate 4/5 acceptance. | Formal Baseline |
 | **[SECURITY_TEST_SPECIFICATIONS.md](SECURITY_TEST_SPECIFICATIONS.md)** | Automated negative security test specs and pytest execution evidence (49 passed in `test_security_posture.py`). | Approved Baseline (Updated 1 Dec) |
 | **[MATCHING_THREAT_REVIEW.md](MATCHING_THREAT_REVIEW.md)** | Threat review of deterministic rules-only MVP matching (`D-21`), fail-closed error handling (`D-26`), disposition RBAC, optional `D-11`, and zero-LLM check (`D-20`). | Formal Baseline (Updated 1 Dec) |
-| **[LOGIN_THROTTLING_DECISION_TD04.md](LOGIN_THROTTLING_DECISION_TD04.md)** | Technical decision record for TD-04 (`NEW-06`): `FailedLoginRateThrottle` (`5/minute` on `/auth/login/`) with HTTP 429 uniform envelope. | Resolved (TD-04 / 1 Dec) |
+| **[LOGIN_THROTTLING_DECISION_TD04.md](LOGIN_THROTTLING_DECISION_TD04.md)** | Technical decision & UX specification for TD-04 (`NEW-06`): `FailedLoginRateThrottle` (`5/minute`), HTTP 429 `Retry-After` UI behaviour, and shared office NAT guidance. | Resolved + UX Spec (3 Dec) |
 | **[WEEK6_CONFIG_LOCK_AND_BACKUP_REVIEW.md](WEEK6_CONFIG_LOCK_AND_BACKUP_REVIEW.md)** | Week 6 review of `next.config.ts` headers (`ISSUE-028`), Compose reference env, `.env.example` lock, database backup protection, and hosted staging (`D-16`). | Formal Deliverable (Week 6) |
 
 ---
