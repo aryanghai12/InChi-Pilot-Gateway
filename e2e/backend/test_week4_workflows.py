@@ -12,12 +12,13 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from rest_framework.test import APIClient
+
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement, ProductCategory
 from apps.readiness.models import AssessmentEvidence, ReadinessAssessment
 from apps.registry.models import Product, Supplier
-from rest_framework.test import APIClient
 
 pytestmark = pytest.mark.django_db
 ASSESSMENTS = "/api/v1/assessments/"

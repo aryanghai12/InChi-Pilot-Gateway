@@ -34,7 +34,7 @@ Record command, date, QA revision, stack revision, environment, counts, status a
 
 ## Smoke and regression
 
-Reuse `docs/w1.md` smoke designs and stable IDs; current implementation mapping is in `traceability.md`. Minimum smoke: login form, unauthenticated denial, CSRF, session login/logout, supplier save/retrieve, invalid Complete rejection, product supplier link and unknown values, deep route, JSON API 404 and security headers. Full API regression adds role denial/session preservation, stale writes, search/filter/empty results and table-driven validation.
+Reuse [`w1.md`](w1.md) (Week 1 QA deliverables, moved from `docs/` on 3 Dec 2026, NEW-22) smoke designs and stable IDs; current implementation mapping is in `traceability.md`. Minimum smoke: login form, unauthenticated denial, CSRF, session login/logout, supplier save/retrieve, invalid Complete rejection, product supplier link and unknown values, deep route, JSON API 404 and security headers. Full API regression adds role denial/session preservation, stale writes, search/filter/empty results and table-driven validation.
 
 M4-AC1–6 have individually designed blocked cases in traceability. No guessed endpoint or UI mock counts as readiness API coverage. Timed expiry, deactivation, actual pre-login session-key rotation, full audit assertions and UI session retention after a server denial remain explicit gaps.
 

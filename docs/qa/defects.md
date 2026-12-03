@@ -1,5 +1,52 @@
 # Defect process and register
 
+## Week 5-6 findings (3 December 2026)
+
+Executed 3 Dec 2026 on `qa/week5-6-matching-regression-baseline` from `main` `0432d31`, on SQLite and on a disposable PostgreSQL 17.12. The reports are [Week 5 matching](execution-2026-12-03-week5-matching.md) and [Week 6 regression](execution-2026-12-03-week6-regression.md); the release view is the [feature-freeze baseline](feature-freeze-baseline-2026-12-03.md). Severities are QA proposals for Aryan's triage. Second pass on the same day: W5-03 and W5-04 were raised as [#119](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/119) and [#120](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/120) (assigned to Alok, owner of `apps/matching/` under AGENTS §C7). W5-02 and W6-F01 were checked against the open PR heads (#116 `30dbdc3`, #113 `d1fafc2`, extracted read-only) and are fixed there, so no duplicate issue was raised. No one was messaged.
+
+| ID | Finding | Requirement | Proposed severity / priority | Owner / reviewer | Evidence (failing cases) | Status |
+|---|---|---|---|---|---|---|
+| W5-02 | Django response validation accepts a **ranked** candidate whose mandatory criterion is `fail` or `insufficient_data` | M6-AC1/AC2 | Medium / P2 | Alok / Abhishek, Ajendra | `test_w5_tampered_ranked_candidate_with_failed_mandatory_rule_is_rejected`, `..._unknown_mandatory_rule_is_rejected` | Open on main. **Fixed in open PR [#116](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/116)** (the v2.2 §9.3 re-check rejects both tampered bodies at its head); awaiting merge and QA re-verification |
+| W5-03 | The run record takes requirement ID, version and criteria version from the engine response, not the request. A response for another requirement, or one naming an unsubmitted candidate, is stored as `completed` | M6-AC6, D-26 | Medium / P2 | Alok / Abhishek | `test_w5_integration_response_for_another_requirement_is_rejected`, `..._result_for_unsubmitted_candidate_is_rejected` | **Open: [#119](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/119)**. Still reproduces at the #116 head |
+| W5-04 | Non-list `warnings`, `explanation` or `criteria` in a 200 body raises `TypeError`, which escapes `run_matching`: no failed run, no audit event | M6-AC5, D-26 | Medium / P2 | Alok / Abhishek | `test_w5_tampered_malformed_list_field_becomes_contract_error` ×3, `test_w5_failure_malformed_success_body_is_a_failed_run_not_a_crash` | **Open: [#120](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/120)**. Partly fixed at the #116 head: three fields are type-checked, `warnings` still raises `TypeError` |
+| W6-F01 | Matching, Audit and Opportunities pages show their empty state ("No … Initiated/Records/Opportunities") after an API 500, because `isError` is never read. The Audit page discards returned events and still says "No Audit Records" | M6-AC5 (explicit failure), M10-AC1, ARCHITECTURE §7 | Medium / P2 | Priyanka / Adrika | `workspace-states.qa.test.tsx`: 4 failing Vitest cases | Open on main. **Fixed in open PR [#113](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/113)**: all 7 QA cases pass at its head; awaiting merge and re-verification |
+| ISSUE-043 (UI half) | Suppliers page shows only page 1 (25 of 30); no control reaches the rest. The API half passes (all 30 reachable via `next`) | M2-AC3, ISSUE-043 | Medium (ISSUES.md) | Priyanka / Abhishek | `list-pagination.qa.test.tsx` (Fail on main and at the #113 head); `test_w6_r5_issue043_every_record_reachable_through_api_pages` ×3 Pass | Open (ISSUES.md ISSUE-043) |
+| ISSUE-029 | Backend has no `seed_demo` command (`CommandError: Unknown command`) | M11-AC3, v2.2 AC-25 | Medium (ISSUES.md) | Vishal | `test_w6_issue029_backend_seed_demo_runs_and_is_idempotent` Fail | Open (ISSUES.md ISSUE-029) |
+| W6-02 | Committed `docs/api/openapi.yaml` was generated on SQLite: 21 integer fields carry `int64` bounds (max 9223372036854775807) that the supported PostgreSQL database rejects (max 2147483647) | ARCHITECTURE §5 (OpenAPI is the contract), ISSUE-045 drift check | Low / P2 (proposed) | Abhishek | CI OpenAPI drift step (run 47174733258) fails; local PostgreSQL build reproduces 21 differing bounds | **Open: [#122](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/122)** (assigned to Abhishek, 4 Dec 2026) |
+| NEW-01 (existing) | Category fit is not evaluated by default (a Textiles product is ranked for an ELECTRONICS requirement); with AI disabled every run fails | D-21, v2.2 §9.2 | High (existing) | Alok | `test_w5_false_category_mismatch_not_ranked_without_explicit_rule`, `test_w5_failure_ai_disabled_journey_still_completes_under_d21` | Confirmed by execution; not re-raised |
+
+**Reproduction (all findings):** from the repository root, run `<python 3.12 venv>/Scripts/python.exe e2e/scripts/week5-6-qa.py`. The case names above identify each failure. For W6-F01, run `cd frontend; npx vitest run "src/app/(workspace)/workspace-states.qa.test.tsx"`. Steps and expected versus actual behaviour:
+
+- **W5-02:** take a valid engine success body and set `ranked[0].criteria[0].outcome` to `"fail"`, then call `MatchingResponsePayload.from_dict(body)`. *Expected:* `InvalidMatchingPayloadError`. *Actual:* the body is accepted and the candidate keeps rank 1.
+- **W5-03:** have a stub engine return a valid body whose `requirement_id` is a new UUID, then call `run_matching(...)` for a ready requirement. *Expected:* a `failed` outcome. *Actual:* `completed`, and the run record carries the foreign requirement ID. The same happens with a `candidate_id` that was never submitted.
+- **W5-04:** set `ranked[0].warnings = 5` in a 200 body. *Expected:* a `failed` outcome with an audit event. *Actual:* `TypeError: 'int' object is not iterable` from `matching_response.py`, raised through `run_matching`.
+- **W6-F01:** render each page with `apiFetch` rejecting `ApiError(500)`. *Expected:* an error state. *Actual:* the empty-state heading is shown. With the Audit API returning one event, "No Audit Records" is still shown.
+
+Observations that need an owner to confirm expected behaviour (not counted as defects): OBS-01 to OBS-04 in the [Week 5 report](execution-2026-12-03-week5-matching.md#findings).
+
+### Retest of previously reported defects (3 December 2026)
+
+| ID | Last recorded status | Retest on `0432d31` | Evidence | Status now |
+|---|---|---|---|---|
+| QA-001 | Open (anonymous workspace routes) | Playwright `auth.spec.ts` on the disposable full stack (production Next.js build, 3 Dec): all eight workspace routes redirect an anonymous browser to login | [Playwright evidence](evidence/week5-6/playwright-stack-2026-12-03.json): 52/52 Pass | **Fixed** (ISSUE-022/023 track the remaining demo-session item) |
+| QA-002 | Open (`.env.example` ignored) | `git check-ignore -v frontend/.env.example` exits 1; the file is tracked | Command output | **Fixed** |
+| QA-003 | Open (implicit USD) | Priced product without currency gives 400 `currency` | `test_w6_retest_qa003_...` Pass | **Fixed** |
+| QA-004 | Confidential | Closed in ISSUES.md (AUD-01, #83). Not independently re-executed (restricted). | ISSUES.md closed log | Closed (owner record) |
+| QA-005 | Open (HTML CSRF) | Login without CSRF gives 403 JSON `csrf_failed` and no session | `test_w6_retest_qa005_...` Pass | **Fixed** |
+| QA-006 | Open (HTML 404 via proxy) | Backend gives JSON 404 (APIClient), and `api-contract.spec.ts` through the Next.js rewrite on the full stack also gives JSON 404 | `test_w6_retest_qa006_...` Pass; Playwright 52/52 | **Fixed** |
+| W4-01, W4-02, W4-03, W4-05 | Fixed 29 Nov | Week 4 file re-run: 113 passed / 0 failed | Runner evidence | **Fixed (no regression)** |
+| W4-06 | Open (no-op PATCH bumps version) | The 6 cases now pass. Fixed by `38c6ec8` (#112). | Runner evidence | **Fixed** |
+| W4-04 | Blocked | Unchanged | 2 Blocked cases | Blocked |
+| ISSUE-009 | Open | PATCH name on a priced product gives 400 `currency` | `test_w6_retest_issue009_...` Fail | **Open (reproduced)** |
+| ISSUE-011 | Open | Authenticated POST without CSRF gives `permission_denied` | `test_w6_retest_issue011_...` Fail | **Open (reproduced)** |
+| ISSUE-007 | Partly resolved | A closed requirement stays closed after `PATCH requirement_status=draft` | `test_w6_retest_issue007_...` Pass | Reopen path **not reproduced**; the remaining transition-table work is not asserted |
+| NEW-24 | Open | Answers edited in `submitted`, `under_review` and `review_complete` (200) | `test_w6_retest_new24_...` ×3 Fail | **Open (reproduced)** |
+| NEW-26 | Open | `"version": "1.0"` gives 500 | `test_w6_retest_new26_...` Fail | **Open (reproduced)** |
+| ISSUE-016 | Open | Orphan evidence gives 201 | `test_w6_retest_issue016_...` Fail | **Open (reproduced)** |
+| QA-B04 / QA-B05 | Blocker | `npm ci` and `npm run lint` pass | Week 6 report | **Resolved** |
+
+---
+
 **Week 4 update, retested 30 November 2026:** [execution evidence and retest](execution-2026-11-23-week4.md), [issue drafts (published as #101–#104)](week4-issue-drafts.md). Original run 23 November on main `e4e320d`: 116 passed / 17 genuine product failures / 10 Blocked, 0 errors. Retest after merging main `61d99ae` into the QA branch, with the assertions tightened in PR review (committed `e7dfcee`): **179 passed / 6 failed / 10 Blocked** (SQLite) and **181 passed / 6 failed / 8 Blocked** (PostgreSQL 17 + pgvector), 0 errors. All four confirmed findings are fixed on main and their issues are closed. The six failures are a new finding, W4-06. W4-04 remains Blocked.
 
 | ID | Finding | Requirement | Severity | Owner / reviewer | 23 Nov result | Status after 30 Nov retest |
