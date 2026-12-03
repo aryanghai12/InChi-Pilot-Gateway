@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./matching.module.css";
 import { apiFetch } from "@/lib/api/client";
 import {
@@ -122,7 +122,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
           criterion_name: "Direct Manufacturer Legal Entity",
           outcome: "pass",
           required_value: "Direct Manufacturer (Not Trader)",
-          declared_value: "Verified Manufacturer (GSTIN: 24AAACB1234D1Z5)",
+          declared_value: "Registered Manufacturer (GSTIN: 24AAACB1234D1Z5)",
           detail: "Supplier operates dedicated production facility in Vadodara, Gujarat.",
         },
       ],
@@ -329,11 +329,10 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
 function MatchingDeskContent() {
   const searchParams = useSearchParams();
   const queryParamReqId = searchParams.get("requirement_id");
+  const queryClient = useQueryClient();
 
   // Active Target Requirement
-  const [selectedReqId, setSelectedReqId] = useState<string>(
-    queryParamReqId || CANONICAL_BASELINE_REQUIREMENT.requirement_id
-  );
+  const [selectedReqId, setSelectedReqId] = useState<string>(queryParamReqId || "");
 
   // Active Tab: "eligible" | "insufficient_data" | "excluded"
   const [activeTab, setActiveTab] = useState<"eligible" | "insufficient_data" | "excluded">("eligible");
@@ -352,10 +351,12 @@ function MatchingDeskContent() {
     type: "success" | "warning" | "error";
     title?: string;
     message: string;
+    correlationId?: string;
   } | null>(null);
 
-  // Local match run state (allows offline interactive demonstrations)
-  const [localMatchRun, setLocalMatchRun] = useState<MatchRun>(CANONICAL_BASELINE_RUN);
+  // Explicit opt-in synthetic demo preview (never used as an error fallback)
+  const [isDemoPreview, setIsDemoPreview] = useState(false);
+  const [lastExecutedRun, setLastExecutedRun] = useState<MatchRun | null>(null);
 
   // ==========================================================================
   // Current User & M7-AC1 RBAC Check (policy.py: disposition.create = reviewer only)
@@ -376,55 +377,74 @@ function MatchingDeskContent() {
   const canRecordDisposition = currentUser?.role === "reviewer";
 
   // ==========================================================================
-  // Fetch Requirements List
+  // Fetch Requirements List (real empty, error, and 403 states)
   // ==========================================================================
-  const { data: requirementsList = [CANONICAL_BASELINE_REQUIREMENT] } = useQuery<BuyerRequirement[]>({
+  const {
+    data: requirementsList = [],
+    isLoading: isReqLoading,
+    isError: isReqError,
+    error: reqError,
+  } = useQuery<BuyerRequirement[]>({
     queryKey: ["requirements"],
     queryFn: async () => {
-      try {
-        const res = await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>("/api/v1/requirements/");
-        const list = unwrapPaginated(res);
-        if (list.length > 0) return list;
-        return [CANONICAL_BASELINE_REQUIREMENT];
-      } catch {
-        return [CANONICAL_BASELINE_REQUIREMENT];
-      }
+      const res = await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>(
+        "/api/v1/requirements/"
+      );
+      return unwrapPaginated(res);
     },
     staleTime: 60 * 1000,
     retry: false,
   });
 
   const activeRequirement = useMemo(() => {
+    if (isDemoPreview) return CANONICAL_BASELINE_REQUIREMENT;
+    if (requirementsList.length === 0) return null;
     return (
       requirementsList.find((r) => r.requirement_id === selectedReqId) ||
-      CANONICAL_BASELINE_REQUIREMENT
+      requirementsList[0]
     );
-  }, [requirementsList, selectedReqId]);
+  }, [requirementsList, selectedReqId, isDemoPreview]);
+
+  const effectiveReqId = activeRequirement?.requirement_id || "";
 
   // ==========================================================================
-  // Fetch Matching Run
+  // Fetch Matching Run (real empty, 404 pending, error, and 403 states)
   // ==========================================================================
-  const { data: remoteMatchRun, isLoading: isRunLoading } = useQuery<MatchRun | null>({
-    queryKey: ["matchRun", selectedReqId],
+  const {
+    data: remoteMatchRun,
+    isLoading: isRunLoading,
+    isError: isRunError,
+    error: runError,
+  } = useQuery<MatchRun | null>({
+    queryKey: ["matchRun", effectiveReqId],
+    enabled: Boolean(effectiveReqId) && !isDemoPreview,
     queryFn: async () => {
       try {
-        const res = await apiFetch<MatchRun>(`/api/v1/matching/runs/?requirement_id=${selectedReqId}`);
-        return res;
+        return await apiFetch<MatchRun>(
+          `/api/v1/matching/runs/?requirement_id=${encodeURIComponent(effectiveReqId)}`
+        );
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           return null;
         }
-        return null;
+        throw err;
       }
     },
     staleTime: 30 * 1000,
     retry: false,
   });
 
-  const currentMatchRun = remoteMatchRun || localMatchRun;
+  const currentMatchRun: MatchRun | null = useMemo(
+    () =>
+      isDemoPreview
+        ? { ...CANONICAL_BASELINE_RUN, criteria_version: "UNAPPROVED-SYNTHETIC-DEMO" }
+        : lastExecutedRun || remoteMatchRun || null,
+    [isDemoPreview, lastExecutedRun, remoteMatchRun]
+  );
 
   // Filter candidates by active tab
   const candidatesForTab = useMemo(() => {
+    if (!currentMatchRun) return [];
     if (activeTab === "eligible") return currentMatchRun.ranked;
     if (activeTab === "insufficient_data") return currentMatchRun.insufficient_data;
     return currentMatchRun.excluded;
@@ -432,7 +452,7 @@ function MatchingDeskContent() {
 
   // Synchronize active candidate details if updated
   const currentActiveCandidate = useMemo(() => {
-    if (!activeCandidate) return null;
+    if (!activeCandidate || !currentMatchRun) return null;
     const all = [
       ...currentMatchRun.ranked,
       ...currentMatchRun.insufficient_data,
@@ -442,16 +462,16 @@ function MatchingDeskContent() {
   }, [currentMatchRun, activeCandidate]);
 
   // ==========================================================================
-  // Trigger Match Run
+  // Trigger Match Run (no client-invented IDs or fake fallback results)
   // ==========================================================================
   const [isRunningEvaluation, setIsRunningEvaluation] = useState(false);
 
   const handleExecuteMatchRun = async () => {
+    if (!activeRequirement || isDemoPreview) return;
     setIsRunningEvaluation(true);
     setNotification(null);
 
     try {
-      // Attempt backend matching run trigger
       const res = await apiFetch<MatchRun>("/api/v1/matching/runs/", {
         method: "POST",
         body: JSON.stringify({
@@ -459,47 +479,25 @@ function MatchingDeskContent() {
           version: activeRequirement.version,
         }),
       });
-      setLocalMatchRun(res);
+      setLastExecutedRun(res);
+      queryClient.invalidateQueries({ queryKey: ["matchRun", activeRequirement.requirement_id] });
       setNotification({
         type: "success",
         title: "Match Run Completed",
-        message: `Evaluation completed successfully against criteria ${res.criteria_version}. Found ${res.eligible_count} eligible candidates.`,
+        message: `Evaluation completed against criteria ${res.criteria_version}. Found ${res.eligible_count} eligible candidates.`,
       });
     } catch (err) {
-      // D-21: Never fall back to an alternative engine or synthetic results on evaluation failure.
-      // Mark run Failed, retain input/rules versions and error reference, and permit retry.
-      const errorRef =
-        err instanceof ApiError && err.correlationId
-          ? err.correlationId
-          : `ERR-MATCH-${Date.now()}`;
-      const errorMsg =
-        err instanceof ApiError
-          ? err.message
-          : "Deterministic matching evaluation could not be completed.";
-
-      setLocalMatchRun({
-        run_id: `RUN-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 900) + 100)}`,
-        requirement_id: activeRequirement.requirement_id,
-        requirement_title: activeRequirement.requirement_title,
-        requirement_version: activeRequirement.version,
-        criteria_version: "v2.2-approved",
-        status: "failed",
-        error_reference: errorRef,
-        error_message: errorMsg,
-        created_at: new Date().toISOString(),
-        total_candidates: 0,
-        eligible_count: 0,
-        insufficient_data_count: 0,
-        excluded_count: 0,
-        ranked: [],
-        insufficient_data: [],
-        excluded: [],
-      });
       setActiveCandidate(null);
+      const isNotAvailable = err instanceof ApiError && err.status === 404;
       setNotification({
         type: "error",
-        title: "Matching Run Failed (D-21)",
-        message: `${errorMsg} (Ref: ${errorRef}). No eligibility results or dispositions were generated.`,
+        title: isNotAvailable ? "Matching API Not Yet Available" : "Matching Run Failed (D-21)",
+        message: isNotAvailable
+          ? "Not yet available: backend M6 matching endpoint (/api/v1/matching/runs/) is pending."
+          : err instanceof ApiError
+            ? err.message
+            : "Deterministic matching evaluation could not be completed. No fallback results were generated.",
+        correlationId: err instanceof ApiError ? err.correlationId : undefined,
       });
     } finally {
       setIsRunningEvaluation(false);
@@ -507,10 +505,15 @@ function MatchingDeskContent() {
   };
 
   // ==========================================================================
-  // Reviewer Disposition Submission (Module M7 / AM-23 / AM-24)
+  // Reviewer Disposition Submission (Module M7 — success only after server confirms)
   // ==========================================================================
   const handleRecordDisposition = async () => {
-    if (!currentActiveCandidate) return;
+    if (!currentActiveCandidate || !currentMatchRun) return;
+
+    if (isDemoPreview) {
+      setDispositionError("Synthetic demo preview is read-only and cannot be persisted.");
+      return;
+    }
 
     // M7-AC1 Safeguard: Only the Reviewer role may record dispositions (policy.py)
     if (!canRecordDisposition) {
@@ -537,67 +540,42 @@ function MatchingDeskContent() {
     setIsSubmittingDisposition(true);
     setDispositionError(null);
 
-    const actingUser = currentUser?.email || "reviewer";
-    const timestamp = new Date().toISOString();
-
     const payload: DispositionRequest = {
       match_run_id: currentMatchRun.run_id,
       candidate_id: currentActiveCandidate.candidate_id,
       outcome: selectedDisposition,
       rationale: rationale.trim(),
-      actor: actingUser,
     };
 
     try {
-      // Attempt backend API save
       await apiFetch("/api/v1/matching/dispositions/", {
         method: "POST",
         body: JSON.stringify(payload),
       });
-    } catch {
-      // Local fallback state update for seamless demonstration
-    }
-
-    // Update candidate in local state
-    const updateCandidateList = (list: RankedCandidate[]) =>
-      list.map((c) => {
-        if (c.candidate_id === currentActiveCandidate.candidate_id) {
-          const newHistory = [
-            ...(c.history || []),
-            {
-              id: `disp-${Date.now()}`,
-              outcome: selectedDisposition,
-              rationale: rationale.trim(),
-              actor: actingUser,
-              timestamp,
-            },
-          ];
-          return {
-            ...c,
-            disposition: selectedDisposition,
-            disposition_rationale: rationale.trim(),
-            disposition_actor: actingUser,
-            disposition_timestamp: timestamp,
-            history: newHistory,
-          };
-        }
-        return c;
+      await queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] });
+      setRationale("");
+      setNotification({
+        type: "success",
+        title: "Reviewer Disposition Recorded",
+        message: `Successfully recorded disposition "${selectedDisposition}" for ${currentActiveCandidate.supplier_name}.`,
       });
-
-    setLocalMatchRun((prev) => ({
-      ...prev,
-      ranked: updateCandidateList(prev.ranked),
-      insufficient_data: updateCandidateList(prev.insufficient_data),
-      excluded: updateCandidateList(prev.excluded),
-    }));
-
-    setIsSubmittingDisposition(false);
-    setRationale("");
-    setNotification({
-      type: "success",
-      title: "Reviewer Disposition Recorded",
-      message: `Successfully recorded disposition "${selectedDisposition}" for ${currentActiveCandidate.supplier_name}. Audit history updated.`,
-    });
+    } catch (err) {
+      const msg =
+        err instanceof ApiError && err.status === 404
+          ? "Not yet available: backend M7 disposition endpoint (/api/v1/matching/dispositions/) is pending."
+          : err instanceof ApiError
+            ? err.message
+            : "Failed to record disposition on the server.";
+      setDispositionError(msg);
+      setNotification({
+        type: "error",
+        title: "Disposition Not Saved",
+        message: msg,
+        correlationId: err instanceof ApiError ? err.correlationId : undefined,
+      });
+    } finally {
+      setIsSubmittingDisposition(false);
+    }
   };
 
   return (
@@ -613,96 +591,173 @@ function MatchingDeskContent() {
         <Button
           variant="primary"
           onClick={handleExecuteMatchRun}
-          disabled={isRunningEvaluation || !activeRequirement.matching_ready}
+          disabled={isRunningEvaluation || isDemoPreview || !activeRequirement?.matching_ready}
         >
           {isRunningEvaluation ? "Evaluating Hard Gates..." : "Execute Candidate Match Run"}
         </Button>
       </div>
+
+      {isDemoPreview && (
+        <AlertBanner
+          type="warning"
+          title="Synthetic Demo Data: Not Persisted"
+          message="Displaying Baseline v2.2 Section 11 worked example fixtures for UI walkthrough only. No actions are persisted to the backend."
+        />
+      )}
 
       {notification && (
         <AlertBanner
           type={notification.type}
           title={notification.title}
           message={notification.message}
+          correlationId={notification.correlationId}
+        />
+      )}
+
+      {isReqError && !isDemoPreview && (
+        <AlertBanner
+          type="error"
+          title={reqError instanceof ApiError && reqError.status === 403 ? "Access Denied" : "Unable to Load Requirements"}
+          message={
+            reqError instanceof ApiError
+              ? reqError.message
+              : "Failed to load buyer requirements from /api/v1/requirements/."
+          }
+          correlationId={reqError instanceof ApiError ? reqError.correlationId : undefined}
+        />
+      )}
+
+      {isRunError && !isDemoPreview && (
+        <AlertBanner
+          type="error"
+          title={runError instanceof ApiError && runError.status === 403 ? "Access Denied" : "Unable to Load Matching Run"}
+          message={
+            runError instanceof ApiError
+              ? runError.message
+              : "Failed to retrieve matching run from /api/v1/matching/runs/."
+          }
+          correlationId={runError instanceof ApiError ? runError.correlationId : undefined}
         />
       )}
 
       {/* Target Buyer Requirement Selector */}
-      <section className={styles.requirementCard} aria-label="Target Requirement Selection">
-        <div className={styles.requirementSelectorRow}>
-          <div className={styles.selectorLabelGroup}>
-            <span className={styles.selectorLabel}>Active Target Buyer Requirement</span>
-            <select
-              className={styles.requirementSelect}
-              value={selectedReqId}
-              onChange={(e) => setSelectedReqId(e.target.value)}
-              aria-label="Select buyer requirement"
-            >
-              {requirementsList.map((req) => (
-                <option key={req.requirement_id} value={req.requirement_id}>
-                  {req.requirement_title} ({req.requirement_id})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-            <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>Requirement Status:</span>
-            <StatusBadge status={activeRequirement.requirement_status} />
-            <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", marginLeft: "0.5rem" }}>
-              Version snapshot: <strong>v{activeRequirement.version}</strong>
-            </span>
-          </div>
+      {isReqLoading && !isDemoPreview ? (
+        <div style={{ padding: "2rem", display: "flex", justifyContent: "center" }}>
+          <LoadingSpinner label="Loading buyer requirements..." />
         </div>
+      ) : activeRequirement ? (
+        <section className={styles.requirementCard} aria-label="Target Requirement Selection">
+          <div className={styles.requirementSelectorRow}>
+            <div className={styles.selectorLabelGroup}>
+              <span className={styles.selectorLabel}>Active Target Buyer Requirement</span>
+              <select
+                className={styles.requirementSelect}
+                value={effectiveReqId}
+                onChange={(e) => {
+                  setSelectedReqId(e.target.value);
+                  setLastExecutedRun(null);
+                  setActiveCandidate(null);
+                }}
+                disabled={isDemoPreview}
+                aria-label="Select buyer requirement"
+              >
+                {(isDemoPreview ? [CANONICAL_BASELINE_REQUIREMENT] : requirementsList).map((req) => (
+                  <option key={req.requirement_id} value={req.requirement_id}>
+                    {req.requirement_title} ({req.requirement_id})
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div className={styles.requirementMetaBar}>
-          <div className={styles.metaItem}>
-            <span>Category:</span>
-            <span className={styles.metaValue}>{activeRequirement.product_category_id}</span>
+            <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+              <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>Requirement Status:</span>
+              <StatusBadge status={activeRequirement.requirement_status} />
+              <span style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", marginLeft: "0.5rem" }}>
+                Version snapshot: <strong>v{activeRequirement.version}</strong>
+              </span>
+            </div>
           </div>
-          <div className={styles.metaItem}>
-            <span>Budget Ceiling:</span>
-            <span className={styles.metaValue}>
-              ${activeRequirement.target_price_max || "—"} {activeRequirement.currency_code} ({activeRequirement.price_basis})
-            </span>
+
+          <div className={styles.requirementMetaBar}>
+            <div className={styles.metaItem}>
+              <span>Category:</span>
+              <span className={styles.metaValue}>{activeRequirement.product_category_id}</span>
+            </div>
+            <div className={styles.metaItem}>
+              <span>Budget Ceiling:</span>
+              <span className={styles.metaValue}>
+                ${activeRequirement.target_price_max || "—"} {activeRequirement.currency_code} ({activeRequirement.price_basis})
+              </span>
+            </div>
+            <div className={styles.metaItem}>
+              <span>MOQ Scale:</span>
+              <span className={styles.metaValue}>
+                {activeRequirement.quantity_value?.toLocaleString()} {activeRequirement.quantity_unit}
+              </span>
+            </div>
+            <div className={styles.metaItem}>
+              <span>Lead Time:</span>
+              <span className={styles.metaValue}>
+                &lt;= {activeRequirement.required_lead_time_value} {activeRequirement.required_lead_time_unit}
+              </span>
+            </div>
+            <div className={styles.metaItem}>
+              <span>Destination:</span>
+              <span className={styles.metaValue}>{activeRequirement.delivery_location || "China Main Ports"}</span>
+            </div>
           </div>
-          <div className={styles.metaItem}>
-            <span>MOQ Scale:</span>
-            <span className={styles.metaValue}>
-              {activeRequirement.quantity_value?.toLocaleString()} {activeRequirement.quantity_unit}
-            </span>
-          </div>
-          <div className={styles.metaItem}>
-            <span>Lead Time:</span>
-            <span className={styles.metaValue}>
-              &lt;= {activeRequirement.required_lead_time_value} {activeRequirement.required_lead_time_unit}
-            </span>
-          </div>
-          <div className={styles.metaItem}>
-            <span>Destination:</span>
-            <span className={styles.metaValue}>{activeRequirement.delivery_location || "China Main Ports"}</span>
-          </div>
+        </section>
+      ) : !isReqError ? (
+        <EmptyState
+          title="No Buyer Requirements Available"
+          guidance="Create and mark a buyer requirement Ready for Matching before running candidate discovery."
+          action={
+            <Button variant="secondary" onClick={() => setIsDemoPreview(true)}>
+              Load Synthetic Worked Example (Not Persisted)
+            </Button>
+          }
+        />
+      ) : null}
+
+      {/* Matching Run Summary & Candidates */}
+      {isRunLoading && !isDemoPreview ? (
+        <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
+          <LoadingSpinner label="Loading matching run..." />
         </div>
-      </section>
-
-      {/* Matching Run Summary Header */}
-      <section className={styles.runBanner} aria-label="Active Run Summary">
+      ) : !currentMatchRun ? (
+        activeRequirement && !isRunError ? (
+          <EmptyState
+            title="No Matching Run Recorded"
+            guidance="No persisted matching run exists for this requirement yet (or the backend M6 matching API is pending)."
+            action={
+              !isDemoPreview ? (
+                <Button variant="secondary" onClick={() => setIsDemoPreview(true)}>
+                  Load Synthetic Worked Example (Not Persisted)
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : null
+      ) : (
+        <>
+          {/* Matching Run Summary Header */}
+          <section className={styles.runBanner} aria-label="Active Run Summary">
         <div className={styles.runInfoGroup}>
           <div className={styles.runTitleRow}>
             <span className={styles.runIdTag}>{currentMatchRun.run_id}</span>
-            <span
-              className={styles.runStatusBadge}
-              style={
-                currentMatchRun.status === "failed"
-                  ? { backgroundColor: "var(--color-danger-bg)", color: "var(--color-danger-text)" }
-                  : undefined
-              }
-            >
-              <span>{currentMatchRun.status.toUpperCase()}</span>
-            </span>
-            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text-main)" }}>
-              {currentMatchRun.requirement_title}
-            </span>
+              <span
+                className={styles.runStatusBadge}
+                style={
+                  currentMatchRun.status === "failed"
+                    ? { backgroundColor: "var(--color-danger-bg)", color: "var(--color-danger-text)" }
+                    : undefined
+                }
+              >
+                <span>{currentMatchRun.status.toUpperCase()}</span>
+              </span>
+              <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--color-text-main)" }}>
+                {currentMatchRun.requirement_title}
+              </span>
           </div>
 
           <div className={styles.runMetaDetails}>
@@ -742,187 +797,189 @@ function MatchingDeskContent() {
         </div>
       </section>
 
-      {/* D-21: Explicit Failure State (no eligibility results or fallback) */}
-      {currentMatchRun.status === "failed" ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          <AlertBanner
-            type="error"
-            title="Deterministic Matching Run Failed"
-            message={
-              currentMatchRun.error_message ||
-              "Evaluation could not be completed. Per D-21, no fallback engine or partial eligibility results are shown."
-            }
-            correlationId={currentMatchRun.error_reference}
-          />
-          <div>
-            <Button
-              variant="primary"
-              onClick={handleExecuteMatchRun}
-              disabled={isRunningEvaluation || !activeRequirement.matching_ready}
-            >
-              {isRunningEvaluation ? "Retrying Match Run..." : "Retry Match Run"}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <>
-          {/* Categorical Roster Tabs */}
-          <div className={styles.tabsContainer} role="tablist" aria-label="Matching Evaluation Categories">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "eligible"}
-          className={`${styles.tabButton} ${activeTab === "eligible" ? styles.tabActive : ""}`}
-          onClick={() => setActiveTab("eligible")}
-        >
-          <span>Eligible Candidates</span>
-          <span className={`${styles.tabBadge} ${styles.tabBadgeEligible}`}>{currentMatchRun.eligible_count}</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "insufficient_data"}
-          className={`${styles.tabButton} ${activeTab === "insufficient_data" ? styles.tabActive : ""}`}
-          onClick={() => setActiveTab("insufficient_data")}
-        >
-          <span>Information Required</span>
-          <span className={`${styles.tabBadge} ${styles.tabBadgeWarning}`}>
-            {currentMatchRun.insufficient_data_count}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "excluded"}
-          className={`${styles.tabButton} ${activeTab === "excluded" ? styles.tabActive : ""}`}
-          onClick={() => setActiveTab("excluded")}
-        >
-          <span>Not Eligible</span>
-          <span className={`${styles.tabBadge} ${styles.tabBadgeDanger}`}>{currentMatchRun.excluded_count}</span>
-        </button>
-      </div>
-
-      {/* Candidates Roster Grid */}
-      {isRunLoading ? (
-        <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
-          <LoadingSpinner label="Loading match evaluation results..." />
-        </div>
-      ) : candidatesForTab.length === 0 ? (
-        <EmptyState
-          title={`No Candidates in ${activeTab.replace(/_/g, " ").toUpperCase()}`}
-          guidance="Candidates will appear in this category based on mandatory hard gate evaluation."
-        />
-      ) : (
-        <div className={styles.rosterGrid}>
-          {candidatesForTab.map((candidate) => (
-            <article key={candidate.candidate_id} className={styles.candidateCard}>
-              <div className={styles.candidateHeader}>
-                <div className={styles.candidateIdentity}>
-                  {candidate.rank !== null ? (
-                    <div className={styles.rankBadge} title="Neutral Deterministic Order (D-05)">
-                      #{candidate.rank}
-                    </div>
-                  ) : (
-                    <div className={styles.unrankedBadge} title="Unordered per M6-AC4">
-                      —
-                    </div>
-                  )}
-
-                  <div className={styles.candidateNames}>
-                    <h2 className={styles.supplierName}>{candidate.supplier_name}</h2>
-                    <span className={styles.productName}>{candidate.product_name}</span>
-                  </div>
-                </div>
-
-                <div className={styles.candidateBadges}>
-                  <StatusBadge status={candidate.readiness_status} />
-                  <span className={styles.preferenceTag}>
-                    Met {candidate.preferences_met_count} of {candidate.preferences_total_count} Preferences
-                  </span>
-                </div>
-              </div>
-
-              {/* Commercial Terms Summary */}
-              <div className={styles.commercialTermsGrid}>
-                <div className={styles.termItem}>
-                  <span className={styles.termLabel}>Declared Price</span>
-                  <span className={styles.termValue}>{candidate.declared_price || "—"}</span>
-                </div>
-                <div className={styles.termItem}>
-                  <span className={styles.termLabel}>MOQ</span>
-                  <span className={styles.termValue}>{candidate.moq || "—"}</span>
-                </div>
-                <div className={styles.termItem}>
-                  <span className={styles.termLabel}>Export Port</span>
-                  <span className={styles.termValue}>{candidate.fob_port || "—"}</span>
-                </div>
-                <div className={styles.termItem}>
-                  <span className={styles.termLabel}>Lead Time</span>
-                  <span className={styles.termValue}>{candidate.lead_time || "—"}</span>
-                </div>
-              </div>
-
-              {/* Warnings / Data Gaps Alert */}
-              {candidate.warnings.length > 0 && (
-                <div className={styles.warningBox}>
-                  <svg className={styles.warningIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                  <div>
-                    <strong>Data Gaps Identified: </strong>
-                    {candidate.warnings.map((w) => w.message).join(" · ")}
-                  </div>
-                </div>
-              )}
-
-              {/* Card Footer: Disposition Status & Action Button */}
-              <div className={styles.candidateFooter}>
-                <div className={styles.dispositionStatusGroup}>
-                  <span className={styles.dispositionLabel}>Reviewer Disposition:</span>
-                  <StatusBadge
-                    status={candidate.disposition}
-                    variant={
-                      candidate.disposition === "Accept for Follow-up"
-                        ? "success"
-                        : candidate.disposition === "Hold for Information"
-                          ? "warning"
-                          : candidate.disposition === "Reject"
-                            ? "danger"
-                            : "neutral"
-                    }
-                  />
-                  {candidate.disposition_actor && (
-                    <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
-                      by {candidate.disposition_actor.split(" ")[0]} ({new Date(candidate.disposition_timestamp || "").toLocaleDateString()})
-                    </span>
-                  )}
-                </div>
-
+        {/* D-21: Explicit Failure State (no eligibility results or fallback) */}
+        {currentMatchRun.status === "failed" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <AlertBanner
+              type="error"
+              title="Deterministic Matching Run Failed"
+              message={
+                currentMatchRun.error_message ||
+                "Evaluation could not be completed. Per D-21, no fallback engine or partial eligibility results are shown."
+              }
+              correlationId={currentMatchRun.error_reference}
+            />
+              <div>
                 <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setActiveCandidate(candidate);
-                    setSelectedDisposition(
-                      candidate.disposition === "Pending Review"
-                        ? candidate.eligibility === "eligible"
-                          ? "Accept for Follow-up"
-                          : "Hold for Information"
-                        : candidate.disposition
-                    );
-                    setRationale(candidate.disposition_rationale || "");
-                    setDispositionError(null);
-                  }}
+                  variant="primary"
+                  onClick={handleExecuteMatchRun}
+                  disabled={isRunningEvaluation || !activeRequirement?.matching_ready}
                 >
-                  Inspect Breakdown &amp; Review
+                  {isRunningEvaluation ? "Retrying Match Run..." : "Retry Match Run"}
                 </Button>
               </div>
-            </article>
+          </div>
+        ) : (
+        <>
+            {/* Categorical Roster Tabs */}
+            <div className={styles.tabsContainer} role="tablist" aria-label="Matching Evaluation Categories">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "eligible"}
+                className={`${styles.tabButton} ${activeTab === "eligible" ? styles.tabActive : ""}`}
+                onClick={() => setActiveTab("eligible")}
+              >
+                <span>Eligible Candidates</span>
+                <span className={`${styles.tabBadge} ${styles.tabBadgeEligible}`}>{currentMatchRun.eligible_count}</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "insufficient_data"}
+                className={`${styles.tabButton} ${activeTab === "insufficient_data" ? styles.tabActive : ""}`}
+                onClick={() => setActiveTab("insufficient_data")}
+              >
+                <span>Information Required</span>
+                <span className={`${styles.tabBadge} ${styles.tabBadgeWarning}`}>
+                  {currentMatchRun.insufficient_data_count}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "excluded"}
+                className={`${styles.tabButton} ${activeTab === "excluded" ? styles.tabActive : ""}`}
+                onClick={() => setActiveTab("excluded")}
+              >
+                <span>Not Eligible</span>
+                <span className={`${styles.tabBadge} ${styles.tabBadgeDanger}`}>{currentMatchRun.excluded_count}</span>
+              </button>
+            </div>
+
+            {/* Candidates Roster Grid */}
+            {isRunLoading ? (
+              <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
+                <LoadingSpinner label="Loading match evaluation results..." />
+              </div>
+            ) : candidatesForTab.length === 0 ? (
+              <EmptyState
+                title={`No Candidates in ${activeTab.replace(/_/g, " ").toUpperCase()}`}
+                guidance="Candidates will appear in this category based on mandatory hard gate evaluation."
+              />
+            ) : (
+              <div className={styles.rosterGrid}>
+                {candidatesForTab.map((candidate) => (
+                  <article key={candidate.candidate_id} className={styles.candidateCard}>
+                    <div className={styles.candidateHeader}>
+                      <div className={styles.candidateIdentity}>
+                        {candidate.rank !== null ? (
+                            <div className={styles.rankBadge} title="Neutral Deterministic Order (D-05)">
+                              #{candidate.rank}
+                            </div>
+                            ) : (
+                              <div className={styles.unrankedBadge} title="Unordered per M6-AC4">
+                                —
+                              </div>
+                  )}
+
+                              <div className={styles.candidateNames}>
+                                <h2 className={styles.supplierName}>{candidate.supplier_name}</h2>
+                                <span className={styles.productName}>{candidate.product_name}</span>
+                              </div>
+                            </div>
+
+                            <div className={styles.candidateBadges}>
+                              <StatusBadge status={candidate.readiness_status} />
+                              <span className={styles.preferenceTag}>
+                                Met {candidate.preferences_met_count} of {candidate.preferences_total_count} Preferences
+                              </span>
+                            </div>
+                          </div>
+
+              {/* Commercial Terms Summary */}
+                        <div className={styles.commercialTermsGrid}>
+                          <div className={styles.termItem}>
+                            <span className={styles.termLabel}>Declared Price</span>
+                            <span className={styles.termValue}>{candidate.declared_price || "—"}</span>
+                          </div>
+                          <div className={styles.termItem}>
+                            <span className={styles.termLabel}>MOQ</span>
+                            <span className={styles.termValue}>{candidate.moq || "—"}</span>
+                          </div>
+                          <div className={styles.termItem}>
+                            <span className={styles.termLabel}>Export Port</span>
+                            <span className={styles.termValue}>{candidate.fob_port || "—"}</span>
+                          </div>
+                          <div className={styles.termItem}>
+                            <span className={styles.termLabel}>Lead Time</span>
+                            <span className={styles.termValue}>{candidate.lead_time || "—"}</span>
+                          </div>
+                        </div>
+
+                        {/* Warnings / Data Gaps Alert */}
+                        {candidate.warnings.length > 0 && (
+                          <div className={styles.warningBox}>
+                            <svg className={styles.warningIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="12" cy="12" r="10" />
+                              <line x1="12" y1="8" x2="12" y2="12" />
+                              <line x1="12" y1="16" x2="12.01" y2="16" />
+                            </svg>
+                            <div>
+                              <strong>Data Gaps Identified: </strong>
+                              {candidate.warnings.map((w) => w.message).join(" · ")}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Card Footer: Disposition Status & Action Button */}
+                        <div className={styles.candidateFooter}>
+                          <div className={styles.dispositionStatusGroup}>
+                            <span className={styles.dispositionLabel}>Reviewer Disposition:</span>
+                            <StatusBadge
+                              status={candidate.disposition}
+                              variant={
+                                candidate.disposition === "Accept for Follow-up"
+                                  ? "success"
+                                  : candidate.disposition === "Hold for Information"
+                                    ? "warning"
+                                    : candidate.disposition === "Reject"
+                                      ? "danger"
+                                      : "neutral"
+                              }
+                            />
+                            {candidate.disposition_actor && (
+                              <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
+                                by {candidate.disposition_actor.split(" ")[0]} ({new Date(candidate.disposition_timestamp || "").toLocaleDateString()})
+                              </span>
+                            )}
+                          </div>
+
+                          <Button
+                            variant="secondary"
+                            onClick={() => {
+                              setActiveCandidate(candidate);
+                              setSelectedDisposition(
+                                candidate.disposition === "Pending Review"
+                                  ? candidate.eligibility === "eligible"
+                                    ? "Accept for Follow-up"
+                                    : "Hold for Information"
+                                  : candidate.disposition
+                              );
+                              setRationale(candidate.disposition_rationale || "");
+                              setDispositionError(null);
+                            }}
+                          >
+                            Inspect Breakdown &amp; Review
+                          </Button>
+                        </div>
+                      </article>
           ))}
         </div>
+      )}
+        </>
       )}
         </>
       )}
@@ -930,313 +987,313 @@ function MatchingDeskContent() {
       {/* ======================================================================
           Candidate Criterion Breakdown & Reviewer Disposition Drawer (SCR-05/06)
           ====================================================================== */}
-      {currentActiveCandidate && (
-        <div className={styles.drawerOverlay} onClick={() => setActiveCandidate(null)}>
-          <div className={styles.drawer} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            {/* Drawer Header */}
-            <div className={styles.drawerHeader}>
-              <div className={styles.drawerTitleGroup}>
-                <h2 className={styles.drawerTitle}>{currentActiveCandidate.supplier_name}</h2>
-                <span className={styles.drawerSubtitle}>{currentActiveCandidate.product_name}</span>
-              </div>
-              <button
-                type="button"
-                className={styles.closeButton}
-                onClick={() => setActiveCandidate(null)}
-                aria-label="Close details drawer"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Drawer Body */}
-            <div className={styles.drawerBody}>
-              {/* Readiness & Category Header */}
-              <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-                <StatusBadge status={currentActiveCandidate.readiness_status} />
-                <span className={styles.preferenceTag}>
-                  Met {currentActiveCandidate.preferences_met_count} of {currentActiveCandidate.preferences_total_count} Preferences
-                </span>
-                {currentActiveCandidate.rank ? (
-                  <span className={styles.runIdTag}>Rank #{currentActiveCandidate.rank}</span>
-                ) : (
-                  <span className={styles.runIdTag}>Unranked</span>
-                )}
-              </div>
-
-              {/* Section 1: Mandatory Hard Gates Evaluation (Pass/Fail/Unknown) */}
-              <section className={styles.drawerSection}>
-                <h3 className={styles.sectionHeading}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  </svg>
-                  <span>Mandatory Hard-Gate Checklist (M6-AC1 &amp; M6-AC2)</span>
-                </h3>
-
-                <table className={styles.gateTable}>
-                  <thead>
-                    <tr>
-                      <th className={styles.gateTh}>Criterion</th>
-                      <th className={styles.gateTh}>Outcome</th>
-                      <th className={styles.gateTh}>Comparison Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {currentActiveCandidate.criteria.map((crit) => (
-                      <tr key={crit.criterion_key}>
-                        <td className={styles.gateTd}>
-                          <strong>{crit.criterion_name}</strong>
-                          <div style={{ fontSize: "0.72rem", color: "var(--color-text-muted)", marginTop: "0.2rem" }}>
-                            Key: {crit.criterion_key}
-                          </div>
-                        </td>
-                        <td className={styles.gateTd}>
-                          <span
-                            className={`${styles.gateOutcomeBadge} ${crit.outcome === "pass"
-                              ? styles.gatePass
-                              : crit.outcome === "fail"
-                                ? styles.gateFail
-                                : styles.gateUnknown
-                              }`}
-                          >
-                            {crit.outcome.toUpperCase()}
-                          </span>
-                        </td>
-                        <td className={styles.gateTd}>
-                          <div style={{ marginBottom: "0.25rem" }}>
-                            <span style={{ color: "var(--color-text-muted)" }}>Required: </span>
-                            <span>{crit.required_value}</span>
-                          </div>
-                          <div style={{ marginBottom: "0.25rem" }}>
-                            <span style={{ color: "var(--color-text-muted)" }}>Declared: </span>
-                            <strong>{crit.declared_value}</strong>
-                          </div>
-                          <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", fontStyle: "italic" }}>
-                            {crit.detail}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </section>
-
-              {/* Section 2: Transparent Commercial Preferences (Met X of Y) */}
-              <section className={styles.drawerSection}>
-                <h3 className={styles.sectionHeading}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                  </svg>
-                  <span>Transparent Buyer Preferences (Met {currentActiveCandidate.preferences_met_count} of {currentActiveCandidate.preferences_total_count})</span>
-                </h3>
-
-                <div className={styles.preferenceList}>
-                  {currentActiveCandidate.preferences.map((pref) => (
-                    <div key={pref.preference_key} className={styles.preferenceItem}>
-                      <div className={styles.preferenceMeta}>
-                        <span className={styles.preferenceTitle}>{pref.preference_name}</span>
-                        <span className={styles.preferenceDetail}>
-                          Buyer preferred: {pref.preferred_condition} · Supplier: {pref.supplier_capability}
-                        </span>
-                      </div>
-                      <span
-                        className={`${styles.gateOutcomeBadge} ${pref.is_met ? styles.gatePass : styles.gateUnknown
-                          }`}
-                      >
-                        {pref.is_met ? "MET" : "NOT MET"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              {/* Section 3: Explainability Summary */}
-              <section className={styles.drawerSection}>
-                <h3 className={styles.sectionHeading}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="16" x2="12" y2="12" />
-                    <line x1="12" y1="8" x2="12.01" y2="8" />
-                  </svg>
-                  <span>Evaluation Rationale &amp; Evidence Audit</span>
-                </h3>
-
-                <ul style={{ paddingLeft: "1.25rem", fontSize: "0.8125rem", color: "var(--color-text-main)", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-                  {currentActiveCandidate.explanation.map((line, idx) => (
-                    <li key={idx}>{line}</li>
-                  ))}
-                </ul>
-              </section>
-
-              {/* Section 4: Human Reviewer Disposition Desk (Module M7) */}
-              <section className={styles.dispositionDesk} aria-label="Reviewer Disposition Actions">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-text-main)" }}>
-                    Human Reviewer Disposition (Module M7)
-                  </h3>
-                  <span className={styles.dispositionRoleNotice}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                      <polyline points="16 11 18 13 22 9" />
-                    </svg>
-                    <span>
-                      {canRecordDisposition
-                        ? "Role: Reviewer (Authorized)"
-                        : `Role: ${currentUser?.role_display || currentUser?.role || "Unauthenticated"} (Read-Only)`}
-                    </span>
-                  </span>
-                </div>
-
-                <p style={{ fontSize: "0.78rem", color: "var(--color-text-muted)", margin: 0 }}>
-                  Per Core Principle: AI assists, humans decide. Record an authoritative disposition with a mandatory business rationale.
-                </p>
-
-                {!canRecordDisposition && (
-                  <div className={styles.safeguardWarning}>
-                    <strong>M7-AC1 Role Restriction: </strong>
-                    Only users with the <strong>Reviewer</strong> role can record match dispositions. Your current role is read-only on this panel.
-                  </div>
-                )}
-
-                {/* Disposition Outcome Buttons */}
-                <div className={styles.dispositionButtonsRow}>
-                  <button
-                    type="button"
-                    className={`${styles.dispositionOptionBtn} ${styles.dispositionAccept} ${selectedDisposition === "Accept for Follow-up" ? styles.dispositionAcceptSelected : ""
-                      }`}
-                    onClick={() => {
-                      setSelectedDisposition("Accept for Follow-up");
-                      setDispositionError(null);
-                    }}
-                    disabled={!canRecordDisposition || currentActiveCandidate.eligibility !== "eligible"}
-                    title={
-                      !canRecordDisposition
-                        ? "M7-AC1: Reviewer role required."
-                        : currentActiveCandidate.eligibility !== "eligible"
-                          ? "M7-AC5 Safeguard: 'Accept for Follow-up' is only allowed for Eligible candidates."
-                          : ""
-                    }
-                  >
-                    <span>Accept for Follow-up</span>
-                    <span style={{ fontSize: "0.6875rem", opacity: 0.85 }}>(Eligible Only)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.dispositionOptionBtn} ${styles.dispositionHold} ${selectedDisposition === "Hold for Information" ? styles.dispositionHoldSelected : ""
-                      }`}
-                    onClick={() => {
-                      setSelectedDisposition("Hold for Information");
-                      setDispositionError(null);
-                    }}
-                    disabled={!canRecordDisposition}
-                  >
-                    <span>Hold for Information</span>
-                    <span style={{ fontSize: "0.6875rem", opacity: 0.85 }}>(Data Request)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.dispositionOptionBtn} ${styles.dispositionReject} ${selectedDisposition === "Reject" ? styles.dispositionRejectSelected : ""
-                      }`}
-                    onClick={() => {
-                      setSelectedDisposition("Reject");
-                      setDispositionError(null);
-                    }}
-                    disabled={!canRecordDisposition}
-                  >
-                    <span>Reject</span>
-                    <span style={{ fontSize: "0.6875rem", opacity: 0.85 }}>(Not Suitable)</span>
-                  </button>
-                </div>
-
-                {/* M7-AC5 Safeguard Notice if ineligibility restricts acceptance */}
-                {currentActiveCandidate.eligibility !== "eligible" && (
-                  <div className={styles.safeguardWarning}>
-                    <strong>M7-AC5 Safeguard Enforced: </strong>
-                    Acceptance is strictly blocked because this candidate has status{" "}
-                    <strong>{currentActiveCandidate.eligibility.toUpperCase()}</strong>. Only candidates that have passed all mandatory criteria can be accepted.
-                  </div>
-                )}
-
-                {/* Mandatory Rationale Field */}
-                <div className={styles.rationaleField}>
-                  <label htmlFor="disposition-rationale" className={styles.rationaleLabel}>
-                    <span>Mandatory Business Rationale *</span>
-                    <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
-                      Minimum 8 characters
-                    </span>
-                  </label>
-                  <textarea
-                    id="disposition-rationale"
-                    className={styles.rationaleTextarea}
-                    placeholder="Enter business reason, evaluation findings, or required supplier clarification..."
-                    value={rationale}
-                    disabled={!canRecordDisposition}
-                    onChange={(e) => {
-                      setRationale(e.target.value);
-                      if (dispositionError) setDispositionError(null);
-                    }}
-                  />
-                </div>
-
-                {dispositionError && (
-                  <div style={{ color: "var(--color-danger-text)", fontSize: "0.78rem" }}>
-                    {dispositionError}
-                  </div>
-                )}
-
-                <Button
-                  variant="primary"
-                  onClick={handleRecordDisposition}
-                  disabled={!canRecordDisposition || isSubmittingDisposition || !rationale.trim()}
-                >
-                  {isSubmittingDisposition ? "Recording Disposition..." : "Save Reviewer Disposition"}
-                </Button>
-
-                {/* Audit Trail Log of Previous Dispositions */}
-                {currentActiveCandidate.history && currentActiveCandidate.history.length > 0 && (
-                  <div style={{ marginTop: "0.5rem" }}>
-                    <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase" }}>
-                      Disposition Audit Trail
-                    </span>
-                    <div className={styles.historyTimeline} style={{ marginTop: "0.4rem" }}>
-                      {currentActiveCandidate.history.map((h) => (
-                        <div key={h.id} className={styles.historyItem}>
-                          <div className={styles.historyMeta}>
-                            <strong>{h.outcome}</strong>
-                            <span>{new Date(h.timestamp).toLocaleString()}</span>
-                          </div>
-                          <div className={styles.historyRationale}>&ldquo;{h.rationale}&rdquo;</div>
-                          <div style={{ fontSize: "0.6875rem", color: "var(--color-text-muted)" }}>Actor: {h.actor}</div>
+                {currentActiveCandidate && (
+                  <div className={styles.drawerOverlay} onClick={() => setActiveCandidate(null)}>
+                    <div className={styles.drawer} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+                      {/* Drawer Header */}
+                      <div className={styles.drawerHeader}>
+                        <div className={styles.drawerTitleGroup}>
+                          <h2 className={styles.drawerTitle}>{currentActiveCandidate.supplier_name}</h2>
+                          <span className={styles.drawerSubtitle}>{currentActiveCandidate.product_name}</span>
                         </div>
-                      ))}
+                        <button
+                          type="button"
+                          className={styles.closeButton}
+                          onClick={() => setActiveCandidate(null)}
+                          aria-label="Close details drawer"
+                        >
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                            <line x1="18" y1="6" x2="6" y2="18" />
+                            <line x1="6" y1="6" x2="18" y2="18" />
+                          </svg>
+                        </button>
+                      </div>
+
+                      {/* Drawer Body */}
+                      <div className={styles.drawerBody}>
+                        {/* Readiness & Category Header */}
+                        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                          <StatusBadge status={currentActiveCandidate.readiness_status} />
+                          <span className={styles.preferenceTag}>
+                            Met {currentActiveCandidate.preferences_met_count} of {currentActiveCandidate.preferences_total_count} Preferences
+                          </span>
+                          {currentActiveCandidate.rank ? (
+                            <span className={styles.runIdTag}>Rank #{currentActiveCandidate.rank}</span>
+                          ) : (
+                            <span className={styles.runIdTag}>Unranked</span>
+                          )}
+                        </div>
+
+                        {/* Section 1: Mandatory Hard Gates Evaluation (Pass/Fail/Unknown) */}
+                        <section className={styles.drawerSection}>
+                          <h3 className={styles.sectionHeading}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                            </svg>
+                            <span>Mandatory Hard-Gate Checklist (M6-AC1 &amp; M6-AC2)</span>
+                          </h3>
+
+                          <table className={styles.gateTable}>
+                            <thead>
+                              <tr>
+                                <th className={styles.gateTh}>Criterion</th>
+                                <th className={styles.gateTh}>Outcome</th>
+                                <th className={styles.gateTh}>Comparison Details</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {currentActiveCandidate.criteria.map((crit) => (
+                                <tr key={crit.criterion_key}>
+                                  <td className={styles.gateTd}>
+                                    <strong>{crit.criterion_name}</strong>
+                                    <div style={{ fontSize: "0.72rem", color: "var(--color-text-muted)", marginTop: "0.2rem" }}>
+                                      Key: {crit.criterion_key}
+                                    </div>
+                                  </td>
+                                  <td className={styles.gateTd}>
+                                    <span
+                                      className={`${styles.gateOutcomeBadge} ${crit.outcome === "pass"
+                                        ? styles.gatePass
+                                        : crit.outcome === "fail"
+                                          ? styles.gateFail
+                                          : styles.gateUnknown
+                                        }`}
+                                    >
+                                      {crit.outcome.toUpperCase()}
+                                    </span>
+                                  </td>
+                                  <td className={styles.gateTd}>
+                                    <div style={{ marginBottom: "0.25rem" }}>
+                                      <span style={{ color: "var(--color-text-muted)" }}>Required: </span>
+                                      <span>{crit.required_value}</span>
+                                    </div>
+                                    <div style={{ marginBottom: "0.25rem" }}>
+                                      <span style={{ color: "var(--color-text-muted)" }}>Declared: </span>
+                                      <strong>{crit.declared_value}</strong>
+                                    </div>
+                                    <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", fontStyle: "italic" }}>
+                                      {crit.detail}
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </section>
+
+                        {/* Section 2: Transparent Commercial Preferences (Met X of Y) */}
+                        <section className={styles.drawerSection}>
+                          <h3 className={styles.sectionHeading}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                            </svg>
+                            <span>Transparent Buyer Preferences (Met {currentActiveCandidate.preferences_met_count} of {currentActiveCandidate.preferences_total_count})</span>
+                          </h3>
+
+                          <div className={styles.preferenceList}>
+                            {currentActiveCandidate.preferences.map((pref) => (
+                              <div key={pref.preference_key} className={styles.preferenceItem}>
+                                <div className={styles.preferenceMeta}>
+                                  <span className={styles.preferenceTitle}>{pref.preference_name}</span>
+                                  <span className={styles.preferenceDetail}>
+                                    Buyer preferred: {pref.preferred_condition} · Supplier: {pref.supplier_capability}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`${styles.gateOutcomeBadge} ${pref.is_met ? styles.gatePass : styles.gateUnknown
+                                    }`}
+                                >
+                                  {pref.is_met ? "MET" : "NOT MET"}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+
+                        {/* Section 3: Explainability Summary */}
+                        <section className={styles.drawerSection}>
+                          <h3 className={styles.sectionHeading}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <circle cx="12" cy="12" r="10" />
+                              <line x1="12" y1="16" x2="12" y2="12" />
+                              <line x1="12" y1="8" x2="12.01" y2="8" />
+                            </svg>
+                            <span>Evaluation Rationale &amp; Evidence Audit</span>
+                          </h3>
+
+                          <ul style={{ paddingLeft: "1.25rem", fontSize: "0.8125rem", color: "var(--color-text-main)", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                            {currentActiveCandidate.explanation.map((line, idx) => (
+                              <li key={idx}>{line}</li>
+                            ))}
+                          </ul>
+                        </section>
+
+                        {/* Section 4: Human Reviewer Disposition Desk (Module M7) */}
+                        <section className={styles.dispositionDesk} aria-label="Reviewer Disposition Actions">
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <h3 style={{ fontSize: "1rem", fontWeight: 700, color: "var(--color-text-main)" }}>
+                              Human Reviewer Disposition (Module M7)
+                            </h3>
+                            <span className={styles.dispositionRoleNotice}>
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <polyline points="16 11 18 13 22 9" />
+                              </svg>
+                              <span>
+                                {canRecordDisposition
+                                  ? "Role: Reviewer (Authorized)"
+                                  : `Role: ${currentUser?.role_display || currentUser?.role || "Unauthenticated"} (Read-Only)`}
+                              </span>
+                            </span>
+                          </div>
+
+                          <p style={{ fontSize: "0.78rem", color: "var(--color-text-muted)", margin: 0 }}>
+                            Per Core Principle: AI assists, humans decide. Record an authoritative disposition with a mandatory business rationale.
+                          </p>
+
+                          {!canRecordDisposition && (
+                            <div className={styles.safeguardWarning}>
+                              <strong>M7-AC1 Role Restriction: </strong>
+                              Only users with the <strong>Reviewer</strong> role can record match dispositions. Your current role is read-only on this panel.
+                            </div>
+                          )}
+
+                          {/* Disposition Outcome Buttons */}
+                          <div className={styles.dispositionButtonsRow}>
+                            <button
+                              type="button"
+                              className={`${styles.dispositionOptionBtn} ${styles.dispositionAccept} ${selectedDisposition === "Accept for Follow-up" ? styles.dispositionAcceptSelected : ""
+                                }`}
+                              onClick={() => {
+                                setSelectedDisposition("Accept for Follow-up");
+                                setDispositionError(null);
+                              }}
+                              disabled={!canRecordDisposition || currentActiveCandidate.eligibility !== "eligible"}
+                              title={
+                                !canRecordDisposition
+                                  ? "M7-AC1: Reviewer role required."
+                                  : currentActiveCandidate.eligibility !== "eligible"
+                                    ? "M7-AC5 Safeguard: 'Accept for Follow-up' is only allowed for Eligible candidates."
+                                    : ""
+                              }
+                            >
+                              <span>Accept for Follow-up</span>
+                              <span style={{ fontSize: "0.6875rem", opacity: 0.85 }}>(Eligible Only)</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className={`${styles.dispositionOptionBtn} ${styles.dispositionHold} ${selectedDisposition === "Hold for Information" ? styles.dispositionHoldSelected : ""
+                                }`}
+                              onClick={() => {
+                                setSelectedDisposition("Hold for Information");
+                                setDispositionError(null);
+                              }}
+                              disabled={!canRecordDisposition}
+                            >
+                              <span>Hold for Information</span>
+                              <span style={{ fontSize: "0.6875rem", opacity: 0.85 }}>(Data Request)</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className={`${styles.dispositionOptionBtn} ${styles.dispositionReject} ${selectedDisposition === "Reject" ? styles.dispositionRejectSelected : ""
+                                }`}
+                              onClick={() => {
+                                setSelectedDisposition("Reject");
+                                setDispositionError(null);
+                              }}
+                              disabled={!canRecordDisposition}
+                            >
+                              <span>Reject</span>
+                              <span style={{ fontSize: "0.6875rem", opacity: 0.85 }}>(Not Suitable)</span>
+                            </button>
+                          </div>
+
+                          {/* M7-AC5 Safeguard Notice if ineligibility restricts acceptance */}
+                          {currentActiveCandidate.eligibility !== "eligible" && (
+                            <div className={styles.safeguardWarning}>
+                              <strong>M7-AC5 Safeguard Enforced: </strong>
+                              Acceptance is strictly blocked because this candidate has status{" "}
+                              <strong>{currentActiveCandidate.eligibility.toUpperCase()}</strong>. Only candidates that have passed all mandatory criteria can be accepted.
+                            </div>
+                          )}
+
+                          {/* Mandatory Rationale Field */}
+                          <div className={styles.rationaleField}>
+                            <label htmlFor="disposition-rationale" className={styles.rationaleLabel}>
+                              <span>Mandatory Business Rationale *</span>
+                              <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
+                                Minimum 8 characters
+                              </span>
+                            </label>
+                            <textarea
+                              id="disposition-rationale"
+                              className={styles.rationaleTextarea}
+                              placeholder="Enter business reason, evaluation findings, or required supplier clarification..."
+                              value={rationale}
+                              disabled={!canRecordDisposition}
+                              onChange={(e) => {
+                                setRationale(e.target.value);
+                                if (dispositionError) setDispositionError(null);
+                              }}
+                            />
+                          </div>
+
+                          {dispositionError && (
+                            <div style={{ color: "var(--color-danger-text)", fontSize: "0.78rem" }}>
+                              {dispositionError}
+                            </div>
+                          )}
+
+                          <Button
+                            variant="primary"
+                            onClick={handleRecordDisposition}
+                            disabled={!canRecordDisposition || isSubmittingDisposition || !rationale.trim()}
+                          >
+                            {isSubmittingDisposition ? "Recording Disposition..." : "Save Reviewer Disposition"}
+                          </Button>
+
+                          {/* Audit Trail Log of Previous Dispositions */}
+                          {currentActiveCandidate.history && currentActiveCandidate.history.length > 0 && (
+                            <div style={{ marginTop: "0.5rem" }}>
+                              <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase" }}>
+                                Disposition Audit Trail
+                              </span>
+                              <div className={styles.historyTimeline} style={{ marginTop: "0.4rem" }}>
+                                {currentActiveCandidate.history.map((h) => (
+                                  <div key={h.id} className={styles.historyItem}>
+                                    <div className={styles.historyMeta}>
+                                      <strong>{h.outcome}</strong>
+                                      <span>{new Date(h.timestamp).toLocaleString()}</span>
+                                    </div>
+                                    <div className={styles.historyRationale}>&ldquo;{h.rationale}&rdquo;</div>
+                                    <div style={{ fontSize: "0.6875rem", color: "var(--color-text-muted)" }}>Actor: {h.actor}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </section>
+                      </div>
                     </div>
                   </div>
                 )}
-              </section>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+              </div>
+            );
 }
 
-export default function MatchingPage() {
+            export default function MatchingPage() {
   return (
-    <Suspense
-      fallback={
-        <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
-          <LoadingSpinner label="Initializing Matching Desk..." />
-        </div>
-      }
-    >
-      <MatchingDeskContent />
-    </Suspense>
-  );
+            <Suspense
+              fallback={
+                <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
+                  <LoadingSpinner label="Initializing Matching Desk..." />
+                </div>
+              }
+            >
+              <MatchingDeskContent />
+            </Suspense>
+            );
 }

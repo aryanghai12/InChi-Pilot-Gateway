@@ -1,9 +1,10 @@
 /**
  * Commercial Opportunity Pipeline Lifecycle & Safeguards (Module M8)
- * - M8-AC1: Opportunity can ONLY be created from an Accepted disposition.
- * - M8-AC2: Only approved stage transitions are allowed; each records actor & timestamp.
- * - M8-AC3: Closing requires an outcome (Won | Lost | Withdrawn) and reason.
- * - M8-AC5: One accepted disposition creates at most one opportunity.
+ *
+ * UNAPPROVED – D-07/D-24:
+ * Opportunity scope (D-24) and stage vocabulary/transitions (D-07) are OPEN
+ * pending BNCS approval. Client-side checks below are usability hints only;
+ * the backend is the authority (§B9, §B10).
  */
 
 import {
@@ -13,6 +14,7 @@ import {
   UserRole,
 } from "@/lib/api/types";
 
+/** UNAPPROVED – D-07/D-24 placeholder stage list */
 export const OPPORTUNITY_STAGES: OpportunityStage[] = [
   "Initial contact",
   "Clarification",
@@ -20,8 +22,10 @@ export const OPPORTUNITY_STAGES: OpportunityStage[] = [
   "Closed",
 ];
 
+/** UNAPPROVED – D-07/D-24 placeholder closure outcomes */
 export const CLOSURE_OUTCOMES: OpportunityClosureOutcome[] = ["Won", "Lost", "Withdrawn"];
 
+/** UNAPPROVED – D-07/D-24 placeholder transition map (usability hint only) */
 const ALLOWED_TRANSITIONS: Record<OpportunityStage, OpportunityStage[]> = {
   "Initial contact": ["Clarification", "Commercial discussion", "Closed"],
   Clarification: ["Commercial discussion", "Closed"],
