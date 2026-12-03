@@ -417,7 +417,7 @@ export default function RequirementsPage() {
         <div className={styles.filterGroup}>
           {/* Status Tabs */}
           <div className={styles.statusTabs} role="tablist" aria-label="Filter by requirement status">
-            {(["All", "Draft", "In Review", "Ready for Matching", "Closed"] as const).map((status) => (
+            {(["All", "Draft", "Ready for Matching", "Closed"] as const).map((status) => (
               <button
                 key={status}
                 type="button"
@@ -991,7 +991,7 @@ export default function RequirementsPage() {
               <Button
                 variant="primary"
                 type="button"
-                onClick={() => handleSaveRequirement("In Review")}
+                onClick={() => handleSaveRequirement("Ready for Matching")}
               >
                 Validate & Evaluate Matching Gate
               </Button>
