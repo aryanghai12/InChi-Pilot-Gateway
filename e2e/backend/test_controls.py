@@ -3,12 +3,13 @@ import secrets
 import uuid
 
 import pytest
-from apps.accounts.models import Role, User
-from apps.audit.models import AuditEvent
 from django.contrib.sessions.models import Session
 from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
+
+from apps.accounts.models import Role, User
+from apps.audit.models import AuditEvent
 
 
 @pytest.fixture

@@ -44,6 +44,7 @@ Gaps are not defects in implemented code. They are listed here because AGENTS.md
 | ISSUE-009 | Partial update of a priced product fails (`currency`) | Medium / P2 | Abhishek | Reproduced |
 | ISSUE-011 | Authenticated CSRF failure gives `permission_denied`, not `csrf_failed` | Medium / P2 | Abhishek | Reproduced |
 | NEW-26 | Decimal-string `version` gives 500 | Low / P3 | Abhishek | Reproduced |
+| W6-02 | Committed OpenAPI schema built on SQLite (21 `int64` bounds); CI drift check fails on PostgreSQL | Low / P2 | Abhishek | New (CI run 47174733258) |
 | ISSUE-016 | Orphan evidence accepted | Low / P3 | Abhishek | Reproduced |
 | ISSUE-025 | Dashboard UI does not use the summary API; errors show 0 | Medium | Priyanka | Not re-executed (API side passes R4) |
 | Other open Medium/Low items in ISSUES.md | NEW-23, NEW-25, NEW-27, ISSUE-006, ISSUE-008, ISSUE-010, ISSUE-041, ISSUE-043, ISSUE-048 and others | As recorded | Per ISSUES.md | Not re-executed in this baseline |
@@ -69,7 +70,7 @@ QA-001, QA-002, QA-003, QA-005, QA-006 (backend and proxy), W4-01, W4-02, W4-03,
 - **Databases:** in-memory SQLite, and disposable `pgvector/pgvector:pg17` (PostgreSQL 17.12) on 127.0.0.1, removed after use.
 - **Frontend:** Node 22.19.0. `npm ci`, lint, typecheck and `npm run build` all pass (exit 0).
 - **Engine configuration:** the matching engine ran on the engine team's synthetic test configuration and keyword embedder, never on an approved or real configuration.
-- **CI:** every backend check is a **blocking** step: full `pytest apps` (NEW-10 override), the engine suite, the QA cross-stack suites, `ruff check` and the OpenAPI drift check (ISSUE-045). The frontend job runs `npm test` blocking. CI will therefore fail until the open defects close: 18 backend QA cases, 147 Ruff findings (NEW-19) and 5 Vitest cases. Nothing was made non-blocking. It has not run on GitHub Actions; the branch is not pushed. Details: [Week 6 report, second pass](execution-2026-12-03-week6-regression.md#second-pass-3-december-2026-root-cause-of-the-17-failures-and-blocking-ci).
+- **CI:** every backend check is a **blocking** step: full `pytest apps` (NEW-10 override), the engine suite, the QA cross-stack suites, `ruff check` and the OpenAPI drift check (ISSUE-045). The first GitHub Actions run (47174733258) also failed the drift check on real drift (W6-02). The frontend job runs `npm test` blocking. CI will therefore fail until the open defects close: 18 backend QA cases, 147 Ruff findings (NEW-19) and 5 Vitest cases. Nothing was made non-blocking. It has not run on GitHub Actions; the branch is not pushed. Details: [Week 6 report, second pass](execution-2026-12-03-week6-regression.md#second-pass-3-december-2026-root-cause-of-the-17-failures-and-blocking-ci).
 
 ## 7. QA position for Gate 3
 

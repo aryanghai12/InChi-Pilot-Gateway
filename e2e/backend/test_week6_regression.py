@@ -25,6 +25,10 @@ import uuid
 from decimal import Decimal
 
 import pytest
+from fastapi.testclient import TestClient
+from rest_framework.test import APIClient
+from test_week5_matching import InProcessEngineClient, RecordingPersister
+
 from ai_matching.api.dependencies import (
     embedding_provider_dependency,
     settings_dependency,
@@ -43,9 +47,6 @@ from apps.demand.models import BuyerRequirement
 from apps.matching.services.matching_service import run_matching
 from apps.readiness.models import ReadinessAssessment
 from apps.registry.models import EvidenceItem, Product, Supplier
-from fastapi.testclient import TestClient
-from rest_framework.test import APIClient
-from test_week5_matching import InProcessEngineClient, RecordingPersister
 
 pytestmark = pytest.mark.django_db
 

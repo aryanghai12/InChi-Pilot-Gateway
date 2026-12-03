@@ -766,7 +766,7 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 
 ### [Medium] ISSUE-045: CI skips most backend suites, Ruff and the OpenAPI drift check
 
-**Status:** Open
+**Status:** Partly resolved in PR #121 (2026-12-04): every suite and check below runs as a blocking step; the D-26 failed-run case against a stored run waits for NEW-01 (#116) and MatchRun storage (Vishal).
 **Labels:** `ci` `testing` `severity:medium` `owner:harish` · **Co-owners:** Alok, Abhishek · **Refs:** AUD-05, ARCHITECTURE §8
 
 **Description.** `ci.yml` runs only `apps/accounts/tests`, `apps/registry/tests`, `apps/dashboard/tests` and `apps/audit/tests` (the last two added by PR #110, 1 Dec), `e2e/backend/test_controls.py` and the `database/` demand tests. Not run: `apps/matching/tests`, `backend/ai_matching/tests` (148 tests), the readiness and demand tests (NEW-10), Ruff, and an OpenAPI drift check. `REQUIRE_ENGINE_TESTS=1` is not set.
@@ -774,13 +774,13 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 **Fix.** Install `backend/ai_matching/requirements-dev.txt`, set `REQUIRE_ENGINE_TESTS=1`, run `pytest apps` in full and the engine suite; add `ruff check` and `manage.py spectacular` with `git diff --exit-code docs/api/openapi.yaml`. Add the D-26 failed-run case to the matching tests once NEW-01 lands.
 
 **Acceptance**
-- [ ] All suites run on every PR; a drifted schema fails CI.
+- [x] All suites run on every PR; a drifted schema fails CI. Evidence: GitHub Actions run 47174733258 on PR #121 (3 Dec 2026). `pytest apps` 165 passed (readiness and demand collected), engine 148 passed / 2 skipped, database 11 passed, QA suites 271 passed / 18 failed (tracked product defects), Ruff failed (NEW-19), and the OpenAPI drift check failed on real drift: the committed `docs/api/openapi.yaml` was generated on SQLite (64-bit integer bounds) and differs from a PostgreSQL build in 21 bounds. That finding is listed in PR #121 for Aryan to add.
 
 ---
 
 ### [Low] ISSUE-038: QA defect register and `e2e/README.md` are out of date
 
-**Status:** Open
+**Status:** Resolved in PR #121 (2026-12-04)
 **Labels:** `qa` `docs` `severity:low` `owner:harish`
 
 **Description.** `docs/qa/defects.md` still lists QA-001 to QA-006 as open. Known state: QA-001 fixed for the 401 case (superseded by ISSUE-022/023); QA-003 fixed but caused ISSUE-009; QA-004 (= AUD-01) fixed in #83; QA-005 partly fixed (ISSUE-011); QA-006 fixed. `e2e/README.md` still says `npm ci` is blocked and that the M4 API is missing.
@@ -788,13 +788,13 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 **Fix.** Retest QA-001 to QA-006, record results and follow-up links; refresh `e2e/README.md`.
 
 **Acceptance**
-- [ ] Each QA defect has a retest result and current status.
+- [x] Each QA defect has a retest result and current status. Evidence: `docs/qa/defects.md` retest table (3 Dec 2026). QA-001 and QA-006 fixed (Playwright 52/52 through the Next.js proxy on a disposable PostgreSQL 17 stack); QA-002, QA-003 and QA-005 fixed (`git check-ignore`, `test_w6_retest_qa003_*`, `test_w6_retest_qa005_*`); QA-004 closed on the owner's record (#83, restricted, not re-executed). `e2e/README.md` rewritten to the verified setup (`npm ci` works; M4 API exists).
 
 ---
 
 ### [Low] NEW-22: v2.2 AC and SEC IDs not traced; Week 1 QA file misplaced
 
-**Status:** Open
+**Status:** Resolved in PR #121 (2026-12-04)
 **Labels:** `qa` `docs` `severity:low` `owner:harish` · **Refs:** AUD-12
 
 **Description.** `docs/qa/traceability.md` contains no v2.2 `AC-xx` or `SEC-xx` IDs (0 matches on 30 Nov). `docs/w1.md` (Harish's Week 1 QA deliverables) sits at the `docs/` root instead of `docs/qa/`.
@@ -802,9 +802,9 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 **Fix.** Map AC-01–AC-25 and SEC-01–SEC-06 to `M#-AC#` and tests; move `docs/w1.md` into `docs/qa/` and fix links.
 
 **Acceptance**
-- [ ] Every v2.2 AC and SEC ID appears in the traceability matrix with a coverage status.
+- [x] Every v2.2 AC and SEC ID appears in the traceability matrix with a coverage status. Evidence: `docs/qa/traceability.md` maps all 31 IDs (AC-01–AC-25, SEC-01–SEC-06, checked against the v2.2 PDF §12 and §14.3): Covered 9, Partially covered 8, Not covered 3, Blocked 11. v2.2 defines no SEC-07 or higher. `docs/w1.md` moved to `docs/qa/w1.md`; `test-strategy.md` link fixed.
 
-**Also co-owner of:** NEW-10 (run the readiness and demand tests in CI), ISSUE-043 (no-hidden-records test), ISSUE-029 (seed verification).
+**Also co-owner of:** NEW-10 (run the readiness and demand tests in CI), ISSUE-043 (no-hidden-records test), ISSUE-029 (seed verification). Harish's parts, PR #121 (2026-12-04): **NEW-10**: CI collects the `tests.py` files (`-o python_files`); the `pytest apps` criterion itself is in Abhishek's open PR #118 (`backend/pytest.ini`). **ISSUE-043**: tests added. The API half passes (all 30 records reachable via `next`); the UI test fails on main and at the head of open PR #113. **ISSUE-029**: `test_w6_issue029_backend_seed_demo_runs_and_is_idempotent` added; it fails until `seed_demo` exists in `backend/`.
 
 ---
 

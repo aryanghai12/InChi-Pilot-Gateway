@@ -135,8 +135,34 @@ None is a test or fixture defect, a changed contract or an environment issue. Du
 | Backend app suites | `pytest --ds=config.settings -o "python_files=tests.py test_*.py" apps` | 165 collected (143 without the override). The 22 extra are the readiness and demand `tests.py` files (NEW-10). All pass. |
 | Matching engine | `pytest ai_matching/tests` with `REQUIRE_ENGINE_TESTS=1` and `ai_matching/requirements-dev.txt` installed | 148 passed / 2 Blocked (real-model tests, D-11) |
 | QA cross-stack | controls + Week 4 + Week 5 + Week 6 files | **Fails**: 18 product defects above |
-| Ruff | `ruff check . ../e2e` | **Fails**: 147 backend findings (NEW-19, Abhishek/Alok). `e2e/` is clean after fixing 9 findings in QA files. |
-| OpenAPI drift | `manage.py spectacular --file ../docs/api/openapi.yaml` then `git diff --exit-code` | No drift (compared with line endings ignored, as on the Linux runner) |
+| Ruff | `ruff check . ../e2e` | **Fails**: backend findings (NEW-19, Abhishek/Alok): 147 locally on Windows, 148 on the Linux runner. `e2e/` is clean from both the repository root and `backend/`: 9 findings fixed, and 4 import-order findings that appeared only when run from `backend/` fixed with `e2e/ruff.toml` (first-party packages). |
+| OpenAPI drift | `manage.py spectacular --file ../docs/api/openapi.yaml` then `git diff --exit-code` | **Fails on CI (real drift, W6-02).** My earlier local "no drift" result compared SQLite builds only. The committed schema is identical to a SQLite build; a PostgreSQL 17 build (the supported database, and the CI service) differs in 21 integer bounds (`maximum: 9223372036854775807`, `format: int64` → `maximum: 2147483647`). |
 | Frontend job (unchanged) | lint, typecheck, `npm test`, build | `npm test` **fails**: W6-F01 ×4, ISSUE-043 ×1 |
 
 The D-26 failed-run test against a real MatchRun model stays Blocked until NEW-01 and the run storage land (#116 adds the contract; MatchRun storage is Vishal's). The pipeline cannot be green until the owners close the defects above or record approved exceptions. CI has not run on GitHub for this branch (not pushed).
+
+### First GitHub Actions run on PR #121 (3 December 2026, run 47174733258)
+
+| Job / step | Result | Matches local? |
+|---|---|---|
+| backend: `manage.py check`, `makemigrations --check` | Pass | Yes |
+| backend: `pytest apps` (with `-o python_files`) | 165 passed | Yes |
+| backend: engine suite | 148 passed / 2 skipped | Yes |
+| backend: QA cross-stack | 271 passed / 18 failed / 20 skipped | Yes (the same 18 product defects) |
+| backend: Ruff | Fail, 152 = 148 backend (NEW-19) + 4 `e2e` import-order findings | `e2e` part fixed in the follow-up commit |
+| backend: OpenAPI drift | Fail, 21 integer bounds | No: a local SQLite-only comparison hid it. Real finding W6-02 |
+| backend: database model tests | 11 passed | Yes |
+| frontend: lint, typecheck | Pass | Yes |
+| frontend: `npm test` | Fail (W6-F01 ×4, ISSUE-043) | Yes; `build` was skipped after the failure |
+| qa-tooling, application-source | Pass | Yes |
+| Security workflow (Ajendra): gitleaks, pip-audit/bandit, npm audit, hygiene | Pass | n/a |
+
+**W6-02 (new, proposed Low, owner Abhishek, who owns `docs/api/openapi.yaml`):** the committed OpenAPI schema was regenerated on SQLite (`e5a622f`, 1 Dec). Django's SQLite backend reports 64-bit integer ranges, so every `IntegerField` and `PositiveIntegerField` is published with `int64` bounds that PostgreSQL rejects above 2147483647. Fix: regenerate with `DATABASE_URL` pointing at PostgreSQL, as CI does. The CI step stays blocking. Open PRs #113, #116 and #118 all carry the same 21 SQLite bounds.
+
+### Open PRs re-checked against these suites (read-only `git archive` of each head)
+
+| PR | Head | Result with the QA suites |
+|---|---|---|
+| [#116](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/116) (Alok, v2.2 rules engine) | `30dbdc3` | Its own suites pass (engine 164, Django matching 75). W5-02 fixed; #119 still reproduces; #120 partly fixed. `test_week5_matching.py` does not import (contract change); it must be rebased when #116 merges |
+| [#113](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/113) (Priyanka, M6–M8 UI) | `d1fafc2` | Vitest 71 / 72: W6-F01 fixed; ISSUE-043 still fails |
+| [#118](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/118) (Abhishek, ISSUES.md fixes) | `e8e090f` | Week 5 + Week 6 files: 159 passed / 11 failed / 12 blocked. **All 7 Week 6 backend retests pass** (ISSUE-009, ISSUE-011, NEW-24 ×3, NEW-26, ISSUE-016). The remaining failures are ISSUE-029 and the 10 Week 5 matching cases, which #118 does not touch. #118 also stops the empty-`DATABASE_URL` SQLite fallback (`USE_SQLITE=True` is now needed); `e2e/scripts/week5-6-qa.py` must set it once #118 merges |

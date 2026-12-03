@@ -31,6 +31,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
+from rest_framework.test import APIClient
+
 from ai_matching.api.dependencies import (
     embedding_provider_dependency,
     settings_dependency,
@@ -72,8 +75,6 @@ from apps.matching.services import result_handler
 from apps.matching.services.matching_service import run_matching
 from apps.matching.tests.helpers import engine_success_response
 from apps.registry.models import Product, Supplier
-from fastapi.testclient import TestClient
-from rest_framework.test import APIClient
 
 ENVELOPE_KEYS = {"code", "message", "field_errors", "correlation_id"}
 SENSITIVE = "SYNTHETIC-SENSITIVE-MARKER-W5"
