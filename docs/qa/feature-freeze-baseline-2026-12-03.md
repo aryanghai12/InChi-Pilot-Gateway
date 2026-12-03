@@ -44,7 +44,7 @@ Gaps are not defects in implemented code. They are listed here because AGENTS.md
 | ISSUE-009 | Partial update of a priced product fails (`currency`) | Medium / P2 | Abhishek | Reproduced |
 | ISSUE-011 | Authenticated CSRF failure gives `permission_denied`, not `csrf_failed` | Medium / P2 | Abhishek | Reproduced |
 | NEW-26 | Decimal-string `version` gives 500 | Low / P3 | Abhishek | Reproduced |
-| W6-02 | Committed OpenAPI schema built on SQLite (21 `int64` bounds); CI drift check fails on PostgreSQL | Low / P2 | Abhishek | New (CI run 47174733258) |
+| W6-02 | Committed OpenAPI schema built on SQLite (21 `int64` bounds); CI drift check fails on PostgreSQL | Low / P2 | Abhishek | [#122](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/122), open (CI run 47174733258) |
 | ISSUE-016 | Orphan evidence accepted | Low / P3 | Abhishek | Reproduced |
 | ISSUE-025 | Dashboard UI does not use the summary API; errors show 0 | Medium | Priyanka | Not re-executed (API side passes R4) |
 | Other open Medium/Low items in ISSUES.md | NEW-23, NEW-25, NEW-27, ISSUE-006, ISSUE-008, ISSUE-010, ISSUE-041, ISSUE-043, ISSUE-048 and others | As recorded | Per ISSUES.md | Not re-executed in this baseline |

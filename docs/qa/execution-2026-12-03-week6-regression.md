@@ -157,7 +157,7 @@ The D-26 failed-run test against a real MatchRun model stays Blocked until NEW-0
 | qa-tooling, application-source | Pass | Yes |
 | Security workflow (Ajendra): gitleaks, pip-audit/bandit, npm audit, hygiene | Pass | n/a |
 
-**W6-02 (new, proposed Low, owner Abhishek, who owns `docs/api/openapi.yaml`):** the committed OpenAPI schema was regenerated on SQLite (`e5a622f`, 1 Dec). Django's SQLite backend reports 64-bit integer ranges, so every `IntegerField` and `PositiveIntegerField` is published with `int64` bounds that PostgreSQL rejects above 2147483647. Fix: regenerate with `DATABASE_URL` pointing at PostgreSQL, as CI does. The CI step stays blocking. Open PRs #113, #116 and #118 all carry the same 21 SQLite bounds.
+**W6-02 ([#122](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/122), proposed Low, assigned to Abhishek, who owns `docs/api/openapi.yaml`):** the committed OpenAPI schema was regenerated on SQLite (`e5a622f`, 1 Dec). Django's SQLite backend reports 64-bit integer ranges, so every `IntegerField` and `PositiveIntegerField` is published with `int64` bounds that PostgreSQL rejects above 2147483647. Fix: regenerate with `DATABASE_URL` pointing at PostgreSQL, as CI does. The CI step stays blocking. Open PRs #113, #116 and #118 all carry the same 21 SQLite bounds.
 
 ### Open PRs re-checked against these suites (read-only `git archive` of each head)
 
