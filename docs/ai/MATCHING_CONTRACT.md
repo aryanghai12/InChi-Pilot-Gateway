@@ -130,7 +130,15 @@ Each result has:
 - at least one finding and an explanation are present;
 - each rule and outcome is a known code;
 - candidates aren't duplicated;
-- the engine and rules version are the expected ones.
+- the engine and rules version are the expected ones;
+- `warnings[]` and `run_warnings[]` are lists when present (absent means empty); each warning has text `flag`, `field` and `message`, and each run warning is text (#120).
+
+**Django also checks the response answers the request it sent (#119).** `run_matching()` rejects the body, and records a failed run, unless:
+- `requirement_id`, `requirement_version`, `rules_version` and `evaluation_date` equal the request's;
+- there is exactly one result per submitted candidate, and no other;
+- each result's `supplier_id`, `supplier_version`, `product_version`, `assessment_id`, `assessment_version` and `readiness_outcome` equal the submitted candidate's.
+
+The run record cites the submitted requirement ID and version, never the engine's echo of them.
 
 ## 5. Errors (D-26)
 

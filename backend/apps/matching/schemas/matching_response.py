@@ -58,6 +58,14 @@ def _optional_str(data: dict, key: str) -> str | None:
     return None if value is None else str(value)
 
 
+def _optional_list(data: dict, key: str, where: str) -> list:
+    """A list field the engine may omit (default empty). Any other type is a contract violation."""
+    value = data.get(key, [])
+    if not isinstance(value, list):
+        raise InvalidMatchingPayloadError(f"Engine response field '{where}.{key}' must be a list.")
+    return value
+
+
 def result_for(outcomes: set[str]) -> str:
     """v2.2 §9.3: any FAIL -> NOT_ELIGIBLE; else any UNKNOWN -> INFORMATION_REQUIRED; else ELIGIBLE."""
     if "FAIL" in outcomes:
@@ -104,6 +112,14 @@ class MatchWarningPayload:
     flag: str
     field: str
     message: str
+
+    @classmethod
+    def from_dict(cls, data: Any, where: str) -> MatchWarningPayload:
+        return cls(
+            _require(data, "flag", str, where),
+            _require(data, "field", str, where),
+            _require(data, "message", str, where),
+        )
 
 
 @dataclass(frozen=True)
@@ -169,9 +185,8 @@ class CandidateResultPayload:
             preferences_total=total,
             explanation=explanation,
             warnings=tuple(
-                MatchWarningPayload(str(w.get("flag", "")), str(w.get("field", "")), str(w.get("message", "")))
-                for w in data.get("warnings", [])
-                if isinstance(w, dict)
+                MatchWarningPayload.from_dict(item, f"{where}.warnings[{i}]")
+                for i, item in enumerate(_optional_list(data, "warnings", where))
             ),
         )
 
@@ -210,6 +225,9 @@ class MatchingResponsePayload:
         ids = [r.candidate_id for r in results]
         if len(ids) != len(set(ids)):
             raise InvalidMatchingPayloadError("Engine response lists a candidate more than once.")
+        run_warnings = _optional_list(data, "run_warnings", "response")
+        if not all(isinstance(w, str) for w in run_warnings):
+            raise InvalidMatchingPayloadError("Engine response field 'response.run_warnings' must list text only.")
 
         return cls(
             contract_version=data["contract_version"],
@@ -220,9 +238,37 @@ class MatchingResponsePayload:
             requirement_id=_require(data, "requirement_id", str, "response"),
             requirement_version=_require(data, "requirement_version", int, "response"),
             results=results,
-            run_warnings=tuple(str(w) for w in data.get("run_warnings", [])),
+            run_warnings=tuple(run_warnings),
             metrics=dict(_require(data, "metrics", dict, "response")),
         )
+
+    def check_matches_request(self, request) -> None:
+        """
+        Reject a response that does not answer the request that was sent (AC-18, D-26).
+
+        The run record must cite the requirement, rules version, evaluation date and
+        candidate input versions Django submitted, so the engine's copies are checked:
+        exactly one result per submitted candidate, with that candidate's IDs and versions.
+        """
+        req = request.requirement
+        if (self.requirement_id, self.requirement_version) != (req.requirement_id, req.requirement_version):
+            raise InvalidMatchingPayloadError("Engine response is for a different requirement or requirement version.")
+        if self.rules_version != request.rules_version:
+            raise InvalidMatchingPayloadError("Engine response uses a different rules version from the request.")
+        if self.evaluation_date != request.evaluation_date:
+            raise InvalidMatchingPayloadError("Engine response uses a different evaluation date from the request.")
+
+        submitted = {c.candidate_id: c for c in request.candidates}
+        if {r.candidate_id for r in self.results} != set(submitted) or len(self.results) != len(submitted):
+            raise InvalidMatchingPayloadError("Engine response does not have exactly one result per submitted candidate.")
+        for r in self.results:
+            c = submitted[r.candidate_id]
+            sent = (c.supplier_id, c.supplier_version, c.product_version, c.assessment_id, c.assessment_version,
+                    c.readiness_outcome)
+            got = (r.supplier_id, r.supplier_version, r.product_version, r.assessment_id, r.assessment_version,
+                   r.readiness_outcome)
+            if sent != got:
+                raise InvalidMatchingPayloadError("Engine response changes a candidate's input versions.")
 
 
 @dataclass(frozen=True)

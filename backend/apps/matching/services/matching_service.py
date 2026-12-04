@@ -171,6 +171,7 @@ def run_matching(
     try:
         engine = client or AIEngineClient.from_environment()
         response = engine.match(request)
+        response.check_matches_request(request)  # ISSUE #119: never trust the engine's copy of the IDs
         outcome = MatchRunOutcome(status="completed", finished_at=timezone.now(), response=response, **base)
     except MatchingEngineError as exc:
         engine_reference = getattr(exc, "error_reference", "") if isinstance(exc, MatchingEngineResponseError) else ""

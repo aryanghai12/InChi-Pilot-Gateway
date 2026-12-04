@@ -34,7 +34,11 @@ from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services import result_handler, weekly_summary
 from apps.matching.services.matching_service import SAFE_FAILURE_MESSAGE, run_matching
 from apps.matching.services.request_builder import requirement_payload_from_model
-from apps.matching.tests.helpers import EVALUATION_DATE, engine_success_response
+from apps.matching.tests.helpers import (
+    EVALUATION_DATE,
+    eligible_result,
+    engine_success_response,
+)
 from apps.registry.models import Product, Supplier, SupplierStatus
 
 
@@ -130,8 +134,21 @@ class MatchingServiceTests(TestCase):
     def _run(self, client, **kw):
         return run_matching(self.requirement, [self.product], evaluation_date=EVALUATION_DATE, client=client, **kw)
 
+    def _body(self, **result_overrides) -> dict:
+        """An engine body that answers this run: its requirement and its one candidate."""
+        result = eligible_result(
+            candidate_id=str(self.product.id), supplier_id=str(self.product.supplier_id),
+            supplier_version=self.product.supplier.version, product_version=self.product.version,
+        )
+        result.update(result_overrides)
+        return engine_success_response(requirement_id=str(self.requirement.id),
+                                       requirement_version=self.requirement.version, results=[result])
+
+    def _response(self, **result_overrides) -> MatchingResponsePayload:
+        return MatchingResponsePayload.from_dict(self._body(**result_overrides))
+
     def test_completed_run(self):
-        client = _FakeClient(MatchingResponsePayload.from_dict(engine_success_response()))
+        client = _FakeClient(self._response())
         outcome = self._run(client, correlation_id="corr-9")
         self.assertTrue(outcome.succeeded)
         self.assertEqual((outcome.candidates_submitted, outcome.rules_version), (1, RULES_VERSION))
@@ -185,9 +202,11 @@ class MatchingServiceTests(TestCase):
 
     def test_persister_receives_record_and_audit_event_written(self):
         persister = _FakePersister()
-        client = _FakeClient(MatchingResponsePayload.from_dict(engine_success_response()))
+        client = _FakeClient(self._response())
         self._run(client, persister=persister)
         self.assertEqual(persister.saved[0].status, "completed")
+        self.assertEqual((persister.saved[0].requirement_id, persister.saved[0].requirement_version),
+                         (str(self.requirement.id), self.requirement.version))
         event = AuditEvent.objects.get(action="match_run")
         self.assertEqual((event.outcome, event.changes["rules_version"]), ("success", RULES_VERSION))
 
@@ -205,7 +224,7 @@ class MatchingServiceTests(TestCase):
 
     def test_audit_failure_is_not_silent(self):
         """The run and its audit event are stored together or not at all (raise_on_error)."""
-        client = _FakeClient(MatchingResponsePayload.from_dict(engine_success_response()))
+        client = _FakeClient(self._response())
         with mock.patch.object(AuditEvent.objects, "create", side_effect=RuntimeError("synthetic")), \
                 self.assertRaises(RuntimeError):
             self._run(client, persister=_FakePersister())
@@ -213,8 +232,45 @@ class MatchingServiceTests(TestCase):
     def test_retry_after_failure_is_a_new_independent_run(self):
         persister = _FakePersister()
         self._run(_FakeClient(error=MatchingEngineTimeoutError()), persister=persister)
-        self._run(_FakeClient(MatchingResponsePayload.from_dict(engine_success_response())), persister=persister)
+        self._run(_FakeClient(self._response()), persister=persister)
         self.assertEqual([r.status for r in persister.saved], ["failed", "completed"])
+
+    # ISSUE #119: the run record must not trust the engine's copy of the IDs.
+    def _assert_rejected_as_failed_run(self, body):
+        persister = _FakePersister()
+        outcome = self._run(_FakeClient(MatchingResponsePayload.from_dict(body)), persister=persister)
+        self.assertEqual((outcome.status, outcome.error_code), ("failed", "invalid_matching_payload"))
+        self.assertIsNone(outcome.response)
+        self.assertRegex(outcome.error_reference, r"^MRD-[0-9A-F]{20}$")
+        self.assertEqual((persister.saved[0].status, persister.saved[0].results), ("failed", ()))
+        self.assertEqual(persister.saved[0].requirement_id, str(self.requirement.id))
+
+    def test_response_for_another_requirement_fails_the_run(self):
+        self._assert_rejected_as_failed_run({**self._body(), "requirement_id": str(uuid.uuid4())})
+
+    def test_response_with_another_requirement_version_fails_the_run(self):
+        self._assert_rejected_as_failed_run({**self._body(), "requirement_version": self.requirement.version + 1})
+
+    def test_response_with_another_evaluation_date_fails_the_run(self):
+        self._assert_rejected_as_failed_run({**self._body(), "evaluation_date": "2026-12-02"})
+
+    def test_response_with_unknown_candidate_fails_the_run(self):
+        self._assert_rejected_as_failed_run(self._body(candidate_id=str(uuid.uuid4())))
+
+    def test_response_missing_a_candidate_fails_the_run(self):
+        self._assert_rejected_as_failed_run({**self._body(), "results": []})
+
+    def test_response_with_extra_candidate_fails_the_run(self):
+        body = self._body()
+        body["results"].append(eligible_result(candidate_id=str(uuid.uuid4())))
+        self._assert_rejected_as_failed_run(body)
+
+    def test_response_changing_supplier_id_fails_the_run(self):
+        self._assert_rejected_as_failed_run(self._body(supplier_id=str(uuid.uuid4())))
+
+    def test_response_changing_input_versions_fails_the_run(self):
+        self._assert_rejected_as_failed_run(self._body(product_version=self.product.version + 1))
+        self._assert_rejected_as_failed_run(self._body(assessment_id="00000000-0000-4000-8000-0000000000aa"))
 
 
 class ResultRecordTests(TestCase):

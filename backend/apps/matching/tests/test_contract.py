@@ -99,6 +99,13 @@ class DjangoEngineContractTests(SimpleTestCase):
         })
         self.assertEqual((parsed.engine, parsed.rules_version), ("deterministic_rules", matching_request.RULES_VERSION))
 
+    def test_real_engine_response_answers_the_request_it_was_sent(self):
+        """#119: the real engine's echo of IDs and input versions passes Django's cross-check."""
+        request = build_matching_request(requirement(), [candidate(1), candidate(2)], EVALUATION_DATE, "corr-1")
+        response = TestClient(engine_app).post("/match", json=request.to_dict())
+        self.assertEqual(response.status_code, 200, response.text)
+        MatchingResponsePayload.from_dict(response.json()).check_matches_request(request)
+
     def test_forced_engine_failure_answers_with_parseable_envelope_and_reference(self):
         with mock.patch.object(matching_pipeline, "evaluate_candidate", side_effect=RuntimeError("synthetic")):
             response = TestClient(engine_app).post(
@@ -157,3 +164,57 @@ class ResponseValidationTests(SimpleTestCase):
     def test_zero_results_is_valid(self):
         """An honest empty result is a valid response."""
         self.assertEqual(MatchingResponsePayload.from_dict(engine_success_response(results=[])).results, ())
+
+    # ISSUE #120: a malformed warnings field is a contract violation (D-26 failed run), not a crash.
+    def test_malformed_candidate_warnings_rejected(self):
+        for bad in (None, 5, "text", {"flag": "x"}, [None], ["text"], [{"flag": "MISSING", "field": "moq"}],
+                    [{"flag": "MISSING", "field": "moq", "message": None}]):
+            with self.subTest(warnings=bad):
+                self._rejects(engine_success_response(results=[eligible_result(warnings=bad)]))
+
+    def test_malformed_run_warnings_rejected(self):
+        for bad in (None, 5, "No ELIGIBLE candidates", {"a": 1}, [None], [3]):
+            with self.subTest(run_warnings=bad):
+                self._rejects(engine_success_response(run_warnings=bad))
+
+    def test_well_formed_warnings_parsed_and_absent_warnings_default_to_empty(self):
+        warning = {"flag": "MISSING", "field": "moq_value", "message": "MOQ not provided."}
+        parsed = MatchingResponsePayload.from_dict(engine_success_response(
+            results=[eligible_result(warnings=[warning])], run_warnings=["No ELIGIBLE candidates"]))
+        self.assertEqual(parsed.results[0].warnings[0].field, "moq_value")
+        self.assertEqual(parsed.run_warnings, ("No ELIGIBLE candidates",))
+        body = engine_success_response()
+        del body["run_warnings"]
+        del body["results"][0]["warnings"]
+        parsed = MatchingResponsePayload.from_dict(body)
+        self.assertEqual((parsed.run_warnings, parsed.results[0].warnings), ((), ()))
+
+
+class ResponseMatchesRequestTests(SimpleTestCase):
+    """#119: a response must answer the exact request that was sent."""
+
+    def setUp(self):
+        self.request = build_matching_request(requirement(), [candidate(1)], EVALUATION_DATE, "corr-1")
+
+    def _check(self, body=None, **result_overrides):
+        body = body or engine_success_response(results=[eligible_result(**result_overrides)])
+        MatchingResponsePayload.from_dict(body).check_matches_request(self.request)
+
+    def test_matching_response_accepted(self):
+        self._check()
+
+    def test_mismatches_rejected(self):
+        cases = {
+            "requirement": engine_success_response(requirement_id="00000000-0000-4000-8000-0000000000ff"),
+            "requirement version": engine_success_response(requirement_version=2),
+            "evaluation date": engine_success_response(evaluation_date="2026-12-02"),
+            "missing candidate": engine_success_response(results=[]),
+            "unknown candidate": engine_success_response(results=[eligible_result(candidate_id="x")]),
+            "supplier": engine_success_response(results=[eligible_result(supplier_id="y")]),
+            "product version": engine_success_response(results=[eligible_result(product_version=2)]),
+            "assessment": engine_success_response(results=[eligible_result(assessment_id="a-1")]),
+            "readiness outcome": engine_success_response(results=[eligible_result(readiness_outcome="READY")]),
+        }
+        for name, body in cases.items():
+            with self.subTest(name), self.assertRaises(InvalidMatchingPayloadError):
+                self._check(body)

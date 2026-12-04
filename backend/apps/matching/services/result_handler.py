@@ -150,8 +150,9 @@ def build_run_record(outcome) -> MatchRunRecord:
         )
     return MatchRunRecord(
         status="completed",
-        requirement_id=response.requirement_id,
-        requirement_version=response.requirement_version,
+        # The submitted requirement, not the engine's echo of it (#119).
+        requirement_id=outcome.requirement_id,
+        requirement_version=outcome.requirement_version,
         candidates_eligible=response.count("ELIGIBLE"),
         candidates_information_required=response.count("INFORMATION_REQUIRED"),
         candidates_not_eligible=response.count("NOT_ELIGIBLE"),
