@@ -20,6 +20,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
    - `status` and `outcome` are **read-only output aliases** of `workflow_state` and `readiness_outcome`.
    - `workflow_state`, `status`, `readiness_outcome`, `outcome`, `submitted_by` and `reviewer` are **read-only**.
      DRF ignores them in `PATCH`/`PUT` bodies: the request still returns 200, but the value does not change.
+   - **No-op contract (issue #112, W4-06):** a `PATCH` that changes nothing, because it carries only read-only fields or only values identical to the stored ones, returns **200** with the record unchanged. `version` is **not** incremented and **no** `update` audit event is written, so other clients holding the same `version` are not blocked by a false 409. Only a real change increments `version` and records a before/after diff.
    - Change state **only** with the action endpoints: `submit/`, `start-review/`, `request-information/`, `complete-review/`.
      Do not send `status` or `outcome` in a `PATCH` to move an assessment through the workflow.
    - Answers may be sent as a structured list `[{question_id, response, notes}]` or a dict `{"CR-01": {"response": "..."}}`.

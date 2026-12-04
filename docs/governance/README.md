@@ -7,10 +7,11 @@
 
 | Document | Purpose | Last updated |
 |---|---|---|
-| [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), risks, issues, dependencies, interface contracts, change-request log (`CRQ-###`, v2.2 §15.3), gate register and source discrepancies DS-17+. | 21 Nov 2026 |
-| [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md) | Components, the eight interface contracts with their verified endpoints and wiring status, gate content, and the Week 5–6 integration sequence. | 21 Nov 2026 |
-| [`AUDIT_2026-11-21.md`](AUDIT_2026-11-21.md) | End-of-Week-4 repository and documentation audit: checks run, Baseline v2.2 gap analysis, findings AUD-01 to AUD-15, document-by-document status, weekly-report verification. | 21 Nov 2026 |
-| [`../daily-reports/README.md`](../daily-reports/README.md) | Weekly-report process, template and missing-report rules. | 21 Nov 2026 |
+| [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), risks, issues, dependencies, interface contracts, change-request log (`CRQ-###`, v2.2 §15.3), gate register and source discrepancies DS-17+. | 30 Nov 2026 |
+| [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md) | Components, the eight interface contracts with their verified endpoints and wiring status, gate content, and the Week 6 integration sequence (replanned after Week 5). | 30 Nov 2026 |
+| [`AUDIT_2026-11-21.md`](AUDIT_2026-11-21.md) | End-of-Week-4 repository and documentation audit: checks run, Baseline v2.2 gap analysis, findings AUD-01 to AUD-15, document-by-document status, weekly-report verification. **Historical:** its open findings were re-verified on 30 Nov 2026 and now live in the root [`ISSUES.md`](../../ISSUES.md). | 21 Nov 2026 |
+| [`../daily-reports/README.md`](../daily-reports/README.md) | Weekly-report process, template and missing-report rules. | 30 Nov 2026 |
+| [`../../ISSUES.md`](../../ISSUES.md) | Verified open issues, grouped by member, with the fix-and-mark workflow for agents (AGENTS.md §G). Re-audited 30 Nov 2026. | 30 Nov 2026 |
 
 ## How decisions are recorded
 
@@ -23,7 +24,7 @@
 | When | Ritual | Output |
 |---|---|---|
 | Monday | Sprint Start (chaired by Aryan) | Week target against the revised timeline, owners, blockers, decisions to escalate |
-| Tuesday – Thursday | Integration check-ins | Contract changes agreed; blockers older than 24 hours raised (AGENTS.md §B rule 14) |
+| Tuesday – Thursday | Weekly sprint meetings and integration check-ins (chaired by Aryan) | Contract changes agreed; blockers older than 24 hours raised (AGENTS.md §B rule 14) |
 | Friday | Sprint Review and gate demo (chaired by Aryan) | Demo against the exit review; evidence linked; weekly reports submitted; review record added here |
 
 ## Still to add
