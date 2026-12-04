@@ -133,6 +133,8 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Login Rate Limiting & Throttling (TD-04 / Week 5)
+    # Ignore client-supplied X-Forwarded-For behind Next.js proxy (NUM_PROXIES = 0).
+    "NUM_PROXIES": 0,
     "DEFAULT_THROTTLE_CLASSES": [
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",

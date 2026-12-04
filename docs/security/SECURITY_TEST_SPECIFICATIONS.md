@@ -42,7 +42,7 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-14** | §14.1, AUD-15 | Password Security | Django Admin Add-User HTTP View (`admin:accounts_user_add`) | T-ID-04 | Actual Django Admin creation enforces PBKDF2 (`pbkdf2_sha256$`), blocks `is_superuser`, audits safely, & supports login | Abhishek / Ajendra |
 | **SEC-TEST-15** | §14.1, AUD-01 | Elevation Threat | `/api/v1/auth/register/`, `/verify/`, `/verify/status/`, `/auth/users/` | T-EP-03 | **Closed (PR #83):** Onboarding routes strictly return `404`; unauthenticated (`401`) & non-admin (`403`) provisioning blocked | Abhishek / Ajendra |
 | **SEC-TEST-16** | SEC-05, T-ID-01 | Secret Leakage | Repository Root & CI | T-ID-01 | Automated Gitleaks scan blocks plaintext secret commits | Ajendra |
-| **SEC-TEST-17** | TD-04, NEW-06 | Rate Limiting | `POST /api/v1/auth/login/` | T-DS-02 | 6th consecutive failed login within 1 minute returns `429 throttled` + `Retry-After` | Ajendra / Abhishek |
+| **SEC-TEST-17** | TD-04, NEW-06 | Rate Limiting | `POST /api/v1/auth/login/` | T-DS-02 | `NUM_PROXIES = 0` + hashed email bucket blocks 6th failure (`429 throttled` + `Retry-After`) even across rotated `X-Forwarded-For`, without locking out other users | Ajendra / Abhishek |
 | **SEC-TEST-18** | §4.2, AC-19 | Workflow RBAC | `policy.py` (`disposition.create`) | T-EP-01 | Match dispositions strictly restricted to `Reviewer`; Analyst & Admin denied | Ajendra / Abhishek |
 | **SEC-TEST-19** | D-20, §14.2 | AI Governance | `backend/ai_matching/` | T-ID-03 | Zero external generative LLM SDKs in requirements; `trust_remote_code=False` enforced | Ajendra / Alok |
 | **SEC-TEST-20** | D-21, AUD-07, ISSUE-041 | Config & Backup Lock | `.env.example`, `.gitignore` | T-ID-01 | Root `.env.example` keeps `DJANGO_DEBUG=False`, empty embedding model; `.gitignore` blocks `*.dump`/`*.sql`/`backups/` | Ajendra |
@@ -51,6 +51,10 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-23** | #101, §8.1 | Assessment Integrity | `PATCH /api/v1/assessments/{id}/` | T-TM-04 | Direct PATCH cannot alter `workflow_state` or `readiness_outcome` | Ajendra / Abhishek |
 | **SEC-TEST-24** | §4.2, §14.1 | Full RBAC Matrix | Users, Registry, Readiness, Demand endpoints | T-EP-01/02 | End-to-end validation of Admin commercial-write isolation, Analyst & Reviewer restrictions | Ajendra / Abhishek |
 | **SEC-TEST-25** | AC-06, §8.1 | Two-Person Rule | `start-review/`, `complete-review/` | T-TM-04 | Independent Reviewer completes Analyst-submitted review (`200`), self-review blocked (`403`) | Ajendra / Abhishek |
+| **SEC-TEST-26** | AI Proposal T-MCH-06 | Safe Rendering | `frontend/src/` components | T-MCH-06 | Zero `dangerouslySetInnerHTML` usage across frontend TypeScript/React source | Ajendra / Priyanka |
+| **SEC-TEST-27** | AI Proposal §4, T-DS-01 | Engine Bounds | `ai_matching/core/constants.py`, `common.py`, `scoring_config.py` | T-MCH-01 | Caps (`1000`/`4000`/depth `4`), `extra="forbid"`, disabled CORS/docs, and `criteria_version` traversal guard enforced | Ajendra / Alok |
+| **SEC-TEST-28** | SEC-TEST-10, D-26 | Client Fail-Closed | `apps/matching/integrations/ai_engine_client.py` | T-MCH-03 | Rejects credentials in engine URL, enforces 10 MB response cap, and fails explicitly when engine unreachable | Ajendra / Alok |
+| **SEC-TEST-29** | v2.2 §9.4, AC-09 | Explanation Claims | `ai_matching/services/explainability.py` | T-MCH-05 | Explanations contain zero `%` certainty claims and enforce human decision-support notice | Ajendra / Alok |
 
 *(In addition, `test_security_posture.py` includes upstream PR #83–#87 and `PR109ReviewFollowUpTests` coverage for HTTP `405` user deletion prevention, evidence `review_status` PATCH isolation and atomic `/verify/` auditing, failed/successful login auditing, 403 denial auditing, and Django Admin verification/password-change auditing.)*
 
@@ -77,11 +81,12 @@ This specification aligns the automated negative test suite with:
   * `POST /api/v1/auth/register/`, `POST /api/v1/auth/verify/`, and `GET /api/v1/auth/verify/status/` all return `404 Not Found`.
   * Unverified user login returns `400 Bad Request` across both DRF `/api/v1/auth/login/` and Django Admin.
 
-### 3.4 Failed Login Throttling (SEC-TEST-17 / TD-04 / NEW-06)
+### 3.4 Failed Login Throttling & XFF Bypass Prevention (SEC-TEST-17 / TD-04 / NEW-06)
 * **Execution**:
   1. Submit 6 consecutive valid logins -> all return `200 OK` (no false positive against E2E multi-session flows).
-  2. Submit 5 consecutive failed logins -> return `400 validation_error`.
-  3. Submit 6th consecutive failed login -> returns **`429 Too Many Requests`**, `code: "throttled"`, and `Retry-After` header.
+  2. Submit 5 consecutive failed logins (including across rotated `HTTP_X_FORWARDED_FOR` headers) -> return `400 validation_error`.
+  3. Submit 6th consecutive failed login (and valid credentials during cooldown, even with rotated `X-Forwarded-For`) -> returns **`429 Too Many Requests`**, `code: "throttled"`, and `Retry-After` header.
+  4. Verify a separate legitimate user behind the same `REMOTE_ADDR` can still log in (`200 OK`), while requests lacking a valid email string fall back strictly to `REMOTE_ADDR` (`NUM_PROXIES = 0`).
 
 ---
 
@@ -96,7 +101,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest apps\accounts\tests\test_security_posture.py --ds=config.settings -v
 ```
 
-**Observed Execution Evidence (1 Dec 2026)**:
+**Observed Execution Evidence (4 Dec 2026)**:
 ```text
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_anonymous_onboarding_routes_return_404 PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_unverified_account_login_rejected PASSED
@@ -105,7 +110,7 @@ apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_8
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_analyst_cannot_mark_evidence_verified_via_patch PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_reviewer_can_verify_evidence_with_audit PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_87_logins_and_diffs_are_audited PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_26 (26 tests) PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_30 + test_sec_20b (31 tests) PASSED
 apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
-======= 49 passed, 37 warnings, 5 subtests passed in 120.53s (0:02:00) =======
+======= 54 passed, 38 warnings, 5 subtests passed in 147.80s (0:02:27) =======
 ```

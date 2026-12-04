@@ -50,7 +50,7 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 |---|---|---|
 | **Boundary 1** | Browser $\rightarrow$ Next.js | XSS (missing CSP `ISSUE-028`), unvalidated `next` login redirect (`ISSUE-024`), workspace demo fallback masking backend failures (`ISSUE-022/023`), CSRF/session hygiene. |
 | **Boundary 2** | Next.js Proxy $\rightarrow$ Django | Header spoofing (`X-Forwarded-For`), host poisoning (`ALLOWED_HOSTS`), brute-force login (mitigated by `TD-04`), CSRF error code mismatch on authenticated calls (`ISSUE-011`), public schema routes (`ISSUE-015`). *(AUD-01 onboarding bypass fixed in PR #83.)* |
-| **Boundary 3** | Django $\rightarrow$ FastAPI Matching Engine (`TD-11`) | Adversarial specification payloads, error/trace leakage, unauthorized fallback execution (governed by `D-21` & `D-26`), unauthenticated internal bridge calls (`ISSUE-048`). |
+| **Boundary 3** | Django $\rightarrow$ FastAPI Matching Engine (`TD-11`) | Adversarial specification payloads, error/trace leakage, unauthorized fallback execution (governed by `D-21` & `D-26`), missing internal service-to-service auth (`F3`), non-atomic match audit (`F2`), and expired-evidence acceptance (`F1`). See [`AI_SECURITY_PROPOSAL.md`](AI_SECURITY_PROPOSAL.md). |
 | **Boundary 4** | Django $\rightarrow$ PostgreSQL 17 | SQL injection, unauthorized audit modification (blocked by trigger `TD-03`), partial write without atomic audit rollback (`ISSUE-006`). *(AUD-15 plaintext admin password fixed in PR #84.)* |
 
 ---
@@ -126,10 +126,10 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
   * *Threat*: Flooding computationally expensive matching payloads into FastAPI.
   * *Impact*: Medium (Service unavailability for internal analysts).
   * *Mitigation*: Under `D-21`, MVP matching is lightweight deterministic rules evaluation; strict Pydantic schema bounds and Docker Compose resource limits (`SECURITY_HEADERS_AND_CONTAINER_REVIEW.md` CIS 5.10) bound consumption.
-* **T-DS-02: Authentication Brute Force (`TD-04` — RESOLVED)**
-  * *Threat*: High-rate credential guessing against `POST /api/v1/auth/login/` causing account compromise or PBKDF2 CPU exhaustion.
+* **T-DS-02: Authentication Brute Force (`TD-04` — In Remediation / PR #108 XFF Fix)**
+  * *Threat*: High-rate credential guessing against `POST /api/v1/auth/login/` causing account compromise or PBKDF2 CPU exhaustion, including via spoofed `X-Forwarded-For` headers behind Next.js (`TD-09`).
   * *Impact*: Medium.
-  * *Mitigation*: **Resolved in Week 5/6 (`TD-04`, `NEW-06`)**: `FailedLoginRateThrottle` (`ScopedRateThrottle` on `login` scope at `5/minute` per IP) enforces HTTP 429 `throttled` + `Retry-After` on the 6th consecutive failed login within 1 minute (`test_sec_17`, `test_sec_20`).
+  * *Mitigation*: `FailedLoginRateThrottle` (`ScopedRateThrottle` on `login` scope at `5/minute`) keys on hashed normalised attempted email with `REMOTE_ADDR` fallback, paired with `NUM_PROXIES = 0` in `settings.py` to enforce HTTP 429 `throttled` + `Retry-After` even across rotated `X-Forwarded-For` headers (`test_sec_17`, `test_sec_20`, `test_sec_20b`; pending backend owner sign-off and PR #108 merge).
 
 ---
 
@@ -162,4 +162,4 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 | **SEC-06** | Audit records cannot be edited through normal application functions | Critical | `AuditEvent` PostgreSQL table | **Verified:** Model & DB trigger block `UPDATE`/`DELETE` (`test_sec_09`, `test_m10_ac2`). | Vishal / Ajendra |
 | **AUD-01** | Anonymous self-registration privilege escalation exploit | Critical | `accounts/urls.py`, `views.py` | **Closed & Retested (PR #83 / #109):** Routes return `404` (`test_sec_16`, `test_issue_83_*`). | Abhishek / Ajendra |
 | **AUD-15** | Plaintext password persistence & superuser grant in Django Admin | High | `accounts/admin.py` | **Closed & Retested (PR #84 / #109):** PBKDF2 hashing & guards verified (`test_sec_15`, `test_issue_84_*`, `PR109ReviewFollowUpTests`). | Abhishek / Ajendra |
-| **TD-04** | Authentication brute-force throttling (`NEW-06`) | Low | `LoginView`, `FailedLoginRateThrottle` | **Closed & Verified:** 6th failed login returns `429 throttled` + `Retry-After` (`test_sec_17`, `test_sec_20`). | Ajendra / Abhishek |
+| **TD-04** | Authentication brute-force throttling (`NEW-06`, XFF fix) | Medium | `LoginView`, `FailedLoginRateThrottle`, `settings.py` | **In Remediation (PR #108):** `NUM_PROXIES = 0` + hashed email key (`REMOTE_ADDR` fallback) blocks 6th failure across rotated `X-Forwarded-For` (`test_sec_17`, `test_sec_20`, `test_sec_20b`; pending backend sign-off). | Ajendra / Abhishek |

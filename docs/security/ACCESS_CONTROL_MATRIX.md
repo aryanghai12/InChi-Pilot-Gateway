@@ -81,7 +81,7 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`, m
 | **Match Dispositions** (`disposition`) | `list`, `retrieve` / `create` *(M7 API pending integration)* | **Read only** *(403 on `create`)* | **Read only** *(403 on `create`)* | **Read + `create`** | `test_sec_18` |
 | **Opportunities** (`opportunity`) | `list`, `retrieve` / `create`, `update`, `transition`, `close` *(M8 pending `D-24`)* | **Read only** | `create`, `update`, `transition` | `transition`, `close` | `policy.py` defined |
 | **Dashboard** (`dashboard`) | `view` | **Yes** | **Yes** | **Yes** | `policy.py` defined |
-| **Audit Events** (`audit_event`) | `list`, `retrieve` | **Yes** | **No** | **Yes** | `policy.py` defined |
+| **Audit Events** (`audit_event`) | `list`, `retrieve` | **Yes (All)** | **Read only (Business records)** *(404 on auth/user/access_control)* | **Read only (Business records)** *(404 on auth/user/access_control)* | `test_audit_api` (PR #110), `AUDIT_FULL_VISIBILITY_ROLES` |
 
 ### 4.2 Interim-to-Target Transition Mapping (`D-22` / `NEW-05`)
 

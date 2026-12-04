@@ -1,10 +1,22 @@
+import hashlib
+
 from rest_framework.throttling import ScopedRateThrottle
+
+
+def normalise_attempted_email(data):
+    """Normalise the submitted login email without trusting client-supplied types."""
+    raw = data.get("email") if hasattr(data, "get") else None
+    if isinstance(raw, str):
+        return raw.strip().lower()[:254] or None
+    return None
 
 
 class FailedLoginRateThrottle(ScopedRateThrottle):
     """
     TD-04 / NEW-06: Enforce login-scope throttling (default 5/minute) on repeated
-    failed login attempts per client IP without blocking legitimate sessions.
+    failed login attempts per normalised attempted email (with REMOTE_ADDR fallback
+    when email is omitted), ignoring untrusted X-Forwarded-For headers behind the
+    Next.js proxy without locking out unrelated sessions.
     """
 
     scope_attr = "throttle_scope"
@@ -35,9 +47,19 @@ class FailedLoginRateThrottle(ScopedRateThrottle):
         return True
 
     def get_cache_key(self, request, view):
+        # Behind Next.js (TD-09), client-supplied X-Forwarded-For headers cannot be trusted.
+        # Key on normalised attempted email (hashed to avoid raw PII in cache keys), falling
+        # back strictly to REMOTE_ADDR when email is absent or malformed.
+        attempted_email = normalise_attempted_email(getattr(request, "data", None))
+        if attempted_email:
+            digest = hashlib.sha256(attempted_email.encode("utf-8")).hexdigest()
+            ident = f"email:{digest}"
+        else:
+            remote_addr = request.META.get("REMOTE_ADDR") or "unknown"
+            ident = f"ip:{remote_addr}"
         return self.cache_format % {
             "scope": self.scope,
-            "ident": self.get_ident(request),
+            "ident": ident,
         }
 
     def record_failure(self, request):

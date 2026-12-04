@@ -328,10 +328,22 @@ class SecurityPostureTests(TestCase):
         self.assertTrue(any(issubclass(cls, ScopedRateThrottle) for cls in LoginView.throttle_classes))
         self.assertEqual(LoginView.throttle_scope, "login")
 
-        # 2. Verify throttle rate configuration in settings
+        # 2. Verify throttle rate & proxy trust configuration in settings
+        self.assertEqual(settings.REST_FRAMEWORK.get("NUM_PROXIES"), 0)
         throttle_rates = settings.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {})
         self.assertIn("login", throttle_rates)
         self.assertEqual(throttle_rates["login"], "5/minute")
+
+        # Global AnonRateThrottle must ignore spoofed X-Forwarded-For headers when NUM_PROXIES=0
+        from rest_framework.test import APIRequestFactory
+        from rest_framework.throttling import AnonRateThrottle
+        req = APIRequestFactory().post(
+            "/api/v1/auth/login/",
+            {},
+            HTTP_X_FORWARDED_FOR="203.0.113.99",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        self.assertEqual(AnonRateThrottle().get_ident(req), "127.0.0.1")
 
         # 3. Verify uniform error shape on Throttled exception
         exc = Throttled(wait=45, detail="Request was throttled. Expected available in 45 seconds.")
@@ -422,6 +434,68 @@ class SecurityPostureTests(TestCase):
         with patch.object(FailedLoginRateThrottle, "timer", return_value=1061.0):
             recovered_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
             self.assertEqual(recovered_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_sec_20b_login_throttle_resists_xff_rotation_and_isolates_accounts(self):
+        """TD-04 / SEC-07: Rotating X-Forwarded-For cannot bypass login throttling or lock out other users."""
+        from unittest.mock import patch
+        from apps.accounts.throttling import FailedLoginRateThrottle
+
+        with patch.object(FailedLoginRateThrottle, "timer", return_value=2000.0):
+            # 5 failures for the same account across rotating X-Forwarded-For headers (with casing noise)
+            for idx in range(5):
+                resp = self.client.post(
+                    "/api/v1/auth/login/",
+                    {"email": f"  ANALYST@bncs.local  " if idx % 2 else "analyst@bncs.local", "password": "Wrong!"},
+                    format="json",
+                    HTTP_X_FORWARDED_FOR=f"203.0.113.{idx + 1}",
+                )
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+            # 6th failure with another rotated X-Forwarded-For must be throttled (429)
+            blocked = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "analyst@bncs.local", "password": "Wrong!"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="198.51.100.77",
+            )
+            self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            self.assertEqual(blocked.json().get("code"), "throttled")
+
+            # Valid password during cooldown with yet another spoofed XFF header is still 429
+            blocked_valid = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "analyst@bncs.local", "password": "AnalystPassword123!"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="198.51.100.88",
+            )
+            self.assertEqual(blocked_valid.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+            # A different legitimate user behind the same proxy REMOTE_ADDR is NOT locked out
+            other_user_resp = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "reviewer@bncs.local", "password": "ReviewerPassword123!"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="198.51.100.99",
+            )
+            self.assertEqual(other_user_resp.status_code, status.HTTP_200_OK)
+
+            # Requests missing a valid email string fall back to REMOTE_ADDR (ignoring rotating XFF)
+            for idx in range(5):
+                no_email_resp = self.client.post(
+                    "/api/v1/auth/login/",
+                    {"password": "Wrong!"},
+                    format="json",
+                    HTTP_X_FORWARDED_FOR=f"192.0.2.{idx + 1}",
+                )
+                self.assertEqual(no_email_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+            no_email_blocked = self.client.post(
+                "/api/v1/auth/login/",
+                {"password": "Wrong!"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="192.0.2.250",
+            )
+            self.assertEqual(no_email_blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
     def test_sec_21_env_example_and_gitignore_configuration_lock(self):
         """Week 6 Configuration Lock (D-21, AUD-07, ISSUE-041): Root .env.example & .gitignore guardrails."""
@@ -615,6 +689,147 @@ class SecurityPostureTests(TestCase):
             ).status_code,
             status.HTTP_403_FORBIDDEN,
         )
+
+    def test_sec_27_frontend_no_dangerously_set_inner_html(self):
+        """AI Proposal T-MCH-06 / XSS Guard: Ensure frontend renders text safely without dangerouslySetInnerHTML."""
+        from pathlib import Path
+
+        frontend_src = Path(__file__).resolve().parent.parent.parent.parent.parent / "frontend" / "src"
+        self.assertTrue(frontend_src.is_dir())
+        hits = []
+        for src_file in frontend_src.rglob("*"):
+            if src_file.suffix in (".ts", ".tsx", ".js", ".jsx") and "dangerouslySetInnerHTML" in src_file.read_text(encoding="utf-8"):
+                hits.append(str(src_file))
+        self.assertEqual(hits, [], f"Prohibited dangerouslySetInnerHTML found in: {hits}")
+
+    def test_sec_28_engine_payload_bounds_and_criteria_path_traversal(self):
+        """AI Proposal §4 & §6: Engine payload bounds (1000/4000/depth 4), extra='forbid', no docs/CORS, & path traversal."""
+        import importlib.util
+        from pathlib import Path
+        from ai_matching.core.constants import (
+            CONTRACT_VERSION,
+            MAX_CANDIDATES_PER_REQUEST,
+            MAX_CRITERIA_PER_REQUIREMENT,
+            MAX_CRITERION_VALUE_CHARS,
+            MAX_CRITERION_VALUE_DEPTH,
+            MAX_LONG_TEXT_LENGTH,
+            MAX_SHORT_TEXT_LENGTH,
+        )
+
+        # Always-verified payload limit invariants (pure stdlib)
+        self.assertEqual(MAX_CANDIDATES_PER_REQUEST, 1000)
+        self.assertEqual(MAX_CRITERION_VALUE_CHARS, 4000)
+        self.assertEqual(MAX_CRITERION_VALUE_DEPTH, 4)
+        self.assertEqual(MAX_CRITERIA_PER_REQUIREMENT, 50)
+        self.assertEqual(MAX_SHORT_TEXT_LENGTH, 255)
+        self.assertEqual(MAX_LONG_TEXT_LENGTH, 5000)
+
+        ai_root = Path(__file__).resolve().parent.parent.parent.parent / "ai_matching"
+        common_src = (ai_root / "schemas" / "common.py").read_text(encoding="utf-8")
+        self.assertIn('extra="forbid"', common_src)
+        scoring_src = (ai_root / "core" / "scoring_config.py").read_text(encoding="utf-8")
+        self.assertIn("path.parent != criteria_dir.resolve()", scoring_src)
+        main_src = (ai_root / "main.py").read_text(encoding="utf-8")
+        self.assertIn("docs_url=None, redoc_url=None", main_src)
+        self.assertNotIn("CORSMiddleware", main_src)
+
+        if importlib.util.find_spec("pydantic") is not None:
+            from pydantic import ValidationError as PydanticValidationError
+            from ai_matching.core.config import load_settings
+            from ai_matching.core.exceptions import ConfigurationError
+            from ai_matching.core.scoring_config import load_scoring_config
+            from ai_matching.schemas.matching import MatchRequest
+
+            base_req = {
+                "requirement_id": "req-1",
+                "requirement_version": 1,
+                "title": "Test Requirement",
+                "product_category": "Chemicals",
+            }
+            with self.assertRaises(PydanticValidationError):
+                MatchRequest.model_validate(
+                    {
+                        "contract_version": CONTRACT_VERSION,
+                        "criteria_version": "v0-UNAPPROVED",
+                        "requirement": base_req,
+                        "candidates": [],
+                        "unexpected_injected_key": True,
+                    }
+                )
+            with self.assertRaises(PydanticValidationError):
+                MatchRequest.model_validate(
+                    {
+                        "contract_version": CONTRACT_VERSION,
+                        "criteria_version": "v0-UNAPPROVED",
+                        "requirement": {
+                            **base_req,
+                            "mandatory_criteria": [
+                                {"criterion_key": "spec", "operator": "eq", "value": {"a": {"b": {"c": {"d": {"e": 1}}}}}}
+                            ],
+                        },
+                        "candidates": [],
+                    }
+                )
+            with self.assertRaises(PydanticValidationError):
+                MatchRequest.model_validate(
+                    {
+                        "contract_version": CONTRACT_VERSION,
+                        "criteria_version": "v0-UNAPPROVED",
+                        "requirement": {
+                            **base_req,
+                            "mandatory_criteria": [
+                                {"criterion_key": "spec", "operator": "eq", "value": {"blob": "x" * 4100}}
+                            ],
+                        },
+                        "candidates": [],
+                    }
+                )
+            settings = load_settings({"EMBEDDING_PROVIDER": "none"})
+            with self.assertRaises(ConfigurationError):
+                load_scoring_config("../etc/passwd", settings)
+
+    def test_sec_29_django_matching_client_security_and_explicit_failure(self):
+        """AI Proposal §4 / SEC-TEST-10 / D-26: Client rejects credentials in URL and fails explicitly without partial results."""
+        from apps.matching.exceptions.matching_exceptions import MatchingEngineConnectionError
+        from apps.matching.integrations.ai_engine_client import AIEngineClient, MAX_RESPONSE_BYTES
+
+        # Credentials in FASTAPI_MATCHING_URL strictly rejected
+        with self.assertRaises(MatchingEngineConnectionError):
+            AIEngineClient("http://user:secret@matching:8001")
+
+        # 10 MB response cap enforced
+        self.assertEqual(MAX_RESPONSE_BYTES, 10 * 1024 * 1024)
+
+        # Unreachable engine fails explicitly via health check (no silent fallback)
+        client = AIEngineClient("http://127.0.0.1:1", timeout_seconds=0.2)
+        with self.assertRaises(MatchingEngineConnectionError):
+            client.health(correlation_id="sec-29-test")
+
+    def test_sec_30_matching_explanations_contain_no_percentage_confidence(self):
+        """AI Proposal §3.1 & §6 / v2.2 §9.4: Engine explanations contain zero confidence percentages and keep human disclaimer."""
+        import importlib.util
+        import re
+        from pathlib import Path
+
+        explain_src = (
+            Path(__file__).resolve().parent.parent.parent.parent / "ai_matching" / "services" / "explainability.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("Decision support only: an authorised reviewer makes the final decision.", explain_src)
+        self.assertNotRegex(explain_src, r"\d+\s*%")
+
+        if importlib.util.find_spec("pydantic") is not None:
+            from ai_matching.core.constants import CriterionOutcome, EligibilityOutcome
+            from ai_matching.services.eligibility import CriterionEvaluation
+            from ai_matching.services.explainability import DECISION_SUPPORT_NOTE, explain_ineligible
+
+            lines = explain_ineligible(
+                EligibilityOutcome.EXCLUDED,
+                [CriterionEvaluation(criterion_key="moq", outcome=CriterionOutcome.FAIL, detail="Requested 100 below MOQ 500.")],
+                [],
+            )
+            joined = " ".join(lines)
+            self.assertNotRegex(joined, r"\d+\s*%")
+            self.assertIn(DECISION_SUPPORT_NOTE, lines)
 
     def test_issue_83_anonymous_onboarding_routes_return_404(self):
         """Issue #83 / QA-004 / D-12: Anonymous onboarding routes removed, must return 404."""

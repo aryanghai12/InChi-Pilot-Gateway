@@ -16,11 +16,12 @@ This threat review evaluates the security posture, trust boundaries, data leakag
 * **Component A (Django Integration Layer — `backend/apps/matching/`)**: Manages data persistence, transactional coordination, versioned input assembly, authorization, and match/disposition audit recording.
 * **Component B (FastAPI Matching Engine — `backend/ai_matching/`, `TD-11`)**: Stateless HTTP microservice (`http://matching:8001`) with no database access (`TD-02`).
 
-Following **BNCS Decisions D-21 and D-26 (recorded 30 Nov 2026)**:
-1. **Deterministic Rules-Only MVP (D-21)**: BNCS approved **Option (a)** — the MVP matching engine is strictly the Baseline v2.2 deterministic rules engine (§9.2 eligibility sequence, §9.3 `ELIGIBLE` / `INFORMATION_REQUIRED` / `NOT_ELIGIBLE` result logic, preferences shown as `Met X of Y`, **zero hidden weights**, **zero numeric confidence percentage**). *"Semantic matching is mandatory"* is **withdrawn**; semantic similarity remains an optional post-MVP *Could* feature requiring explicit human confirmation. Programmatic rules completely neutralize natural-language score gaming or prompt injection.
-2. **Fail-Closed Error & Retry Security (D-26)**: On any rule-evaluation failure, the system marks the `MatchRun` as `Failed`, preserves exact requirement input and rules versions, emits an `AuditEvent` with an error reference, displays a sanitized message (no stack traces or internal payloads), and permits retry only by authorized roles (`match_run.create`). Fallback engines and partial eligibility/dispositions are strictly prohibited.
-3. **Zero External LLM Policy (D-20)** is verified: zero generative LLM packages, zero external AI API keys, and zero prompt templates exist in the codebase.
-4. **D-11 Embedding Status**: Because semantic matching is outside MVP Must scope (`D-21`), no embedding model or `sentence-transformers` runtime is required for MVP. Any legacy default model value in `.env.example` (`AUD-07` / `ISSUE-048`) must be removed. The static security/license review of `sentence-transformers/all-MiniLM-L6-v2` (Apache-2.0, CPU-only, `trust_remote_code=False`, offline mode) is retained in §4 solely for future optional *Could* activation.
+Following **BNCS Confirmed Direction on D-04, D-05, D-21, and D-26**:
+1. **Deterministic Rules-Only MVP, Zero AI Influence (`D-21`, `D-05`)**: The previous hybrid-scoring and semantic-similarity proposal is **superseded**. MVP matching uses strictly Baseline v2.2 deterministic rules (§9.2 eligibility sequence, §9.3 `ELIGIBLE` / `INFORMATION_REQUIRED` / `NOT_ELIGIBLE`), with **neutral deterministic ordering** for eligible results (**zero preference weights, zero ranking by preference count, zero semantic similarity or derived scores, zero confidence percentages**). Semantic similarity is **NOT approved**.
+2. **D-04 Mandatory Eligibility & Reviewer Failure Authority**: Partial supplier specifications are treated as `Unknown`; missing, expired, or discrepant evidence yields `Information Required`; a confirmed failure can **only** be recorded when an authorised `Reviewer` establishes an objective failure with a mandatory reason and audit event.
+3. **Approved AI Boundary (Draft Mandarin Translation Only)**: The **only** proposed optional post-`Must` AI experiment is **draft Mandarin translation** (`CR-16` / `v2.2 §14.2`). Any AI translation output must remain separate from source data, carry the label `"AI suggestion; requires human confirmation"`, and require recorded human confirmation.
+4. **Fail-Closed Error & Retry Security (`D-26`, `M6-AC5`)**: On evaluation failure, the system marks the `MatchRun` as `Failed`, retains input and rules versions, emits an `AuditEvent` with error reference, shows a safe failure message permitting authorised retry only, produces no eligibility/disposition, and forbids any alternative engine, AI fallback, or simplified-rules fallback.
+5. **Zero External LLM Policy (`D-20`) & HTTP 503 Reassessment**: Zero generative LLM packages/keys exist (`test_sec_19`). `scoring_config.py::require_usable()`'s legacy HTTP 503 check for `hybrid_weights`/`semantic_score_mapping` must be reassessed against the rules-only direction while gating on **BNCS-approved category attributes & inclusion rules** (and pending `D-25` Product Authority clarification). See full proposal in [`AI_SECURITY_PROPOSAL.md`](AI_SECURITY_PROPOSAL.md).
 
 ---
 
@@ -100,18 +101,17 @@ Following **BNCS Decisions D-21 and D-26 (recorded 30 Nov 2026)**:
 
 ---
 
-## 4. Optional Embedding Model Pre-Audit (`D-11` — Out of MVP Must Scope)
+## 4. Superseded Semantic Similarity (`D-05` / `D-11` / `D-21`) & Draft Mandarin Translation Boundary
 
-Under **D-21 (30 Nov 2026)**, **no embedding model or semantic library is required for MVP Must scope** (`D-11` status in `REGISTERS.md`: *Open — not needed for the MVP; remove unrecorded default in `.env.example`*).
+Under BNCS's confirmed **`D-05` / `D-21`** direction, **semantic similarity is not approved** for v0.1, and no embedding model or semantic ranking library is used in MVP matching (`EMBEDDING_PROVIDER=none`). The **only** proposed AI experiment is **draft Mandarin translation**, which under **Baseline v2.2 §14.2** must remain separate from canonical source data, display `"AI suggestion; requires human confirmation"`, and require recorded human confirmation.
 
-If BNCS later approves activating the optional post-MVP *Could* feature (v2.2 §3), `sentence-transformers/all-MiniLM-L6-v2` has completed security pre-screening with the following mandatory guardrails:
+Legacy pre-screening controls already verified in the repository (to prevent accidental activation until semantic code is retired under `NEW-01`) remain enforced:
 
 | Security & Compliance Dimension | Specification & Audit Finding | DevSecOps Assessment |
 |---|---|---|
-| **License Compatibility** | **Apache 2.0** (`sentence-transformers/all-MiniLM-L6-v2`). | **PASS** (Permissive; compatible with BNCS pilot). |
-| **Supply Chain & Code Execution** | `trust_remote_code=False` hardcoded in `ai_matching/providers/embedding_provider.py::_load_sentence_transformer` (verified via `test_sec_19`). | **PASS** (Blocks remote code execution on model load). |
+| **Supply Chain & Code Execution** | `trust_remote_code=False` hardcoded in `ai_matching/providers/embedding_provider.py::_load_sentence_transformer` (verified via `test_sec_19`). | **PASS** (Blocks remote code execution). |
 | **Execution Sandbox & Privacy** | CPU-only (`device="cpu"`), offline flags (`TRANSFORMERS_OFFLINE=1`, `HF_HUB_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1`, `EMBEDDING_LOCAL_FILES_ONLY=true`). | **PASS** (Zero outbound network telemetry). |
-| **Current MVP Action (`AUD-07`)** | Remove unapproved default model string from `.env.example` until post-MVP *Could* scheduling (`D-11`). | **Required before Gate 4** |
+| **Current MVP Action (`AUD-07` / `F5`)** | Root `.env.example` cleared (`EMBEDDING_PROVIDER=none`, empty model). Reassess `scoring_config.py::require_usable()` HTTP 503 (`hybrid_weights` / `semantic_score_mapping`) gate and remove semantic defaults under `NEW-01`; clarify `D-25` / Product Authority structure with Aryan. | **Pending `NEW-01` & `D-25`** |
 
 ---
 

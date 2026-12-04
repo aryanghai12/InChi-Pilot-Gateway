@@ -13,7 +13,7 @@ from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformAdmin, RolePermission
-from apps.accounts.throttling import FailedLoginRateThrottle
+from apps.accounts.throttling import FailedLoginRateThrottle, normalise_attempted_email
 from apps.accounts.serializers import (
     UserSerializer,
     LoginSerializer,
@@ -23,12 +23,7 @@ from apps.accounts.serializers import (
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 
 
-def _attempted_email(data):
-    """Normalise the submitted email for audit without trusting its type."""
-    raw = data.get("email") if hasattr(data, "get") else None
-    if isinstance(raw, str):
-        return raw.strip().lower()[:254] or None
-    return None
+_attempted_email = normalise_attempted_email
 
 
 def _error_summary(detail):

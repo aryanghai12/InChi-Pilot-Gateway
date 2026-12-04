@@ -664,6 +664,8 @@ paths:
           description: ''
         '400':
           description: Invalid credentials or inactive account.
+        '429':
+          description: Too many failed login attempts.
   /api/v1/auth/logout/:
     post:
       operationId: v1_auth_logout_create

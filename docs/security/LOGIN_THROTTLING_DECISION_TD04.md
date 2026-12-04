@@ -27,7 +27,7 @@ Without login rate limiting (`NEW-06`, re-verified 30 Nov: 15 consecutive failed
 |---|---|---|
 | **Option A**: Reverse Proxy / Edge Throttling (Next.js) | Enforce rate limiting inside Next.js Node.js middleware. | **Rejected**: Violates **TD-10** (no auth/security boundary in Next.js) and fails when Django is called directly in API tests. |
 | **Option B**: External Redis Cluster Throttling | Dedicated Redis service managing sliding windows. | **Deferred to Phase 2**: InChi v0.1 uses PostgreSQL + Django cache without Redis; adding a new service violates AGENTS.md §B rule 8. |
-| **Option C**: `FailedLoginRateThrottle(ScopedRateThrottle)` on `login` scope | Subclasses DRF `ScopedRateThrottle` (`scope = "login"`), reading `DEFAULT_THROTTLE_RATES["login"]` (`5/minute`) and tracking failed attempts per IP in Django cache. | **APPROVED & IMPLEMENTED**: Zero external dependencies; stops 6th+ brute-force failure with HTTP 429 **before** password hashing runs, while avoiding false positives against multi-session Playwright E2E test suites (`e2e/tests/`). |
+| **Option C**: `FailedLoginRateThrottle(ScopedRateThrottle)` on `login` scope | Subclasses DRF `ScopedRateThrottle` (`scope = "login"`), reading `DEFAULT_THROTTLE_RATES["login"]` (`5/minute`) and tracking failed attempts per hashed normalised attempted email (`REMOTE_ADDR` fallback when email is omitted; `NUM_PROXIES = 0` ignores `X-Forwarded-For`). | **APPROVED & IMPLEMENTED**: Zero external dependencies; blocks 6th+ failure with HTTP 429 **before** password hashing runs, resists rotating `X-Forwarded-For` headers, avoids locking out other users behind the Next.js proxy/NAT, and avoids false positives against multi-session Playwright E2E test suites (`e2e/tests/`). |
 
 ---
 
@@ -37,7 +37,7 @@ Without login rate limiting (`NEW-06`, re-verified 30 Nov: 15 consecutive failed
 
 | Scope | Rate Limit | Target Endpoints | Justification |
 |---|---|---|---|
-| **`login`** | **`5/minute`** (`FailedLoginRateThrottle`) | `POST /api/v1/auth/login/` | Blocks after 5 **failed** login attempts per minute per client IP (`get_ident()`); returns HTTP 429 before PBKDF2 executes. Valid logins do not consume this budget. |
+| **`login`** | **`5/minute`** (`FailedLoginRateThrottle`) | `POST /api/v1/auth/login/` | Blocks after 5 **failed** login attempts per minute per hashed normalised attempted email (`REMOTE_ADDR` fallback when omitted, ignoring `X-Forwarded-For`); returns HTTP 429 before PBKDF2 executes. Valid logins do not consume this budget. |
 | **`anon`** | `120/minute` (`AnonRateThrottle`) | Unauthenticated endpoints | Mitigates anonymous flooding without interrupting repeated local/CI E2E runs. |
 | **`user`** | `300/minute` (`UserRateThrottle`) | Authenticated endpoints | Baseline anomaly cap per internal user session. |
 
@@ -62,8 +62,8 @@ Content-Type: application/json
 
 ### 3.3 Implementation Summary
 
-1. **`backend/config/settings.py`**: Configures `DEFAULT_THROTTLE_CLASSES` (`AnonRateThrottle`, `UserRateThrottle`, `ScopedRateThrottle`) and `DEFAULT_THROTTLE_RATES` (`anon`, `user`, `login`, overridable via `THROTTLE_*_RATE` environment variables).
-2. **`backend/apps/accounts/throttling.py` & `views.py`**: `LoginView` uses `throttle_classes = [FailedLoginRateThrottle]` (`throttle_scope = "login"`) and invokes `throttle.record_failure(request)` when `LoginSerializer` raises `ValidationError`.
+1. **`backend/config/settings.py`**: Configures `NUM_PROXIES = 0` (so `AnonRateThrottle` / `ScopedRateThrottle` ignore client-spoofed `X-Forwarded-For` headers), `DEFAULT_THROTTLE_CLASSES`, and `DEFAULT_THROTTLE_RATES` (`anon`, `user`, `login`, overridable via `THROTTLE_*_RATE` environment variables).
+2. **`backend/apps/accounts/throttling.py` & `views.py`**: `LoginView` uses `throttle_classes = [FailedLoginRateThrottle]` (`throttle_scope = "login"`), keying on hashed `normalise_attempted_email(request.data)` with `REMOTE_ADDR` fallback and calling `throttle.record_failure(request)` when `LoginSerializer` raises `ValidationError`.
 3. **`backend/config/exceptions.py`**: Maps `rest_framework.exceptions.Throttled` to `HTTP 429 Too Many Requests` with `code: "throttled"` while retaining `Retry-After`.
 
 ---
@@ -90,14 +90,13 @@ To ensure the security control translates into a predictable, accessible experie
 
 ### 4.1 Shared Office Network / Corporate NAT & Reverse-Proxy Considerations
 
-IP-based throttling (`DRF BaseThrottle.get_ident()`) inspects `X-Forwarded-For` / `REMOTE_ADDR` per HTTP request. In an office environment or behind Next.js proxying (`TD-09`):
+Behind the Next.js reverse proxy (`TD-09`), client-supplied `X-Forwarded-For` headers are untrusted (`NUM_PROXIES = 0`):
 
-* **Shared Office / VPN IP Impact**: If multiple BNCS staff sign in through a single corporate office IP or VPN gateway and one user enters an incorrect password 5 times within 60 seconds, other legitimate users sharing that same external IP will also experience the brief cooldown (up to 60 seconds).
-* **Reverse-Proxy Forwarding (`TD-09`)**: In Docker Compose, browser traffic passes through the Next.js server (`frontend`) before reaching Django (`backend`). If `X-Forwarded-For` is absent or collapsed to the internal container IP in staging/LAN demos, all users behind that proxy share one rate-limit bucket.
-* **MVP Pilot Mitigations & UX Guidance**:
-  1. **Successful logins never consume the throttle budget** (`FailedLoginRateThrottle` records only failed attempts), so normal concurrent office logins never trigger rate limiting.
-  2. **Network-neutral UI wording** (*"from this browser or network"*) ensures an affected colleague understands why a temporary pause appeared even if they themselves only made one attempt, and gives them the exact `Retry-After` timer + Platform Administrator support route.
-  3. **Phase 2 / Multi-Office Enhancement**: If BNCS scales past a single-team pilot behind a shared office NAT, evolve `get_cache_key()` to a dual bucket (higher per-IP cap combined with a strict `5/minute` `(IP + normalized_email)` key) alongside explicit trusted-proxy `NUM_PROXIES` / `X-Forwarded-For` configuration.
+* **Spoof-Resistant Per-Account Isolation**: `FailedLoginRateThrottle.get_cache_key()` keys on SHA-256 of `normalise_attempted_email(request.data)` rather than `X-Forwarded-For`, stopping attackers from bypassing the 5/minute limit by rotating headers while preventing one user's wrong passwords from locking out other legitimate staff behind the same office NAT or Next.js container IP.
+* **Fallback Requests Without Email**: Payloads lacking a valid email string fall back strictly to `REMOTE_ADDR` (shared proxy/origin IP), and global `AnonRateThrottle` (`120/minute`) likewise enforces `NUM_PROXIES = 0`.
+* **MVP UX Guidance**:
+  1. **Successful logins never consume the throttle budget** (`FailedLoginRateThrottle` records only failed attempts).
+  2. **Network-neutral UI wording** (*"from this browser or account"*) handles both per-email cooldowns and fallback proxy limits cleanly with `Retry-After` + Platform Administrator support guidance.
 
 ---
 
@@ -105,5 +104,5 @@ IP-based throttling (`DRF BaseThrottle.get_ident()`) inspects `X-Forwarded-For` 
 
 1. **Test Isolation**: Unit tests in `backend/apps/accounts/tests/test_security_posture.py` invoke `django.core.cache.cache.clear()` in `setUp()` so consecutive test methods do not bleed throttle state.
 2. **Automated Negative Tests**:
-   - `test_sec_17_login_throttling_configuration_and_semantics`: Verifies `LoginView` throttle class/scope, `5/minute` rate config, and `custom_exception_handler` 429 envelope.
-   - `test_sec_20_login_rate_limit_blocks_repeated_failed_attempts`: Verifies 6 valid logins succeed (`200 OK`), 5 consecutive failed logins return `400`, the 6th consecutive failed login returns **`429 throttled`** with a `Retry-After` header (without triggering extra validation/PBKDF2 audits), and normal attempts recover after the 60s window expires.
+   - `test_sec_17_login_throttling_configuration_and_semantics`: Verifies `NUM_PROXIES == 0`, `AnonRateThrottle().get_ident()` ignoring `X-Forwarded-For`, `LoginView` throttle class/scope, `5/minute` rate config, and `custom_exception_handler` 429 envelope.
+   - `test_sec_20_login_rate_limit_blocks_repeated_failed_attempts` & `test_sec_20b_login_throttle_resists_xff_rotation_and_isolates_accounts`: Verifies 6 valid logins succeed (`200 OK`), 5 consecutive failed logins (including across rotating `HTTP_X_FORWARDED_FOR` headers and missing-email requests) trigger **`429 throttled`** + `Retry-After` on the 6th attempt without locking out other accounts, and recover after 60s.
