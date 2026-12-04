@@ -10,16 +10,17 @@ AI Matching Engine and receiving validated results.
 * Request and response bodies are never logged.
 
 Configuration (environment variables):
-    FASTAPI_MATCHING_URL             engine base URL, e.g. http://backend:8001 (.env.example)
+    FASTAPI_MATCHING_URL             engine base URL, e.g. http://matching:8001 (.env.example)
     MATCHING_ENGINE_TIMEOUT_SECONDS  per-request timeout in seconds (default 30)
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Week 2 implementation.
+Status: Contract 0.3.0-proposed.
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# PENDING DECISION: engine runtime/deployment arrangement (ARCHITECTURE.md §6.3).
-# OPEN: service-to-service authentication (THREAT_MODEL Boundary 3, Ajendra review).
+# TD-11: the engine runs as its own `matching` Compose service; mentor confirmation pending.
+# OPEN (ISSUE-048): service-to-service authentication (THREAT_MODEL Boundary 3);
+# Ajendra and Abhishek decide (docs/ai/MATCHING_CONTRACT.md §9, O-3).
 # Settings are read from the environment here; Abhishek (C5) may move them into
 # config/settings.py, which he owns.
 """
@@ -90,7 +91,8 @@ class AIEngineClient:
         status, body = self._request("POST", "/match", payload.to_dict(), payload.correlation_id)
         if status != 200:
             error = EngineErrorPayload.from_dict(body)
-            raise MatchingEngineResponseError(status, error.code, error.message, error.field_errors)
+            raise MatchingEngineResponseError(status, error.code, error.message, error.field_errors,
+                                              error.error_reference)
         return MatchingResponsePayload.from_dict(body)
 
     # ----------------------------------------------------------------- private

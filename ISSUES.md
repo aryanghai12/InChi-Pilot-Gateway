@@ -713,7 +713,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [High] NEW-01: Re-base the matching engine on the v2.2 deterministic rules engine
 
-**Status:** Open (unblocked by D-21, 30 Nov 2026)
+**Status:** Resolved in PR #116 (2026-12-03), engine and Django matching services. Still open with the co-owners: Vishal's `MatchRun`/`MatchResult` storage and persister (DEP-04), and Abhishek's endpoint and authorised retry, which are needed to store a `Failed` run end to end (D-26).
 **Labels:** `ai-matching` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Abhishek (orchestration), Vishal (storage) · **Refs:** AUD-02, QA-008, v2.2 §9.2–§9.4, §11, AC-13–AC-18, D-21, D-26
 
 **Description.** The engine still makes semantic matching mandatory, computes a weighted hybrid score from `criteria/v0-UNAPPROVED.json`, refuses to score with unapproved weights (QA-008), and evaluates category only when supplied as a criterion.
@@ -725,14 +725,16 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 - Semantic provider off and not required; bump the contract version.
 
 **Acceptance**
-- [ ] AC-13 to AC-18 pass as unit tests; v2.2 worked examples A, B and C reproduce exactly.
-- [ ] A forced engine failure returns an error with a reference and no partial results.
+- [x] AC-13 to AC-18 pass as unit tests; v2.2 worked examples A, B and C reproduce exactly.
+- [x] A forced engine failure returns an error with a reference and no partial results.
+
+**Evidence (2026-12-03, PR #116 tree, local SQLite):** `pytest ai_matching` (from `backend/`) → 164 passed, 2 skipped (opt-in real-model tests), including `test_pipeline.py` (worked examples A–C, AC-12 to AC-18, forced failure) and `test_api.py` (error envelope with `error_reference`). `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps` → 155 passed. Contract `0.3.0-proposed`, rules `v2.2-rules-r1`. Not run: PostgreSQL, Docker Compose.
 
 ---
 
 ### [Medium] ISSUE-048: Unrecorded embedding model in committed defaults; no engine service auth
 
-**Status:** Open
+**Status:** Partly resolved in PR #116 (2026-12-03). Done: `.env.example` sets `EMBEDDING_PROVIDER=none` with an empty `EMBEDDING_MODEL_NAME` and no "semantic matching is mandatory" comment; `GET /health` reports `semantic_required: false` and `semantic_library_available` (checked with `importlib.util.find_spec`, covered by `test_api.py`). Remaining: the service-auth decision. A shared-secret header is proposed in `docs/ai/MATCHING_CONTRACT.md` O-3; Ajendra and Abhishek decide, and Aryan records it in ARCHITECTURE §9.
 **Labels:** `ai-matching` `config` `security` `severity:medium` `owner:alok` · **Co-owners:** Ajendra, Abhishek · **Refs:** AUD-07, D-11, D-21
 
 **Description.** Root `.env.example` still sets `EMBEDDING_PROVIDER=sentence_transformers` and `EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2` (lines 80–81), with the comment "semantic matching is mandatory". The `matching` image does not install the library. The engine accepts any caller on the Docker network.
@@ -746,7 +748,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [Medium] NEW-21: `docs/ai/` and ARCHITECTURE §6 still describe mandatory semantic matching
 
-**Status:** Open
+**Status:** Resolved in PR #116 (2026-12-03)
 **Labels:** `ai-matching` `docs` `severity:medium` `owner:alok` · **Refs:** D-21, D-26
 
 **Description.** `docs/ai/README.md`, `EVALUATION_AND_FALLBACK_DESIGN.md`, `MATCHING_CONTRACT.md` and ARCHITECTURE §6.1–§6.3 (Alok's section) still say "semantic matching is mandatory" and describe hybrid scoring and ranking by score. Aryan added a decision banner to ARCHITECTURE §6 on 30 Nov; the content is Alok's to rewrite.
@@ -754,9 +756,13 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 **Fix.** Rewrite them to the v2.2 rules engine and the D-26 failure behaviour; keep any semantic material as the optional v2.2 §3 *Could*, clearly out of MVP scope.
 
 **Acceptance**
-- [ ] No document in `docs/ai/` or ARCHITECTURE §6 requires semantic matching or describes a fallback engine.
+- [x] No document in `docs/ai/` or ARCHITECTURE §6 requires semantic matching or describes a fallback engine.
+
+**Evidence (2026-12-03):** `docs/ai/` (README, MATCHING_CONTRACT v0.3, EVALUATION_AND_FALLBACK_DESIGN, EMBEDDING_MODEL_SELECTION, PREPROCESSING) and ARCHITECTURE §6.1–§6.3 rewritten for the v2.2 rules engine and D-26. A search of `docs/ai/` for "semantic matching is mandatory", "mandatory semantic", "hybrid score" and "weighted score" finds no requirement; the only matches state that there is no hybrid score and no fallback. Outside §6.1–§6.3, ARCHITECTURE still has stale lines (status line 5, layout lines 166–169, the §9 D-11 row, the §10 matching row, and the §6 banner sentence "The pipeline text below still describes the engine as built"); these are coordinator-maintained and flagged for Aryan to update.
 
 **Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (7 Ruff errors in matching code).
+- ISSUE-046, Alok's part (2026-12-03, PR #116): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6, and the engine rejects unknown keys or operators with 422. The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
+- NEW-19, Alok's part (2026-12-03, PR #116): `ruff check ai_matching apps/matching` → All checks passed. `ruff format --check ai_matching apps/matching` still reports 42 files to reformat; that belongs in the separate formatting-only PR (§G).
 
 ---
 

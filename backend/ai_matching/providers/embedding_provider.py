@@ -1,11 +1,16 @@
 """
-Concrete Embedding Provider Implementations and Factory.
+Concrete Embedding Provider Implementations and Factory — OPTIONAL module.
+
+OUT OF MVP SCOPE. Under D-21 the MVP engine is the Baseline v2.2 deterministic
+rules engine, which never calls this module. Semantic similarity is only a v2.2
+§3 "Could" (a suggestion needing explicit human confirmation). This code is kept,
+unused, for that possible later experiment; it is never a fallback for, or an
+alternative to, the rules engine (D-26).
 
 get_embedding_provider() maps EMBEDDING_PROVIDER to a provider:
 
 * "none" (default): NoneEmbeddingProvider. Every embed call raises
-  EmbeddingGenerationError, so semantic matching fails explicitly instead of
-  silently producing a rules-only result (MVP_FEATURES M6-AC5).
+  EmbeddingGenerationError.
 * "sentence_transformers": SentenceTransformerEmbeddingProvider, a local CPU
   model whose name comes ONLY from EMBEDDING_MODEL_NAME (core/config.py).
 
@@ -26,13 +31,13 @@ Architecture: Component B (FastAPI AI Matching Engine)
 Status: Implemented.
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# D-11: model selected by the C7 owner on 2026-11-19
-# (sentence-transformers/all-MiniLM-L6-v2, set via EMBEDDING_MODEL_NAME only).
-# Must be recorded in ARCHITECTURE.md §9 by Aryan after Ajendra's review.
+# D-11 (embedding model) is NOT recorded and is not needed after D-21. No model
+# name is set in committed defaults (ISSUE-048).
 """
 
 from __future__ import annotations
 
+import importlib.util
 import math
 import threading
 from collections.abc import Callable, Sequence
@@ -174,6 +179,14 @@ class SentenceTransformerEmbeddingProvider(EmbeddingProvider):
         if not all(math.isfinite(x) for v in vectors for x in v):
             raise EmbeddingGenerationError("The embedding model returned non-finite values.")
         return vectors
+
+
+def semantic_library_available() -> bool:
+    """True if sentence-transformers can be imported in this environment. Looks the package up; never imports it."""
+    try:
+        return importlib.util.find_spec("sentence_transformers") is not None
+    except (ImportError, ValueError):
+        return False
 
 
 def clear_model_cache() -> None:

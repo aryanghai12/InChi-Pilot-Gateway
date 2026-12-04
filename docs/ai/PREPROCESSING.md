@@ -1,17 +1,17 @@
-# Preprocessing, Normalisation and Embedding-Ready Records (Stage 1)
+# Preprocessing and Normalisation
 
 | | |
 |---|---|
-| **Status** | Implemented (Week 3). Rules are technical normalisation only, not business rules. |
+| **Status** | Implemented; updated for contract `0.3.0-proposed` (D-21). Rules are technical normalisation only, not business rules. |
 | **Owner** | Alok Tiwari (C7) |
 | **Code** | [`backend/ai_matching/services/preprocessing.py`](../../backend/ai_matching/services/preprocessing.py), tests in [`test_preprocessing.py`](../../backend/ai_matching/tests/test_preprocessing.py) |
 
 ## 1. Principles
 
-1. **Unknown stays unknown.** A missing value is `None`, never zero or a default (M3-AC2). An unrecognised code becomes `None` with a quality flag. Nothing is guessed.
-2. **No conversion.** Quantity units are never converted (BUY-D05), and neither are currencies (BUY-D07).
-3. **Flags inform; they never decide.** Quality flags feed missing-information warnings (M6-AC3). Eligibility is decided only in Stage 2, after D-04.
-4. **Deterministic.** The same input always gives the same output and the same hash.
+1. **Unknown stays unknown.** A missing value is `None`, never zero or a default (M3-AC2). An unrecognised code becomes `None` with a quality flag. Nothing is guessed, and the v2.2 rules then report Unknown.
+2. **No conversion.** Quantity units, lead-time units, currencies and price bases are never converted (v2.2 AC-16, AC-17). Category codes from different reference lists are never mapped onto each other (D-23).
+3. **Flags inform; they never decide.** Quality flags feed the missing-information warnings. Results are decided only by the v2.2 rules in `services/eligibility.py`.
+4. **Deterministic.** The same input always gives the same output.
 
 ## 2. Text
 
@@ -23,13 +23,17 @@ Matching is case- and separator-insensitive (`"metric tonnes"`, `"Metric-Tonnes"
 
 | Field | Canonical codes | Source of codes |
 |---|---|---|
-| Quantity unit (MOQ, capacity, requirement quantity) | `MT`, `KG`, `PIECES`, `BOXES`, `CONTAINERS` | `registry.QuantityUnit` and the `ProductSerializer` aliases |
-| Lead-time unit | `DAYS`, `WEEKS`, `MONTHS` | `registry.LeadTimeUnit`. The demand seed's lowercase `days` maps to `DAYS`. |
-| Capacity period | `MONTH`, `QUARTER`, `YEAR` | `registry.CapacityPeriod` |
-| Country (origin, supplier, market, delivery) | `IN`, `CN`, `AE` | Registry serializer (India, China) and the demand seed markets |
-| Category | `AGRI_FOOD`, `TEXTILES`, `ENGINEERING`, `ELECTRONICS`, `CHEMICALS`, `MINERALS`, `MARINE` | **Provisional.** Mirrors the demand seed `ReferenceValue` (BUY-D04, D-02 open). Accepts the codes and the display names, including the frontend spelling "Minerals & Metals". |
+| Quantity unit (MOQ, capacity, requirement quantity) | `MT`, `KG`, `PIECES`, `BOXES`, `CONTAINERS`, `LITRE`, `CARTON` | `registry.QuantityUnit`, plus the v2.2 §5.1 units. The v2.2 spellings `PIECE`, `KILOGRAM` and `METRIC_TONNE` are aliases of the registry codes (same unit). `BOX` is **not** `CARTON`. |
+| Lead-time unit | `DAYS`, `WEEKS`, `MONTHS` | `registry.LeadTimeUnit`. Lowercase `days` maps to `DAYS`. |
+| Capacity period | `WEEK`, `MONTH`, `QUARTER`, `YEAR` | `registry.CapacityPeriod`, plus `WEEK` (v2.2 PRD-011) |
+| Country (origin, supplier, market) | `IN`, `CN`, `AE` | Registry serializer (India, China) and the demand seed markets |
+| Category: v2.2 list | `ENG_COMPONENT`, `INDUSTRIAL_INPUT`, `SHELF_STABLE_FOOD` | v2.2 §5.1 |
+| Category: v1.4 list | `AGRI_FOOD`, `TEXTILES`, `ENGINEERING`, `ELECTRONICS`, `CHEMICALS`, `MINERALS`, `MARINE` | **Provisional.** The `apps.demand` "Field Dictionary v1.4" categories. Which list is authoritative is **D-23**. A code from one list is never treated as equal to a code from the other: category fit is then Unknown. |
 | Currency | Any three-letter alphabetic code | ISO 4217 shape only |
-| Evidence type | Upper-case token, e.g. `QUALITY_CERTIFICATE` | Demand seed `evidence_type` |
+| Price basis | Upper-case token, e.g. `FOB`, `CIF` | Compared exactly; `FOB` and `FOB_MUMBAI` are different |
+| Evidence type | Upper-case token, e.g. `TEST_REPORT` | Requirement `evidence_type` / registry `document_type` |
+| Evidence condition | The nine v2.2 §7 codes, in any case (e.g. `document_received_unverified`) | v2.2 §7, `apps.readiness.EvidenceCondition`. Anything else is `None` and flagged, and it can't satisfy a criterion. |
+| Requirement status | Upper-case token, e.g. `READY_FOR_MATCHING` | `apps.demand.RequirementStatus` (rule 1 gate) |
 
 `ton` is deliberately **not** mapped, because it is ambiguous between metric and short tons.
 
@@ -47,12 +51,15 @@ The lasting fix is controlled values at the source (Vishal and Adrika).
 | `missing_value` | A matched field is absent (category, origin, supplier country, MOQ, capacity, lead time, price range, requirement quantity) |
 | `missing_unit` | A numeric value has no unit |
 | `unrecognised_unit` / `unrecognised_country` / `unrecognised_category` / `unrecognised_currency` | A value is present but not a known code |
+| `unrecognised_evidence_condition` | An evidence item has no v2.2 §7 condition code |
 | `incomplete_range` | Only one price bound is given |
 | `no_descriptive_text` | No description or specifications (candidate), or no title or specification (requirement) |
 
 Optional requirement fields (target market, delivery country, lead time) are flagged only when present but unrecognised.
 
-## 5. Embedding-ready records
+## 5. Embedding-ready records: optional module only
+
+**Not used by MVP matching (D-21).** These records exist only for the optional semantic module, a v2.2 §3 *Could* that is out of MVP scope ([EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md)). The rules engine never reads them.
 
 Template `embedding-text-v0`: labelled lines, empty fields omitted, joined by newlines.
 
@@ -69,6 +76,5 @@ English only; multilingual is Phase 2 (DS-11). Mandarin fields are not embedded.
 
 ## 6. Open
 
-- Which demand field holds the free-text specification ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) O-4).
-- The final category list (D-02, BUY-D04). When Vishal's `ReferenceValue` becomes authoritative in the backend, the alias table should be replaced by values passed in or loaded from it.
-- Readiness-rule inputs (Week 3 timeline duty) can't be normalised yet: the readiness module (M4) and its questions (D-03) don't exist. `readiness_status` travels as an opaque value.
+- The authoritative category and unit lists (D-23). When controlled values become authoritative in the backend, the alias tables should be replaced by values passed in or loaded from them.
+- The readiness outcome and assessment version travel as given by the caller, for display and traceability (v2.2 §9.4). No v2.2 §9.2 rule uses the readiness outcome.

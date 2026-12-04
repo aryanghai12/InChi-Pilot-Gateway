@@ -12,12 +12,12 @@ exactly; apps/matching/tests/test_contract.py checks that the two sides agree.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Week 2–3. Contract is PROPOSED (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# PENDING DECISION: D-04 (mandatory eligibility criteria) — criteria are carried
-#   as stored data; no criterion keys or operators are defined here.
-# PENDING DECISION: D-05 (weights) — only weight keys travel, never weight values.
+# D-21: the engine is the Baseline v2.2 deterministic rules engine. D-05: no
+# weights or weight keys travel. RULES_VERSION travels with every request and is
+# stored on every run, including failed runs (AC-18, D-26).
 """
 
 from __future__ import annotations
@@ -26,8 +26,9 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from typing import Any
 
-# Must equal ai_matching.core.constants.CONTRACT_VERSION (checked by test_contract.py).
-CONTRACT_VERSION = "0.2.0-proposed"
+# Must equal ai_matching.core.constants (checked by test_contract.py).
+CONTRACT_VERSION = "0.3.0-proposed"
+RULES_VERSION = "v2.2-rules-r1"
 
 
 def _jsonable(value: Any) -> Any:
@@ -46,14 +47,12 @@ class MandatoryCriteriaPayload:
     criterion_key: str
     operator: str
     value: dict[str, Any] = field(default_factory=dict)
-    unknown_policy: str = ""
 
 
 @dataclass(frozen=True)
 class PreferenceCriteriaPayload:
     preference_key: str
     value: dict[str, Any] = field(default_factory=dict)
-    weight_key: str = ""
 
 
 @dataclass(frozen=True)
@@ -66,6 +65,7 @@ class EvidenceCriterionPayload:
 class BuyerRequirementPayload:
     requirement_id: str
     requirement_version: int
+    requirement_status: str
     title: str = ""
     product_category: str = ""
     specification_text: str = ""
@@ -76,7 +76,6 @@ class BuyerRequirementPayload:
     target_price_max: Decimal | None = None
     currency_code: str = ""
     price_basis: str = ""
-    delivery_country: str = ""
     required_lead_time_value: int | None = None
     required_lead_time_unit: str = ""
     mandatory_criteria: tuple[MandatoryCriteriaPayload, ...] = ()
@@ -86,9 +85,10 @@ class BuyerRequirementPayload:
 
 @dataclass(frozen=True)
 class EvidencePayload:
-    document_type: str
-    presence_status: str = ""
-    review_status: str = ""
+    """One evidence record: type, v2.2 §7 condition code, ISO expiry date (or None)."""
+
+    evidence_type: str
+    condition: str
     expiry_date: str | None = None
 
 
@@ -97,11 +97,14 @@ class SupplierCandidatePayload:
     candidate_id: str
     supplier_id: str
     product_name: str
+    supplier_version: int | None = None
+    product_version: int | None = None
+    assessment_id: str | None = None
+    assessment_version: int | None = None
+    readiness_outcome: str | None = None
     supplier_name: str = ""
     supplier_country: str = ""
-    supplier_record_status: str = ""
     supplier_industry_description: str = ""
-    readiness_status: str | None = None
     product_category: str = ""
     description: str = ""
     specifications: str = ""
@@ -117,15 +120,17 @@ class SupplierCandidatePayload:
     capacity_period: str = ""
     lead_time_value: int | None = None
     lead_time_unit: str = ""
+    declared_attributes: dict[str, Any] = field(default_factory=dict)
     evidence: tuple[EvidencePayload, ...] = ()
 
 
 @dataclass(frozen=True)
 class MatchingRequestPayload:
-    criteria_version: str
+    evaluation_date: str  # ISO date; evidence expiry is judged against it (v2.2 §9.4)
     requirement: BuyerRequirementPayload
     candidates: tuple[SupplierCandidatePayload, ...]
     correlation_id: str = ""
+    rules_version: str = RULES_VERSION
     contract_version: str = CONTRACT_VERSION
 
     def to_dict(self) -> dict[str, Any]:
