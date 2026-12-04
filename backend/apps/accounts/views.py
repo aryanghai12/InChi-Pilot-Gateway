@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformAdmin, RolePermission
+from apps.accounts.throttling import FailedLoginRateThrottle, normalise_attempted_email
 from apps.accounts.serializers import (
     UserSerializer,
     LoginSerializer,
@@ -22,12 +23,7 @@ from apps.accounts.serializers import (
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 
 
-def _attempted_email(data):
-    """Normalise the submitted email for audit without trusting its type."""
-    raw = data.get("email") if hasattr(data, "get") else None
-    if isinstance(raw, str):
-        return raw.strip().lower()[:254] or None
-    return None
+_attempted_email = normalise_attempted_email
 
 
 def _error_summary(detail):
@@ -72,6 +68,13 @@ class LoginView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [FailedLoginRateThrottle]
+    throttle_scope = "login"
+
+    def get_throttles(self):
+        if not hasattr(self, "_login_throttles"):
+            self._login_throttles = [throttle() for throttle in self.throttle_classes]
+        return self._login_throttles
 
     @extend_schema(
         summary="Internal User Login",
@@ -80,6 +83,7 @@ class LoginView(APIView):
         responses={
             200: UserSerializer,
             400: OpenApiResponse(description="Invalid credentials or inactive account."),
+            429: OpenApiResponse(description="Too many failed login attempts."),
         },
     )
     def post(self, request):
@@ -88,6 +92,9 @@ class LoginView(APIView):
         try:
             serializer.is_valid(raise_exception=True)
         except ValidationError as exc:
+            for throttle in self.get_throttles():
+                if hasattr(throttle, "record_failure"):
+                    throttle.record_failure(request)
             # Audit the failed attempt. Only the normalised email and the validation
             # messages are stored; the password is never read here.
             attempted_email = _attempted_email(request.data)

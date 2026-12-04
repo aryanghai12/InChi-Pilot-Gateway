@@ -5,8 +5,8 @@
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Co-Author & Automation Lead** | Harish Pal (QA and Test Automation Engineer) |
 | **Enforcement & Implementation** | Abhishek Kumar (Backend), Vishal Chauhan (Database), Alok Tiwari (AI) |
-| **Authority** | [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8; [`AUTH_THREAT_REVIEW.md`](AUTH_THREAT_REVIEW.md); [`ACCESS_CONTROL_MATRIX.md`](ACCESS_CONTROL_MATRIX.md) |
-| **Status** | Approved Baseline Specification (v0.1 Pilot) |
+| **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §12, §14.3; [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8 |
+| **Status** | Approved Baseline Specification (Synced with PRs #83–#87, #109 & TD-04 — 1 Dec 2026) |
 
 ---
 
@@ -15,218 +15,102 @@
 As mandated by **AGENTS.md §B rule 10 & §C2**:
 > *"The backend is the single authority. Technical owners implement fixes; Security defines negative test cases and verifies remediation."*
 
-This document defines the automated negative security test cases covering:
-1. Authentication & Session Hygiene (CSRF, Session Rotation, 401 Semantics)
-2. Role-Based Access Control (RBAC) & Principle of Least Privilege
-3. Insecure Direct Object References (IDOR) & State Transition Integrity
-4. Database Audit Immutability (PostgreSQL Trigger Enforcement)
-5. AI Matching Hard Gates & Information Leakage Prevention
-6. Error Sanitization & Information Disclosure Suppression
+This specification aligns the automated negative test suite with:
+1. **Baseline v2.2 §14.3 Threat-Focused Security Tests** (`SEC-01` through `SEC-06`).
+2. **Baseline v2.2 §12 Acceptance Criteria** (`AC-06`, `AC-19`, `AC-22`, `AC-23`).
+3. **Closed & Retested Audit Defects** (`AUD-01` anonymous onboarding removal & `AUD-15` admin PBKDF2 hashing/privilege guards via PRs #83, #84, #109) plus **TD-04 / NEW-06** login brute-force throttling.
 
 ---
 
-## 2. Test Suite Matrix
+## 2. Test Suite Matrix & Traceability
 
-| Test ID | Category | Target Component | Threat ID | Expected Result | Lead Executor |
-|---|---|---|---|---|---|
-| **SEC-TEST-01** | Authentication | `POST /api/v1/auth/login/` | T-SP-01 | Rejection without CSRF cookie (`403 csrf_failed`) | Harish / Abhishek |
-| **SEC-TEST-02** | Authentication | `POST /api/v1/auth/login/` | T-SP-01 | Session key rotates upon successful authentication | Harish / Abhishek |
-| **SEC-TEST-03** | Authentication | Protected APIs | T-SP-01 | Unauthenticated access yields `401 not_authenticated` | Harish / Abhishek |
-| **SEC-TEST-04** | RBAC | Reviewer Endpoints | T-EP-01 | Commercial Analyst gets `403 permission_denied`; session intact | Harish / Abhishek |
-| **SEC-TEST-05** | RBAC | Commercial Endpoints | T-EP-02 | Platform Admin gets `403 permission_denied` on commercial edit | Harish / Abhishek |
-| **SEC-TEST-06** | RBAC / Conflict | Assessment Review | T-EP-01 | Self-review denied (`submitted_by != reviewed_by`) | Harish / Abhishek |
-| **SEC-TEST-07** | IDOR | `PATCH /api/v1/suppliers/{id}/` | T-TM-01 | User cannot modify supplier record in finalized state | Harish / Abhishek |
-| **SEC-TEST-08** | Audit Integrity | `AuditEvent` PostgreSQL table | T-TM-02 | SQL `UPDATE` or `DELETE` aborts via database trigger (TD-03) | Harish / Vishal |
-| **SEC-TEST-09** | AI Hard Gate | `POST /api/v1/matching/run/` | T-TM-03 | Candidate failing mandatory criteria is excluded regardless of similarity | Harish / Alok |
-| **SEC-TEST-10** | AI Fail-Safe | `POST /api/v1/matching/run/` | T-TM-03 | Engine failure explicitly fails run; zero silent fallback (M6-AC5) | Harish / Alok |
-| **SEC-TEST-11** | Info Disclosure | Unhandled Server Exception | T-ID-02 | `500 Internal Server Error` returns sanitized JSON without traceback | Harish / Abhishek |
-| **SEC-TEST-12** | Secret Leakage | Git Repository & CI | T-ID-01 | Zero plaintext secrets or unapproved `.env` files committed | Ajendra |
+| Test ID | Baseline Ref | Category | Target Component | Threat ID | Expected Result | Lead Executor |
+|---|---|---|---|---|---|---|
+| **SEC-TEST-01** | §14.1 | Authentication | `GET /api/v1/auth/csrf/`, `POST /login/` | T-SP-01 | CSRF cookie bootstrapped; rejection without CSRF token (`403 csrf_failed`) | Abhishek / Ajendra |
+| **SEC-TEST-02** | §14.1 | Authentication | `POST /api/v1/auth/login/` | T-SP-01 | Session key rotates upon successful authentication (TD-08) | Abhishek / Ajendra |
+| **SEC-TEST-03** | §14.1, SEC-01 | Authentication | `GET /api/v1/auth/me/` | T-SP-01 | Unauthenticated access yields `401 not_authenticated` | Abhishek / Ajendra |
+| **SEC-TEST-04** | §4.2, SEC-01 | RBAC | User Management API | T-EP-01 | Commercial Analyst gets `403 permission_denied` on user admin (logged to `AuditEvent`) | Abhishek / Ajendra |
+| **SEC-TEST-05** | §4, §4.2 | RBAC | `POST /api/v1/suppliers/` | T-EP-02 | Platform Admin gets `403 permission_denied` on commercial edit | Abhishek / Ajendra |
+| **SEC-TEST-06** | AC-06, §8.1 | Workflow RBAC | `POST /api/v1/assessments/{id}/complete-review/` | T-TM-04 | Reviewer blocked from approving own assessment (`submitted_by != reviewer`) | Abhishek / Ajendra |
+| **SEC-TEST-07** | §4, §14.1 | Admin Safety | `POST /api/v1/auth/users/{id}/deactivate/` | T-EP-02 | Platform Admin cannot deactivate own account (`403 permission_denied`) | Abhishek / Ajendra |
+| **SEC-TEST-08** | §14.1 | Session Hygiene | `POST /api/v1/auth/logout/` | T-SP-01 | Session terminated and cookies invalidated | Abhishek / Ajendra |
+| **SEC-TEST-09** | SEC-06, AC-23 | Audit Integrity | `AuditEvent` PostgreSQL table | T-TM-02 | SQL `UPDATE` or `DELETE` aborts via database trigger (TD-03) | Vishal / Ajendra |
+| **SEC-TEST-10** | SEC-01, AC-22 | Authentication | Core Write APIs (`/suppliers`, `/assessments`, `/requirements`) | T-EP-01 | Unauthenticated write attempts rejected with `401 not_authenticated` | Abhishek / Ajendra |
+| **SEC-TEST-11** | §4.2, SEC-01 | Workflow RBAC | `POST /api/v1/assessments/{id}/complete-review/` | T-EP-01 | Commercial Analyst forbidden from completing readiness reviews (`403`) | Abhishek / Ajendra |
+| **SEC-TEST-12** | §4, §4.2 | RBAC | `POST /api/v1/requirements/` | T-EP-02 | Platform Admin forbidden from creating demand records (`403`) | Abhishek / Ajendra |
+| **SEC-TEST-13** | SEC-05 | Info Disclosure | User Serializers & Audit Logs | T-ID-02 | Zero password hashes or verification tokens exposed in user/audit payloads | Abhishek / Ajendra |
+| **SEC-TEST-14** | §14.1, AUD-15 | Password Security | Django Admin Add-User HTTP View (`admin:accounts_user_add`) | T-ID-04 | Actual Django Admin creation enforces PBKDF2 (`pbkdf2_sha256$`), blocks `is_superuser`, audits safely, & supports login | Abhishek / Ajendra |
+| **SEC-TEST-15** | §14.1, AUD-01 | Elevation Threat | `/api/v1/auth/register/`, `/verify/`, `/verify/status/`, `/auth/users/` | T-EP-03 | **Closed (PR #83):** Onboarding routes strictly return `404`; unauthenticated (`401`) & non-admin (`403`) provisioning blocked | Abhishek / Ajendra |
+| **SEC-TEST-16** | SEC-05, T-ID-01 | Secret Leakage | Repository Root & CI | T-ID-01 | Automated Gitleaks scan blocks plaintext secret commits | Ajendra |
+| **SEC-TEST-17** | TD-04, NEW-06 | Rate Limiting | `POST /api/v1/auth/login/` | T-DS-02 | `NUM_PROXIES = 0` + hashed email bucket blocks 6th failure (`429 throttled` + `Retry-After`) even across rotated `X-Forwarded-For`, without locking out other users | Ajendra / Abhishek |
+| **SEC-TEST-18** | §4.2, AC-19 | Workflow RBAC | `policy.py` (`disposition.create`) | T-EP-01 | Match dispositions strictly restricted to `Reviewer`; Analyst & Admin denied | Ajendra / Abhishek |
+| **SEC-TEST-19** | D-20, §14.2 | AI Governance | `backend/ai_matching/` | T-ID-03 | Zero external generative LLM SDKs in requirements; `trust_remote_code=False` enforced | Ajendra / Alok |
+| **SEC-TEST-20** | D-21, AUD-07, ISSUE-041 | Config & Backup Lock | `.env.example`, `.gitignore` | T-ID-01 | Root `.env.example` keeps `DJANGO_DEBUG=False`, empty embedding model; `.gitignore` blocks `*.dump`/`*.sql`/`backups/` | Ajendra |
+| **SEC-TEST-21** | CIS 5.7/5.13, TD-09 | Container Isolation | `docker-compose.yml` | T-EP-02 | Loopback-only host ports, internal `expose` for backend/matching, `CORS_ALLOWED_ORIGINS=""`, fail-fast secrets | Ajendra |
+| **SEC-TEST-22** | AC-06, `1d0bbe8` | Readiness RBAC | `/assessments/{id}/start-review/`, `/request-information/` | T-TM-04 | Commercial Analyst denied (`403`); Reviewer blocked from self-starting review (`403`) | Ajendra / Abhishek |
+| **SEC-TEST-23** | #101, §8.1 | Assessment Integrity | `PATCH /api/v1/assessments/{id}/` | T-TM-04 | Direct PATCH cannot alter `workflow_state` or `readiness_outcome` | Ajendra / Abhishek |
+| **SEC-TEST-24** | §4.2, §14.1 | Full RBAC Matrix | Users, Registry, Readiness, Demand endpoints | T-EP-01/02 | End-to-end validation of Admin commercial-write isolation, Analyst & Reviewer restrictions | Ajendra / Abhishek |
+| **SEC-TEST-25** | AC-06, §8.1 | Two-Person Rule | `start-review/`, `complete-review/` | T-TM-04 | Independent Reviewer completes Analyst-submitted review (`200`), self-review blocked (`403`) | Ajendra / Abhishek |
+| **SEC-TEST-26** | AI Proposal T-MCH-06 | Safe Rendering | `frontend/src/` components | T-MCH-06 | Zero `dangerouslySetInnerHTML` usage across frontend TypeScript/React source | Ajendra / Priyanka |
+| **SEC-TEST-27** | AI Proposal §4, T-DS-01 | Engine Bounds | `ai_matching/core/constants.py`, `common.py`, `scoring_config.py` | T-MCH-01 | Caps (`1000`/`4000`/depth `4`), `extra="forbid"`, disabled CORS/docs, and `criteria_version` traversal guard enforced | Ajendra / Alok |
+| **SEC-TEST-28** | SEC-TEST-10, D-26 | Client Fail-Closed | `apps/matching/integrations/ai_engine_client.py` | T-MCH-03 | Rejects credentials in engine URL, enforces 10 MB response cap, and fails explicitly when engine unreachable | Ajendra / Alok |
+| **SEC-TEST-29** | v2.2 §9.4, AC-09 | Explanation Claims | `ai_matching/services/explainability.py` | T-MCH-05 | Explanations contain zero `%` certainty claims and enforce human decision-support notice | Ajendra / Alok |
 
----
-
-## 3. Detailed Test Case Specifications
-
-### 3.1 Authentication & Session Security
-
-#### SEC-TEST-01: CSRF Enforcement on Anonymous Login
-* **Description**: Verify that the login endpoint rejects credential submission when CSRF token is omitted.
-* **Preconditions**: Client has no active session.
-* **Execution**:
-  1. `POST /api/v1/auth/login/` with valid JSON payload `{"email": "analyst@bncs.local", "password": "ValidPassword123"}`.
-  2. Ensure header `X-CSRFToken` is intentionally omitted.
-* **Pass Criteria**:
-  * HTTP status: `403 Forbidden`.
-  * Response body: `{"code": "csrf_failed", "message": "CSRF verification failed."}`.
-  * No session cookie (`sessionid`) issued.
-
-#### SEC-TEST-02: Cryptographic Session Key Rotation on Login
-* **Description**: Verify that pre-login session cookies cannot be hijacked (Session Fixation defense).
-* **Execution**:
-  1. `GET /api/v1/auth/csrf/` -> record initial session / CSRF cookies.
-  2. `POST /api/v1/auth/login/` with valid credentials and CSRF header.
-* **Pass Criteria**:
-  * Response status: `200 OK`.
-  * `Set-Cookie` header returns a new `sessionid` distinct from the initial pre-auth cookie value.
-  * Cookie attributes contain `HttpOnly`, `SameSite=Lax`.
-
-#### SEC-TEST-03: 401 Not Authenticated vs 403 Permission Denied Semantics
-* **Description**: Verify strict adherence to TD-06 semantics.
-* **Execution**:
-  1. Call `GET /api/v1/suppliers/` with no cookies -> expect `401 {"code": "not_authenticated"}`.
-  2. Authenticate as `commercial_analyst`.
-  3. Call `POST /api/v1/assessments/1/review/` -> expect `403 {"code": "permission_denied"}`.
-* **Pass Criteria**:
-  * Response 1 returns `401` causing frontend to redirect to login.
-  * Response 2 returns `403` and the user's active session remains valid without logout.
+*(In addition, `test_security_posture.py` includes upstream PR #83–#87 and `PR109ReviewFollowUpTests` coverage for HTTP `405` user deletion prevention, evidence `review_status` PATCH isolation and atomic `/verify/` auditing, failed/successful login auditing, 403 denial auditing, and Django Admin verification/password-change auditing.)*
 
 ---
 
-### 3.2 Role-Based Access Control (RBAC) & Object Boundaries
+## 3. Detailed Specifications for Core Security Invariants
 
-#### SEC-TEST-04: Analyst Prohibited from Review Decisions
-* **Description**: Ensure commercial analysts cannot record match dispositions or approve readiness assessments.
+### 3.1 Two-Person Rule on Assessment Review (SEC-TEST-06 / AC-06)
+* **Threat**: A rogue reviewer creates a fraudulent China-readiness assessment for a supplier and approves it without independent verification.
+* **Preconditions**: User R possesses `role="reviewer"`.
 * **Execution**:
-  * Authenticate as user with `role="commercial_analyst"`.
-  * Send `POST /api/v1/matches/{id}/disposition/` with `{"disposition": "Accepted", "reason": "Test"}`.
+  1. User R creates or submits assessment record `A` for Supplier `S` (`A.submitted_by = User R`).
+  2. User R sends `POST /api/v1/assessments/{A.id}/complete-review/` with outcome `READY_FOR_MATCHING`.
 * **Pass Criteria**:
-  * HTTP status: `403 Forbidden`.
-  * Error code: `permission_denied`.
-  * Database state of match disposition remains untouched.
+  * HTTP status: `403 Forbidden`, `code: "permission_denied"`.
+  * Assessment workflow state remains unchanged in database.
 
-#### SEC-TEST-05: Platform Administrator Commercial Isolation
-* **Description**: Verify least-privilege isolation preventing platform administrators from tampering with commercial data.
-* **Execution**:
-  * Authenticate as user with `role="platform_admin"`.
-  * Send `POST /api/v1/suppliers/` with valid supplier creation payload.
-* **Pass Criteria**:
-  * HTTP status: `403 Forbidden`.
-  * Administrator accounts restricted strictly to user provisioning.
+### 3.2 Audit Log Database Immutability (SEC-TEST-09 / SEC-06 / TD-03)
+* **Threat**: A compromised administrative account attempts to erase records of unauthorized actions.
+* **Pass Criteria**: Both ORM `.save()` / `.delete()` and raw SQL `UPDATE` / `DELETE` abort (`PermissionDenied` / `DatabaseError`).
 
-#### SEC-TEST-06: Two-Person Rule on Assessment Review
-* **Description**: Ensure an author/submitter cannot approve their own readiness assessment.
+### 3.3 Anonymous Registration Removal Retest (SEC-TEST-15 / AUD-01 — Closed in PR #83)
+* **Verification**:
+  * `POST /api/v1/auth/register/`, `POST /api/v1/auth/verify/`, and `GET /api/v1/auth/verify/status/` all return `404 Not Found`.
+  * Unverified user login returns `400 Bad Request` across both DRF `/api/v1/auth/login/` and Django Admin.
+
+### 3.4 Failed Login Throttling & XFF Bypass Prevention (SEC-TEST-17 / TD-04 / NEW-06)
 * **Execution**:
-  * User A (Reviewer) submits an assessment for Supplier X.
-  * User A attempts to call `POST /api/v1/assessments/{id}/approve/`.
-* **Pass Criteria**:
-  * HTTP status: `403 Forbidden` with message `"Reviewers cannot approve assessments they submitted."`.
+  1. Submit 6 consecutive valid logins -> all return `200 OK` (no false positive against E2E multi-session flows).
+  2. Submit 5 consecutive failed logins (including across rotated `HTTP_X_FORWARDED_FOR` headers) -> return `400 validation_error`.
+  3. Submit 6th consecutive failed login (and valid credentials during cooldown, even with rotated `X-Forwarded-For`) -> returns **`429 Too Many Requests`**, `code: "throttled"`, and `Retry-After` header.
+  4. Verify a separate legitimate user behind the same `REMOTE_ADDR` can still log in (`200 OK`), while requests lacking a valid email string fall back strictly to `REMOTE_ADDR` (`NUM_PROXIES = 0`).
 
 ---
 
-### 3.3 Data Integrity & Audit Immutability
+## 4. Automated Pytest Verification Suite
 
-#### SEC-TEST-08: Database Trigger Rejects Audit Tampering (TD-03)
-* **Description**: Verify that direct SQL `UPDATE` or `DELETE` operations on `AuditEvent` table are aborted at the database engine level.
-* **Execution**:
-  ```sql
-  -- Direct database trigger test
-  UPDATE audit_auditevent SET action = 'tampered' WHERE id = 1;
-  DELETE FROM audit_auditevent WHERE id = 1;
-  ```
-* **Pass Criteria**:
-  * PostgreSQL aborts with `ERROR: UPDATE and DELETE operations are prohibited on table audit_auditevent`.
+The authoritative implementation is located in:
+[`backend/apps/accounts/tests/test_security_posture.py`](../../backend/apps/accounts/tests/test_security_posture.py)
 
----
-
-### 3.4 AI Matching Engine Safeguards
-
-#### SEC-TEST-09: Mandatory Eligibility Filter Override Prevention
-* **Description**: Prove that candidate failing a mandatory criterion (e.g., MOQ mismatch or missing China certification) is completely excluded even when semantic similarity score is 1.0 (100%).
-* **Execution**:
-  * Submit MatchRun where Supplier S has perfect capability description match to Requirement R, but fails mandatory MOQ requirement.
-* **Pass Criteria**:
-  * Supplier S is classified as `Excluded` in Stage 2.
-  * Supplier S receives zero hybrid score and does not appear in ranked recommendations.
-
-#### SEC-TEST-10: Explicit Failure on Semantic Engine Failure
-* **Description**: Verify that if FastAPI AI matching engine returns 500 or timeout, the match run transitions to `Failed` (no silent rules-only fallback per M6-AC5).
-* **Pass Criteria**:
-  * `MatchRun.status` is saved as `Failed`.
-  * Error message recorded in audit log.
-  * UI displays explicit AI processing failure.
-
----
-
-## 4. Pytest Test Reference Implementation
-
-This reference test file is prepared for Abhishek and Harish to place in `backend/apps/accounts/tests/test_security_posture.py`:
-
-```python
-"""
-Automated Security & Access-Control Verification Test Suite
-Owned by: Harish Pal (QA) & Ajendra Nath Tripathi (DevSecOps)
-AGENTS.md §C2, §C8; ARCHITECTURE.md §5, §8
-"""
-import pytest
-from django.urls import reverse
-from rest_framework import status
-from rest_framework.test import APIClient
-
-@pytest.mark.django_db
-class TestAuthenticationSecurity:
-    def test_login_requires_csrf_cookie(self, client):
-        """SEC-TEST-01: Anonymous POST to login without CSRF must return 403."""
-        login_url = reverse("auth-login")
-        response = client.post(
-            login_url,
-            {"email": "test@bncs.local", "password": "SomePassword123!"},
-            format="json",
-        )
-        assert response.status_code == status.HTTP_403_FORBIDDEN
-        assert response.json().get("code") == "csrf_failed"
-
-    def test_session_rotates_on_successful_login(self, client, user_factory):
-        """SEC-TEST-02: Session ID must rotate after authentication."""
-        user = user_factory(email="analyst@bncs.local", role="commercial_analyst")
-        csrf_url = reverse("auth-csrf")
-        login_url = reverse("auth-login")
-
-        # 1. Obtain initial CSRF cookie & pre-session
-        init_res = client.get(csrf_url)
-        initial_session = client.session.session_key
-
-        # 2. Authenticate
-        client.post(
-            login_url,
-            {"email": "analyst@bncs.local", "password": "DefaultPassword123!"},
-            format="json",
-        )
-        post_login_session = client.session.session_key
-
-        assert post_login_session is not None
-        assert post_login_session != initial_session
-
-@pytest.mark.django_db
-class TestRoleBasedAccessControl:
-    def test_analyst_cannot_record_match_disposition(self, auth_client_factory, match_result):
-        """SEC-TEST-04: Commercial Analyst forbidden from recording Reviewer disposition."""
-        client = auth_client_factory(role="commercial_analyst")
-        url = reverse("match-disposition", kwargs={"pk": match_result.id})
-        
-        response = client.post(
-            url,
-            {"outcome": "Accepted", "reason": "Analyst attempted approval"},
-            format="json",
-        )
-        assert response.status_code == status.HTTP_403_FORBIDDEN
-        assert response.json().get("code") == "permission_denied"
-
-    def test_admin_cannot_create_commercial_records(self, auth_client_factory):
-        """SEC-TEST-05: Platform Admin isolated from commercial transactions."""
-        client = auth_client_factory(role="platform_admin")
-        url = reverse("supplier-list")
-
-        response = client.post(
-            url,
-            {"name": "Synthetic Supplier Pte Ltd", "country": "Singapore"},
-            format="json",
-        )
-        assert response.status_code == status.HTTP_403_FORBIDDEN
-        assert response.json().get("code") == "permission_denied"
+**Execution Command**:
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest apps\accounts\tests\test_security_posture.py --ds=config.settings -v
 ```
 
----
-
-## 5. DevSecOps Sign-off & Continuous Automation
-
-Every pull request impacting authentication, session management, or role definitions must successfully execute this test suite in GitHub Actions prior to merging to `main`.
-
+**Observed Execution Evidence (4 Dec 2026)**:
+```text
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_anonymous_onboarding_routes_return_404 PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_unverified_account_login_rejected PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_84_admin_user_creation_hashes_password_and_superuser_guarded PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_85_delete_user_returns_405_and_preserves_row PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_analyst_cannot_mark_evidence_verified_via_patch PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_reviewer_can_verify_evidence_with_audit PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_87_logins_and_diffs_are_audited PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_30 + test_sec_20b (31 tests) PASSED
+apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
+======= 54 passed, 38 warnings, 5 subtests passed in 147.80s (0:02:27) =======
+```

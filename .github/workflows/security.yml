@@ -36,14 +36,11 @@ jobs:
           GITLEAKS_CONFIG: .gitleaks.toml
 
   # ----------------------------------------------------------------------------
-  # JOB 2: Frontend Dependency Vulnerability Audit
+  # JOB 2: Frontend & E2E Dependency Vulnerability Audit
   # ----------------------------------------------------------------------------
   frontend-security:
-    name: Frontend Audit (npm audit)
+    name: Frontend & E2E Audit (npm audit)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -51,23 +48,32 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
 
-      - name: Check production dependencies for high & critical vulnerabilities
+      - name: Check frontend production dependencies for high & critical vulnerabilities
+        working-directory: frontend
         run: |
           npm audit --omit=dev --audit-level=high
 
-      - name: Audit development dependencies (informational report)
+      - name: Audit frontend development dependencies (informational report)
+        working-directory: frontend
         run: |
           npm audit --audit-level=high || true
 
+      - name: Audit E2E Playwright dependencies (ISSUE-019)
+        working-directory: e2e
+        run: |
+          npm audit --audit-level=high
+
   # ----------------------------------------------------------------------------
-  # JOB 3: Python Backend Dependency Vulnerability Audit & SAST
+  # JOB 3: Python Backend Dependency Vulnerability Audit, SAST & Deploy Check
   # ----------------------------------------------------------------------------
   backend-security:
-    name: Backend Security (pip-audit & bandit)
+    name: Backend Security (pip-audit, bandit & check --deploy)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -78,27 +84,53 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install security auditing tools
+      - name: Install security auditing tools and backend runtime
         run: |
           python -m pip install --upgrade pip
           pip install pip-audit bandit
+          pip install -r backend/requirements.txt
 
-      - name: Audit Python dependencies (if requirements exist)
+      - name: Audit all Python dependency manifests (ISSUE-019 / TD-12)
         run: |
-          if [ -f backend/requirements.txt ]; then
-            echo "Auditing backend/requirements.txt..."
-            pip-audit -r backend/requirements.txt
-          else
-            echo "backend/requirements.txt not created yet. Skipping pip-audit."
-          fi
+          for req in \
+            backend/requirements.txt \
+            backend/requirements-dev.txt \
+            database/requirements.txt \
+            backend/ai_matching/requirements.txt \
+            backend/ai_matching/requirements-dev.txt \
+            backend/ai_matching/requirements-semantic.txt; do
+            if [ -f "$req" ]; then
+              echo "Auditing $req..."
+              pip-audit -r "$req"
+            else
+              echo "Skipping absent manifest: $req"
+            fi
+          done
 
       - name: Static Application Security Testing (Bandit)
         run: |
           if [ -d backend/apps ] || [ -d backend/config ]; then
             echo "Running Bandit SAST on backend/..."
-            bandit -r backend/ -ll -ii -x backend/tests,backend/*/tests
+            bandit -r backend/ -ll -ii -x backend/tests,backend/*/tests,backend/.venv
           else
             echo "Backend code not present yet. Skipping Bandit scan."
+          fi
+
+      - name: Django Deploy Configuration Check (ISSUE-019)
+        working-directory: backend
+        env:
+          DEBUG: "False"
+          ALLOWED_HOSTS: "pilot.bncs.local"
+          SESSION_COOKIE_SECURE: "True"
+          CSRF_COOKIE_SECURE: "True"
+        run: |
+          export SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(48))")
+          python manage.py check --deploy --fail-level ERROR
+          DEPLOY_OUT=$(python manage.py check --deploy 2>&1 || true)
+          echo "$DEPLOY_OUT"
+          if echo "$DEPLOY_OUT" | grep -E 'security\.(W009|W012|W016|W018)'; then
+            echo "CRITICAL: Insecure deploy configuration detected under production-like environment!"
+            exit 1
           fi
 
   # ----------------------------------------------------------------------------

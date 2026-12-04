@@ -3,9 +3,9 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Working Baseline & Design Verification |
+| **Status** | Working Baseline & Design Verification (Synced 3 Dec 2026 for TD-04 UX & PR #83) |
 | **Target Architecture** | [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §5, §7, §9 (TD-04, TD-05, TD-06, TD-08, TD-09, TD-10) |
-| **Component Owners** | Abhishek Kumar (Backend), Priyanka Singh (Frontend) |
+| **Component Owners** | Abhishek Kumar (Backend), Priyanka Singh (Frontend), Adrika T Kumar (Product UX) |
 
 ---
 
@@ -75,12 +75,13 @@ The application implements a **Single-Origin Session Architecture** utilizing Dj
 
 ---
 
-### 2.5 Login Throttling & Brute-Force Defense (TD-04)
+### 2.5 Login Throttling & Brute-Force Defense (TD-04 — Implemented)
 
-* **Assessment**: The pilot system uses internal user accounts with PBKDF2 hashing. In non-production local development, brute-force threats are low; however, for staging or multi-user validation, unthrottled endpoints represent an operational risk.
-* **Recommendation**:
-  * Implement an IP and username based throttle on `POST /api/v1/auth/login/` (e.g. max 5 attempts per minute).
-  * Abhishek will configure this via DRF's `ScopedRateThrottle` or a custom throttle class in `backend/apps/accounts/throttling.py`.
+* **Assessment**: The pilot uses internal admin-provisioned accounts (`PR #83` removed public self-registration) with PBKDF2 hashing (`PR #84`). Repeated failed login attempts must be rate-limited to prevent credential guessing and PBKDF2 CPU exhaustion without blocking legitimate multi-user logins.
+* **Implemented Backend Control**:
+  * `FailedLoginRateThrottle` (`backend/apps/accounts/throttling.py`, subclassing `ScopedRateThrottle` on scope `"login"` at `5/minute`) keys failed login attempts per hashed normalised attempted email (`REMOTE_ADDR` fallback when omitted), ignoring spoofed `X-Forwarded-For` headers (`NUM_PROXIES = 0` in `settings.py`), and returns **HTTP 429** (`code: "throttled"`, `Retry-After` integer seconds header) on the 6th consecutive failure within 60 seconds (`test_sec_17`, `test_sec_20`, `test_sec_20b`). Valid logins do not consume this budget.
+* **Required Frontend UX & Shared Office Network Handling**:
+  * Full frontend behaviour contract (clear rate-limit banner, live `Retry-After` countdown, disabled submit during cooldown, `D-12` Platform Administrator support guidance, and network-neutral messaging for shared office/NAT IPs or `TD-09` proxying) is specified in [`LOGIN_THROTTLING_DECISION_TD04.md`](LOGIN_THROTTLING_DECISION_TD04.md) §4.
 
 ---
 

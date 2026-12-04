@@ -3,15 +3,15 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Working Baseline (v0.1) |
-| **Methodology** | STRIDE Framework + OWASP Top 10:2021 + AI Risk Surface Analysis |
-| **Target Architecture** | [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §3, §6, §7; [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §7, §8 |
+| **Status** | Active Working Baseline (Synced with `upstream/main` PRs #83–#87, #109 & BNCS Decisions D-21/D-26 — 1 Dec 2026) |
+| **Methodology** | STRIDE Framework + OWASP Top 10:2021 + Baseline v2.2 §14.3 Threat-Focused Architecture |
+| **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §14; [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §3, §6, §7 |
 
 ---
 
 ## 1. Scope & System Architecture
 
-InChi Pilot Gateway is a private, internal decision-support web application for authorised BNCS users. This threat model evaluates the software architecture, inter-service communication, data flows, and trust boundaries defined in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md).
+InChi Pilot Gateway is a private, internal decision-support web application for authorised BNCS users. This threat model evaluates the software architecture, inter-service communication, data flows, and trust boundaries defined in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) and governed by Baseline v2.2.
 
 ```
 [ Browser (Untrusted Client) ]
@@ -19,35 +19,39 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 ───────┼─────────────────────────────────────────────────────────────
        ▼  TRUST BOUNDARY 1 (Edge / Single-Origin Reverse Proxy)
 [ Next.js Server (Node.js) ]
-  • Client Component rendering
+  • Client Component rendering (login demo button removed #78; workspace fallback tracked)
   • Proxies /api/v1/ to Django (TD-09)
+  • Injects security headers (nosniff, DENY, Referrer-Policy; CSP open as ISSUE-028)
   • NO Route Handlers, NO Server Actions, NO Secrets (TD-10)
 ───────┼─────────────────────────────────────────────────────────────
        ▼  TRUST BOUNDARY 2 (Application & Authorization Authority)
 [ Django 5.2 LTS + DRF Application Layer ]
   • SessionAuthentication + CSRF Validation (TD-05, TD-06)
+  • Failed Login Rate Limiting: 5/minute -> HTTP 429 throttled (TD-04)
   • RBAC & Object-Level Checks (accounts/policy.py)
-  • Transactional Audit Logging (M10, TD-03)
+  • Transactional & Automatic 403 Audit Logging (M10, TD-03, PR #87/#109)
+  • NO self-registration: anonymous register/verify routes removed (PR #83, D-12)
 ───────┼─────────────────────────────────────────────────────────────
        ├──────────────────────────────────────────┐
        ▼ TRUST BOUNDARY 3                         ▼ TRUST BOUNDARY 4
-[ FastAPI AI Matching Engine ]             [ PostgreSQL 17 + pgvector ]
-  • Strict Pydantic input validation         • Persistent relation store
-  • Local embeddings (D-11, local only)      • pgvector similarity (TD-01)
-  • Hard eligibility gates + hybrid score     • DB trigger: UPDATE/DELETE blocked
-  • Explicit failure on error (M6-AC5)         on AuditEvent table (TD-03)
+[ FastAPI Matching Engine (TD-11) ]        [ PostgreSQL 17 + pgvector ]
+  • Stateless, NO DB access (TD-02)          • Persistent relational store
+  • Deterministic rules-only MVP (v2.2 §9,   • PBKDF2 passwords enforced in Admin
+    D-21; semantic outside Must scope)         and API provisioning (PR #84/#109)
+  • Fail-closed on error: Failed run +       • DB trigger: UPDATE/DELETE blocked
+    audit error ref, NO fallback (D-26)        on AuditEvent table (TD-03)
 ```
 
 ---
 
 ## 2. Trust Boundaries & Attack Surfaces
 
-| Boundary | Interface | Primary Attack Surfaces & Risk Factors |
+| Boundary | Interface | Primary Attack Surfaces & Residual Risks |
 |---|---|---|
-| **Boundary 1** | Browser $\rightarrow$ Next.js | XSS, CSRF token theft, unauthorized client storage access, session hijacking. |
-| **Boundary 2** | Next.js Proxy $\rightarrow$ Django | Header spoofing (`X-Forwarded-For`), host header poisoning (`ALLOWED_HOSTS`), CSRF origin mismatch (`CSRF_TRUSTED_ORIGINS`), proxy bypass. |
-| **Boundary 3** | Django $\rightarrow$ FastAPI AI Engine | Unbounded payloads, input manipulation to distort hybrid matching scores, unexpected exception propagation. |
-| **Boundary 4** | Django $\rightarrow$ PostgreSQL 17 | SQL injection, unauthorized audit modification, vector data tampering. |
+| **Boundary 1** | Browser $\rightarrow$ Next.js | XSS (missing CSP `ISSUE-028`), unvalidated `next` login redirect (`ISSUE-024`), workspace demo fallback masking backend failures (`ISSUE-022/023`), CSRF/session hygiene. |
+| **Boundary 2** | Next.js Proxy $\rightarrow$ Django | Header spoofing (`X-Forwarded-For`), host poisoning (`ALLOWED_HOSTS`), brute-force login (mitigated by `TD-04`), CSRF error code mismatch on authenticated calls (`ISSUE-011`), public schema routes (`ISSUE-015`). *(AUD-01 onboarding bypass fixed in PR #83.)* |
+| **Boundary 3** | Django $\rightarrow$ FastAPI Matching Engine (`TD-11`) | Adversarial specification payloads, error/trace leakage, unauthorized fallback execution (governed by `D-21` & `D-26`), missing internal service-to-service auth (`F3`), non-atomic match audit (`F2`), and expired-evidence acceptance (`F1`). See [`AI_SECURITY_PROPOSAL.md`](AI_SECURITY_PROPOSAL.md). |
+| **Boundary 4** | Django $\rightarrow$ PostgreSQL 17 | SQL injection, unauthorized audit modification (blocked by trigger `TD-03`), partial write without atomic audit rollback (`ISSUE-006`). *(AUD-15 plaintext admin password fixed in PR #84.)* |
 
 ---
 
@@ -58,102 +62,104 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 * **T-SP-01: Session Fixation & Cookie Hijacking**
   * *Threat*: An attacker intercepts or fixes an active session ID to impersonate an authorized BNCS internal user.
   * *Impact*: High (Unauthorized access to supplier registry and commercial requirements).
-  * *Mitigation*: Django's `login()` rotates session keys automatically. Cookies must be configured with `HttpOnly=True`, `SameSite='Lax'`, and `Secure=True` in production/staging. Absolute session timeout enforced via `SESSION_COOKIE_AGE` (default 8 hours).
-
+  * *Mitigation*: Django's `login()` rotates session keys automatically (`TD-08`; verified in `test_sec_03` and `test_m1_ac1`). Cookies enforce `HttpOnly=True`, `SameSite='Lax'`, and `Secure=True` in staging. Absolute session timeout enforced via `SESSION_COOKIE_AGE=28800`. Unverified accounts are blocked from both DRF API and Django Admin logins (`PR #83`, `084eff8`).
 * **T-SP-02: Proxy Header & Host Spoofing**
   * *Threat*: An attacker sends fabricated `X-Forwarded-Host` or `X-Forwarded-Proto` headers to bypass origin restrictions.
   * *Impact*: High (CSRF bypass, cache poisoning).
-  * *Mitigation*: Django settings strictly configure `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. `SECURE_PROXY_SSL_HEADER` is enabled *only* behind verified trusted reverse proxies.
+  * *Mitigation*: Django configures `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. `USE_X_FORWARDED_HOST = False` by default.
 
 ---
 
 ### 3.2 Tampering (Data Integrity & Insecure Direct Object References)
 
-* **T-TM-01: Insecure Direct Object Reference (IDOR) on Commercial Records**
-  * *Threat*: An authenticated Commercial Analyst modifies or deletes supplier/product records owned by another user or in a finalized state.
+* **T-TM-01: Insecure Direct Object Reference (IDOR) on Commercial Records (SEC-03)**
+  * *Threat*: An authenticated user modifies or deletes supplier/product/requirement records owned by another user or in a finalized/locked state.
   * *Impact*: High (Unauthorized record alteration, data corruption).
-  * *Mitigation*: Backend enforces object-level permissions in DRF `get_queryset()` and `has_object_permission()`. State transitions strictly restricted via `services.py` transition functions with optimistic locking (`version` column checking; returns 409 Conflict on mismatch).
-
-* **T-TM-02: Audit Log Tampering or Deletion**
+  * *Mitigation*: Backend enforces object-level permissions in DRF `check_object_permissions()` and `get_queryset()`. State transitions strictly restricted via transition services with optimistic concurrency locking (`version` column checking; returns 409 Conflict on mismatch). User hard deletion (`DELETE /auth/users/{id}/`) blocked with HTTP 405 (`PR #85`).
+* **T-TM-02: Audit Log Tampering or Deletion (SEC-06)**
   * *Threat*: A malicious insider attempts to delete or alter historical audit logs to conceal unauthorized activities.
   * *Impact*: Critical (Breakdown of pilot accountability and compliance).
-  * *Mitigation*: `AuditEvent` model exposes no `UPDATE` or `DELETE` endpoints. Database layer enforces an immutable PostgreSQL trigger rejecting all `UPDATE` and `DELETE` operations at the engine level (TD-03).
-
-* **T-TM-03: Matching Input Manipulation (Criteria Tampering)**
-  * *Threat*: An operator crafts or tampers with buyer requirement inputs to force an ineligible supplier to be recommended.
-  * *Impact*: Critical (Loss of decision integrity, biased AI recommendations).
-  * *Mitigation*: Mandatory eligibility evaluation (Stage 2) operates as hard gates. Failing a mandatory filter *permanently excludes* the candidate. Unknown mandatory fields are classified as `Insufficient Data` and never treated as a pass. Semantic similarity *cannot* override a mandatory failure.
+  * *Mitigation*: `AuditEvent` exposes no `UPDATE` or `DELETE` endpoints; `audit/0002_enforce_audit_immutability.py` enforces an immutable PostgreSQL trigger rejecting all `UPDATE` and `DELETE` SQL queries (`TD-03`). All 403 denials and login outcomes are audited automatically (`PR #87`, `da011e7`). Remaining non-atomic callers tracked in `ISSUE-006`.
+* **T-TM-03: Matching Input Manipulation (Criteria & Payload Tampering)**
+  * *Threat*: An operator or contributor crafts adversarial technical specifications or tampers with requirement criteria to force an ineligible supplier to be recommended.
+  * *Impact*: Critical (Loss of decision integrity, biased recommendations).
+  * *Mitigation*: Under **D-21 (30 Nov 2026)**, MVP matching uses strictly Baseline v2.2 §9 deterministic rules (no weights, no semantic overrides). Failing a mandatory filter excludes the candidate (`NOT_ELIGIBLE`); missing mandatory fields produce `INFORMATION_REQUIRED`. Strict requirement-criteria vocabulary validation tracked in `ISSUE-046`.
+* **T-TM-04: Workflow & Verification State Tampering (Registry, Readiness & Demand)**
+  * *Threat*: A Contributor attempts to mark evidence as verified via PATCH, alter `workflow_state`/`readiness_outcome` directly, or reopen a closed buyer requirement.
+  * *Impact*: High (Circumvention of quality and verification gates).
+  * *Mitigation*: `EvidenceItem.review_status` (`PR #86`, `d427a9f`) and assessment `workflow_state`/`readiness_outcome`/`reviewed_by` (`PR #101`, `1d0bbe8`) are read-only on serializers and mutated strictly via gated action endpoints (`verify/`, `submit/`, `start-review/`, `request-information/`, `complete-review/`) with `submitted_by != reviewed_by`. Closing `requirement_status` PATCH bypass (`ISSUE-007`) remains tracked for Abhishek.
 
 ---
 
 ### 3.3 Repudiation
 
-* **T-RP-01: Unattributable Commercial Decisions & Dispositions**
-  * *Threat*: An internal user records a match disposition (`Accepted` / `Rejected`) or closes an opportunity without attribution.
+* **T-RP-01: Unattributable Commercial Decisions, Auth & Denials**
+  * *Threat*: An internal user performs logins, failed attempts, unauthorized requests, evidence verification, or match dispositions without attribution.
   * *Impact*: Medium (Loss of traceability).
-  * *Mitigation*: M10 audit architecture records actor, timestamp, correlation ID, target object ID, before/after values, and mandatory justification reasons inside an atomic transaction.
+  * *Mitigation*: M10 audit architecture records actor, UTC timestamp, correlation ID, target object metadata, non-empty `before`/`after` field diffs (`da011e7`), and justification reasons (`PR #86`, `#87`, `#109`). Automated 403 auditing captures denied access attempts in `config/exceptions.py`.
 
 ---
 
 ### 3.4 Information Disclosure
 
-* **T-ID-01: Accidental Secret / Credential Leakage in Source Control**
-  * *Threat*: Committing real API keys, database credentials, or local environment files into git.
+* **T-ID-01: Accidental Secret / Credential Leakage in Source Control (SEC-05)**
+  * *Threat*: Committing real API keys, database credentials, or example passwords into git.
   * *Impact*: Critical (Unauthorized environment compromise).
-  * *Mitigation*: Root `.gitignore` enforces exclusion of `.env` and `.env.*` while preserving `.env.example`. Automated `gitleaks` job in CI blocks PRs containing plaintext secrets.
-
+  * *Mitigation*: Root `.gitignore` excludes `.env*` except `.env.example`. CI `gitleaks` blocks secret commits. Example passwords in `backend/README.md` are tracked for removal in `ISSUE-044`.
 * **T-ID-02: Verbose Error & Stack Trace Leakage**
-  * *Threat*: Database or internal application exceptions return raw stack traces to the Next.js frontend or browser.
-  * *Impact*: Low/Medium (Reconnaissance aid for internal attackers).
-  * *Mitigation*: Django custom exception handler maps all unhandled exceptions into the uniform error shape: `{"code", "message", "field_errors", "correlation_id"}`. `DEBUG=False` enforced in all deployed/staging environments.
-
-* **T-ID-03: Pilot Data Exfiltration via External AI APIs**
-  * *Threat*: Sending supplier capabilities or buyer requirements to public LLMs or hosted cloud embedding APIs.
-  * *Impact*: Critical (Breach of BNCS confidentiality, violating project charter).
-  * *Mitigation*: Architectural rule: **Zero external AI/LLM APIs in v0.1**. Embedding generation executes strictly locally on CPU (D-11). No LLM dependencies or prompts permitted in codebase (D-20).
+  * *Threat*: Internal application exceptions return raw stack traces or echoed commercial values.
+  * *Impact*: Low/Medium (Reconnaissance or data leakage).
+  * *Mitigation*: Django `custom_exception_handler` enforces `{"code", "message", "field_errors", "correlation_id"}`; FastAPI validation handler masks submitted values; `D-26` requires sanitized error messages + opaque error references on match-run failures. Setting `DEBUG=False` as default is tracked in `ISSUE-041`.
+* **T-ID-03: Pilot Data Exfiltration via External AI APIs (`D-20`)**
+  * *Threat*: Sending supplier capabilities or buyer requirements to public LLMs or hosted cloud APIs.
+  * *Impact*: Critical (Breach of BNCS confidentiality).
+  * *Mitigation*: **Zero external AI/LLM APIs in v0.1 (`D-20`, Baseline v2.2 §14.2)**. Verified programmatically in `test_sec_19`.
+* **T-ID-04: Plaintext Password Storage in Administrative Provisioning (`AUD-15` — RESOLVED)**
+  * *Threat*: Django admin `UserAdmin` saving plaintext passwords or allowing `is_superuser` escalation.
+  * *Mitigation*: **Resolved in PR #84 & `084eff8` (29 Nov 2026)**: `UserAdmin` subclasses Django's `UserAdmin`, enforces PBKDF2 hashing via `CustomUserCreationForm`, strips `is_superuser` tampering, and audits password changes without secrets. Retested in `test_sec_15`, `test_issue_84_*`, `PR109ReviewFollowUpTests`.
 
 ---
 
 ### 3.5 Denial of Service
 
 * **T-DS-01: AI Matching Processing Exhaustion**
-  * *Threat*: Large unstructured specification payloads flooded into the FastAPI AI matching engine, causing CPU starvation.
+  * *Threat*: Flooding computationally expensive matching payloads into FastAPI.
   * *Impact*: Medium (Service unavailability for internal analysts).
-  * *Mitigation*: Strict Pydantic input schemas in FastAPI with length constraints; synchronous execution bounded by candidate query filters in PostgreSQL.
-
-* **T-DS-02: Authentication Brute Force**
-  * *Threat*: Credential guessing against `/api/v1/auth/login/`.
-  * *Impact*: Medium (Account lockouts or credential compromise).
-  * *Mitigation*: Login rate limiting evaluated under TD-04.
+  * *Mitigation*: Under `D-21`, MVP matching is lightweight deterministic rules evaluation; strict Pydantic schema bounds and Docker Compose resource limits (`SECURITY_HEADERS_AND_CONTAINER_REVIEW.md` CIS 5.10) bound consumption.
+* **T-DS-02: Authentication Brute Force (`TD-04` — In Remediation / PR #108 XFF Fix)**
+  * *Threat*: High-rate credential guessing against `POST /api/v1/auth/login/` causing account compromise or PBKDF2 CPU exhaustion, including via spoofed `X-Forwarded-For` headers behind Next.js (`TD-09`).
+  * *Impact*: Medium.
+  * *Mitigation*: `FailedLoginRateThrottle` (`ScopedRateThrottle` on `login` scope at `5/minute`) keys on hashed normalised attempted email with `REMOTE_ADDR` fallback, paired with `NUM_PROXIES = 0` in `settings.py` to enforce HTTP 429 `throttled` + `Retry-After` even across rotated `X-Forwarded-For` headers (`test_sec_17`, `test_sec_20`, `test_sec_20b`; pending backend owner sign-off and PR #108 merge).
 
 ---
 
 ### 3.6 Elevation of Privilege
 
-* **T-EP-01: Privilege Escalation across Internal Roles**
-  * *Threat*: A Commercial Analyst attempts to perform Reviewer tasks (recording match dispositions or approving readiness assessments) or Platform Administrator tasks (user role management).
+* **T-EP-01: Privilege Escalation across Internal Roles (SEC-01, SEC-02)**
+  * *Threat*: An Analyst or Contributor performs Reviewer actions (evidence verification, readiness outcome, match disposition) or Admin user provisioning.
   * *Impact*: High (Circumvention of two-person workflow integrity).
-  * *Mitigation*: Explicit DRF permission classes on every endpoint, backed by the centralized `backend/apps/accounts/policy.py` policy matrix. Deny-by-default access model.
-
-* **T-EP-02: Administrator Interference in Commercial Operations**
-  * *Threat*: A Platform Administrator uses administrative privileges to alter supplier records or buyer requirements.
-  * *Impact*: Medium (Violation of least-privilege principle).
-  * *Mitigation*: Platform Admin access is restricted strictly to user account provisioning and role assignments via the restricted Django admin (`accounts/UserAdmin`). Platform Admin possesses view-only or no access to commercial workflows (MVP_FEATURES §5).
+  * *Mitigation*: Deny-by-default DRF permission classes backed by `backend/apps/accounts/policy.py`. Note `NEW-05` (`D-22`): transition from interim 3 roles to Baseline v2.2 5 roles pending BNCS approval.
+* **T-EP-02: Administrator Interference in Commercial Operations / Self-Privilege Guard**
+  * *Threat*: Platform Admin alters commercial records outside interim policy, escalates to `is_superuser`, or deactivates/re-roles self.
+  * *Impact*: Medium (Violation of least-privilege).
+  * *Mitigation*: Under the active interim 3-role policy (`policy.py` / `MVP_FEATURES §5`, pending `D-22` reconciliation with v2.2 §4.2), `platform_admin` is blocked from supplier/product/requirement/disposition creation (`test_sec_06`, `test_sec_13`, `test_sec_18`, `test_sec_25`), blocked from granting `is_superuser` (`test_sec_15`), and blocked from self-deactivation or self-role-change (`test_sec_07`, `PR109ReviewFollowUpTests`). Under Target Baseline v2.2 §4, Administrators remain blocked from altering historical match results or self-approving configuration changes.
+* **T-EP-03: Anonymous Self-Registration Privilege Escalation (`AUD-01` — RESOLVED)**
+  * *Threat*: Anonymous visitor calling `POST /api/v1/auth/register/` with `role: platform_admin` and verifying via `/verify/`.
+  * *Impact*: **Critical** (Closed).
+  * *Mitigation*: **Resolved in PR #83 (`f20ca31`, merged 29 Nov 2026)**: anonymous registration and verification routes removed (`404 Not Found`); unverified accounts blocked at login. Retested by Ajendra (`test_sec_16`, `test_issue_83_*`).
 
 ---
 
-## 4. Threat Summary & Security Verification Matrix
+## 4. Threat Summary & Security Verification Matrix (Baseline v2.2 §14.3)
 
-| Threat ID | Category | Component | Severity | Test & Verification Strategy | Owner |
+| Test ID | Baseline Threat Description | Severity | Target Component | Verified Status (1 Dec 2026) | Lead Owner |
 |---|---|---|---|---|---|
-| **T-SP-01** | Spoofing | Django Auth | High | Automated negative test: session rotation on login/logout; cookie flag assertions. | Abhishek / Ajendra |
-| **T-SP-02** | Spoofing | Next.js / Django | High | Integration test: verify CSRF origin rejection on spoofed host headers. | Abhishek / Ajendra |
-| **T-TM-01** | Tampering | DRF Views | High | Automated negative test: analyst attempt to edit another user's draft. | Abhishek / Harish |
-| **T-TM-02** | Tampering | PostgreSQL / ORM | Critical | Migration test: verify database trigger raises exception on `UPDATE AuditEvent`. | Vishal / Ajendra |
-| **T-TM-03** | Tampering | AI Matching | Critical | Algorithm test: candidate with failing mandatory criterion must be `Excluded`. | Alok / Harish |
-| **T-RP-01** | Repudiation | Audit Service | Medium | API test: verify audit event emission on all state transitions. | Abhishek / Harish |
-| **T-ID-01** | Info Disclosure | Git / CI | Critical | Automated CI Gitleaks scan on every commit and PR. | Ajendra |
-| **T-ID-02** | Info Disclosure | DRF Exceptions | Low | Negative test: 500 error returns standard JSON shape without traceback. | Abhishek / Harish |
-| **T-ID-03** | Info Disclosure | AI Engine | Critical | Dependency check & code audit: verify no external HTTP calls or LLM libraries. | Alok / Ajendra |
-| **T-EP-01** | Privilege Escalation | DRF Permissions | High | Role boundary negative tests for all 3 internal roles against all endpoints. | Abhishek / Ajendra |
-
+| **SEC-01** | A Viewer cannot call create or update endpoints directly | High | All write endpoints | Partial: Unauthenticated 401 & Admin/Analyst isolation tested (`test_sec_06`, `10`, `12`, `13`); `Viewer` role blocked on `D-22` (`NEW-05`). | Abhishek / Ajendra |
+| **SEC-02** | A Contributor cannot mark evidence as Official Source Checked | High | `EvidenceViewSet`, `AssessmentEvidenceViewSet` | Verified for Analyst vs Reviewer (`test_issue_86_analyst_cannot_mark_evidence_verified_via_patch`); Contributor role pending `D-22`. | Abhishek / Ajendra |
+| **SEC-03** | A user cannot alter another record via IDOR or workflow bypass | High | `Supplier`, `Product`, `Readiness`, `Requirement` | Verified for Registry/Readiness transitions & two-person rule (`test_sec_11`); Demand status transition lock open (`ISSUE-007`). | Abhishek / Harish |
+| **SEC-04** | Unsupported uploads rejected if upload implemented | Medium | Evidence upload (`D-10`) | Verified: File upload excluded from v0.1 (metadata only per `D-10`). | Abhishek / Ajendra |
+| **SEC-05** | Sensitive values do not appear in console logs, errors, or git | Critical | Git repo, API responses, Audit logs | Gitleaks active in CI; serializer/audit password redaction verified (`test_sec_14`, `PR109ReviewFollowUpTests`); `backend/README.md` example passwords open (`ISSUE-044`). | Ajendra / Harish |
+| **SEC-06** | Audit records cannot be edited through normal application functions | Critical | `AuditEvent` PostgreSQL table | **Verified:** Model & DB trigger block `UPDATE`/`DELETE` (`test_sec_09`, `test_m10_ac2`). | Vishal / Ajendra |
+| **AUD-01** | Anonymous self-registration privilege escalation exploit | Critical | `accounts/urls.py`, `views.py` | **Closed & Retested (PR #83 / #109):** Routes return `404` (`test_sec_16`, `test_issue_83_*`). | Abhishek / Ajendra |
+| **AUD-15** | Plaintext password persistence & superuser grant in Django Admin | High | `accounts/admin.py` | **Closed & Retested (PR #84 / #109):** PBKDF2 hashing & guards verified (`test_sec_15`, `test_issue_84_*`, `PR109ReviewFollowUpTests`). | Abhishek / Ajendra |
+| **TD-04** | Authentication brute-force throttling (`NEW-06`, XFF fix) | Medium | `LoginView`, `FailedLoginRateThrottle`, `settings.py` | **In Remediation (PR #108):** `NUM_PROXIES = 0` + hashed email key (`REMOTE_ADDR` fallback) blocks 6th failure across rotated `X-Forwarded-For` (`test_sec_17`, `test_sec_20`, `test_sec_20b`; pending backend sign-off). | Ajendra / Abhishek |
