@@ -6,7 +6,7 @@
 | **Co-Author & Automation Lead** | Harish Pal (QA and Test Automation Engineer) |
 | **Enforcement & Implementation** | Abhishek Kumar (Backend), Vishal Chauhan (Database), Alok Tiwari (AI) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §12, §14.3; [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8 |
-| **Status** | Approved Baseline Specification (Synced with PRs #83–#87, #109 & TD-04 — 1 Dec 2026) |
+| **Status** | Week 7 Verification Baseline (Updated 7 Dec 2026 — Includes XFF `TD-04`, PR #110 Audit Scoping, CI & Compose Checks) |
 
 ---
 
@@ -55,6 +55,9 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-27** | AI Proposal §4, T-DS-01 | Engine Bounds | `ai_matching/core/constants.py`, `common.py`, `scoring_config.py` | T-MCH-01 | Caps (`1000`/`4000`/depth `4`), `extra="forbid"`, disabled CORS/docs, and `criteria_version` traversal guard enforced | Ajendra / Alok |
 | **SEC-TEST-28** | SEC-TEST-10, D-26 | Client Fail-Closed | `apps/matching/integrations/ai_engine_client.py` | T-MCH-03 | Rejects credentials in engine URL, enforces 10 MB response cap, and fails explicitly when engine unreachable | Ajendra / Alok |
 | **SEC-TEST-29** | v2.2 §9.4, AC-09 | Explanation Claims | `ai_matching/services/explainability.py` | T-MCH-05 | Explanations contain zero `%` certainty claims and enforce human decision-support notice | Ajendra / Alok |
+| **SEC-TEST-30** | M10-AC2/3/4, PR #110 | Audit Role Scoping | `/api/v1/audit/events/` (`AUDIT_FULL_VISIBILITY_ROLES`) | T-EP-02 | Admin sees all events; Analyst & Reviewer see business records only (`404` on auth events) and `405` on mutations | Ajendra / Abhishek |
+| **SEC-TEST-31** | ISSUE-019, TD-12 | CI & Secret Hygiene | `.github/workflows/security.yml`, `.gitleaks.toml`, `login/page.tsx` | T-ID-01 | CI scans all 6 Python manifests + `e2e` + `check --deploy`; Dependabot removed; login UI has zero hardcoded passwords | Ajendra |
+| **SEC-TEST-32** | D-11, D-20 | Telemetry & AI Isolation | `docker-compose.yml` | T-ID-03 | Matching & frontend containers enforce offline/no-telemetry flags and empty default embedding model | Ajendra / Alok |
 
 *(In addition, `test_security_posture.py` includes upstream PR #83–#87 and `PR109ReviewFollowUpTests` coverage for HTTP `405` user deletion prevention, evidence `review_status` PATCH isolation and atomic `/verify/` auditing, failed/successful login auditing, 403 denial auditing, and Django Admin verification/password-change auditing.)*
 
@@ -101,7 +104,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest apps\accounts\tests\test_security_posture.py --ds=config.settings -v
 ```
 
-**Observed Execution Evidence (4 Dec 2026)**:
+**Observed Execution Evidence (7 Dec 2026)**:
 ```text
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_anonymous_onboarding_routes_return_404 PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_unverified_account_login_rejected PASSED
@@ -110,7 +113,7 @@ apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_8
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_analyst_cannot_mark_evidence_verified_via_patch PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_reviewer_can_verify_evidence_with_audit PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_87_logins_and_diffs_are_audited PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_30 + test_sec_20b (31 tests) PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_33 + test_sec_20b (34 tests) PASSED
 apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
-======= 54 passed, 38 warnings, 5 subtests passed in 147.80s (0:02:27) =======
+57 passed, 39 warnings, 5 subtests passed in 150.14s (0:02:30)
 ```

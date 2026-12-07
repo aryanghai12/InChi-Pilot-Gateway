@@ -831,6 +831,100 @@ class SecurityPostureTests(TestCase):
             self.assertNotRegex(joined, r"\d+\s*%")
             self.assertIn(DECISION_SUPPORT_NOTE, lines)
 
+    def test_sec_31_audit_history_role_scoping_enforced(self):
+        """Week 7 Access Review (PR #110 / M10-AC2, M10-AC3, M10-AC4): Non-admins see business events only (404 on auth/denials)."""
+        from apps.accounts.policy import AUDIT_FULL_VISIBILITY_ROLES
+
+        self.assertEqual(AUDIT_FULL_VISIBILITY_ROLES, [Role.PLATFORM_ADMIN])
+
+        auth_event = AuditEvent.objects.create(
+            actor=None,
+            action="login",
+            object_type="login",
+            object_id="analyst@bncs.local",
+            outcome="failure",
+            reason="Failed login test",
+        )
+        supplier_event = AuditEvent.objects.create(
+            actor=self.analyst,
+            action="create",
+            object_type="supplier",
+            object_id="sup-123",
+            outcome="success",
+            reason="Created supplier",
+        )
+
+        # Platform Admin reads both auth and business audit events
+        self.client.force_login(self.admin)
+        admin_list = self.client.get("/api/v1/audit/events/")
+        self.assertEqual(admin_list.status_code, status.HTTP_200_OK)
+        admin_ids = {item["id"] for item in admin_list.json()["results"]}
+        self.assertIn(str(auth_event.id), admin_ids)
+        self.assertIn(str(supplier_event.id), admin_ids)
+        self.assertEqual(self.client.get(f"/api/v1/audit/events/{auth_event.id}/").status_code, status.HTTP_200_OK)
+
+        # Commercial Analyst and Reviewer see business records only; login events are absent and return 404 by ID
+        for user in (self.analyst, self.reviewer):
+            self.client.force_login(user)
+            list_resp = self.client.get("/api/v1/audit/events/")
+            self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+            returned_ids = {item["id"] for item in list_resp.json()["results"]}
+            self.assertIn(str(supplier_event.id), returned_ids)
+            self.assertNotIn(str(auth_event.id), returned_ids)
+            self.assertEqual(self.client.get(f"/api/v1/audit/events/{auth_event.id}/").status_code, status.HTTP_404_NOT_FOUND)
+            self.assertEqual(self.client.get(f"/api/v1/audit/events/{supplier_event.id}/").status_code, status.HTTP_200_OK)
+
+        # Read-only audit endpoint blocks mutating HTTP methods (M10-AC2)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.post("/api/v1/audit/events/", {}, format="json").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.client.patch(f"/api/v1/audit/events/{supplier_event.id}/", {}, format="json").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.client.delete(f"/api/v1/audit/events/{supplier_event.id}/").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_sec_32_ci_dependency_manifest_and_secret_hygiene_gates(self):
+        """Week 7 Secrets & Dependency Review (ISSUE-019, TD-12, AUD-01): Multi-manifest CI audit, gitleaks, & login page hygiene."""
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        sec_ci = (repo_root / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
+        for manifest in (
+            "backend/requirements.txt",
+            "backend/requirements-dev.txt",
+            "database/requirements.txt",
+            "backend/ai_matching/requirements.txt",
+            "backend/ai_matching/requirements-dev.txt",
+            "backend/ai_matching/requirements-semantic.txt",
+        ):
+            self.assertIn(manifest, sec_ci)
+        self.assertIn("npm audit --omit=dev --audit-level=high", sec_ci)
+        self.assertIn("working-directory: e2e", sec_ci)
+        self.assertIn("manage.py check --deploy", sec_ci)
+        self.assertIn("gitleaks", sec_ci)
+        self.assertIn("bandit", sec_ci)
+        self.assertFalse((repo_root / ".github" / "dependabot.yml").exists(), "TD-12: dependabot.yml should remain removed")
+
+        gitleaks_cfg = (repo_root / ".gitleaks.toml").read_text(encoding="utf-8")
+        self.assertIn("useDefault = true", gitleaks_cfg)
+
+        login_src = (repo_root / "frontend" / "src" / "app" / "login" / "page.tsx").read_text(encoding="utf-8")
+        for forbidden_secret in ("AdminPass123!", "AnalystPass123!", "AdminPassword123!", "ReviewerPassword123!"):
+            self.assertNotIn(forbidden_secret, login_src)
+
+    def test_sec_33_compose_offline_telemetry_and_no_llm_guardrails(self):
+        """Week 7 Supply Chain & AI Boundary (D-11, D-20): Compose telemetry suppression and safe model loader defaults."""
+        from pathlib import Path
+        import yaml
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        compose = yaml.safe_load((repo_root / "docker-compose.yml").read_text(encoding="utf-8"))
+        matching_env = compose["services"]["matching"]["environment"]
+        self.assertEqual(str(matching_env.get("HF_HUB_DISABLE_TELEMETRY")), "1")
+        self.assertEqual(str(matching_env.get("TRANSFORMERS_OFFLINE")), "1")
+        self.assertEqual(str(matching_env.get("EMBEDDING_PROVIDER")), "${EMBEDDING_PROVIDER:-none}")
+        self.assertEqual(str(matching_env.get("EMBEDDING_MODEL_NAME")), "${EMBEDDING_MODEL_NAME:-}")
+
+        fe_env = compose["services"]["frontend"]["environment"]
+        self.assertEqual(str(fe_env.get("NEXT_TELEMETRY_DISABLED")), "1")
+
     def test_issue_83_anonymous_onboarding_routes_return_404(self):
         """Issue #83 / QA-004 / D-12: Anonymous onboarding routes removed, must return 404."""
         response = self.client.post("/api/v1/auth/register/", {"email": "attacker@evil.com", "role": "platform_admin"}, format="json")
