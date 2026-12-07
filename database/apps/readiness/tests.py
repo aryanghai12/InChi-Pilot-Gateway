@@ -1,6 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.test import TestCase
-from django.db import IntegrityError, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 
 from apps.readiness.models import (
     EvidenceRecord,
@@ -114,13 +114,25 @@ class ReadinessDatabaseTests(TestCase):
         self.assertEqual(event.object_id, str(self.assessment.assessment_id))
 
     def test_audit_event_is_append_only_in_postgresql(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("Audit immutability is enforced by PostgreSQL triggers.")
+
         event = ReadinessAuditEvent.objects.create(
             action="TEST_APPEND_ONLY",
             object_type="ReadinessAssessment",
             object_id=str(self.assessment.assessment_id),
             change_summary="Initial audit row.",
         )
-        with self.assertRaises(Exception):
-            with transaction.atomic():
-                event.change_summary = "Changed audit row."
-                event.save(update_fields=["change_summary"])
+        with self.subTest(operation="update"):
+            with self.assertRaises(DatabaseError):
+                with transaction.atomic():
+                    ReadinessAuditEvent.objects.filter(pk=event.pk).update(
+                        change_summary="Changed audit row."
+                    )
+
+        with self.subTest(operation="delete"):
+            with self.assertRaises(DatabaseError):
+                with transaction.atomic():
+                    ReadinessAuditEvent.objects.filter(pk=event.pk).delete()
+
+        self.assertTrue(ReadinessAuditEvent.objects.filter(pk=event.pk).exists())

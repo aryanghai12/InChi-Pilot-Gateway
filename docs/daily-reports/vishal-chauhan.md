@@ -2,109 +2,126 @@
 
 Data and Platform Services Engineer
 
+
+## Week 6 - 30 November-04 December 2026
+
+**Completed**
+- Completed PostgreSQL backup and restore verification on 4 December. Counts matched for supplier, product, buyer requirement and version, readiness assessment, and readiness audit-event tables; append-only triggers were restored, and temporary verification artifacts were removed - [backup and recovery evidence](../../database/docs/backup-recovery.md)
+- Consolidated the database-package M9 index, plan-review and recovery evidence - [Week 6 index review](../../database/docs/week6-index-review.md) and [database test evidence](../../database/docs/test-evidence.md)
+
+**Follow-up validation recorded after Week 6**
+- On 7 December, `python -m django check` passed, `python -m django makemigrations --check --dry-run` reported no changes, and all 28 database tests passed - [database test evidence](../../database/docs/test-evidence.md)
+
+**Pending / not verified**
+- The Week 6 index review and representative query plans were run on 26 November, before the revised timeline's Week 6 dates; the dated work is recorded under Week 5 below.
+- The live API reporting queries and any approved live-backend indexes belong to `backend/apps/` and were not implemented or independently verified in this database-only work.
+- The full opportunity/dashboard/audit journey, staging, regression baseline and feature freeze are team-level outputs not verified by the database package evidence. Candidate-match dashboard metrics and the Opportunity model/metric remain deferred pending the matching contract and BNCS decisions D-24 and D-07.
+
+**Next**
+- Week 7: verify integrity, migrations, performance, audit and recovery, then freeze the schema. Backend owners need to validate final live ORM queries and plans separately.
+
+## Week 5 - 23 November-27 November 2026
+
+**Completed**
+- Reviewed and applied the database-package composite indexes for supplier status/recent updates, product category and unit/recent updates, buyer requirement status/readiness/recent updates, readiness workflow/recent updates, and audit object/recent history - [Week 6 index review](../../database/docs/week6-index-review.md)
+- Inspected representative PostgreSQL query plans with `EXPLAIN (ANALYZE, BUFFERS)`. The audit-history plan used the composite index without an explicit sort; other plans selected sequential scans on the small synthetic data set. These results do not prove production-scale performance - [database test evidence](../../database/docs/test-evidence.md)
+- The index review and query-plan run are dated 26 November, within this revised Week 5 period, although they support the Week 6 M9 assignment.
+
+**Week 5 matching status**
+- The matching assignment was not completed in this database package: no `MatchRun`, `MatchResult` or `MatchDisposition` models or migrations were added, and matching was not verified end to end.
+- On 7 December, the backend owner confirmed that the proposed matching models belong in `backend/apps/matching/`. Shared ownership and the final contract must be settled before adding matching tables to this package - [Week 6 index review](../../database/docs/week6-index-review.md)
+
+**Tests and validation**
+- Week 5 index migrations applied:
+  - `demand.0005_buyerrequirement_buyer_status_ready_upd_idx`
+  - `registry.0004_product_prod_cat_unit_upd_idx_and_more`
+  - `readiness.0003_readinessassessment_assess_state_updated_idx_and_more`
+- The inspected synthetic tables contained 3 suppliers, 6 products, 20 buyer requirements and 3 readiness assessments. Planner choices on these small tables are not production performance evidence.
+
+**Pending / dependencies**
+- Final live-backend query shapes and representative-volume plans are needed before choosing backend indexes. The backend owner reports candidate index gaps in `backend/apps/`; they are not migrations for this database package.
+
+**Next**
+- Week 6: consolidate reporting/index review and backup/restore evidence for supplier, product, readiness, buyer-demand and audit data.
+
 ## Week 4 - 16 November-20 November 2026
 
 **Completed**
-- Completed buyer-demand database structures and buyer organisation storage - submitted - [buyer-demand models](../../database/apps/demand/models.py)
-- Added only the MVP statuses Draft, Ready for Matching and Closed - submitted - [buyer-demand models](../../database/apps/demand/models.py)
-- Implemented the Ready-for-Matching database gate and active blocker records - submitted - [Week 4 readiness gate](../../database/docs/week4-ready-for-matching-gate.md)
-- Added quantity, currency, price-basis and delivery constraints - submitted - [buyer-demand models](../../database/apps/demand/models.py)
-- Added PostgreSQL append-only protection for buyer requirement versions - submitted - [requirement version migration](../../database/apps/demand/migrations/0004_requirement_version_append_only.py)
-- Added repeatable role-account seed support and the five approved product categories - submitted - [synthetic demo accounts](../../database/seed/synthetic_demo_accounts.csv)
+- Completed buyer-demand database structures and buyer organisation storage - [buyer-demand models](../../database/apps/demand/models.py)
+- Added the MVP statuses Draft, Ready for Matching and Closed - [buyer-demand models](../../database/apps/demand/models.py)
+- Implemented the Ready-for-Matching database gate and active blocker records - [Week 4 readiness gate](../../database/docs/week4-ready-for-matching-gate.md)
+- Added quantity, currency, price-basis and delivery constraints - [buyer-demand models](../../database/apps/demand/models.py)
+- Added PostgreSQL append-only protection for buyer requirement versions - [requirement version migration](../../database/apps/demand/migrations/0004_requirement_version_append_only.py)
+- Added repeatable role-account seed support and the five product categories - [synthetic demo accounts](../../database/seed/synthetic_demo_accounts.csv)
 
 **Meetings, reviews and coordination**
-- Week 4 database coordination: reviewed buyer-demand fields, Ready-for-Matching validation, approved statuses, versioning and criteria storage with the team - no meeting or review record was available to link.
-
-**In progress**
-- Reporting queries and dashboard support remain in progress for Week 6 - M9 - database implementation; test evidence is pending.
+- Reviewed buyer-demand fields, Ready-for-Matching validation, approved statuses, versioning and criteria storage; no meeting or review record was available to link.
 
 **Tests and validation**
-- `python -m django check` -> System check passed
-- `python -m django makemigrations --check --dry-run` -> No changes detected
-- `python -m django migrate` -> Week 4 buyer-demand migrations applied successfully
+- `python -m django check` -> passed
+- `python -m django makemigrations --check --dry-run` -> no changes detected
+- `python -m django migrate` -> buyer-demand migrations applied
 - `python -m django test apps.demand apps.readiness apps.registry` -> 28 database tests passed against PostgreSQL
 - Live PostgreSQL verification -> 20 buyer requirements and 20 requirement versions
 
-**Blocked, dependencies and decisions needed**
-- None.
-
-**Next week**
-- Create reporting queries and indexes for supplier, product, readiness, buyer-demand and audit records - M9-AC1/M9-AC2 - [database test evidence](../../database/docs/test-evidence.md)
+**Next**
+- Week 5: support matching with candidate queries and storage for matching inputs, versions and human outcomes, subject to the shared matching contract and backend integration.
 
 ## Week 3 - 09 November-13 November 2026
 
 **Completed**
-- Added readiness assessment models for fields ASM-001 to ASM-006 - submitted - [readiness models](../../database/apps/readiness/models.py)
-- Added CR-01 to CR-18 questionnaire response storage - submitted - [readiness and evidence schema mapping](../../database/docs/readiness-evidence-schema-mapping.md)
-- Added evidence records EVD-001 to EVD-009 and controlled evidence conditions - submitted - [readiness and evidence schema mapping](../../database/docs/readiness-evidence-schema-mapping.md)
-- Added assessment workflow states, readiness outcomes, submission snapshots and criterion-level blockers - submitted - [readiness models](../../database/apps/readiness/models.py)
-- Added PostgreSQL append-only protection for readiness audit events - submitted - [readiness migration](../../database/apps/readiness/migrations/0002_readiness_audit_append_only.py)
-- Added repeatable synthetic readiness and evidence seed data - submitted - [seed_demo command](../../database/apps/demand/management/commands/seed_demo.py)
+- Added readiness assessment models for fields ASM-001 to ASM-006 - [readiness models](../../database/apps/readiness/models.py)
+- Added CR-01 to CR-18 questionnaire response storage and evidence records EVD-001 to EVD-009 with controlled evidence conditions - [readiness and evidence schema mapping](../../database/docs/readiness-evidence-schema-mapping.md)
+- Added assessment workflow states, readiness outcomes, submission snapshots and criterion-level blockers - [readiness models](../../database/apps/readiness/models.py)
+- Added PostgreSQL append-only protection for readiness audit events - [readiness migration](../../database/apps/readiness/migrations/0002_readiness_audit_append_only.py)
+- Added repeatable synthetic readiness and evidence seed data - [seed_demo command](../../database/apps/demand/management/commands/seed_demo.py)
 
 **Meetings, reviews and coordination**
-- Week 3 database coordination: reviewed readiness assessment, CR-01 to CR-18 response storage, evidence conditions and audit-history requirements with the team - no meeting or review record was available to link.
-
-**In progress**
-- None. Week 3 readiness and evidence implementation were completed.
+- Reviewed readiness assessment, CR-01 to CR-18 response storage, evidence conditions and audit-history requirements; no meeting or review record was available to link.
 
 **Tests and validation**
 - `python -m django makemigrations readiness` -> `readiness.0001_initial` created
-- `python -m django migrate` -> Week 3 readiness migrations applied successfully
+- `python -m django migrate` -> readiness migrations applied
 - `python -m django test apps.readiness apps.registry apps.demand` -> 22 database tests passed against PostgreSQL
 - Live PostgreSQL verification -> 3 assessments, 45 responses, 3 evidence records, 2 blockers and 3 submission snapshots
 
-**Blocked, dependencies and decisions needed**
-- None.
-
-**Next week**
-- Complete buyer-demand rules and Ready-for-Matching validation - M5-AC1/M5-AC2 - [buyer-demand schema mapping](../../database/docs/buyer-requirement-schema-mapping.md)
+**Next**
+- Week 4: complete buyer-demand rules and Ready-for-Matching validation - M5-AC1/M5-AC2 - [buyer-requirement schema mapping](../../database/docs/buyer-requirement-schema-mapping.md)
 
 ## Week 2 - 02 November-06 November 2026
 
 **Completed**
-- Created the centralised PostgreSQL 17/pgvector database configuration - submitted - [database configuration](../../database/config/settings.py)
-- Implemented supplier fields SUP-001 to SUP-012 and product fields PRD-001 to PRD-017 - submitted - [supplier and product schema mapping](../../database/docs/supplier-product-schema-mapping.md)
-- Added supplier-product relationships, database constraints, migrations and search indexes - submitted - [registry models](../../database/apps/registry/models.py)
-- Added repeatable synthetic supplier and product seed data - submitted - [seed_demo command](../../database/apps/demand/management/commands/seed_demo.py)
-- Added supplier, product and buyer-demand database tests - submitted - [registry tests](../../database/apps/registry/tests.py)
+- Created the centralized PostgreSQL 17/pgvector database configuration - [database configuration](../../database/config/settings.py)
+- Implemented supplier fields SUP-001 to SUP-012 and product fields PRD-001 to PRD-017 - [supplier and product schema mapping](../../database/docs/supplier-product-schema-mapping.md)
+- Added supplier-product relationships, database constraints, migrations and search indexes - [registry models](../../database/apps/registry/models.py)
+- Added repeatable synthetic supplier and product seed data - [seed_demo command](../../database/apps/demand/management/commands/seed_demo.py)
+- Added supplier, product and buyer-demand database tests - [registry tests](../../database/apps/registry/tests.py)
 
 **Meetings, reviews and coordination**
-- Week 2 database coordination: reviewed the supplier and product field scope, supplier-to-product relationship, migration integration and synthetic seed requirements - no meeting or review record was available to link.
-
-**In progress**
-- None. Week 2 supplier and product implementation was completed.
+- Reviewed supplier/product fields, supplier-to-product relationships, migration integration and synthetic seed requirements; no meeting or review record was available to link.
 
 **Tests and validation**
-- `python -m django makemigrations --check --dry-run` -> No changes detected
-- `python -m django migrate` -> Migration operations applied successfully
+- `python -m django makemigrations --check --dry-run` -> no changes detected
+- `python -m django migrate` -> migrations applied
 - `python -m django test apps.registry apps.demand` -> 14 database tests passed against PostgreSQL
 - Live PostgreSQL verification -> 3 suppliers and 6 products
 
-**Blocked, dependencies and decisions needed**
-- None.
-
-**Next week**
-- Implement readiness assessment, questionnaire, evidence and audit database structures - M3-AC1/M3-AC2 - [readiness and evidence gap analysis](../../database/docs/readiness-evidence-schema-mapping.md)
+**Next**
+- Week 3: complete indexes, integrity rules, search services, migrations and data dictionary.
 
 ## Week 1 - 26 October-30 October 2026
 
 **Completed**
-- Reviewed the build sequence and Baseline v2.2 to identify Vishal's database responsibilities - drafted - [database gap analysis](../../database/docs/v2-2-week1-schema-gap.md)
-- Mapped buyer-demand entities and fields from the field dictionary - drafted - [buyer-requirement schema mapping](../../database/docs/buyer-requirement-schema-mapping.md)
-- Documented the data dictionary and open database decisions - drafted - [data dictionary](../../database/docs/data-dictionary.md)
-- Mapped supplier, product, readiness, evidence, match, disposition and audit fields against the implementation baseline - drafted - [Baseline v2.2 schema gap](../../database/docs/v2-2-week1-schema-gap.md)
+- Reviewed the build sequence and Baseline v2.2 to identify database responsibilities - [database gap analysis](../../database/docs/v2-2-week1-schema-gap.md)
+- Mapped buyer-demand entities and fields from the field dictionary - [buyer-requirement schema mapping](../../database/docs/buyer-requirement-schema-mapping.md)
+- Documented the data dictionary and open database decisions - [data dictionary](../../database/docs/data-dictionary.md)
+- Mapped supplier, product, readiness, evidence, match, disposition and audit fields against the implementation baseline - [Baseline v2.2 schema gap](../../database/docs/v2-2-week1-schema-gap.md)
 
 **Meetings, reviews and coordination**
-- Week 1 database coordination: discussed Vishal's role ownership, the database-only scope and the shared schema/migration authority - no meeting or review record was available to link.
-
-**In progress**
-- None. Week 1 database analysis and field mapping were completed.
+- Discussed database role ownership, the database-only scope and shared schema/migration authority; no meeting or review record was available to link.
 
 **Tests and validation**
-None.
+- None recorded.
 
-**Blocked, dependencies and decisions needed**
-- None.
-
-**Next week**
-- Implement the supplier and product database structures - M2-AC1/M2-AC2 - [supplier and product schema mapping](../../database/docs/supplier-product-schema-mapping.md)
+**Next**
+- Week 2: prepare the database migrations, tables, constraints, seed data, queries and audit events for the supplier-product vertical slice.
