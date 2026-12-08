@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./suppliers.module.css";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, fetchAllPages } from "@/lib/api/client";
 import {
   Supplier,
   SupplierStatus,
@@ -13,7 +13,6 @@ import {
   TranslationStatus,
   ApiError,
   unwrapPaginated,
-  PaginatedSupplierList,
   PaginatedProductList,
   PaginatedEvidenceItemList,
 } from "@/lib/api/types";
@@ -61,8 +60,8 @@ export default function SuppliersPage() {
     queryKey: ["suppliers"],
     queryFn: async () => {
       try {
-        const res = await apiFetch<Supplier[] | PaginatedSupplierList>("/api/v1/suppliers/");
-        return unwrapPaginated(res).map((s) => ({
+        const items = await fetchAllPages<Supplier>("/api/v1/suppliers/");
+        return items.map((s) => ({
           ...s,
           supplier_id: s.id || s.supplier_id || "",
         }));

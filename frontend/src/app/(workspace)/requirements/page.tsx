@@ -4,14 +4,12 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./requirements.module.css";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, fetchAllPages } from "@/lib/api/client";
 import {
   BuyerRequirement,
   RequirementStatus,
   ProductCategory,
   OrderFrequency,
-  PaginatedResponse,
-  unwrapPaginated,
   ApiError,
 } from "@/lib/api/types";
 import { Button } from "@/components/forms/Button";
@@ -39,9 +37,6 @@ export default function RequirementsPage() {
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
   const [readinessFilter, setReadinessFilter] = useState<"All" | "Ready" | "Blocked">("All");
 
-  // Local fallback storage (Clean zero-state)
-  const [localRequirements, setLocalRequirements] = useState<BuyerRequirement[]>([]);
-
   // Modals & Details State
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedReqId, setSelectedReqId] = useState<string | null>(null);
@@ -61,8 +56,7 @@ export default function RequirementsPage() {
     queryKey: ["requirements"],
     queryFn: async () => {
       try {
-        const res = await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>("/api/v1/requirements/");
-        return unwrapPaginated(res);
+        return await fetchAllPages<BuyerRequirement>("/api/v1/requirements/");
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) return [];
         throw err;
@@ -72,7 +66,7 @@ export default function RequirementsPage() {
     retry: false,
   });
 
-  const requirements = (remoteRequirements && remoteRequirements.length > 0) ? remoteRequirements : localRequirements;
+  const requirements = remoteRequirements || [];
   const selectedReq = requirements.find((r) => r.requirement_id === selectedReqId) || null;
 
   // Filtered requirements list
@@ -178,7 +172,7 @@ export default function RequirementsPage() {
   };
 
   // ==========================================================================
-  // Backend Mutations: REST Integration with Graceful 404 Fallback
+  // Backend Mutations: Strict Server Authority (NEW-16 — no client fallback)
   // ==========================================================================
   const createRequirementMutation = useMutation({
     mutationFn: (payload: BuyerRequirement) =>
@@ -196,23 +190,12 @@ export default function RequirementsPage() {
         message: `Requirement "${newReq.requirement_title}" successfully saved to backend.`,
       });
     },
-    onError: (err, variables: BuyerRequirement) => {
-      if (err instanceof ApiError && err.status === 404) {
-        setLocalRequirements((prev) => [variables, ...prev]);
-        setIsCreateOpen(false);
-        handleResetForm();
-        setNotification({
-          type: "warning",
-          title: "Session Saved",
-          message: "Requirement saved successfully in your active workspace session.",
-        });
-      } else {
-        setNotification({
-          type: "error",
-          title: "Save Failed",
-          message: err instanceof ApiError ? err.message : "Failed to create requirement.",
-        });
-      }
+    onError: (err) => {
+      setNotification({
+        type: "error",
+        title: "Save Failed",
+        message: err instanceof ApiError ? err.message : "Failed to create requirement.",
+      });
     },
   });
 
@@ -230,23 +213,12 @@ export default function RequirementsPage() {
         message: "Requirement status successfully updated in backend.",
       });
     },
-    onError: (err, { id, payload }) => {
-      if (err instanceof ApiError && err.status === 404) {
-        setLocalRequirements((prev) =>
-          prev.map((r) => (r.requirement_id === id ? { ...r, ...payload, version: (r.version || 1) + 1 } : r))
-        );
-        setNotification({
-          type: "warning",
-          title: "Status Updated",
-          message: "Requirement status updated successfully in your active session.",
-        });
-      } else {
-        setNotification({
-          type: "error",
-          title: "Update Failed",
-          message: err instanceof ApiError ? err.message : "Failed to update requirement status.",
-        });
-      }
+    onError: (err) => {
+      setNotification({
+        type: "error",
+        title: "Update Failed",
+        message: err instanceof ApiError ? err.message : "Failed to update requirement status.",
+      });
     },
   });
 
@@ -1169,10 +1141,10 @@ export default function RequirementsPage() {
 
                   <div>
                     <h3 style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--color-info-text)", textTransform: "uppercase", marginBottom: "0.5rem" }}>
-                      Ranking Preferences (Soft Criteria — Scoring)
+                      Commercial Preferences (Desirable Attributes)
                     </h3>
                     <p style={{ fontSize: "0.78rem", color: "var(--color-text-muted)", marginBottom: "0.5rem" }}>
-                      Applied strictly among eligible candidates to compute weighted similarity and fit ranking.
+                      Applied strictly among eligible candidates to count matching desirable attributes (Met X of Y) without weights.
                     </p>
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                       {selectedReq.preferred_criteria && selectedReq.preferred_criteria.length > 0 ? (

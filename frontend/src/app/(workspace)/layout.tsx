@@ -4,22 +4,12 @@ import React, { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import styles from "./workspace.module.css";
 import { apiFetch } from "@/lib/api/client";
-import { CurrentUser } from "@/lib/api/types";
+import { ApiError, CurrentUser } from "@/lib/api/types";
 import { AppHeader } from "@/components/navigation/AppHeader";
 import { AppSidebar } from "@/components/navigation/AppSidebar";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
-
-const FALLBACK_DEMO_USER: CurrentUser = {
-  id: "demo-user-1",
-  email: "priyanka@bncs.local",
-  first_name: "Priyanka",
-  last_name: "Singh",
-  role: "commercial_analyst",
-  role_display: "Commercial Analyst",
-  is_active: true,
-  is_verified: true,
-  is_staff: false,
-};
+import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { Button } from "@/components/forms/Button";
 
 export default function WorkspaceLayout({
   children,
@@ -30,33 +20,17 @@ export default function WorkspaceLayout({
     data: fetchedUser,
     isLoading,
     error,
+    refetch,
   } = useQuery<CurrentUser>({
     queryKey: ["currentUser"],
-    queryFn: async () => {
-      try {
-        return await apiFetch<CurrentUser>("/api/v1/auth/me/");
-      } catch (err) {
-        if (
-          process.env.NEXT_PUBLIC_DEMO_MODE === "true" ||
-          (typeof document !== "undefined" && document.cookie.includes("sessionid=demo-session"))
-        ) {
-          return FALLBACK_DEMO_USER;
-        }
-        throw err;
-      }
-    },
+    queryFn: () => apiFetch<CurrentUser>("/api/v1/auth/me/"),
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
 
-  // In standard environments and automated smoke tests (CI/Playwright), any failure
-  // to fetch an authenticated user session (401, connection refused, 502 proxy error, or lack of session)
-  // indicates an unauthenticated visitor that must be redirected to /login?next=<path>.
-  // In demo sessions or demo mode, fallback to synthetic persona without redirecting.
-  const isDemoCookie =
-    typeof document !== "undefined" && document.cookie.includes("sessionid=demo-session");
-  const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true" || isDemoCookie;
-  const isUnauthorized = !isDemoMode && (Boolean(error) || (!isLoading && !fetchedUser));
+  const isUnauthorized =
+    (error instanceof ApiError && error.status === 401) ||
+    (!isLoading && !error && !fetchedUser);
 
   useEffect(() => {
     if (isUnauthorized) {
@@ -76,8 +50,6 @@ export default function WorkspaceLayout({
     );
   }
 
-  const user = fetchedUser || FALLBACK_DEMO_USER;
-
   if (isLoading) {
     return (
       <div className={styles.centerLoading}>
@@ -86,11 +58,34 @@ export default function WorkspaceLayout({
     );
   }
 
+  if (error || !fetchedUser) {
+    const message =
+      error instanceof ApiError
+        ? error.message
+        : "Unable to connect to the authentication service. Please try again.";
+    return (
+      <div className={styles.centerLoading}>
+        <div style={{ maxWidth: 460, width: "100%", display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <AlertBanner
+            type="error"
+            title="Session Verification Failed"
+            message={message}
+          />
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            <Button variant="primary" onClick={() => refetch()}>
+              Retry Connection
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.container}>
-      <AppSidebar user={user} userRole={user?.role} />
+      <AppSidebar user={fetchedUser} userRole={fetchedUser.role} />
       <div className={styles.contentWrapper}>
-        <AppHeader user={user} />
+        <AppHeader user={fetchedUser} />
         <main className={styles.main}>{children}</main>
       </div>
     </div>

@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import styles from "./login.module.css";
 import { apiFetch, ensureCsrfToken } from "@/lib/api/client";
+import { sanitizeNextUrl } from "@/lib/auth/redirect";
 import { ApiError } from "@/lib/api/types";
 import { FormField } from "@/components/forms/FormField";
 import { Input } from "@/components/forms/Input";
@@ -18,7 +19,7 @@ function LoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/dashboard";
+  const nextUrl = sanitizeNextUrl(searchParams.get("next"));
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
