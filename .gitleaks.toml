@@ -8,6 +8,24 @@ title = "InChi Pilot Gateway Secret Scanning Policy"
 # Inherit default Gitleaks detection rules
 useDefault = true
 
+[[rules]]
+# ISSUE-044 / SEC-18: the shared demo passwords once published in backend/README.md
+# (removed in PR #118) must never be reintroduced. They are role-name + "Pass123!" literals.
+id = "inchi-published-demo-password"
+description = "Previously published InChi demo account password literal (ISSUE-044)"
+regex = '''(?i)\b(?:admin|analyst|reviewer)pass123!'''
+keywords = ["pass123!"]
+
+[rules.allowlist]
+description = "Issue text naming the withdrawn literals; the SEC-32 negative test that lists them as forbidden values; already-remediated historical commits (baseline for the daily full-history scan)"
+paths = ['''^ISSUES\.md$''']
+regexTarget = "line"
+regexes = ['''for forbidden_secret in \(''']
+commits = [
+  "114dee78a2374905afab0a91c83bccb19897aaa4", # backend/README.md published them (removed in PR #118)
+  "71b7eb142e0df36977a2c952ed54864db929df51", # frontend login page (removed in 2214651)
+]
+
 [allowlist]
 description = "Global allowlists for safe non-production placeholders, mock tokens, and historical documentation"
 paths = [
