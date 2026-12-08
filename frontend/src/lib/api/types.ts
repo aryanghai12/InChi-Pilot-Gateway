@@ -448,6 +448,11 @@ export interface BuyerRequirement {
  */
 export type MatchingEligibility = "eligible" | "insufficient_data" | "excluded";
 export type CriterionGateOutcome = "pass" | "fail" | "insufficient_data";
+/**
+ * UNAPPROVED – D-06: Disposition vocabulary ("Accept for Follow-up" | "Hold for Information" |
+ * "Reject" vs. Accepted / Rejected / On hold) is pending BNCS approval and alignment with
+ * the backend disposition API once published.
+ */
 export type ReviewerDisposition = "Accept for Follow-up" | "Hold for Information" | "Reject" | "Pending Review";
 
 export interface CriterionEvaluation {
