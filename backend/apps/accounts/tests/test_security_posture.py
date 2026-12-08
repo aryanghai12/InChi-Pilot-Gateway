@@ -330,20 +330,20 @@ class SecurityPostureTests(TestCase):
 
         # 2. Verify throttle rate & proxy trust configuration in settings
         self.assertEqual(settings.REST_FRAMEWORK.get("NUM_PROXIES"), 0)
+        self.assertNotIn("DEFAULT_THROTTLE_CLASSES", settings.REST_FRAMEWORK)
         throttle_rates = settings.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {})
         self.assertIn("login", throttle_rates)
         self.assertEqual(throttle_rates["login"], "5/minute")
 
-        # Global AnonRateThrottle must ignore spoofed X-Forwarded-For headers when NUM_PROXIES=0
+        # ScopedRateThrottle.get_ident must ignore spoofed X-Forwarded-For headers when NUM_PROXIES=0
         from rest_framework.test import APIRequestFactory
-        from rest_framework.throttling import AnonRateThrottle
         req = APIRequestFactory().post(
             "/api/v1/auth/login/",
             {},
             HTTP_X_FORWARDED_FOR="203.0.113.99",
             REMOTE_ADDR="127.0.0.1",
         )
-        self.assertEqual(AnonRateThrottle().get_ident(req), "127.0.0.1")
+        self.assertEqual(ScopedRateThrottle().get_ident(req), "127.0.0.1")
 
         # 3. Verify uniform error shape on Throttled exception
         exc = Throttled(wait=45, detail="Request was throttled. Expected available in 45 seconds.")
@@ -470,7 +470,9 @@ class SecurityPostureTests(TestCase):
             )
             self.assertEqual(blocked_valid.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
-            # A different legitimate user behind the same proxy REMOTE_ADDR is NOT locked out
+            # A different legitimate user behind the same proxy REMOTE_ADDR is NOT locked out,
+            # and non-login anonymous routes such as /auth/csrf/ are not globally throttled
+            self.assertEqual(self.client.get("/api/v1/auth/csrf/").status_code, status.HTTP_200_OK)
             other_user_resp = self.client.post(
                 "/api/v1/auth/login/",
                 {"email": "reviewer@bncs.local", "password": "ReviewerPassword123!"},
@@ -496,6 +498,23 @@ class SecurityPostureTests(TestCase):
                 HTTP_X_FORWARDED_FOR="192.0.2.250",
             )
             self.assertEqual(no_email_blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+            # Malformed JSON flood during cooldown is also throttled on REMOTE_ADDR (never 500)
+            bad_json_resp = self.client.post(
+                "/api/v1/auth/login/",
+                data="{not-json",
+                content_type="application/json",
+            )
+            self.assertEqual(bad_json_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        # In a fresh window, a single malformed JSON body fails cleanly with 400 (never 500)
+        with patch.object(FailedLoginRateThrottle, "timer", return_value=3000.0):
+            fresh_bad_json = self.client.post(
+                "/api/v1/auth/login/",
+                data="{not-json",
+                content_type="application/json",
+            )
+            self.assertEqual(fresh_bad_json.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_sec_21_env_example_and_gitignore_configuration_lock(self):
         """Week 6 Configuration Lock (D-21, AUD-07, ISSUE-041): Root .env.example & .gitignore guardrails."""

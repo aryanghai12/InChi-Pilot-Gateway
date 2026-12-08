@@ -133,16 +133,10 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     # Login Rate Limiting & Throttling (TD-04 / Week 5)
-    # Ignore client-supplied X-Forwarded-For behind Next.js proxy (NUM_PROXIES = 0).
+    # Scope throttling strictly to LoginView (no global AnonRateThrottle across shared Next.js
+    # proxy IP) and ignore client-supplied X-Forwarded-For headers (NUM_PROXIES = 0).
     "NUM_PROXIES": 0,
-    "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
-        "rest_framework.throttling.ScopedRateThrottle",
-    ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": os.getenv("THROTTLE_ANON_RATE", "120/minute"),
-        "user": os.getenv("THROTTLE_USER_RATE", "300/minute"),
         "login": os.getenv("THROTTLE_LOGIN_RATE", "5/minute"),
     },
 }

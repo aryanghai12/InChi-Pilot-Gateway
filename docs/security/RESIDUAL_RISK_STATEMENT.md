@@ -22,7 +22,8 @@ InChi Pilot Gateway is an **internship pilot project** developed for supervised 
 ### Risk 1: Non-Production Software Baseline (No External Penetration Certification)
 * **Risk Nature**: The application undergoes internal threat modeling, automated static analysis (`bandit`), secret scanning (`gitleaks`), multi-manifest dependency audits (`pip-audit`, `npm audit`), and negative RBAC regression testing. However, it has **not** undergone third-party penetration testing or regulatory certification (SOC 2 / ISO 27001).
 * **Residual Impact**: Potential undetected vulnerabilities in underlying third-party libraries or browser edge configurations (e.g., CSP `ISSUE-028` and `'unsafe-eval'` hardening queued in PR #113, plus `FALLBACK_DEMO_USER` removal under `ISSUE-022/023`).
-* **Compensating Guardrail**: Restricted strictly to authorized BNCS internal users with admin-provisioned accounts (`PR #83` removed anonymous registration; XFF-hardened `TD-04` throttles failed logins at `5/minute` in open PR #108 with `NUM_PROXIES=0`, awaiting backend owner sign-off and merge).
+* **Compensating Guardrail**: Restricted strictly to authorized BNCS internal users with admin-provisioned accounts (`PR #83` removed anonymous registration; XFF-hardened `TD-04` throttles failed logins strictly on `LoginView` in open PR #108 with `NUM_PROXIES=0`, awaiting `@Abhishekkumar071` sign-off and merge).
+* **Accepted Pilot Limitation (`TD-04` Multi-Worker `LocMemCache`)**: Because no shared Django `CACHES` backend is configured yet (`backend/Dockerfile` runs `GUNICORN_WORKERS=3`), the throttle operates per Gunicorn worker (effective ceiling `5 × workers` = up to `15` failed attempts/minute across 3 workers), and `test_sec_20`/`20b` verify single-process behaviour only, until `@Abhishekkumar071` configures shared `DatabaseCache` (`createcachetable`).
 
 ---
 

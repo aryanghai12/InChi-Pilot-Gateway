@@ -27,7 +27,7 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
        ▼  TRUST BOUNDARY 2 (Application & Authorization Authority)
 [ Django 5.2 LTS + DRF Application Layer ]
   • SessionAuthentication + CSRF Validation (TD-05, TD-06)
-  • Failed Login Rate Limiting: 5/minute -> HTTP 429 throttled (TD-04)
+  • Failed Login Rate Limiting (`LoginView`-only, `5/min` per worker) -> HTTP 429 throttled (TD-04, pending Abhishek)
   • RBAC & Object-Level Checks (accounts/policy.py)
   • Transactional & Automatic 403 Audit Logging (M10, TD-03, PR #87/#109)
   • NO self-registration: anonymous register/verify routes removed (PR #83, D-12)
@@ -129,7 +129,7 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 * **T-DS-02: Authentication Brute Force (`TD-04` — In Remediation / PR #108 XFF Fix)**
   * *Threat*: High-rate credential guessing against `POST /api/v1/auth/login/` causing account compromise or PBKDF2 CPU exhaustion, including via spoofed `X-Forwarded-For` headers behind Next.js (`TD-09`).
   * *Impact*: Medium.
-  * *Mitigation*: `FailedLoginRateThrottle` (`ScopedRateThrottle` on `login` scope at `5/minute`) keys on hashed normalised attempted email with `REMOTE_ADDR` fallback, paired with `NUM_PROXIES = 0` in `settings.py` to enforce HTTP 429 `throttled` + `Retry-After` even across rotated `X-Forwarded-For` headers (`test_sec_17`, `test_sec_20`, `test_sec_20b`; pending backend owner sign-off and PR #108 merge).
+  * *Mitigation*: `FailedLoginRateThrottle` (scoped strictly to `LoginView` at `5/minute` per worker — no global `DEFAULT_THROTTLE_CLASSES` across `/auth/csrf/`) keys on hashed normalised attempted email with `REMOTE_ADDR` fallback, paired with `NUM_PROXIES = 0` in `settings.py` to enforce HTTP 429 `throttled` + `Retry-After` across rotated `X-Forwarded-For` headers (`test_sec_17`, `test_sec_20`, `test_sec_20b`, single-process scope; per-worker `LocMemCache` allows up to `15/min` across 3 Gunicorn workers until Abhishek configures shared `DatabaseCache`).
 
 ---
 
@@ -162,4 +162,4 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 | **SEC-06** | Audit records cannot be edited through normal application functions | Critical | `AuditEvent` PostgreSQL table | **Verified:** Model & DB trigger block `UPDATE`/`DELETE` (`test_sec_09`, `test_m10_ac2`). | Vishal / Ajendra |
 | **AUD-01** | Anonymous self-registration privilege escalation exploit | Critical | `accounts/urls.py`, `views.py` | **Closed & Retested (PR #83 / #109):** Routes return `404` (`test_sec_16`, `test_issue_83_*`). | Abhishek / Ajendra |
 | **AUD-15** | Plaintext password persistence & superuser grant in Django Admin | High | `accounts/admin.py` | **Closed & Retested (PR #84 / #109):** PBKDF2 hashing & guards verified (`test_sec_15`, `test_issue_84_*`, `PR109ReviewFollowUpTests`). | Abhishek / Ajendra |
-| **TD-04** | Authentication brute-force throttling (`NEW-06`, XFF fix) | Medium | `LoginView`, `FailedLoginRateThrottle`, `settings.py` | **In Remediation (PR #108):** `NUM_PROXIES = 0` + hashed email key (`REMOTE_ADDR` fallback) blocks 6th failure across rotated `X-Forwarded-For` (`test_sec_17`, `test_sec_20`, `test_sec_20b`; pending backend sign-off). | Ajendra / Abhishek |
+| **TD-04** | Authentication brute-force throttling (`NEW-06`, XFF fix) | Medium | `LoginView`, `FailedLoginRateThrottle`, `settings.py` | **In Remediation (PR #108):** `LoginView`-only (`NUM_PROXIES = 0` + hashed email key, up to `15/min` across 3 workers under `LocMemCache`) blocks 6th single-process failure (`test_sec_17`, `test_sec_20`, `test_sec_20b`; pending Abhishek sign-off). | Ajendra / Abhishek |

@@ -1,5 +1,6 @@
 import hashlib
 
+from rest_framework.exceptions import ParseError, UnsupportedMediaType
 from rest_framework.throttling import ScopedRateThrottle
 
 
@@ -13,10 +14,11 @@ def normalise_attempted_email(data):
 
 class FailedLoginRateThrottle(ScopedRateThrottle):
     """
-    TD-04 / NEW-06: Enforce login-scope throttling (default 5/minute) on repeated
-    failed login attempts per normalised attempted email (with REMOTE_ADDR fallback
-    when email is omitted), ignoring untrusted X-Forwarded-For headers behind the
-    Next.js proxy without locking out unrelated sessions.
+    TD-04 / NEW-06: Enforce login-scope throttling (default 5/minute per Gunicorn
+    worker, i.e. up to 5 * GUNICORN_WORKERS across the default 3-worker Compose
+    runtime while Django uses default LocMemCache) on repeated failed login attempts
+    per normalised attempted email (with REMOTE_ADDR fallback when email is omitted),
+    ignoring untrusted X-Forwarded-For headers behind the Next.js proxy.
     """
 
     scope_attr = "throttle_scope"
@@ -49,8 +51,12 @@ class FailedLoginRateThrottle(ScopedRateThrottle):
     def get_cache_key(self, request, view):
         # Behind Next.js (TD-09), client-supplied X-Forwarded-For headers cannot be trusted.
         # Key on normalised attempted email (hashed to avoid raw PII in cache keys), falling
-        # back strictly to REMOTE_ADDR when email is absent or malformed.
-        attempted_email = normalise_attempted_email(getattr(request, "data", None))
+        # back strictly to REMOTE_ADDR when email is absent or body cannot be parsed.
+        try:
+            body = getattr(request, "data", None)
+        except (ParseError, UnsupportedMediaType):
+            body = None
+        attempted_email = normalise_attempted_email(body)
         if attempted_email:
             digest = hashlib.sha256(attempted_email.encode("utf-8")).hexdigest()
             ident = f"email:{digest}"

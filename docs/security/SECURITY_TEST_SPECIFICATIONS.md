@@ -42,7 +42,7 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-14** | §14.1, AUD-15 | Password Security | Django Admin Add-User HTTP View (`admin:accounts_user_add`) | T-ID-04 | Actual Django Admin creation enforces PBKDF2 (`pbkdf2_sha256$`), blocks `is_superuser`, audits safely, & supports login | Abhishek / Ajendra |
 | **SEC-TEST-15** | §14.1, AUD-01 | Elevation Threat | `/api/v1/auth/register/`, `/verify/`, `/verify/status/`, `/auth/users/` | T-EP-03 | **Closed (PR #83):** Onboarding routes strictly return `404`; unauthenticated (`401`) & non-admin (`403`) provisioning blocked | Abhishek / Ajendra |
 | **SEC-TEST-16** | SEC-05, T-ID-01 | Secret Leakage | Repository Root & CI | T-ID-01 | Automated Gitleaks scan blocks plaintext secret commits | Ajendra |
-| **SEC-TEST-17** | TD-04, NEW-06 | Rate Limiting | `POST /api/v1/auth/login/` | T-DS-02 | `NUM_PROXIES = 0` + hashed email bucket blocks 6th failure (`429 throttled` + `Retry-After`) even across rotated `X-Forwarded-For`, without locking out other users | Ajendra / Abhishek |
+| **SEC-TEST-17** | TD-04, NEW-06 | Rate Limiting | `POST /api/v1/auth/login/` | T-DS-02 | `LoginView`-only (`NUM_PROXIES = 0`, no global `/auth/csrf/` throttle) + hashed email bucket blocks 6th single-process failure (`429 throttled` + `Retry-After`) across rotated `XFF`, isolating users; `5 × workers` (`15/min` on 3 workers) under `LocMemCache` | Ajendra / Abhishek |
 | **SEC-TEST-18** | §4.2, AC-19 | Workflow RBAC | `policy.py` (`disposition.create`) | T-EP-01 | Match dispositions strictly restricted to `Reviewer`; Analyst & Admin denied | Ajendra / Abhishek |
 | **SEC-TEST-19** | D-20, §14.2 | AI Governance | `backend/ai_matching/` | T-ID-03 | Zero external generative LLM SDKs in requirements; `trust_remote_code=False` enforced | Ajendra / Alok |
 | **SEC-TEST-20** | D-21, AUD-07, ISSUE-041 | Config & Backup Lock | `.env.example`, `.gitignore` | T-ID-01 | Root `.env.example` keeps `DJANGO_DEBUG=False`, empty embedding model; `.gitignore` blocks `*.dump`/`*.sql`/`backups/` | Ajendra |
@@ -85,11 +85,13 @@ This specification aligns the automated negative test suite with:
   * Unverified user login returns `400 Bad Request` across both DRF `/api/v1/auth/login/` and Django Admin.
 
 ### 3.4 Failed Login Throttling & XFF Bypass Prevention (SEC-TEST-17 / TD-04 / NEW-06)
+* **Scope Note**: Pytest runs via single-process `APIClient` (`LocMemCache`). Multi-worker Gunicorn deployments (`GUNICORN_WORKERS=3`) allow up to `5 × 3 = 15` attempts/minute unless shared `DatabaseCache` is configured by Backend (`@Abhishekkumar071`).
 * **Execution**:
-  1. Submit 6 consecutive valid logins -> all return `200 OK` (no false positive against E2E multi-session flows).
-  2. Submit 5 consecutive failed logins (including across rotated `HTTP_X_FORWARDED_FOR` headers) -> return `400 validation_error`.
-  3. Submit 6th consecutive failed login (and valid credentials during cooldown, even with rotated `X-Forwarded-For`) -> returns **`429 Too Many Requests`**, `code: "throttled"`, and `Retry-After` header.
-  4. Verify a separate legitimate user behind the same `REMOTE_ADDR` can still log in (`200 OK`), while requests lacking a valid email string fall back strictly to `REMOTE_ADDR` (`NUM_PROXIES = 0`).
+  1. Verify `DEFAULT_THROTTLE_CLASSES` is unset globally so `/api/v1/auth/csrf/` stays unthrottled behind the shared Next.js IP, and `NUM_PROXIES == 0` forces `ScopedRateThrottle.get_ident()` to ignore `HTTP_X_FORWARDED_FOR`.
+  2. Submit 6 consecutive valid logins -> all return `200 OK` (no false positive against E2E multi-session flows).
+  3. Submit 5 consecutive failed logins (including across rotated `HTTP_X_FORWARDED_FOR` headers) -> return `400 validation_error`.
+  4. Submit 6th consecutive failed login (and valid credentials during cooldown, even with rotated `X-Forwarded-For`) -> returns **`429 Too Many Requests`**, `code: "throttled"`, and `Retry-After` header.
+  5. Verify `/api/v1/auth/csrf/` and a separate legitimate user behind the same `REMOTE_ADDR` still return `200 OK`, malformed JSON fails safely with `400`, and requests lacking a valid email string fall back strictly to `REMOTE_ADDR`.
 
 ---
 
