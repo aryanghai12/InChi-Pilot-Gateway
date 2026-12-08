@@ -4,12 +4,10 @@ import React, { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import styles from "./workspace.module.css";
 import { apiFetch } from "@/lib/api/client";
-import { ApiError, CurrentUser } from "@/lib/api/types";
+import { CurrentUser } from "@/lib/api/types";
 import { AppHeader } from "@/components/navigation/AppHeader";
 import { AppSidebar } from "@/components/navigation/AppSidebar";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
-import { AlertBanner } from "@/components/feedback/AlertBanner";
-import { Button } from "@/components/forms/Button";
 
 export default function WorkspaceLayout({
   children,
@@ -20,7 +18,6 @@ export default function WorkspaceLayout({
     data: fetchedUser,
     isLoading,
     error,
-    refetch,
   } = useQuery<CurrentUser>({
     queryKey: ["currentUser"],
     queryFn: () => apiFetch<CurrentUser>("/api/v1/auth/me/"),
@@ -28,9 +25,9 @@ export default function WorkspaceLayout({
     retry: false,
   });
 
-  const isUnauthorized =
-    (error instanceof ApiError && error.status === 401) ||
-    (!isLoading && !error && !fetchedUser);
+  // Redirect any unauthenticated or failed /auth/me/ check (401, 502 proxy error, or backend offline)
+  // to /login?next=<returnUrl>; never render a workspace or demo fallback user (ISSUE-022/023, M1-AC2).
+  const isUnauthorized = Boolean(error) || (!isLoading && !fetchedUser);
 
   useEffect(() => {
     if (isUnauthorized) {
@@ -50,33 +47,10 @@ export default function WorkspaceLayout({
     );
   }
 
-  if (isLoading) {
+  if (isLoading || !fetchedUser) {
     return (
       <div className={styles.centerLoading}>
         <LoadingSpinner label="Connecting to workspace..." />
-      </div>
-    );
-  }
-
-  if (error || !fetchedUser) {
-    const message =
-      error instanceof ApiError
-        ? error.message
-        : "Unable to connect to the authentication service. Please try again.";
-    return (
-      <div className={styles.centerLoading}>
-        <div style={{ maxWidth: 460, width: "100%", display: "flex", flexDirection: "column", gap: "1rem" }}>
-          <AlertBanner
-            type="error"
-            title="Session Verification Failed"
-            message={message}
-          />
-          <div style={{ display: "flex", justifyContent: "center" }}>
-            <Button variant="primary" onClick={() => refetch()}>
-              Retry Connection
-            </Button>
-          </div>
-        </div>
       </div>
     );
   }
