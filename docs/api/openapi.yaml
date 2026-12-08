@@ -2094,9 +2094,8 @@ components:
           nullable: true
         required_lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         required_lead_time_unit:
           type: string
@@ -2124,9 +2123,8 @@ components:
           readOnly: true
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
         created_by:
           type: string
@@ -2224,9 +2222,8 @@ components:
           nullable: true
         required_lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         required_lead_time_unit:
           type: string
@@ -2245,9 +2242,8 @@ components:
           $ref: '#/components/schemas/RequirementStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
       required:
       - buyer_organisation_name
@@ -2827,9 +2823,8 @@ components:
           nullable: true
         required_lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         required_lead_time_unit:
           type: string
@@ -2848,9 +2843,8 @@ components:
           $ref: '#/components/schemas/RequirementStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     PatchedEvidenceItemRequest:
       type: object
@@ -2960,9 +2954,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         lead_time_unit:
           oneOf:
@@ -2970,9 +2963,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     PatchedReadinessAssessmentRequest:
       type: object
@@ -3011,9 +3003,8 @@ components:
           type: string
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     PatchedSupplierRequest:
       type: object
@@ -3057,9 +3048,8 @@ components:
           $ref: '#/components/schemas/RecordStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     PatchedUserAdminUpdateRequest:
       type: object
@@ -3089,9 +3079,8 @@ components:
           maxLength: 150
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     Product:
       type: object
@@ -3173,9 +3162,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         lead_time_unit:
           oneOf:
@@ -3183,9 +3171,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
         created_by:
           type: string
@@ -3299,9 +3286,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         lead_time_unit:
           oneOf:
@@ -3309,9 +3295,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
       required:
       - product_category
@@ -3400,9 +3385,8 @@ components:
           type: string
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
         completeness:
           type: integer
@@ -3480,9 +3464,8 @@ components:
           type: string
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
       required:
       - supplier
@@ -3624,9 +3607,8 @@ components:
           $ref: '#/components/schemas/RecordStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
         created_by:
           type: string
@@ -3689,9 +3671,8 @@ components:
           $ref: '#/components/schemas/RecordStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     SupplierTypeEnum:
       enum:
@@ -3831,9 +3812,8 @@ components:
           maxLength: 150
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     UserAdminUpdateRequest:
       type: object
@@ -3863,9 +3843,8 @@ components:
           maxLength: 150
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     UserCreate:
       type: object
