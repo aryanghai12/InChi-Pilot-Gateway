@@ -56,7 +56,9 @@ class BuyerRequirementSpecificationTests(TestCase):
         requirement.refresh_from_db()
         self.assertEqual(requirement.requirement_status, RequirementStatus.DRAFT)
 
-    def test_serializer_rejects_ready_status_with_blank_specifications(self):
+    def test_status_patch_with_blank_specifications_is_rejected(self):
+        # ISSUE-007: a status change by PATCH is rejected outright (use mark-ready/), so the
+        # blank-specification gate can never be bypassed this way.
         requirement = self.make_requirement()
         response = self.client.patch(
             f"{REQUIREMENTS}{requirement.pk}/",
@@ -64,7 +66,9 @@ class BuyerRequirementSpecificationTests(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("product_specifications", response.json()["field_errors"])
+        self.assertEqual(response.json()["code"], "invalid_transition")
+        requirement.refresh_from_db()
+        self.assertEqual(requirement.requirement_status, RequirementStatus.DRAFT)
 
     def test_mark_ready_succeeds_with_specifications(self):
         requirement = self.make_requirement()
