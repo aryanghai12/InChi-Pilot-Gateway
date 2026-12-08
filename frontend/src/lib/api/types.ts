@@ -377,7 +377,7 @@ export interface SupplierAssessment {
  * M5: Buyer Requirement Types (from Buyer Requirement Field Dictionary v1.2)
  * ============================================================================
  */
-export type RequirementStatus = "Draft" | "In Review" | "Ready for Matching" | "Closed" | "Archived";
+export type RequirementStatus = "Draft" | "Ready for Matching" | "Closed";
 export type CompletenessStatus = "Complete" | "Incomplete";
 export type OrderFrequency = "One-off" | "Monthly" | "Quarterly" | "Annual";
 
@@ -429,7 +429,6 @@ export interface BuyerRequirement {
   preferred_criteria?: RequirementCriterion[]; // BUY-023
   buyer_preferences?: string; // BUY-025
   requirement_notes?: string; // BUY-026
-  buyer_verification_status?: string; // BUY-027
   requirement_status: RequirementStatus; // BUY-028
   completeness_status: CompletenessStatus; // BUY-029
   version: number; // BUY-030
@@ -439,6 +438,232 @@ export interface BuyerRequirement {
   updated_at?: string; // BUY-031
   created_by?: string; // BUY-031
   updated_by?: string; // BUY-031
+}
+
+/**
+ * ============================================================================
+ * M6 & M7: Explainable Matching Engine & Reviewer Disposition Types
+ * (Baseline v2.2 - Hard gates Pass/Fail/Unknown, Categorical Ranks, M7-AC5)
+ * ============================================================================
+ */
+export type MatchingEligibility = "eligible" | "insufficient_data" | "excluded";
+export type CriterionGateOutcome = "pass" | "fail" | "insufficient_data";
+export type ReviewerDisposition = "Accept for Follow-up" | "Hold for Information" | "Reject" | "Pending Review";
+
+export interface CriterionEvaluation {
+  criterion_key: string;
+  criterion_name: string;
+  outcome: CriterionGateOutcome;
+  required_value: string;
+  declared_value: string;
+  detail: string;
+}
+
+export interface PreferenceEvaluation {
+  preference_key: string;
+  preference_name: string;
+  is_met: boolean;
+  preferred_condition: string;
+  supplier_capability: string;
+}
+
+export interface CandidateWarning {
+  flag: string;
+  field: string;
+  message: string;
+}
+
+export interface DispositionHistoryEntry {
+  id: string;
+  outcome: ReviewerDisposition;
+  rationale: string;
+  actor: string;
+  timestamp: string;
+}
+
+export interface RankedCandidate {
+  candidate_id: string;
+  supplier_id: string;
+  supplier_name: string;
+  product_id?: string;
+  product_name?: string;
+  eligibility: MatchingEligibility;
+  rank: number | null; // M6-AC1: only eligible candidates carry rank; unranked for excluded/insufficient
+  readiness_status: AssessmentOutcome;
+  preferences_met_count: number;
+  preferences_total_count: number;
+  declared_price?: string;
+  moq?: string;
+  fob_port?: string;
+  lead_time?: string;
+  criteria: CriterionEvaluation[];
+  preferences: PreferenceEvaluation[];
+  warnings: CandidateWarning[];
+  explanation: string[];
+  disposition: ReviewerDisposition;
+  disposition_rationale?: string;
+  disposition_actor?: string;
+  disposition_timestamp?: string;
+  history?: DispositionHistoryEntry[];
+}
+
+export interface MatchRun {
+  run_id: string;
+  requirement_id: string;
+  requirement_title: string;
+  requirement_version: number;
+  criteria_version: string;
+  status: "completed" | "in_progress" | "failed";
+  error_reference?: string;
+  error_message?: string;
+  created_at: string;
+  total_candidates: number;
+  eligible_count: number;
+  insufficient_data_count: number;
+  excluded_count: number;
+  ranked: RankedCandidate[];
+  insufficient_data: RankedCandidate[];
+  excluded: RankedCandidate[];
+}
+
+export interface DispositionRequest {
+  match_run_id: string;
+  candidate_id: string;
+  outcome: ReviewerDisposition;
+  rationale: string;
+  actor?: string;
+}
+
+/**
+ * ============================================================================
+ * M8: Commercial Opportunity Pipeline Types
+ * Stages: Initial contact | Clarification | Commercial discussion | Closed
+ * Closure Outcomes: Won | Lost | Withdrawn
+ * ============================================================================
+ */
+export type OpportunityStage =
+  | "Initial contact"
+  | "Clarification"
+  | "Commercial discussion"
+  | "Closed";
+
+export type OpportunityClosureOutcome = "Won" | "Lost" | "Withdrawn";
+
+export interface OpportunityActivityEntry {
+  id: string;
+  action: string;
+  from_stage?: OpportunityStage;
+  to_stage?: OpportunityStage;
+  actor: string;
+  timestamp: string;
+  notes?: string;
+}
+
+export interface Opportunity {
+  opportunity_id: string;
+  title: string;
+  owner: string;
+  stage: OpportunityStage;
+  is_blocked: boolean;
+  blocked_reason?: string;
+  supplier_id: string;
+  supplier_name: string;
+  product_id?: string;
+  product_name?: string;
+  requirement_id: string;
+  requirement_title: string;
+  match_run_id: string;
+  candidate_id: string;
+  disposition_id?: string;
+  next_action: string;
+  due_date: string;
+  notes?: string;
+  closure_outcome?: OpportunityClosureOutcome;
+  closure_reason?: string;
+  history: OpportunityActivityEntry[];
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * ============================================================================
+ * M9: Dashboard Summary Types (IF-07, Baseline v2.2 SCR-01)
+ * ============================================================================
+ */
+export type DashboardWorkflowState =
+  | "draft"
+  | "submitted"
+  | "under_review"
+  | "information_required"
+  | "review_complete"
+  | "archived";
+
+export type DashboardReadinessOutcome =
+  | "ready_for_matching"
+  | "information_required"
+  | "not_currently_eligible";
+
+export type DashboardRequirementStatus = "draft" | "ready_for_matching" | "closed";
+
+export interface WorkQueueItem {
+  record_id: string;
+  type: "readiness_assessment" | "buyer_requirement";
+  title: string;
+  state: DashboardWorkflowState | DashboardRequirementStatus;
+  state_display: string;
+  owner: string | null;
+  age_days: number;
+  updated_at: string;
+  action:
+    | "start_review"
+    | "complete_review"
+    | "submit_assessment"
+    | "mark_ready"
+    | "ready_for_matching";
+  route: "/readiness" | "/requirements";
+}
+
+export interface DashboardSummaryResponse {
+  generated_at: string;
+  total_suppliers: number;
+  suppliers_by_status: Record<"draft" | "complete" | "archived", number>;
+  total_products: number;
+  assessments_needing_review: number;
+  assessments_by_state: Record<DashboardWorkflowState, number>;
+  readiness_outcomes: Record<DashboardReadinessOutcome, number>;
+  open_requirements: number;
+  requirements_by_status: Record<DashboardRequirementStatus, number>;
+  work_queue: WorkQueueItem[];
+}
+
+/**
+ * ============================================================================
+ * M10: Immutable Audit History Types (IF-06 read side, SCR-07)
+ * ============================================================================
+ */
+export interface AuditFieldChange {
+  before?: unknown;
+  after?: unknown;
+  before_display?: string;
+  after_display?: string;
+}
+
+export interface AuditEventItem {
+  id: string;
+  timestamp: string;
+  actor: string | null;
+  actor_email: string | null;
+  actor_role: UserRole | null;
+  action: string;
+  object_type: string;
+  object_id: string;
+  outcome: string;
+  reason: string;
+  changes: Record<string, AuditFieldChange>;
+  correlation_id: string;
+  user_email: string | null;
+  event_type: string;
+  summary: string;
 }
 
 /**

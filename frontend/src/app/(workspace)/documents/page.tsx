@@ -16,7 +16,7 @@ interface DocumentRecord {
   supplier_name: string;
   category: "Certificate of Origin" | "Quality & Standards" | "Customs & Trade License" | "Financial / Banking" | "Other";
   reference_number?: string;
-  verified_status: "Verified" | "Pending Review" | "Under Review";
+  document_status: "On Record" | "Pending Review" | "Under Review";
   updated_at: string;
 }
 
@@ -53,7 +53,7 @@ export default function DocumentsPage() {
           supplier_name: s.legal_name,
           category: "Customs & Trade License",
           reference_number: s.address_registration_reference,
-          verified_status: s.record_status === "Complete" ? "Verified" : "Pending Review",
+          document_status: s.record_status === "Complete" ? "On Record" : "Pending Review",
           updated_at: s.updated_at || new Date().toISOString(),
         });
       }
@@ -69,14 +69,14 @@ export default function DocumentsPage() {
         (doc.reference_number && doc.reference_number.toLowerCase().includes(searchTerm.toLowerCase()));
 
       const matchCategory = categoryFilter === "All" || doc.category === categoryFilter;
-      const matchStatus = statusFilter === "All" || doc.verified_status === statusFilter;
+      const matchStatus = statusFilter === "All" || doc.document_status === statusFilter;
 
       return matchSearch && matchCategory && matchStatus;
     });
   }, [documents, searchTerm, categoryFilter, statusFilter]);
 
-  const verifiedCount = documents.filter((d) => d.verified_status === "Verified").length;
-  const pendingCount = documents.filter((d) => d.verified_status === "Pending Review").length;
+  const onRecordCount = documents.filter((d) => d.document_status === "On Record").length;
+  const pendingCount = documents.filter((d) => d.document_status === "Pending Review").length;
 
   return (
     <div className={styles.container}>
@@ -85,7 +85,7 @@ export default function DocumentsPage() {
         <div>
           <h1 className={styles.title}>Document &amp; Evidence Vault</h1>
           <p className={styles.subtitle}>
-            Centralized compliance repository for supplier certificates of origin, ISO standards, and trade documentation.
+            Centralized evidence repository for supplier certificates of origin, ISO standards, and trade documentation.
           </p>
         </div>
       </div>
@@ -98,19 +98,19 @@ export default function DocumentsPage() {
           <span className={styles.statSubtext}>Across all registered suppliers</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Verified Compliance</span>
-          <span className={styles.statValue}>{verifiedCount}</span>
-          <span className={styles.statSubtext}>Human-verified trade evidence</span>
+          <span className={styles.statLabel}>Documents on Record</span>
+          <span className={styles.statValue}>{onRecordCount}</span>
+          <span className={styles.statSubtext}>Supporting trade evidence on record</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Pending Verification</span>
+          <span className={styles.statLabel}>Pending Review</span>
           <span className={styles.statValue}>{pendingCount}</span>
           <span className={styles.statSubtext}>In analyst review queue</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Integrity Verification</span>
-          <span className={styles.statValue}>SHA-256</span>
-          <span className={styles.statSubtext}>Tamper-resistant storage</span>
+          <span className={styles.statLabel}>Evidence Model</span>
+          <span className={styles.statValue}>Metadata Only</span>
+          <span className={styles.statSubtext}>Document references on record (D-10)</span>
         </div>
       </section>
 
@@ -148,7 +148,7 @@ export default function DocumentsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="All">All Statuses</option>
-            <option value="Verified">Verified</option>
+            <option value="On Record">On Record</option>
             <option value="Pending Review">Pending Review</option>
           </select>
         </div>
@@ -189,7 +189,10 @@ export default function DocumentsPage() {
                     {doc.reference_number || "—"}
                   </td>
                   <td className={styles.td}>
-                    <StatusBadge status={doc.verified_status} />
+                    <StatusBadge
+                      status={doc.document_status}
+                      variant={doc.document_status === "On Record" ? "info" : "warning"}
+                    />
                   </td>
                   <td className={styles.td} style={{ textAlign: "right" }}>
                     <Button variant="secondary" onClick={() => alert(`Document metadata: ${doc.reference_number}`)}>

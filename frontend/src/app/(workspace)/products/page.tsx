@@ -309,11 +309,11 @@ export default function ProductsPage() {
           <span className={styles.statHint}>Across all registered suppliers</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Mandarin Translation Verified</span>
+          <span className={styles.statLabel}>Mandarin Translation: Human Reviewed</span>
           <span className={styles.statValue} style={{ color: "var(--color-primary)" }}>
             {stats.reviewed}
           </span>
-          <span className={styles.statHint}>Verified for Chinese buyers</span>
+          <span className={styles.statHint}>Human-reviewed draft for Chinese buyers</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Pending Translation Review</span>
