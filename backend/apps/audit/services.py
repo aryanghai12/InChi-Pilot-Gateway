@@ -1,6 +1,7 @@
 import logging
 
 from django.core.exceptions import FieldDoesNotExist
+from django.db import connection, transaction
 
 from apps.audit.models import AuditEvent
 
@@ -22,7 +23,7 @@ def record_event(
     correlation_id="",
     object_type=None,
     object_id=None,
-    raise_on_error=False,
+    raise_on_error=None,
 ):
     """
     Record an append-only audit event.
@@ -31,27 +32,34 @@ def record_event(
     for events with no model behind them (failed logins, access denials), by an
     explicit ``object_type``/``object_id`` pair. Explicit values take precedence.
 
-    Pass ``raise_on_error=True`` when the caller runs inside ``transaction.atomic()``
-    and the material change must roll back if its audit record cannot be written.
+    Failure handling (ISSUE-006):
+    - ``raise_on_error=None`` (default): raise when called inside ``transaction.atomic()``,
+      so the material change rolls back with its missing audit record; outside a
+      transaction, log and return ``None``.
+    - ``raise_on_error=True`` / ``False``: always raise / always swallow.
+    The insert runs in its own savepoint, so a swallowed failure never leaves an
+    enclosing PostgreSQL transaction unusable.
     """
+    should_raise = connection.in_atomic_block if raise_on_error is None else raise_on_error
     try:
         if object_type is None:
             object_type = obj.__class__.__name__.lower() if obj is not None else "unknown"
         if object_id is None:
             object_id = getattr(obj, "pk", None) if obj is not None else None
 
-        return AuditEvent.objects.create(
-            actor=actor if (actor and actor.is_authenticated) else None,
-            action=action,
-            object_type=str(object_type)[:_OBJECT_TYPE_MAX],
-            object_id=("" if object_id is None else str(object_id))[:_OBJECT_ID_MAX],
-            outcome=outcome,
-            reason=reason or "",
-            changes=changes or {},
-            correlation_id=correlation_id or "",
-        )
+        with transaction.atomic():
+            return AuditEvent.objects.create(
+                actor=actor if (actor and actor.is_authenticated) else None,
+                action=action,
+                object_type=str(object_type)[:_OBJECT_TYPE_MAX],
+                object_id=("" if object_id is None else str(object_id))[:_OBJECT_ID_MAX],
+                outcome=outcome,
+                reason=reason or "",
+                changes=changes or {},
+                correlation_id=correlation_id or "",
+            )
     except Exception as exc:
-        if raise_on_error:
+        if should_raise:
             raise
         logger.error("Failed to record audit event (action=%s): %s", action, exc)
         return None

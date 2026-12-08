@@ -1,59 +1,83 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import styles from "./reports.module.css";
 import { apiFetch } from "@/lib/api/client";
-import { unwrapPaginated, ApiError, PaginatedResponse } from "@/lib/api/types";
+import { AuditEventItem, CurrentUser, ApiError, PaginatedResponse } from "@/lib/api/types";
 import { EmptyState } from "@/components/feedback/EmptyState";
+import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 import { Button } from "@/components/forms/Button";
 
-interface AuditEventItem {
-  id?: string;
-  event_type?: string;
-  timestamp?: string;
-  user_email?: string;
-  summary?: string;
-  action?: string;
+function getDateFromForPeriod(period: "7d" | "30d" | "all"): string | null {
+  if (period === "all") return null;
+  const days = period === "7d" ? 7 : 30;
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
 }
 
 export default function ReportsPage() {
   const [period, setPeriod] = useState<"7d" | "30d" | "all">("30d");
 
-  const { data: auditEvents, isLoading } = useQuery<AuditEventItem[]>({
-    queryKey: ["auditEvents", period],
+  const { data: currentUser } = useQuery<CurrentUser | null>({
+    queryKey: ["currentUser"],
     queryFn: async () => {
       try {
-        const res = await apiFetch<AuditEventItem[] | PaginatedResponse<AuditEventItem>>("/api/v1/audit/events/");
-        return unwrapPaginated(res);
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) {
-          return [];
-        }
-        return [];
+        return await apiFetch<CurrentUser>("/api/v1/auth/me/");
+      } catch {
+        return null;
       }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const dateFrom = useMemo(() => getDateFromForPeriod(period), [period]);
+
+  const {
+    data: auditResponse,
+    isLoading,
+    isError,
+    error,
+  } = useQuery<PaginatedResponse<AuditEventItem>>({
+    queryKey: ["auditReports", period],
+    queryFn: async () => {
+      const qs = dateFrom ? `?date_from=${encodeURIComponent(dateFrom)}` : "";
+      const res = await apiFetch<PaginatedResponse<AuditEventItem> | AuditEventItem[]>(
+        `/api/v1/audit/events/${qs}`
+      );
+      if (Array.isArray(res)) {
+        return { count: res.length, next: null, previous: null, results: res };
+      }
+      return res;
     },
     staleTime: 30 * 1000,
     retry: false,
   });
+
+  const auditEvents = auditResponse?.results || [];
+  const totalCount = auditResponse?.count;
+  const isAdmin = currentUser?.role === "platform_admin";
+  const exportScopeLabel = isAdmin ? "Full System Audit CSV" : "Business Record Activity CSV";
 
   const handleExportCSV = () => {
     const csvContent =
       "data:text/csv;charset=utf-8," +
       ["Timestamp,Event Type,Actor,Description"].join(",") +
       "\n" +
-      (auditEvents || [])
+      auditEvents
         .map(
           (e) =>
-            `"${e.timestamp || ""}","${e.event_type || e.action || ""}","${e.user_email || ""}","${e.summary || ""}"`
+            `"${e.timestamp || ""}","${e.event_type || e.action || ""}","${e.user_email || e.actor_email || ""}","${(e.summary || e.reason || "").replace(/"/g, '""')}"`
         )
         .join("\n");
 
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `inchi_compliance_report_${period}.csv`);
+    link.setAttribute("download", `inchi_activity_report_${period}_page1.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -66,32 +90,49 @@ export default function ReportsPage() {
         <div>
           <h1 className={styles.title}>Reports &amp; Insights</h1>
           <p className={styles.subtitle}>
-            Platform analytics, compliance velocity, and cryptographically verifiable audit trail of all trade actions.
+            Platform activity reporting and append-only audit trail (enforced by application policy and database trigger).
           </p>
         </div>
         <div className={styles.headerActions}>
-          <Button variant="secondary" onClick={handleExportCSV}>
+          <Button variant="secondary" onClick={handleExportCSV} disabled={auditEvents.length === 0}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="15" x2="12" y2="3" />
             </svg>
-            Export Compliance CSV
+            Export {exportScopeLabel}
           </Button>
         </div>
       </div>
 
+      {isError && (
+        <AlertBanner
+          type="error"
+          title="Unable to Load Report Data"
+          message={
+            error instanceof ApiError
+              ? error.message
+              : "Failed to retrieve audit events from /api/v1/audit/events/."
+          }
+          correlationId={error instanceof ApiError ? error.correlationId : undefined}
+        />
+      )}
+
       {/* KPI Stats Grid */}
       <section className={styles.statsGrid} aria-label="Key Performance Indicators">
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Audit Trail Status</span>
-          <span className={styles.statValue}>100% Intact</span>
-          <span className={styles.statSubtext}>Tamper-evident hash chain active</span>
+          <span className={styles.statLabel}>Audit Trail Mode</span>
+          <span className={styles.statValue}>Append-Only</span>
+          <span className={styles.statSubtext}>Read-only API &amp; DB immutability trigger</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Events Recorded</span>
-          <span className={styles.statValue}>{auditEvents?.length ?? 0}</span>
-          <span className={styles.statSubtext}>Verified compliance events</span>
+          <span className={styles.statValue}>
+            {isLoading || isError || totalCount === undefined ? "—" : totalCount}
+          </span>
+          <span className={styles.statSubtext}>
+            {isAdmin ? "All system & business events" : "Business record activity"}
+          </span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Period Scope</span>
@@ -110,7 +151,14 @@ export default function ReportsPage() {
       {/* Main Ledger Card */}
       <div className={styles.mainCard}>
         <div className={styles.cardHeader}>
-          <h2 className={styles.cardTitle}>Compliance Activity &amp; Audit Log</h2>
+          <div>
+            <h2 className={styles.cardTitle}>Activity &amp; Audit Log</h2>
+            {auditResponse?.next && (
+              <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
+                Showing first 25 events for this period (CSV export covers current page).
+              </span>
+            )}
+          </div>
           <div style={{ display: "flex", gap: "0.5rem" }}>
             <button
               type="button"
@@ -143,10 +191,10 @@ export default function ReportsPage() {
           <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
             <LoadingSpinner label="Loading audit and report data..." />
           </div>
-        ) : !auditEvents || auditEvents.length === 0 ? (
+        ) : auditEvents.length === 0 ? (
           <EmptyState
             title="No Activity Logged"
-            guidance="Material supplier onboarding, assessment reviews, and opportunity transitions will be logged and charted here."
+            guidance="Material supplier onboarding, assessment reviews, and requirement transitions will appear here."
           />
         ) : (
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.875rem" }}>
@@ -165,8 +213,8 @@ export default function ReportsPage() {
                     {e.timestamp ? new Date(e.timestamp).toLocaleString() : "—"}
                   </td>
                   <td style={{ padding: "0.75rem 1rem", fontWeight: 600 }}>{e.event_type || e.action || "Log Event"}</td>
-                  <td style={{ padding: "0.75rem 1rem" }}>{e.user_email || "System"}</td>
-                  <td style={{ padding: "0.75rem 1rem", color: "var(--color-text-muted)" }}>{e.summary || "—"}</td>
+                  <td style={{ padding: "0.75rem 1rem" }}>{e.user_email || e.actor_email || "System"}</td>
+                  <td style={{ padding: "0.75rem 1rem", color: "var(--color-text-muted)" }}>{e.summary || e.reason || "—"}</td>
                 </tr>
               ))}
             </tbody>

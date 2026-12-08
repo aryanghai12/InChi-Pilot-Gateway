@@ -1,6 +1,6 @@
 from decimal import Decimal
 from rest_framework import serializers
-from config.exceptions import ConflictError
+from config.exceptions import ensure_version_current
 from apps.registry.models import (
     Supplier,
     SupplierStatus,
@@ -123,10 +123,12 @@ class SupplierSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         # Concurrency check (M2-AC7)
-        if "version" in self.initial_data:
-            client_version = self.initial_data.get("version")
-            if client_version != instance.version:
-                raise ConflictError("This supplier record has been modified by another process. Please refresh.")
+        # NEW-26: compare the validated integer, not the raw request value.
+        ensure_version_current(
+            instance,
+            validated_data.get("version"),
+            "This supplier record has been modified by another process. Please refresh.",
+        )
 
         # Increment version on update
         validated_data["version"] = instance.version + 1
@@ -287,11 +289,14 @@ class ProductSerializer(serializers.ModelSerializer):
         has_pricing = (price_min is not None or price_max is not None)
 
         if has_pricing:
-            raw_currency = self.initial_data.get("currency")
-            if raw_currency is None or not str(raw_currency).strip():
+            # ISSUE-009: the currency must be sent explicitly when pricing is created or changed
+            # (QA-003). A partial edit that leaves the prices alone keeps the stored currency.
+            pricing_sent = "price_min" in attrs or "price_max" in attrs
+            currency = attrs.get("currency", getattr(self.instance, "currency", None))
+            if (self.instance is None or pricing_sent) and "currency" not in attrs:
                 errors["currency"] = ["Currency is required when product pricing is specified."]
-            elif attrs.get("currency") not in [c.value for c in CurrencyCode]:
-                errors["currency"] = [f"'{raw_currency}' is not an approved currency code."]
+            elif currency not in [c.value for c in CurrencyCode]:
+                errors["currency"] = [f"'{currency}' is not an approved currency code."]
 
         if price_min is not None and price_min <= Decimal("0"):
             errors["price_min"] = ["Minimum price must be greater than zero."]
@@ -338,10 +343,12 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         # Concurrency check
-        if "version" in self.initial_data:
-            client_version = self.initial_data.get("version")
-            if client_version != instance.version:
-                raise ConflictError("This product record has been modified by another process. Please refresh.")
+        # NEW-26: compare the validated integer, not the raw request value.
+        ensure_version_current(
+            instance,
+            validated_data.get("version"),
+            "This product record has been modified by another process. Please refresh.",
+        )
 
         # Increment version on update
         validated_data["version"] = instance.version + 1
@@ -387,6 +394,17 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
             data_copy["product"] = entity_id
 
         return super().to_internal_value(data_copy)
+
+    def validate(self, attrs):
+        # ISSUE-016: an evidence record supports exactly one parent, a supplier or a product.
+        # (A matching database CheckConstraint is Vishal's migration.)
+        supplier = attrs.get("supplier", getattr(self.instance, "supplier", None))
+        product = attrs.get("product", getattr(self.instance, "product", None))
+        if (supplier is None) == (product is None):
+            raise serializers.ValidationError(
+                {"non_field_errors": ["Evidence must be linked to exactly one supplier or one product."]}
+            )
+        return attrs
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)

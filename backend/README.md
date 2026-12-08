@@ -10,7 +10,7 @@ Provides authenticated session management, centralised Role-Based Access Control
 - **Python:** 3.11 or higher
 - **Package Manager:** `pip` (v23.0+)
 - **OS:** Windows, macOS, or Linux
-- **Optional Database:** PostgreSQL with `pgvector` (Docker container ready in `../database/`). SQLite is used by default for local development.
+- **Database:** PostgreSQL through `DATABASE_URL` (the root Docker Compose stack provides one). SQLite is an explicit local-only opt-in (`USE_SQLITE=True`); Django refuses to start if neither is set.
 
 ---
 
@@ -78,12 +78,12 @@ The backend reads environment variables from a `.env` file located in the `backe
 | Variable | Recommended Dev Value | Description |
 | :--- | :--- | :--- |
 | `DJANGO_SETTINGS_MODULE` | `config.settings` | Points to the Django settings package. |
-| `SECRET_KEY` | *(any secure random string)* | Used for cryptographic signing and session security. Never commit production keys. |
-| `DEBUG` | `True` | Enables debug mode and descriptive errors in local development. Must be `False` in production. |
+| `SECRET_KEY` | *(a long random string; required)* | Cryptographic signing and session security. **Required:** Django will not start without it. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(50))"`. Never commit a real key. |
+| `DEBUG` | `False` (default) | Secure default. Set `True` only on your own machine while developing; must stay `False` anywhere shared. |
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` | Comma-separated list of hostnames allowed to access the backend. |
-| `DATABASE_URL` | *(leave blank for SQLite)* | Leave empty to use local development `db.sqlite3`. Set to `postgresql://<user>:<password>@localhost:5432/<dbname>` for PostgreSQL. |
+| `DATABASE_URL` | `postgresql://<user>:<password>@localhost:5432/<dbname>` | PostgreSQL connection (default engine; has the audit-immutability trigger, TD-03). |
+| `USE_SQLITE` | `False` | Set `True` (with `DATABASE_URL` empty) to use a local `db.sqlite3` for quick development only. |
 | `CSRF_TRUSTED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Whitelists frontend origins (Next.js) for CSRF validation during state-mutating requests (`POST`, `PATCH`, `DELETE`). |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Allowed origins for Cross-Origin Resource Sharing. |
 | `SESSION_COOKIE_AGE` | `28800` | Session lifetime in seconds (`28800` = 8 hours). |
 | `SESSION_COOKIE_SECURE`| `False` | Set `False` for local HTTP development; set `True` in production for HTTPS. |
 | `CSRF_COOKIE_SECURE` | `False` | Set `False` for local HTTP development; set `True` in production for HTTPS. |
@@ -116,16 +116,16 @@ Run the custom management command to create a Platform Admin account:
 - **Non-interactive / Scripted (useful for automation):**
   - **Windows (PowerShell):**
     ```powershell
-    $env:INITIAL_ADMIN_PASSWORD="AdminPass123!"; python manage.py create_platform_admin --email admin@inchi.local
+    $env:INITIAL_ADMIN_PASSWORD="<your password>"; python manage.py create_platform_admin --email admin@inchi.local
     ```
   - **macOS / Linux:**
     ```bash
-    INITIAL_ADMIN_PASSWORD="AdminPass123!" python manage.py create_platform_admin --email admin@inchi.local
+    INITIAL_ADMIN_PASSWORD="<your password>" python manage.py create_platform_admin --email admin@inchi.local
     ```
 
-### Seeded Credentials for Testing:
-- **Platform Administrator:** `admin@inchi.local` / `AdminPass123!`
-- **Commercial Analyst:** `analyst@inchi.local` / `AnalystPass123!`
+### Test accounts
+Create further accounts as the Platform Administrator (Django admin or `POST /api/v1/auth/users/`), each with
+a password you choose. Never publish or commit account passwords; there are no shared default credentials.
 
 ---
 
@@ -139,6 +139,7 @@ python manage.py runserver 0.0.0.0:8000
 - **Backend Root:** `http://localhost:8000`
 - **API Base:** `http://localhost:8000/api/v1/`
 - **Django Admin:** `http://localhost:8000/admin/`
+- **Live OpenAPI schema and Swagger UI:** `http://localhost:8000/api/schema/` and `/api/docs/`. Sign in first (for example through the Django admin): both return 401 to anonymous requests. The committed contract is `docs/api/openapi.yaml`.
 
 ---
 
@@ -147,7 +148,8 @@ python manage.py runserver 0.0.0.0:8000
 Run the comprehensive unit and integration test suite to verify security, access control, and API contracts:
 
 ```bash
-# Run all application tests (22+ tests)
+# Run all application tests (pytest also collects the readiness and demand tests.py files, see pytest.ini)
+python -m pytest --ds=config.settings apps
 python manage.py test apps
 
 # Run specific app test suites:

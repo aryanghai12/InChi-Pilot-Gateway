@@ -1,5 +1,6 @@
 import uuid
 from django.contrib.auth import login, logout
+from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
 from rest_framework import status, viewsets
@@ -20,6 +21,7 @@ from apps.accounts.serializers import (
     UserCreateSerializer,
     UserAdminUpdateSerializer,
 )
+from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 
 
@@ -168,7 +170,7 @@ class MeView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class UserManagementViewSet(viewsets.ModelViewSet):
+class UserManagementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     Dedicated user management endpoints for Platform Administrators.
     Allows listing all users, provisioning new users, updating roles, and activating or deactivating accounts.
@@ -226,6 +228,7 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         description="Deactivates an internal user account immediately revoking access. A user cannot deactivate themselves.",
     )
     @action(detail=True, methods=["post"], url_path="deactivate")
+    @transaction.atomic
     def deactivate(self, request, pk=None):
         user = self.get_object()
 
@@ -261,6 +264,7 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         description="Reactivates a previously deactivated user account.",
     )
     @action(detail=True, methods=["post"], url_path="activate")
+    @transaction.atomic
     def activate(self, request, pk=None):
         user = self.get_object()
         old_active = user.is_active

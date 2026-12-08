@@ -4,6 +4,260 @@
  */
 
 export interface paths {
+    "/api/v1/assessment-evidence/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CRUD ViewSet for AssessmentEvidence items. */
+        get: operations["v1_assessment_evidence_list"];
+        put?: never;
+        /** @description CRUD ViewSet for AssessmentEvidence items. */
+        post: operations["v1_assessment_evidence_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assessment-evidence/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CRUD ViewSet for AssessmentEvidence items. */
+        get: operations["v1_assessment_evidence_retrieve"];
+        /** @description CRUD ViewSet for AssessmentEvidence items. */
+        put: operations["v1_assessment_evidence_update"];
+        post?: never;
+        /** @description CRUD ViewSet for AssessmentEvidence items. */
+        delete: operations["v1_assessment_evidence_destroy"];
+        options?: never;
+        head?: never;
+        /** @description CRUD ViewSet for AssessmentEvidence items. */
+        patch: operations["v1_assessment_evidence_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/assessments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description M4: China Readiness Assessment ViewSet.
+         *     Manages assessment questionnaires, submission gate validation,
+         *     information requests, and reviewer dispositions with strict RBAC.
+         */
+        get: operations["v1_assessments_list"];
+        put?: never;
+        /**
+         * @description M4: China Readiness Assessment ViewSet.
+         *     Manages assessment questionnaires, submission gate validation,
+         *     information requests, and reviewer dispositions with strict RBAC.
+         */
+        post: operations["v1_assessments_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assessments/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description M4: China Readiness Assessment ViewSet.
+         *     Manages assessment questionnaires, submission gate validation,
+         *     information requests, and reviewer dispositions with strict RBAC.
+         */
+        get: operations["v1_assessments_retrieve"];
+        /**
+         * @description M4: China Readiness Assessment ViewSet.
+         *     Manages assessment questionnaires, submission gate validation,
+         *     information requests, and reviewer dispositions with strict RBAC.
+         */
+        put: operations["v1_assessments_update"];
+        post?: never;
+        /**
+         * @description M4: China Readiness Assessment ViewSet.
+         *     Manages assessment questionnaires, submission gate validation,
+         *     information requests, and reviewer dispositions with strict RBAC.
+         */
+        delete: operations["v1_assessments_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description M4: China Readiness Assessment ViewSet.
+         *     Manages assessment questionnaires, submission gate validation,
+         *     information requests, and reviewer dispositions with strict RBAC.
+         */
+        patch: operations["v1_assessments_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/assessments/{id}/complete-review/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Reviewer records final readiness outcome (Section 8.1).
+         *     Enforces deny_self_review policy: reviewer cannot approve their own submitted assessment.
+         */
+        post: operations["v1_assessments_complete_review_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assessments/{id}/request-information/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Reviewer requests additional evidence or clarified questionnaire answers.
+         *     Transitions state to Information Required.
+         */
+        post: operations["v1_assessments_request_information_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assessments/{id}/start-review/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Assessment Review
+         * @description Moves a Submitted assessment to Under Review and records the current user as reviewer. Reviewer only; a reviewer cannot start review of an assessment they submitted (deny_self_review).
+         */
+        post: operations["v1_assessments_start_review_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assessments/{id}/submission-gate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Evaluates whether the assessment meets all Section 6.1 submission requirements. */
+        get: operations["v1_assessments_submission_gate_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assessments/{id}/submit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Transitions assessment from Draft or Information Required to Submitted.
+         *     Enforces Section 6.1 Submission Gate.
+         */
+        post: operations["v1_assessments_submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assessments/criteria/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the full 18-question criteria baseline per Mentor Baseline v2.2 §6. */
+        get: operations["v1_assessments_criteria_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/events/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit Events
+         * @description Newest first (ties broken by id), 25 per page. Platform Admin sees every event. Commercial Analyst and Reviewer see only business-record events (supplier, product, evidenceitem, readinessassessment, assessmentevidence, buyerrequirement, and the planned matching types); login, user and access_control events are Platform Admin only and are never returned to other roles. Role scoping is UNAPPROVED (D-09).
+         */
+        get: operations["v1_audit_events_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit/events/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve Audit Event
+         * @description Same role scoping as the list: a non-admin requesting a login, user or access_control event gets 404.
+         */
+        get: operations["v1_audit_events_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf/": {
         parameters: {
             query?: never;
@@ -84,26 +338,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/register/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Internal User Registration
-         * @description Registers a new user record with role assignment and issues a verification token.
-         */
-        post: operations["v1_auth_register_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/users/": {
         parameters: {
             query?: never;
@@ -113,13 +347,17 @@ export interface paths {
         };
         /**
          * @description Dedicated user management endpoints for Platform Administrators.
-         *     Allows listing all users, updating roles, and activating or deactivating accounts.
+         *     Allows listing all users, provisioning new users, updating roles, and activating or deactivating accounts.
+         *     Users cannot be deleted: DELETE is not an allowed method, so DRF answers 405
+         *     with an Allow header that omits DELETE (ARCHITECTURE §5). Use /deactivate/ instead.
          */
         get: operations["v1_auth_users_list"];
         put?: never;
         /**
          * @description Dedicated user management endpoints for Platform Administrators.
-         *     Allows listing all users, updating roles, and activating or deactivating accounts.
+         *     Allows listing all users, provisioning new users, updating roles, and activating or deactivating accounts.
+         *     Users cannot be deleted: DELETE is not an allowed method, so DRF answers 405
+         *     with an Allow header that omits DELETE (ARCHITECTURE §5). Use /deactivate/ instead.
          */
         post: operations["v1_auth_users_create"];
         delete?: never;
@@ -137,25 +375,27 @@ export interface paths {
         };
         /**
          * @description Dedicated user management endpoints for Platform Administrators.
-         *     Allows listing all users, updating roles, and activating or deactivating accounts.
+         *     Allows listing all users, provisioning new users, updating roles, and activating or deactivating accounts.
+         *     Users cannot be deleted: DELETE is not an allowed method, so DRF answers 405
+         *     with an Allow header that omits DELETE (ARCHITECTURE §5). Use /deactivate/ instead.
          */
         get: operations["v1_auth_users_retrieve"];
         /**
          * @description Dedicated user management endpoints for Platform Administrators.
-         *     Allows listing all users, updating roles, and activating or deactivating accounts.
+         *     Allows listing all users, provisioning new users, updating roles, and activating or deactivating accounts.
+         *     Users cannot be deleted: DELETE is not an allowed method, so DRF answers 405
+         *     with an Allow header that omits DELETE (ARCHITECTURE §5). Use /deactivate/ instead.
          */
         put: operations["v1_auth_users_update"];
         post?: never;
-        /**
-         * @description Dedicated user management endpoints for Platform Administrators.
-         *     Allows listing all users, updating roles, and activating or deactivating accounts.
-         */
-        delete: operations["v1_auth_users_destroy"];
+        delete?: never;
         options?: never;
         head?: never;
         /**
          * @description Dedicated user management endpoints for Platform Administrators.
-         *     Allows listing all users, updating roles, and activating or deactivating accounts.
+         *     Allows listing all users, provisioning new users, updating roles, and activating or deactivating accounts.
+         *     Users cannot be deleted: DELETE is not an allowed method, so DRF answers 405
+         *     with an Allow header that omits DELETE (ARCHITECTURE §5). Use /deactivate/ instead.
          */
         patch: operations["v1_auth_users_partial_update"];
         trace?: never;
@@ -200,7 +440,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/verify/": {
+    "/api/v1/dashboard/summary/": {
         parameters: {
             query?: never;
             header?: never;
@@ -208,40 +448,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Check Verification Status
-         * @description Check whether a specific email account has already been verified.
+         * Dashboard Summary
+         * @description Current-state counts and a bounded work queue built from live records (Baseline v2.2 SCR-01). Metric filters are UNAPPROVED pending D-08. No readiness score, match percentage, match count or opportunity count is returned.
          */
-        get: operations["v1_auth_verify_retrieve"];
+        get: operations["v1_dashboard_summary_retrieve"];
         put?: never;
-        /**
-         * Verify Account Token
-         * @description Validates the verification token for a registered account and marks the account as verified.
-         */
-        post: operations["v1_auth_verify_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/verify/status/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Check Verification Status
-         * @description Check whether a specific email account has already been verified.
-         */
-        get: operations["v1_auth_verify_status_retrieve"];
-        put?: never;
-        /**
-         * Verify Account Token
-         * @description Validates the verification token for a registered account and marks the account as verified.
-         */
-        post: operations["v1_auth_verify_status_create"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -258,12 +470,14 @@ export interface paths {
         /**
          * @description Evidence metadata viewset (EVD-01 to EVD-10).
          *     Allows linking supporting evidence references to suppliers or products.
+         *     Restricts verification to Reviewers with mandatory reason and audit event logging (v2.2 §7.1, AC-06).
          */
         get: operations["v1_evidence_list"];
         put?: never;
         /**
          * @description Evidence metadata viewset (EVD-01 to EVD-10).
          *     Allows linking supporting evidence references to suppliers or products.
+         *     Restricts verification to Reviewers with mandatory reason and audit event logging (v2.2 §7.1, AC-06).
          */
         post: operations["v1_evidence_create"];
         delete?: never;
@@ -282,17 +496,20 @@ export interface paths {
         /**
          * @description Evidence metadata viewset (EVD-01 to EVD-10).
          *     Allows linking supporting evidence references to suppliers or products.
+         *     Restricts verification to Reviewers with mandatory reason and audit event logging (v2.2 §7.1, AC-06).
          */
         get: operations["v1_evidence_retrieve"];
         /**
          * @description Evidence metadata viewset (EVD-01 to EVD-10).
          *     Allows linking supporting evidence references to suppliers or products.
+         *     Restricts verification to Reviewers with mandatory reason and audit event logging (v2.2 §7.1, AC-06).
          */
         put: operations["v1_evidence_update"];
         post?: never;
         /**
          * @description Evidence metadata viewset (EVD-01 to EVD-10).
          *     Allows linking supporting evidence references to suppliers or products.
+         *     Restricts verification to Reviewers with mandatory reason and audit event logging (v2.2 §7.1, AC-06).
          */
         delete: operations["v1_evidence_destroy"];
         options?: never;
@@ -300,8 +517,29 @@ export interface paths {
         /**
          * @description Evidence metadata viewset (EVD-01 to EVD-10).
          *     Allows linking supporting evidence references to suppliers or products.
+         *     Restricts verification to Reviewers with mandatory reason and audit event logging (v2.2 §7.1, AC-06).
          */
         patch: operations["v1_evidence_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/evidence/{id}/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Evidence Item
+         * @description Restricted action for Reviewers to record an evidence condition with a mandatory reason (v2.2 §7.1, AC-06). The status change and its audit event commit together.
+         */
+        post: operations["v1_evidence_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/products/": {
@@ -358,6 +596,114 @@ export interface paths {
          *     Handles product creation linked to suppliers, Mandarin attributes, and technical/commercial parameters.
          */
         patch: operations["v1_products_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/requirements/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description M5: Buyer Demand ViewSet.
+         *     Handles CRUD for procurement requirements, minimum draft saving,
+         *     hard readiness gate validation, and closed status transition.
+         *     Protected strictly by central RBAC policy (RolePermission).
+         */
+        get: operations["v1_requirements_list"];
+        put?: never;
+        /**
+         * @description M5: Buyer Demand ViewSet.
+         *     Handles CRUD for procurement requirements, minimum draft saving,
+         *     hard readiness gate validation, and closed status transition.
+         *     Protected strictly by central RBAC policy (RolePermission).
+         */
+        post: operations["v1_requirements_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description M5: Buyer Demand ViewSet.
+         *     Handles CRUD for procurement requirements, minimum draft saving,
+         *     hard readiness gate validation, and closed status transition.
+         *     Protected strictly by central RBAC policy (RolePermission).
+         */
+        get: operations["v1_requirements_retrieve"];
+        /**
+         * @description M5: Buyer Demand ViewSet.
+         *     Handles CRUD for procurement requirements, minimum draft saving,
+         *     hard readiness gate validation, and closed status transition.
+         *     Protected strictly by central RBAC policy (RolePermission).
+         */
+        put: operations["v1_requirements_update"];
+        post?: never;
+        /**
+         * @description M5: Buyer Demand ViewSet.
+         *     Handles CRUD for procurement requirements, minimum draft saving,
+         *     hard readiness gate validation, and closed status transition.
+         *     Protected strictly by central RBAC policy (RolePermission).
+         */
+        delete: operations["v1_requirements_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description M5: Buyer Demand ViewSet.
+         *     Handles CRUD for procurement requirements, minimum draft saving,
+         *     hard readiness gate validation, and closed status transition.
+         *     Protected strictly by central RBAC policy (RolePermission).
+         */
+        patch: operations["v1_requirements_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/requirements/{id}/close/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Requirement
+         * @description Closes an active requirement, removing it from candidate matching runs.
+         */
+        post: operations["v1_requirements_close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requirements/{id}/mark-ready/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Requirement Ready for Matching
+         * @description Validates all mandatory eligibility criteria (BUY-032) and transitions requirement to Ready for Matching.
+         */
+        post: operations["v1_requirements_mark_ready_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/suppliers/": {
@@ -462,112 +808,216 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/requirements/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Returns a paginated list of buyer procurement requirements. Supports filtering by status, product category, and target market. */
-        get: operations["v1_requirements_list"];
-        put?: never;
-        /**
-         * Create Buyer Requirement
-         * @description Create a new buyer procurement requirement record. Minimum draft save requires buyer organisation name and product category.
-         */
-        post: operations["v1_requirements_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/requirements/{id}/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Retrieve complete details for a specific buyer requirement, including structured criteria and readiness status. */
-        get: operations["v1_requirements_retrieve"];
-        put?: never;
-        post?: never;
-        /** @description Soft-delete or archive a buyer requirement. */
-        delete: operations["v1_requirements_destroy"];
-        options?: never;
-        head?: never;
-        /** @description Partially update fields of an existing buyer requirement. Enforces optimistic concurrency via the version field. */
-        patch: operations["v1_requirements_partial_update"];
-        trace?: never;
-    };
-    "/api/v1/requirements/{id}/mark-ready/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark Requirement Ready for Matching
-         * @description Validates all mandatory eligibility criteria (BUY-032) and transitions requirement from Draft to Ready for Matching.
-         */
-        post: operations["v1_requirements_mark_ready_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/requirements/{id}/close/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Close Requirement
-         * @description Transitions an active requirement to Closed, removing it from candidate matching runs.
-         */
-        post: operations["v1_requirements_close_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/dashboard/summary/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Dashboard Summary Metrics
-         * @description Returns aggregate gateway metrics (total_suppliers, total_products, active_matches, open_opportunities, average_readiness) for dashboard cards.
-         */
-        get: operations["v1_dashboard_summary_retrieve"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description * `start_review` - start_review
+         *     * `complete_review` - complete_review
+         *     * `submit_assessment` - submit_assessment
+         *     * `mark_ready` - mark_ready
+         *     * `ready_for_matching` - ready_for_matching
+         * @enum {string}
+         */
+        ActionEnum: "start_review" | "complete_review" | "submit_assessment" | "mark_ready" | "ready_for_matching";
+        AssessmentEvidence: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            assessment: string;
+            /** @description Criterion code, e.g. CR-06, CR-08, CR-10. */
+            criterion_id: string;
+            document_name: string;
+            evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
+            readonly condition_display: string;
+            issuer_source?: string;
+            reference_number?: string;
+            /** Format: date */
+            issue_date?: string | null;
+            /** Format: date */
+            expiry_date?: string | null;
+            notes?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        AssessmentEvidenceRequest: {
+            /** Format: uuid */
+            assessment: string;
+            /** @description Criterion code, e.g. CR-06, CR-08, CR-10. */
+            criterion_id: string;
+            document_name: string;
+            evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
+            issuer_source?: string;
+            reference_number?: string;
+            /** Format: date */
+            issue_date?: string | null;
+            /** Format: date */
+            expiry_date?: string | null;
+            notes?: string;
+        };
+        /** @description Readiness assessments per workflow_state, excluding archived suppliers. */
+        AssessmentsByState: {
+            /** @description Count of 'Draft'. */
+            draft: number;
+            /** @description Count of 'Submitted'. */
+            submitted: number;
+            /** @description Count of 'Under Review'. */
+            under_review: number;
+            /** @description Count of 'Information Required'. */
+            information_required: number;
+            /** @description Count of 'Review Complete'. */
+            review_complete: number;
+            /** @description Count of 'Archived'. */
+            archived: number;
+        };
+        /**
+         * @description Read-only view of one append-only audit event.
+         *
+         *     Only the actor's id, email and role are exposed, never other account fields.
+         *     record_event() never stores passwords, hashes or tokens (M10-AC3).
+         *
+         *     user_email, event_type and summary are read-only compatibility aliases for the
+         *     existing frontend reports page (AuditEventItem): user_email = actor_email,
+         *     event_type = "<object_type>.<action>", summary = reason.
+         */
+        AuditEvent: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly timestamp: string;
+            /** Format: uuid */
+            readonly actor: string | null;
+            /** Format: email */
+            readonly actor_email: string | null;
+            readonly actor_role: string | null;
+            readonly action: string;
+            readonly object_type: string;
+            readonly object_id: string;
+            readonly outcome: string;
+            readonly reason: string;
+            readonly changes: unknown;
+            readonly correlation_id: string;
+            /** Format: email */
+            readonly user_email: string | null;
+            readonly event_type: string;
+            readonly summary: string;
+        };
         /** @enum {unknown} */
         BlankEnum: "";
+        /**
+         * @description M5: Serializer for Buyer Procurement Requirements.
+         *     Supports partial draft save, complete ready-for-matching transition validation,
+         *     version concurrency, and dual-compatibility with frontend types.
+         */
+        BuyerRequirement: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly requirement_id: string;
+            buyer_organisation_name: string;
+            buyer_reference?: string;
+            /** Format: uuid */
+            owner?: string | null;
+            requirement_title?: string;
+            target_market?: string;
+            product_category: components["schemas"]["ProductCategoryEnum"];
+            product_category_id?: string;
+            product_specifications?: string;
+            /** Format: decimal */
+            quantity_value?: string | null;
+            quantity_unit?: string;
+            order_frequency?: components["schemas"]["OrderFrequencyEnum"];
+            /** Format: decimal */
+            target_price_min?: string | null;
+            /** Format: decimal */
+            target_price_max?: string | null;
+            currency_code?: string;
+            price_basis?: string;
+            delivery_location?: string;
+            /** Format: date */
+            delivery_window_start?: string | null;
+            /** Format: date */
+            delivery_window_end?: string | null;
+            /** Format: int64 */
+            required_lead_time_value?: number | null;
+            required_lead_time_unit?: string;
+            /** @description Hard eligibility rules candidates must pass before scoring. */
+            mandatory_criteria?: unknown;
+            /** @description Weighted preferences used for candidate ranking. */
+            preferred_criteria?: unknown;
+            /** @description Specific certificates or documents required from suppliers. */
+            required_evidence?: unknown;
+            priority_weights?: unknown;
+            buyer_preferences?: unknown;
+            requirement_notes?: string;
+            requirement_status?: components["schemas"]["RequirementStatusEnum"];
+            readonly completeness_status: string;
+            readonly matching_ready: string;
+            readonly blocking_reasons: string;
+            /**
+             * Format: int64
+             * @description Optimistic concurrency tracking version.
+             */
+            version?: number;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description M5: Serializer for Buyer Procurement Requirements.
+         *     Supports partial draft save, complete ready-for-matching transition validation,
+         *     version concurrency, and dual-compatibility with frontend types.
+         */
+        BuyerRequirementRequest: {
+            buyer_organisation_name: string;
+            buyer_reference?: string;
+            /** Format: uuid */
+            owner?: string | null;
+            requirement_title?: string;
+            target_market?: string;
+            product_category: components["schemas"]["ProductCategoryEnum"];
+            product_category_id?: string;
+            product_specifications?: string;
+            /** Format: decimal */
+            quantity_value?: string | null;
+            quantity_unit?: string;
+            order_frequency?: components["schemas"]["OrderFrequencyEnum"];
+            /** Format: decimal */
+            target_price_min?: string | null;
+            /** Format: decimal */
+            target_price_max?: string | null;
+            currency_code?: string;
+            price_basis?: string;
+            delivery_location?: string;
+            /** Format: date */
+            delivery_window_start?: string | null;
+            /** Format: date */
+            delivery_window_end?: string | null;
+            /** Format: int64 */
+            required_lead_time_value?: number | null;
+            required_lead_time_unit?: string;
+            /** @description Hard eligibility rules candidates must pass before scoring. */
+            mandatory_criteria?: unknown;
+            /** @description Weighted preferences used for candidate ranking. */
+            preferred_criteria?: unknown;
+            /** @description Specific certificates or documents required from suppliers. */
+            required_evidence?: unknown;
+            priority_weights?: unknown;
+            buyer_preferences?: unknown;
+            requirement_notes?: string;
+            requirement_status?: components["schemas"]["RequirementStatusEnum"];
+            /**
+             * Format: int64
+             * @description Optimistic concurrency tracking version.
+             */
+            version?: number;
+        };
         /**
          * @description * `MONTH` - Per Month
          *     * `YEAR` - Per Year
@@ -592,10 +1042,50 @@ export interface components {
          * @enum {string}
          */
         CurrencyEnum: "USD" | "INR" | "CNY" | "EUR";
-        /** @description Serializer for Evidence Metadata records (EVD-01 to EVD-10). */
+        /** @description GET /api/v1/dashboard/summary/ response. */
+        DashboardSummary: {
+            /**
+             * Format: date-time
+             * @description UTC time the counts were computed.
+             */
+            generated_at: string;
+            /** @description Suppliers whose record_status is not archived. */
+            total_suppliers: number;
+            suppliers_by_status: components["schemas"]["SuppliersByStatus"];
+            /** @description Products whose parent supplier is not archived. */
+            total_products: number;
+            /** @description Assessments in submitted or under_review whose supplier is not archived. */
+            assessments_needing_review: number;
+            assessments_by_state: components["schemas"]["AssessmentsByState"];
+            readiness_outcomes: components["schemas"]["ReadinessOutcomeCounts"];
+            /** @description Buyer requirements in draft or ready_for_matching. */
+            open_requirements: number;
+            requirements_by_status: components["schemas"]["RequirementsByStatus"];
+            /** @description Up to 20 open items (assessments of non-archived suppliers and open requirements), most recently updated first. */
+            work_queue: components["schemas"]["WorkQueueItem"][];
+        };
+        /**
+         * @description * `not_provided` - Not Provided
+         *     * `self_declared` - Self Declared
+         *     * `document_received_unverified` - Document Received (Unverified)
+         *     * `official_source_checked` - Official Source Checked
+         *     * `third_party_report_received_unverified` - Third Party Report Received (Unverified)
+         *     * `third_party_report_source_checked` - Third Party Report Source Checked
+         *     * `expired` - Expired
+         *     * `discrepancy` - Discrepancy
+         *     * `not_applicable` - Not Applicable
+         * @enum {string}
+         */
+        EvidenceConditionEnum: "not_provided" | "self_declared" | "document_received_unverified" | "official_source_checked" | "third_party_report_received_unverified" | "third_party_report_source_checked" | "expired" | "discrepancy" | "not_applicable";
+        /**
+         * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
+         *     Dual compatible with frontend entity_type and entity_id format.
+         */
         EvidenceItem: {
             /** Format: uuid */
             readonly id: string;
+            /** Format: uuid */
+            readonly evidence_id: string;
             /** Format: uuid */
             supplier?: string | null;
             /** Format: uuid */
@@ -608,13 +1098,16 @@ export interface components {
             /** Format: date */
             expiry_date?: string | null;
             presence_status?: string;
-            review_status?: string;
+            readonly review_status: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description Serializer for Evidence Metadata records (EVD-01 to EVD-10). */
+        /**
+         * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
+         *     Dual compatible with frontend entity_type and entity_id format.
+         */
         EvidenceItemRequest: {
             /** Format: uuid */
             supplier?: string | null;
@@ -628,7 +1121,18 @@ export interface components {
             /** Format: date */
             expiry_date?: string | null;
             presence_status?: string;
-            review_status?: string;
+        };
+        /**
+         * @description Input for POST /api/v1/evidence/{id}/verify/ (v2.2 §7.1, AC-06).
+         *
+         *     UNAPPROVED: provisional condition choices aligned with the v2.2 EvidenceCondition
+         *     codes, pending formal EVD matrix confirmation (AGENTS.md §B rule 9, D-09). The default
+         *     of OFFICIAL_SOURCE_CHECKED replaces the old free-text "verified" placeholder.
+         */
+        EvidenceVerifyRequest: {
+            reason: string;
+            condition?: components["schemas"]["EvidenceConditionEnum"];
+            evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
         };
         /**
          * @description * `DAYS` - Days
@@ -652,6 +1156,61 @@ export interface components {
          * @enum {string}
          */
         MoqUnitEnum: "MT" | "KG" | "PIECES" | "BOXES" | "CONTAINERS";
+        /** @enum {unknown} */
+        NullEnum: null;
+        /**
+         * @description * `one_off` - One-off
+         *     * `monthly` - Monthly
+         *     * `quarterly` - Quarterly
+         *     * `annual` - Annual
+         * @enum {string}
+         */
+        OrderFrequencyEnum: "one_off" | "monthly" | "quarterly" | "annual";
+        PaginatedAssessmentEvidenceList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["AssessmentEvidence"][];
+        };
+        PaginatedAuditEventList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["AuditEvent"][];
+        };
+        PaginatedBuyerRequirementList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["BuyerRequirement"][];
+        };
         PaginatedEvidenceItemList: {
             /** @example 123 */
             count: number;
@@ -681,6 +1240,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Product"][];
+        };
+        PaginatedReadinessAssessmentList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["ReadinessAssessment"][];
         };
         PaginatedSupplierList: {
             /** @example 123 */
@@ -712,7 +1286,74 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["User"][];
         };
-        /** @description Serializer for Evidence Metadata records (EVD-01 to EVD-10). */
+        PatchedAssessmentEvidenceRequest: {
+            /** Format: uuid */
+            assessment?: string;
+            /** @description Criterion code, e.g. CR-06, CR-08, CR-10. */
+            criterion_id?: string;
+            document_name?: string;
+            evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
+            issuer_source?: string;
+            reference_number?: string;
+            /** Format: date */
+            issue_date?: string | null;
+            /** Format: date */
+            expiry_date?: string | null;
+            notes?: string;
+        };
+        /**
+         * @description M5: Serializer for Buyer Procurement Requirements.
+         *     Supports partial draft save, complete ready-for-matching transition validation,
+         *     version concurrency, and dual-compatibility with frontend types.
+         */
+        PatchedBuyerRequirementRequest: {
+            buyer_organisation_name?: string;
+            buyer_reference?: string;
+            /** Format: uuid */
+            owner?: string | null;
+            requirement_title?: string;
+            target_market?: string;
+            product_category?: components["schemas"]["ProductCategoryEnum"];
+            product_category_id?: string;
+            product_specifications?: string;
+            /** Format: decimal */
+            quantity_value?: string | null;
+            quantity_unit?: string;
+            order_frequency?: components["schemas"]["OrderFrequencyEnum"];
+            /** Format: decimal */
+            target_price_min?: string | null;
+            /** Format: decimal */
+            target_price_max?: string | null;
+            currency_code?: string;
+            price_basis?: string;
+            delivery_location?: string;
+            /** Format: date */
+            delivery_window_start?: string | null;
+            /** Format: date */
+            delivery_window_end?: string | null;
+            /** Format: int64 */
+            required_lead_time_value?: number | null;
+            required_lead_time_unit?: string;
+            /** @description Hard eligibility rules candidates must pass before scoring. */
+            mandatory_criteria?: unknown;
+            /** @description Weighted preferences used for candidate ranking. */
+            preferred_criteria?: unknown;
+            /** @description Specific certificates or documents required from suppliers. */
+            required_evidence?: unknown;
+            priority_weights?: unknown;
+            buyer_preferences?: unknown;
+            requirement_notes?: string;
+            requirement_status?: components["schemas"]["RequirementStatusEnum"];
+            /**
+             * Format: int64
+             * @description Optimistic concurrency tracking version.
+             */
+            version?: number;
+        };
+        /**
+         * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
+         *     Dual compatible with frontend entity_type and entity_id format.
+         */
         PatchedEvidenceItemRequest: {
             /** Format: uuid */
             supplier?: string | null;
@@ -726,11 +1367,11 @@ export interface components {
             /** Format: date */
             expiry_date?: string | null;
             presence_status?: string;
-            review_status?: string;
         };
         /**
          * @description M3: Serializer for Product Catalogue.
          *     Enforces mandatory units, numeric bounds, Mandarin consistency, and version concurrency.
+         *     Supports dual contract compatibility with frontend field names.
          */
         PatchedProductRequest: {
             /** Format: uuid */
@@ -766,8 +1407,35 @@ export interface components {
             version?: number;
         };
         /**
+         * @description Serializer for ReadinessAssessment with optimistic concurrency and nested relations.
+         *
+         *     'status' and 'outcome' are read-only output aliases of 'workflow_state' and
+         *     'readiness_outcome' for the frontend. All six workflow/review fields are read-only:
+         *     state changes happen only through the action endpoints (submit, start-review,
+         *     request-information, complete-review), never through PATCH/PUT.
+         */
+        PatchedReadinessAssessmentRequest: {
+            /** Format: uuid */
+            supplier?: string;
+            linked_products?: string[];
+            questionnaire_version?: string;
+            /** Format: uuid */
+            assigned_analyst?: string | null;
+            /** @description Responses for CR-01 through CR-18 stored as key-value pairs or structured list. */
+            answers?: unknown;
+            submission_notes?: string;
+            reviewer_notes?: string;
+            information_request_notes?: string;
+            /**
+             * Format: int64
+             * @description Optimistic concurrency tracking version.
+             */
+            version?: number;
+        };
+        /**
          * @description M2: Serializer for Supplier Registry.
          *     Supports partial draft save, complete transition validation, and version concurrency.
+         *     Provides backward and dual compatibility with Next.js frontend contracts.
          */
         PatchedSupplierRequest: {
             legal_name?: string;
@@ -811,10 +1479,13 @@ export interface components {
         /**
          * @description M3: Serializer for Product Catalogue.
          *     Enforces mandatory units, numeric bounds, Mandarin consistency, and version concurrency.
+         *     Supports dual contract compatibility with frontend field names.
          */
         Product: {
             /** Format: uuid */
             readonly id: string;
+            /** Format: uuid */
+            readonly product_id: string;
             /** Format: uuid */
             supplier: string;
             readonly supplier_name: string;
@@ -855,8 +1526,20 @@ export interface components {
             readonly updated_at: string;
         };
         /**
+         * @description * `Agriculture and Food` - Agriculture and Food
+         *     * `Textiles` - Textiles
+         *     * `Engineering Goods` - Engineering Goods
+         *     * `Electronic Goods` - Electronic Goods
+         *     * `Chemicals` - Chemicals
+         *     * `Minerals & Metals` - Minerals & Metals
+         *     * `Marine Products` - Marine Products
+         * @enum {string}
+         */
+        ProductCategoryEnum: "Agriculture and Food" | "Textiles" | "Engineering Goods" | "Electronic Goods" | "Chemicals" | "Minerals & Metals" | "Marine Products";
+        /**
          * @description M3: Serializer for Product Catalogue.
          *     Enforces mandatory units, numeric bounds, Mandarin consistency, and version concurrency.
+         *     Supports dual contract compatibility with frontend field names.
          */
         ProductRequest: {
             /** Format: uuid */
@@ -892,6 +1575,101 @@ export interface components {
             version?: number;
         };
         /**
+         * @description Serializer for ReadinessAssessment with optimistic concurrency and nested relations.
+         *
+         *     'status' and 'outcome' are read-only output aliases of 'workflow_state' and
+         *     'readiness_outcome' for the frontend. All six workflow/review fields are read-only:
+         *     state changes happen only through the action endpoints (submit, start-review,
+         *     request-information, complete-review), never through PATCH/PUT.
+         */
+        ReadinessAssessment: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            supplier: string;
+            readonly supplier_name: string;
+            linked_products?: string[];
+            readonly linked_product_details: {
+                [key: string]: unknown;
+            }[];
+            questionnaire_version?: string;
+            readonly workflow_state: components["schemas"]["WorkflowStateEnum"];
+            readonly status: string;
+            readonly state_display: string;
+            readonly readiness_outcome: (components["schemas"]["ReadinessOutcomeEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly outcome: string;
+            readonly outcome_display: string;
+            /** Format: uuid */
+            assigned_analyst?: string | null;
+            /**
+             * Format: uuid
+             * @description Tracked to enforce deny_self_review (reviewer cannot approve own submission).
+             */
+            readonly submitted_by: string | null;
+            /** Format: uuid */
+            readonly reviewer: string | null;
+            /** @description Responses for CR-01 through CR-18 stored as key-value pairs or structured list. */
+            answers?: unknown;
+            submission_notes?: string;
+            reviewer_notes?: string;
+            information_request_notes?: string;
+            /**
+             * Format: int64
+             * @description Optimistic concurrency tracking version.
+             */
+            version?: number;
+            readonly completeness: number;
+            readonly evidence_items: components["schemas"]["AssessmentEvidence"][];
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description Serializer for ReadinessAssessment with optimistic concurrency and nested relations.
+         *
+         *     'status' and 'outcome' are read-only output aliases of 'workflow_state' and
+         *     'readiness_outcome' for the frontend. All six workflow/review fields are read-only:
+         *     state changes happen only through the action endpoints (submit, start-review,
+         *     request-information, complete-review), never through PATCH/PUT.
+         */
+        ReadinessAssessmentRequest: {
+            /** Format: uuid */
+            supplier: string;
+            linked_products?: string[];
+            questionnaire_version?: string;
+            /** Format: uuid */
+            assigned_analyst?: string | null;
+            /** @description Responses for CR-01 through CR-18 stored as key-value pairs or structured list. */
+            answers?: unknown;
+            submission_notes?: string;
+            reviewer_notes?: string;
+            information_request_notes?: string;
+            /**
+             * Format: int64
+             * @description Optimistic concurrency tracking version.
+             */
+            version?: number;
+        };
+        /** @description Assessments per reviewer-recorded readiness_outcome, excluding archived suppliers. Categorical counts only; no percentage or score. */
+        ReadinessOutcomeCounts: {
+            /** @description Count of 'Ready for matching'. */
+            ready_for_matching: number;
+            /** @description Count of 'Information required'. */
+            information_required: number;
+            /** @description Count of 'Not currently eligible'. */
+            not_currently_eligible: number;
+        };
+        /**
+         * @description * `ready_for_matching` - Ready for matching
+         *     * `information_required` - Information required
+         *     * `not_currently_eligible` - Not currently eligible
+         * @enum {string}
+         */
+        ReadinessOutcomeEnum: "ready_for_matching" | "information_required" | "not_currently_eligible";
+        /**
          * @description * `draft` - Draft
          *     * `complete` - Complete
          *     * `archived` - Archived
@@ -899,17 +1677,20 @@ export interface components {
          */
         RecordStatusEnum: "draft" | "complete" | "archived";
         /**
-         * @description Serializer for creating new internal users.
-         *     Generates a secure verification token for the verification workflow.
+         * @description * `draft` - Draft
+         *     * `ready_for_matching` - Ready for matching
+         *     * `closed` - Closed
+         * @enum {string}
          */
-        RegisterRequest: {
-            /** Format: email */
-            email: string;
-            password: string;
-            first_name?: string;
-            last_name?: string;
-            /** @default commercial_analyst */
-            role: components["schemas"]["RoleEnum"];
+        RequirementStatusEnum: "draft" | "ready_for_matching" | "closed";
+        /** @description Buyer requirements per requirement_status. */
+        RequirementsByStatus: {
+            /** @description Count of 'Draft'. */
+            draft: number;
+            /** @description Count of 'Ready for matching'. */
+            ready_for_matching: number;
+            /** @description Count of 'Closed'. */
+            closed: number;
         };
         /**
          * @description * `platform_admin` - Platform Administrator
@@ -919,12 +1700,21 @@ export interface components {
          */
         RoleEnum: "platform_admin" | "commercial_analyst" | "reviewer";
         /**
+         * @description * `/readiness` - /readiness
+         *     * `/requirements` - /requirements
+         * @enum {string}
+         */
+        RouteEnum: "/readiness" | "/requirements";
+        /**
          * @description M2: Serializer for Supplier Registry.
          *     Supports partial draft save, complete transition validation, and version concurrency.
+         *     Provides backward and dual compatibility with Next.js frontend contracts.
          */
         Supplier: {
             /** Format: uuid */
             readonly id: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
             legal_name?: string;
             trade_name?: string;
             country_of_registration?: string;
@@ -950,6 +1740,7 @@ export interface components {
         /**
          * @description M2: Serializer for Supplier Registry.
          *     Supports partial draft save, complete transition validation, and version concurrency.
+         *     Provides backward and dual compatibility with Next.js frontend contracts.
          */
         SupplierRequest: {
             legal_name?: string;
@@ -975,6 +1766,15 @@ export interface components {
          * @enum {string}
          */
         SupplierTypeEnum: "manufacturer" | "merchant_exporter" | "trader";
+        /** @description Supplier records per record_status, including archived. */
+        SuppliersByStatus: {
+            /** @description Count of 'Draft'. */
+            draft: number;
+            /** @description Count of 'Complete'. */
+            complete: number;
+            /** @description Count of 'Archived'. */
+            archived: number;
+        };
         /**
          * @description * `not_provided` - Not provided
          *     * `provided_unreviewed` - Provided – unreviewed
@@ -982,6 +1782,12 @@ export interface components {
          * @enum {string}
          */
         TranslationStatusEnum: "not_provided" | "provided_unreviewed" | "reviewed";
+        /**
+         * @description * `readiness_assessment` - readiness_assessment
+         *     * `buyer_requirement` - buyer_requirement
+         * @enum {string}
+         */
+        TypeEnum: "readiness_assessment" | "buyer_requirement";
         /** @description Public profile serializer for authenticated users and administration. */
         User: {
             /** Format: uuid */
@@ -1056,6 +1862,35 @@ export interface components {
              */
             version?: number;
         };
+        /** @description Serializer for Platform Administrators to provision new users per D-12. */
+        UserCreate: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: email */
+            email: string;
+            first_name?: string;
+            last_name?: string;
+            /** @default commercial_analyst */
+            role: components["schemas"]["RoleEnum"];
+            /** @description Designates whether this user account is active. */
+            is_active?: boolean;
+            /** @description Designates whether this internal user account has completed verification. */
+            is_verified?: boolean;
+        };
+        /** @description Serializer for Platform Administrators to provision new users per D-12. */
+        UserCreateRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+            first_name?: string;
+            last_name?: string;
+            /** @default commercial_analyst */
+            role: components["schemas"]["RoleEnum"];
+            /** @description Designates whether this user account is active. */
+            is_active?: boolean;
+            /** @description Designates whether this internal user account has completed verification. */
+            is_verified?: boolean;
+        };
         /** @description Public profile serializer for authenticated users and administration. */
         UserRequest: {
             /** Format: email */
@@ -1075,157 +1910,49 @@ export interface components {
             /** @description Designates whether this internal user account has completed verification. */
             is_verified?: boolean;
         };
-        /** @description Serializer to verify internal user accounts using a token. */
-        VerifyAccountRequest: {
-            /** Format: email */
-            email: string;
-            token: string;
-        };
-        BuyerRequirement: {
+        /** @description One SCR-01 work-queue row: Record ID | Type | State | Owner | Age | Action. */
+        WorkQueueItem: {
             /** Format: uuid */
-            readonly id?: string;
-            /** Format: uuid */
-            readonly requirement_id?: string;
-            buyer_organisation_name: string;
-            buyer_reference?: string;
-            /** Format: uuid */
-            owner?: string | null;
-            requirement_title?: string;
-            /** @default China */
-            target_market: string;
-            product_category: components["schemas"]["ProductCategoryEnum"];
-            product_category_id?: string;
-            product_specifications?: string;
-            /** Format: decimal */
-            quantity_value?: string | null;
-            quantity_unit?: string;
-            order_frequency?: components["schemas"]["OrderFrequencyEnum"];
-            /** Format: decimal */
-            target_price_min?: string | null;
-            /** Format: decimal */
-            target_price_max?: string | null;
-            /** @default USD */
-            currency_code: string;
-            /** @default FOB */
-            price_basis: string;
-            delivery_location?: string;
-            /** Format: date */
-            delivery_window_start?: string | null;
-            /** Format: date */
-            delivery_window_end?: string | null;
-            required_lead_time_value?: number | null;
-            /** @default days */
-            required_lead_time_unit: string;
-            mandatory_criteria?: unknown[];
-            preferred_criteria?: unknown[];
-            required_evidence?: unknown[];
-            priority_weights?: Record<string, never>;
-            buyer_preferences?: Record<string, never>;
-            requirement_notes?: string;
-            requirement_status?: components["schemas"]["RequirementStatusEnum"];
-            /** @enum {string} */
-            readonly completeness_status?: "Complete" | "Incomplete";
-            readonly matching_ready?: boolean;
-            readonly blocking_reasons?: string[];
-            version?: number;
-            /** Format: uuid */
-            readonly created_by?: string | null;
+            record_id: string;
+            type: components["schemas"]["TypeEnum"];
+            title: string;
+            /** @description Machine state code (workflow_state or requirement_status). */
+            state: string;
+            state_display: string;
+            /** @description Owner email, or null when unassigned. */
+            owner: string | null;
+            /** @description Whole days since the record was last updated (UTC). */
+            age_days: number;
             /** Format: date-time */
-            readonly created_at?: string;
-            /** Format: date-time */
-            readonly updated_at?: string;
-        };
-        BuyerRequirementRequest: {
-            buyer_organisation_name: string;
-            buyer_reference?: string;
-            requirement_title?: string;
-            target_market?: string;
-            product_category: components["schemas"]["ProductCategoryEnum"];
-            product_category_id?: string;
-            product_specifications?: string;
-            /** Format: decimal */
-            quantity_value?: number;
-            quantity_unit?: string;
-            order_frequency?: components["schemas"]["OrderFrequencyEnum"];
-            /** Format: decimal */
-            target_price_min?: number;
-            /** Format: decimal */
-            target_price_max?: number;
-            currency_code?: string;
-            price_basis?: string;
-            delivery_location?: string;
-            /** Format: date */
-            delivery_window_start?: string;
-            /** Format: date */
-            delivery_window_end?: string;
-            required_lead_time_value?: number;
-            required_lead_time_unit?: string;
-            mandatory_criteria?: unknown[];
-            preferred_criteria?: unknown[];
-            requirement_notes?: string;
-            requirement_status?: components["schemas"]["RequirementStatusEnum"];
-        };
-        PatchedBuyerRequirementRequest: {
-            buyer_organisation_name?: string;
-            buyer_reference?: string;
-            requirement_title?: string;
-            target_market?: string;
-            product_category?: components["schemas"]["ProductCategoryEnum"];
-            product_category_id?: string;
-            product_specifications?: string;
-            quantity_value?: number;
-            quantity_unit?: string;
-            order_frequency?: components["schemas"]["OrderFrequencyEnum"];
-            target_price_min?: number;
-            target_price_max?: number;
-            currency_code?: string;
-            price_basis?: string;
-            delivery_location?: string;
-            /** Format: date */
-            delivery_window_start?: string;
-            /** Format: date */
-            delivery_window_end?: string;
-            required_lead_time_value?: number;
-            required_lead_time_unit?: string;
-            mandatory_criteria?: unknown[];
-            preferred_criteria?: unknown[];
-            requirement_notes?: string;
-            requirement_status?: components["schemas"]["RequirementStatusEnum"];
-            version?: number;
-        };
-        PaginatedBuyerRequirementList: {
-            /** @example 123 */
-            count: number;
-            /** Format: uri */
-            next?: string | null;
-            /** Format: uri */
-            previous?: string | null;
-            results: components["schemas"]["BuyerRequirement"][];
+            updated_at: string;
+            /**
+             * @description Suggested next step. 'ready_for_matching' means the requirement is waiting for a match run; no matching endpoint exists yet (M6).
+             *
+             *     * `start_review` - start_review
+             *     * `complete_review` - complete_review
+             *     * `submit_assessment` - submit_assessment
+             *     * `mark_ready` - mark_ready
+             *     * `ready_for_matching` - ready_for_matching
+             */
+            action: components["schemas"]["ActionEnum"];
+            /**
+             * @description Frontend route for the record.
+             *
+             *     * `/readiness` - /readiness
+             *     * `/requirements` - /requirements
+             */
+            route: components["schemas"]["RouteEnum"];
         };
         /**
-         * @description * `draft` - Draft * `ready_for_matching` - Ready for matching * `closed` - Closed
+         * @description * `draft` - Draft
+         *     * `submitted` - Submitted
+         *     * `under_review` - Under Review
+         *     * `information_required` - Information Required
+         *     * `review_complete` - Review Complete
+         *     * `archived` - Archived
          * @enum {string}
          */
-        RequirementStatusEnum: "draft" | "ready_for_matching" | "closed";
-        /** @enum {string} */
-        OrderFrequencyEnum: "one_off" | "monthly" | "quarterly" | "annual";
-        /** @enum {string} */
-        ProductCategoryEnum: "Agriculture and Food" | "Textiles" | "Engineering Goods" | "Electronic Goods" | "Chemicals" | "Minerals & Metals" | "Marine Products";
-        DashboardSummary: {
-            /** @example 45 */
-            total_suppliers?: number;
-            /** @example 128 */
-            total_products?: number;
-            /** @example 12 */
-            active_matches?: number;
-            /** @example 8 */
-            open_opportunities?: number;
-            /**
-             * Format: float
-             * @example 82.5
-             */
-            average_readiness?: number;
-        };
+        WorkflowStateEnum: "draft" | "submitted" | "under_review" | "information_required" | "review_complete" | "archived";
     };
     responses: never;
     parameters: never;
@@ -1235,6 +1962,521 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    v1_assessment_evidence_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssessmentEvidenceList"];
+                };
+            };
+        };
+    };
+    v1_assessment_evidence_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentEvidenceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssessmentEvidenceRequest"];
+                "multipart/form-data": components["schemas"]["AssessmentEvidenceRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentEvidence"];
+                };
+            };
+        };
+    };
+    v1_assessment_evidence_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Assessment Evidence. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentEvidence"];
+                };
+            };
+        };
+    };
+    v1_assessment_evidence_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Assessment Evidence. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentEvidenceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssessmentEvidenceRequest"];
+                "multipart/form-data": components["schemas"]["AssessmentEvidenceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentEvidence"];
+                };
+            };
+        };
+    };
+    v1_assessment_evidence_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Assessment Evidence. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_assessment_evidence_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Assessment Evidence. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAssessmentEvidenceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAssessmentEvidenceRequest"];
+                "multipart/form-data": components["schemas"]["PatchedAssessmentEvidenceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentEvidence"];
+                };
+            };
+        };
+    };
+    v1_assessments_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReadinessAssessmentList"];
+                };
+            };
+        };
+    };
+    v1_assessments_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadinessAssessmentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReadinessAssessmentRequest"];
+                "multipart/form-data": components["schemas"]["ReadinessAssessmentRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_assessments_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_assessments_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadinessAssessmentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReadinessAssessmentRequest"];
+                "multipart/form-data": components["schemas"]["ReadinessAssessmentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_assessments_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_assessments_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedReadinessAssessmentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedReadinessAssessmentRequest"];
+                "multipart/form-data": components["schemas"]["PatchedReadinessAssessmentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_assessments_complete_review_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadinessAssessmentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReadinessAssessmentRequest"];
+                "multipart/form-data": components["schemas"]["ReadinessAssessmentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_assessments_request_information_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadinessAssessmentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReadinessAssessmentRequest"];
+                "multipart/form-data": components["schemas"]["ReadinessAssessmentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_assessments_start_review_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+            /** @description Assessment is not in the Submitted state (invalid_transition). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted, or self-review attempted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_assessments_submission_gate_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_assessments_submit_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Readiness Assessment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadinessAssessmentRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReadinessAssessmentRequest"];
+                "multipart/form-data": components["schemas"]["ReadinessAssessmentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_assessments_criteria_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessAssessment"];
+                };
+            };
+        };
+    };
+    v1_audit_events_list: {
+        parameters: {
+            query?: {
+                /** @description Exact action, case-insensitive (e.g. submit, verify, denied). */
+                action?: string;
+                /** @description Actor user id (UUID) or email (case-insensitive). */
+                actor?: string;
+                /** @description Events at or after this point. ISO 8601 date (YYYY-MM-DD, whole UTC day) or datetime (YYYY-MM-DDTHH:MM:SSZ). URL-encode '+' in a timezone offset as %2B. */
+                date_from?: string;
+                /** @description Events at or before this point. ISO 8601 date (YYYY-MM-DD, whole UTC day) or datetime (YYYY-MM-DDTHH:MM:SSZ). URL-encode '+' in a timezone offset as %2B. */
+                date_to?: string;
+                /** @description Exact object id. */
+                object_id?: string;
+                /** @description Exact object type, case-insensitive (e.g. readinessassessment). */
+                object_type?: string;
+                /** @description Exact outcome, case-insensitive (success, failure, denied). */
+                outcome?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAuditEventList"];
+                };
+            };
+        };
+    };
+    v1_audit_events_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Audit Event. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEvent"];
+                };
+            };
+        };
+    };
     v1_auth_csrf_retrieve: {
         parameters: {
             query?: never;
@@ -1322,31 +2564,6 @@ export interface operations {
             };
         };
     };
-    v1_auth_register_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["RegisterRequest"];
-                "multipart/form-data": components["schemas"]["RegisterRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["User"];
-                };
-            };
-        };
-    };
     v1_auth_users_list: {
         parameters: {
             query?: {
@@ -1378,9 +2595,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["UserRequest"];
-                "multipart/form-data": components["schemas"]["UserRequest"];
+                "application/json": components["schemas"]["UserCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UserCreateRequest"];
+                "multipart/form-data": components["schemas"]["UserCreateRequest"];
             };
         };
         responses: {
@@ -1389,7 +2606,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["UserCreate"];
                 };
             };
         };
@@ -1441,27 +2658,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserAdminUpdate"];
                 };
-            };
-        };
-    };
-    v1_auth_users_destroy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this User. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -1549,7 +2745,7 @@ export interface operations {
             };
         };
     };
-    v1_auth_verify_retrieve: {
+    v1_dashboard_summary_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -1558,88 +2754,23 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Returns verification status. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DashboardSummary"];
+                };
             };
-        };
-    };
-    v1_auth_verify_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerifyAccountRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["VerifyAccountRequest"];
-                "multipart/form-data": components["schemas"]["VerifyAccountRequest"];
-            };
-        };
-        responses: {
-            /** @description Account verified successfully. */
-            200: {
+            /** @description Not authenticated. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Invalid or expired token. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    v1_auth_verify_status_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Returns verification status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    v1_auth_verify_status_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VerifyAccountRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["VerifyAccountRequest"];
-                "multipart/form-data": components["schemas"]["VerifyAccountRequest"];
-            };
-        };
-        responses: {
-            /** @description Account verified successfully. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Invalid or expired token. */
-            400: {
+            /** @description Role not permitted by policy 'dashboard.view'. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1793,6 +2924,41 @@ export interface operations {
             };
         };
     };
+    v1_evidence_verify_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Evidence Item. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceVerifyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EvidenceVerifyRequest"];
+                "multipart/form-data": components["schemas"]["EvidenceVerifyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceItem"];
+                };
+            };
+            /** @description Validation error. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     v1_products_list: {
         parameters: {
             query?: {
@@ -1938,6 +3104,205 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Product"];
                 };
+            };
+        };
+    };
+    v1_requirements_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedBuyerRequirementList"];
+                };
+            };
+        };
+    };
+    v1_requirements_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyerRequirementRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BuyerRequirementRequest"];
+                "multipart/form-data": components["schemas"]["BuyerRequirementRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerRequirement"];
+                };
+            };
+        };
+    };
+    v1_requirements_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Buyer Requirement. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerRequirement"];
+                };
+            };
+        };
+    };
+    v1_requirements_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Buyer Requirement. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyerRequirementRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BuyerRequirementRequest"];
+                "multipart/form-data": components["schemas"]["BuyerRequirementRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerRequirement"];
+                };
+            };
+        };
+    };
+    v1_requirements_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Buyer Requirement. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_requirements_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Buyer Requirement. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedBuyerRequirementRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedBuyerRequirementRequest"];
+                "multipart/form-data": components["schemas"]["PatchedBuyerRequirementRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerRequirement"];
+                };
+            };
+        };
+    };
+    v1_requirements_close_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Buyer Requirement. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerRequirement"];
+                };
+            };
+        };
+    };
+    v1_requirements_mark_ready_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Buyer Requirement. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyerRequirement"];
+                };
+            };
+            /** @description Requirement missing mandatory matching fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2137,221 +3502,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    v1_requirements_list: {
-        parameters: {
-            query?: {
-                /** @description Filter requirements by product category. */
-                category?: string;
-                /** @description Filter requirements by destination market. */
-                market?: string;
-                /** @description A page number within the paginated result set. */
-                page?: number;
-                /** @description Number of results to return per page. */
-                page_size?: number;
-                /** @description A search term for buyer organisation, requirement title, reference, or delivery location. */
-                search?: string;
-                /** @description Filter requirements by workflow status (draft, ready_for_matching, closed). */
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedBuyerRequirementList"];
-                };
-            };
-        };
-    };
-    v1_requirements_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BuyerRequirementRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["BuyerRequirementRequest"];
-                "multipart/form-data": components["schemas"]["BuyerRequirementRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuyerRequirement"];
-                };
-            };
-            /** @description Validation error. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    v1_requirements_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this requirement. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuyerRequirement"];
-                };
-            };
-        };
-    };
-    v1_requirements_destroy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this requirement. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No content. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    v1_requirements_partial_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this requirement. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PatchedBuyerRequirementRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedBuyerRequirementRequest"];
-                "multipart/form-data": components["schemas"]["PatchedBuyerRequirementRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuyerRequirement"];
-                };
-            };
-            /** @description Concurrency conflict (record updated by another user). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    v1_requirements_mark_ready_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this requirement. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requirement successfully marked as Ready for Matching. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuyerRequirement"];
-                };
-            };
-            /** @description Validation failed due to missing mandatory criteria. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    v1_requirements_close_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this requirement. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requirement has been closed. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuyerRequirement"];
-                };
-            };
-        };
-    };
-    v1_dashboard_summary_retrieve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Summary metrics loaded successfully. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardSummary"];
-                };
             };
         };
     };

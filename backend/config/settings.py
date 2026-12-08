@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -7,8 +9,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Load environment variables
 load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv("SECRET_KEY", "insecure-dev-key-change-in-production-inchi-gateway-2026")
-DEBUG = os.getenv("DEBUG", "True").lower() in ("true", "1", "yes")
+
+def env_flag(name, default=False):
+    """Read a boolean environment variable ("true", "1", "yes" are true)."""
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        return default
+    return value.strip().lower() in ("true", "1", "yes")
+
+
+# Secure by default (ISSUE-041). There is no fallback secret: every environment, including
+# local development, CI and Compose, must supply SECRET_KEY (backend/.env, GitHub Actions
+# or the root .env through docker-compose.yml).
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "SECRET_KEY is not set. Add SECRET_KEY to backend/.env (see backend/.env.example) "
+        "or export it before running Django."
+    )
+
+DEBUG = env_flag("DEBUG", default=False)
 
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if host.strip()]
 
@@ -24,7 +44,6 @@ INSTALLED_APPS = [
 
     # Third-party
     "rest_framework",
-    "corsheaders",
     "drf_spectacular",
 
     # InChi Core Apps
@@ -42,7 +61,6 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # Admin static files under gunicorn (ARCHITECTURE.md §5)
     "config.middleware.CorrelationIdMiddleware",  # InChi Request Correlation Tracking
-    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -73,8 +91,11 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 # Database Configuration
-# Fallback to local SQLite if DATABASE_URL is not set
+# PostgreSQL through DATABASE_URL is the default (the audit-immutability trigger, TD-03,
+# exists only there). SQLite is an explicit local-development opt-in (USE_SQLITE=True),
+# never a silent fallback (ISSUE-041).
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+USE_SQLITE = env_flag("USE_SQLITE", default=False)
 
 if DATABASE_URL:
     import urllib.parse
@@ -89,13 +110,18 @@ if DATABASE_URL:
             "PORT": parsed_db.port or 5432,
         }
     }
-else:
+elif USE_SQLITE:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "db.sqlite3",
         }
     }
+else:
+    raise ImproperlyConfigured(
+        "DATABASE_URL is not set. Point it at PostgreSQL, or set USE_SQLITE=True in "
+        "backend/.env for local development only (no audit-immutability trigger on SQLite)."
+    )
 
 # Custom User Model
 AUTH_USER_MODEL = "accounts.User"
@@ -123,7 +149,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Django REST Framework (DRF)
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.SessionAuthentication",
+        # SessionAuthentication that reports CSRF failures as csrf_failed (ISSUE-011).
+        "config.authentication.CsrfAwareSessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",  # Deny-by-default
@@ -147,6 +174,9 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Private internal API for BNCS InChi Pilot Gateway (Supplier & Demand Matching)",
     "VERSION": "v0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # The live schema and Swagger UI need a signed-in session (ISSUE-015); the committed
+    # docs/api/openapi.yaml stays the public contract for frontend type generation.
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
     "COMPONENT_SPLIT_REQUEST": True,
     # One stable name for the v2.2 §7 condition set, shared by assessment evidence
     # and the registry evidence verify action.
@@ -166,13 +196,11 @@ CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = os.getenv("CSRF_COOKIE_SECURE", "False").lower() in ("true", "1")
 CSRF_FAILURE_VIEW = "config.exceptions.csrf_failure"
 
-# CSRF Trusted Origins & CORS
+# CSRF Trusted Origins
+# No CORS: the browser reaches Django only through the Next.js same-origin proxy (TD-09),
+# so django-cors-headers and its credentialed allow-list are removed (ISSUE-017).
 csrf_trusted = os.getenv("CSRF_TRUSTED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in csrf_trusted.split(",") if origin.strip()]
-
-cors_origins = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
-CORS_ALLOWED_ORIGINS = [origin.strip() for origin in cors_origins.split(",") if origin.strip()]
-CORS_ALLOW_CREDENTIALS = True
 
 # Admin Path
 ADMIN_URL_PATH = os.getenv("ADMIN_URL_PATH", "admin/").strip("/") + "/"

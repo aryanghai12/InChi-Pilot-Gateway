@@ -630,6 +630,7 @@ class SecurityPostureTests(TestCase):
         supplier = Supplier.objects.create(legal_name="RBAC Boundary Supplier", country_of_registration="IN", created_by=self.analyst)
         product = Product.objects.create(supplier=supplier, product_name="RBAC Part", product_category="Industrial")
         evidence = EvidenceItem.objects.create(supplier=supplier, document_type="gst", document_name="GST", review_status="unreviewed")
+        verify_payload = {"reason": "RBAC boundary check", "condition": "official_source_checked"}
         assessment = ReadinessAssessment.objects.create(supplier=supplier, workflow_state=WorkflowState.DRAFT, created_by=self.analyst)
 
         # 1. Platform Admin: allowed read-only commercial views + user management; denied all commercial writes
@@ -642,7 +643,6 @@ class SecurityPostureTests(TestCase):
             self.client.post("/api/v1/evidence/", {"supplier": str(supplier.id), "document_type": "x", "evidence_reference": "1"}, format="json"),
             self.client.post("/api/v1/assessments/", {"supplier": str(supplier.id)}, format="json"),
             self.client.post(f"/api/v1/suppliers/{supplier.id}/archive/", {}, format="json"),
-            self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", {"reason": "Admin try", "condition": "official_source_checked"}, format="json"),
         ):
             self.assertEqual(method_call.status_code, status.HTTP_403_FORBIDDEN)
 
@@ -652,7 +652,6 @@ class SecurityPostureTests(TestCase):
         for denied_call in (
             self.client.get("/api/v1/auth/users/"),
             self.client.post("/api/v1/auth/users/", {"email": "new@bncs.local", "password": "Password123!"}, format="json"),
-            self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", {"reason": "Analyst try", "condition": "official_source_checked"}, format="json"),
             self.client.post(f"/api/v1/assessments/{assessment.id}/start-review/", {}, format="json"),
         ):
             self.assertEqual(denied_call.status_code, status.HTTP_403_FORBIDDEN)
@@ -665,8 +664,19 @@ class SecurityPostureTests(TestCase):
             self.client.post("/api/v1/products/", {"supplier": str(supplier.id), "product_name": "Reviewer Part"}, format="json"),
             self.client.post("/api/v1/requirements/", {"buyer_organisation_name": "Buyer", "requirement_title": "Req"}, format="json"),
             self.client.post(f"/api/v1/assessments/{assessment.id}/submit/", {}, format="json"),
+            self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", verify_payload, format="json"),
         ):
             self.assertEqual(denied_call.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 4. Evidence verify (NEW-27, PR #118; still UNAPPROVED under D-09/D-22): Commercial Analyst
+        #    and Platform Admin are granted; Reviewer is denied above.
+        for role_user in (self.analyst, self.admin):
+            granted_evidence = EvidenceItem.objects.create(
+                supplier=supplier, document_type="gst", document_name="GST", review_status="unreviewed"
+            )
+            self.client.force_login(role_user)
+            response = self.client.post(f"/api/v1/evidence/{granted_evidence.id}/verify/", verify_payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
 
     def test_sec_26_independent_reviewer_allowed_while_self_review_denied(self):
         """AC-06 Two-Person Rule: Independent reviewer completes review, whereas submitter cannot self-review."""
@@ -746,70 +756,57 @@ class SecurityPostureTests(TestCase):
         ai_root = Path(__file__).resolve().parent.parent.parent.parent / "ai_matching"
         common_src = (ai_root / "schemas" / "common.py").read_text(encoding="utf-8")
         self.assertIn('extra="forbid"', common_src)
-        scoring_src = (ai_root / "core" / "scoring_config.py").read_text(encoding="utf-8")
-        self.assertIn("path.parent != criteria_dir.resolve()", scoring_src)
+        # D-21 (PR #116): no file-loaded scoring/weights configuration remains, so there is no
+        # criteria-file path to traverse; the rules version is a fixed code constant.
+        self.assertFalse((ai_root / "core" / "scoring_config.py").exists())
+        self.assertFalse((ai_root / "criteria").exists())
         main_src = (ai_root / "main.py").read_text(encoding="utf-8")
         self.assertIn("docs_url=None, redoc_url=None", main_src)
         self.assertNotIn("CORSMiddleware", main_src)
 
         if importlib.util.find_spec("pydantic") is not None:
             from pydantic import ValidationError as PydanticValidationError
-            from ai_matching.core.config import load_settings
-            from ai_matching.core.exceptions import ConfigurationError
-            from ai_matching.core.scoring_config import load_scoring_config
+            from ai_matching.core.constants import RULES_VERSION
             from ai_matching.schemas.matching import MatchRequest
 
             base_req = {
                 "requirement_id": "req-1",
                 "requirement_version": 1,
+                "requirement_status": "ready_for_matching",
                 "title": "Test Requirement",
                 "product_category": "Chemicals",
             }
-            with self.assertRaises(PydanticValidationError):
-                MatchRequest.model_validate(
-                    {
-                        "contract_version": CONTRACT_VERSION,
-                        "criteria_version": "v0-UNAPPROVED",
-                        "requirement": base_req,
-                        "candidates": [],
-                        "unexpected_injected_key": True,
-                    }
-                )
-            with self.assertRaises(PydanticValidationError):
-                MatchRequest.model_validate(
-                    {
-                        "contract_version": CONTRACT_VERSION,
-                        "criteria_version": "v0-UNAPPROVED",
-                        "requirement": {
-                            **base_req,
-                            "mandatory_criteria": [
-                                {"criterion_key": "spec", "operator": "eq", "value": {"a": {"b": {"c": {"d": {"e": 1}}}}}}
-                            ],
-                        },
-                        "candidates": [],
-                    }
-                )
-            with self.assertRaises(PydanticValidationError):
-                MatchRequest.model_validate(
-                    {
-                        "contract_version": CONTRACT_VERSION,
-                        "criteria_version": "v0-UNAPPROVED",
-                        "requirement": {
-                            **base_req,
-                            "mandatory_criteria": [
-                                {"criterion_key": "spec", "operator": "eq", "value": {"blob": "x" * 4100}}
-                            ],
-                        },
-                        "candidates": [],
-                    }
-                )
-            settings = load_settings({"EMBEDDING_PROVIDER": "none"})
-            with self.assertRaises(ConfigurationError):
-                load_scoring_config("../etc/passwd", settings)
+            valid = {
+                "contract_version": CONTRACT_VERSION,
+                "rules_version": RULES_VERSION,
+                "evaluation_date": "2026-12-08",
+                "requirement": base_req,
+                "candidates": [],
+            }
+            # Control: the well-formed request validates, so each rejection below is caused
+            # only by the tampered field.
+            MatchRequest.model_validate(valid)
+            tampered_requests = (
+                {**valid, "unexpected_injected_key": True},
+                {**valid, "rules_version": "../etc/passwd"},
+                {**valid, "requirement": {**base_req, "mandatory_criteria": [
+                    {"criterion_key": "spec", "operator": "eq", "value": {"a": {"b": {"c": {"d": {"e": 1}}}}}}
+                ]}},
+                {**valid, "requirement": {**base_req, "mandatory_criteria": [
+                    {"criterion_key": "spec", "operator": "eq", "value": {"blob": "x" * 4100}}
+                ]}},
+                {**valid, "requirement": {**base_req, "weights": {"category": 1.0}}},
+            )
+            for tampered in tampered_requests:
+                with self.assertRaises(PydanticValidationError):
+                    MatchRequest.model_validate(tampered)
 
     def test_sec_29_django_matching_client_security_and_explicit_failure(self):
         """AI Proposal §4 / SEC-TEST-10 / D-26: Client rejects credentials in URL and fails explicitly without partial results."""
-        from apps.matching.exceptions.matching_exceptions import MatchingEngineConnectionError
+        from apps.matching.exceptions.matching_exceptions import (
+            MatchingEngineConnectionError,
+            MatchingEngineTimeoutError,
+        )
         from apps.matching.integrations.ai_engine_client import AIEngineClient, MAX_RESPONSE_BYTES
 
         # Credentials in FASTAPI_MATCHING_URL strictly rejected
@@ -821,7 +818,7 @@ class SecurityPostureTests(TestCase):
 
         # Unreachable engine fails explicitly via health check (no silent fallback)
         client = AIEngineClient("http://127.0.0.1:1", timeout_seconds=0.2)
-        with self.assertRaises(MatchingEngineConnectionError):
+        with self.assertRaises((MatchingEngineConnectionError, MatchingEngineTimeoutError)):
             client.health(correlation_id="sec-29-test")
 
     def test_sec_30_matching_explanations_contain_no_percentage_confidence(self):
@@ -833,22 +830,17 @@ class SecurityPostureTests(TestCase):
         explain_src = (
             Path(__file__).resolve().parent.parent.parent.parent / "ai_matching" / "services" / "explainability.py"
         ).read_text(encoding="utf-8")
-        self.assertIn("Decision support only: an authorised reviewer makes the final decision.", explain_src)
+        self.assertIn("DECISION_SUPPORT_NOTE", explain_src)
         self.assertNotRegex(explain_src, r"\d+\s*%")
 
         if importlib.util.find_spec("pydantic") is not None:
-            from ai_matching.core.constants import CriterionOutcome, EligibilityOutcome
-            from ai_matching.services.eligibility import CriterionEvaluation
-            from ai_matching.services.explainability import DECISION_SUPPORT_NOTE, explain_ineligible
+            from ai_matching.services.explainability import DECISION_SUPPORT_NOTE
 
-            lines = explain_ineligible(
-                EligibilityOutcome.EXCLUDED,
-                [CriterionEvaluation(criterion_key="moq", outcome=CriterionOutcome.FAIL, detail="Requested 100 below MOQ 500.")],
-                [],
-            )
-            joined = " ".join(lines)
-            self.assertNotRegex(joined, r"\d+\s*%")
-            self.assertIn(DECISION_SUPPORT_NOTE, lines)
+            # Every explanation ends with this note (explain()); it must keep the human
+            # decision explicit and carry no confidence percentage.
+            self.assertIn("Reviewer records the disposition", DECISION_SUPPORT_NOTE)
+            self.assertIn("not a verification", DECISION_SUPPORT_NOTE)
+            self.assertNotRegex(DECISION_SUPPORT_NOTE, r"\d+\s*%")
 
     def test_sec_31_audit_history_role_scoping_enforced(self):
         """Week 7 Access Review (PR #110 / M10-AC2, M10-AC3, M10-AC4): Non-admins see business events only (404 on auth/denials)."""
@@ -1012,16 +1004,18 @@ class SecurityPostureTests(TestCase):
         # Value must NOT have changed to verified
         self.assertNotEqual(evidence.review_status, "verified")
 
-        # Analyst calling /verify/ action directly must be denied with 403
+        # NEW-27 (v2.2 §4.2, §7.1): a Reviewer calling /verify/ is denied with 403;
+        # the Analyst records conditions through /verify/ (with a reason), never by PATCH.
+        self.client.force_login(self.reviewer)
         verify_response = self.client.post(
             f"/api/v1/evidence/{evidence.id}/verify/",
-            {"reason": "Analyst attempting verification", "condition": "verified"},
+            {"reason": "Reviewer attempting verification", "condition": "official_source_checked"},
             format="json",
         )
         self.assertEqual(verify_response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_issue_86_reviewer_can_verify_evidence_with_audit(self):
-        """Issue #86 / §7.1: Reviewer can verify evidence with mandatory reason and audit trail."""
+    def test_issue_86_analyst_can_verify_evidence_with_audit(self):
+        """Issue #86, NEW-27 / v2.2 §7.1: the Analyst records the condition with a mandatory reason and audit trail."""
         from apps.registry.models import Supplier, EvidenceItem
         supplier = Supplier.objects.create(legal_name="Test Supplier 2", country_of_registration="IN")
         evidence = EvidenceItem.objects.create(
@@ -1030,7 +1024,7 @@ class SecurityPostureTests(TestCase):
             document_name="GACC Decree 248",
             review_status="unreviewed",
         )
-        self.client.force_login(self.reviewer)
+        self.client.force_login(self.analyst)
 
         # Missing reason must fail with 400
         fail_response = self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", {}, format="json")
