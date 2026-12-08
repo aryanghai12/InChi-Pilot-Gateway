@@ -123,6 +123,9 @@ jobs:
           ALLOWED_HOSTS: "pilot.bncs.local"
           SESSION_COOKIE_SECURE: "True"
           CSRF_COOKIE_SECURE: "True"
+          # Required since ISSUE-041 (PR #118): no silent SQLite fallback. check --deploy does
+          # not connect to the database; this is a non-secret CI placeholder URL.
+          DATABASE_URL: "postgres://inchi_ci:ci_placeholder_not_a_secret@localhost:5432/inchi_ci"
         run: |
           export SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(48))")
           python manage.py check --deploy --fail-level ERROR
