@@ -7,12 +7,12 @@ because a fabricated similarity would be indistinguishable from a real one.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Week 3 foundation (pure mathematics; no business rule involved).
+Status: OPTIONAL module, out of MVP scope (v2.2 §3 "Could"); not used by the
+deterministic rules engine (D-21). Pure mathematics; no business rule involved.
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# Returns raw cosine in [-1, 1]. How that is bounded or mapped into the semantic
-# score, and its weight in the hybrid score, are D-05 decisions and are NOT
-# implemented here.
+# Returns raw cosine in [-1, 1]. There is no hybrid score and no weight (D-05):
+# a similarity value must never decide or influence eligibility.
 """
 
 from __future__ import annotations

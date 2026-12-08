@@ -40,11 +40,10 @@ class WeeklyMatchingSummary:
     runs_total: int = 0
     runs_completed: int = 0
     runs_failed: int = 0
-    runs_with_unapproved_config: int = 0
     candidates_submitted: int = 0
-    candidates_ranked: int = 0
-    candidates_excluded: int = 0
-    candidates_insufficient_data: int = 0
+    candidates_eligible: int = 0
+    candidates_information_required: int = 0
+    candidates_not_eligible: int = 0
     failure_codes: Counter = field(default_factory=Counter)
     requirements: set = field(default_factory=set)
 
@@ -61,15 +60,14 @@ class WeeklyMatchingSummary:
                 f"{self.requirements_matched} requirement(s)."
             ),
             (
-                f"Candidates: {self.candidates_submitted} submitted, {self.candidates_ranked} ranked, "
-                f"{self.candidates_excluded} excluded, {self.candidates_insufficient_data} insufficient data."
+                f"Candidates: {self.candidates_submitted} submitted, {self.candidates_eligible} eligible, "
+                f"{self.candidates_information_required} information required, "
+                f"{self.candidates_not_eligible} not eligible."
             ),
         ]
         if self.failure_codes:
             codes = ", ".join(f"{code} ×{count}" for code, count in sorted(self.failure_codes.items()))
             lines.append(f"Failures by code: {codes}.")
-        if self.runs_with_unapproved_config:
-            lines.append(f"{self.runs_with_unapproved_config} run(s) used an UNAPPROVED scoring configuration.")
         return lines
 
 
@@ -108,11 +106,9 @@ def summarise_weekly(
         summary.candidates_submitted += record.candidates_submitted
         if record.status == "completed":
             summary.runs_completed += 1
-            summary.candidates_ranked += record.candidates_ranked
-            summary.candidates_excluded += record.candidates_excluded
-            summary.candidates_insufficient_data += record.candidates_insufficient_data
-            if record.configuration_status == "unapproved":
-                summary.runs_with_unapproved_config += 1
+            summary.candidates_eligible += record.candidates_eligible
+            summary.candidates_information_required += record.candidates_information_required
+            summary.candidates_not_eligible += record.candidates_not_eligible
         else:
             summary.runs_failed += 1
             summary.failure_codes[record.error_code or "unknown"] += 1

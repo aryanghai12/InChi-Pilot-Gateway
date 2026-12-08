@@ -1,250 +1,191 @@
 """
-Matching Pipeline Orchestrator.
+Matching Pipeline Orchestrator — Baseline v2.2 deterministic rules engine (D-21).
 
-Engine-side stages (ARCHITECTURE.md §6.2; Django performs data collection and
-persistence around them):
-
-0. Pre-flight: scoring configuration usable (approved, weights present) and an
-   embedding provider configured — otherwise fail before any work.
-1. Data preparation & normalisation ...... services/preprocessing.py
-2. Mandatory eligibility (hard gates) .... services/eligibility.py
-3. Semantic matching (embeddings) ........ services/semantic_matcher.py + providers/
-4. Cosine similarity ..................... services/similarity.py
-5. Hybrid scoring ........................ services/hybrid_scorer.py
-6. Ranking ............................... services/ranking.py
-7. Explainability ........................ services/explainability.py
-8. Structured response ................... schemas/result.py
+    1. Requirement gate ............ stop unless the requirement is Ready for Matching (§9.2 rule 1, AC-12)
+    2. Preparation and normalisation  services/preprocessing.py
+    3. Requirement validation ...... §9.1 minimum and configured criteria (services/eligibility.build_rule_plan)
+    4. Mandatory rules 2–9 ......... services/eligibility.evaluate_candidate (Pass / Unknown / Fail)
+    5. Result logic ................ §9.3 (schemas/result.result_for)
+    6. Preferences ................. §9.2 rule 10, ELIGIBLE only (services/preferences.py)
+    7. Explanation ................. §9.4 (services/explainability.py)
+    8. Structured response ......... schemas/result.MatchResponse
 
 Guarantees:
-* Eligibility runs before semantics; only ELIGIBLE candidates are embedded,
-  scored or ranked, so similarity can never override a mandatory failure (M6-AC1).
-* Unknown mandatory data is never a pass (M6-AC2).
-* Semantic matching is mandatory: no provider, or any embedding/similarity
-  failure, fails the whole run. There is no rules-only fallback (M6-AC5).
-* Either a complete MatchResponse is returned or an exception is raised;
-  partial results are never returned.
+* No semantic model, embedding, weight, score or percentage is used (D-05, D-21).
+  The semantic provider is off and not required.
+* A preference can never override a mandatory failure; preferences are not even
+  evaluated unless every mandatory criterion passed (AC-13, AC-15).
+* D-26: if deterministic rule evaluation cannot complete, the run raises and
+  returns NO results. The engine never produces an eligibility result for a
+  failed run, never bypasses a mandatory rule, never invokes an alternative
+  engine (semantic or otherwise) and never records a disposition.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Implemented.
+Status: Implemented for D-21 / D-26 (30 Nov 2026).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-from ai_matching.core.config import EngineSettings
 from ai_matching.core.constants import (
     CONTRACT_VERSION,
-    EMBEDDING_TEXT_TEMPLATE_VERSION,
-    ConfigurationStatus,
-    EligibilityOutcome,
-    MatchingMode,
+    READY_FOR_MATCHING,
+    RULES_VERSION,
+    EligibilityResult,
+    EngineMode,
+    PreferenceOutcome,
     RunStatus,
 )
-from ai_matching.core.exceptions import StageNotAvailableError
+from ai_matching.core.exceptions import (
+    MatchingEngineException,
+    RequirementNotReadyError,
+    RuleEvaluationError,
+)
 from ai_matching.core.logging import get_logger, log_stage
-from ai_matching.core.scoring_config import load_scoring_config, require_usable
-from ai_matching.providers.base import EmbeddingProvider
 from ai_matching.schemas.matching import MatchRequest
 from ai_matching.schemas.result import (
-    CriterionResult,
+    CandidateResult,
+    MandatoryFinding,
     MatchResponse,
     MatchWarning,
-    PipelineMetrics,
-    ScoreBreakdown,
-    ScoreContribution,
-    SupplierRankResult,
+    PreferenceFinding,
+    RunMetrics,
+    result_for,
 )
+from ai_matching.schemas.supplier import SupplierCandidateInput
 from ai_matching.services.eligibility import (
-    CriterionEvaluation,
+    RulePlan,
+    build_rule_plan,
     evaluate_candidate,
-    parse_mandatory_criteria,
 )
-from ai_matching.services.explainability import explain_ineligible, explain_ranked
-from ai_matching.services.hybrid_scorer import (
-    HybridScore,
+from ai_matching.services.explainability import explain
+from ai_matching.services.preferences import (
+    ParsedPreference,
+    evaluate_preferences,
     parse_preferences,
-    score_candidate,
 )
 from ai_matching.services.preprocessing import (
     PreparedCandidate,
-    PreparedRequirement,
     QualityIssue,
+    normalise_status,
     prepare_candidate,
     prepare_requirement,
 )
-from ai_matching.services.ranking import rank_candidates
-from ai_matching.services.semantic_matcher import compute_semantic_similarities
 
 logger = get_logger("pipeline")
 
-UNAPPROVED_CONFIG_WARNING = (
-    "UNAPPROVED scoring configuration: results are for non-production demonstration only (D-04, D-05)."
-)
+_RESULT_ORDER = {
+    EligibilityResult.ELIGIBLE: 0,
+    EligibilityResult.INFORMATION_REQUIRED: 1,
+    EligibilityResult.NOT_ELIGIBLE: 2,
+}
 
-
-@dataclass(frozen=True)
-class PreparedInputs:
-    """Output of Stage 1, the input to every later stage."""
-
-    correlation_id: str
-    criteria_version: str
-    requirement: PreparedRequirement
-    candidates: tuple[PreparedCandidate, ...]
-
-
-@dataclass(frozen=True)
-class _Scored:
-    candidate: PreparedCandidate
-    evaluations: tuple[CriterionEvaluation, ...]
-    score: HybridScore
-
-
-def prepare_inputs(request: MatchRequest) -> PreparedInputs:
-    """Stage 1: normalise the requirement and every candidate, collecting quality issues."""
-    prepared = PreparedInputs(
-        correlation_id=request.correlation_id,
-        criteria_version=request.criteria_version,
-        requirement=prepare_requirement(request.requirement),
-        candidates=tuple(prepare_candidate(candidate) for candidate in request.candidates),
-    )
-    log_stage(
-        logger,
-        "preprocessing",
-        request.correlation_id,
-        candidates=len(prepared.candidates),
-        quality_issues=sum(len(c.quality_issues) for c in prepared.candidates),
-    )
-    return prepared
+NO_ELIGIBLE_WARNING = "No ELIGIBLE candidates: nothing has been promoted to fill the list."
 
 
 def _warnings(issues: tuple[QualityIssue, ...]) -> list[MatchWarning]:
-    return [MatchWarning(flag=i.flag, field=i.field, message=i.message[:255]) for i in issues]
+    return [MatchWarning(flag=i.flag, field=i.field[:100], message=i.message[:255]) for i in issues]
 
 
-def _criteria(evaluations: tuple[CriterionEvaluation, ...]) -> list[CriterionResult]:
-    return [
-        CriterionResult(criterion_key=e.criterion_key, operator=e.operator, outcome=e.outcome, detail=e.detail)
-        for e in evaluations
+def _evaluate(
+    request: MatchRequest,
+    source: SupplierCandidateInput,
+    candidate: PreparedCandidate,
+    plan: RulePlan,
+    preferences: tuple[ParsedPreference, ...],
+) -> CandidateResult:
+    evaluation = evaluate_candidate(plan, candidate.values, request.evaluation_date)
+    findings = [
+        MandatoryFinding(rule=f.rule, criterion_key=f.criterion_key, outcome=f.outcome, detail=f.detail)
+        for f in evaluation.findings
     ]
+    result = result_for(findings)
+    preference_results = (
+        evaluate_preferences(preferences, candidate.values, request.evaluation_date)
+        if result == EligibilityResult.ELIGIBLE
+        else None
+    )
+    preference_findings = [
+        PreferenceFinding(preference_key=p.preference_key, outcome=p.outcome, detail=p.detail)
+        for p in preference_results or ()
+    ]
+    return CandidateResult(
+        candidate_id=source.candidate_id,
+        supplier_id=source.supplier_id,
+        supplier_version=source.supplier_version,
+        product_version=source.product_version,
+        assessment_id=source.assessment_id,
+        assessment_version=source.assessment_version,
+        readiness_outcome=source.readiness_outcome,
+        eligibility_result=result,
+        mandatory_findings=findings,
+        preferences_evaluated=preference_results is not None,
+        preference_findings=preference_findings,
+        preferences_met=sum(1 for p in preference_findings if p.outcome == PreferenceOutcome.MET),
+        preferences_total=len(preference_findings),
+        explanation=explain(
+            result=result,
+            findings=evaluation.findings,
+            evidence_notes=evaluation.evidence_notes,
+            preferences=preference_results,
+            quality_issues=candidate.quality_issues,
+            supplier_id=source.supplier_id,
+            supplier_version=source.supplier_version,
+            candidate_id=source.candidate_id,
+            product_version=source.product_version,
+            requirement_id=request.requirement.requirement_id,
+            requirement_version=request.requirement.requirement_version,
+            assessment_id=source.assessment_id,
+            assessment_version=source.assessment_version,
+            evaluation_date=request.evaluation_date,
+        ),
+        warnings=_warnings(candidate.quality_issues),
+    )
 
 
-def run_pipeline(request: MatchRequest, settings: EngineSettings, provider: EmbeddingProvider) -> MatchResponse:
-    """Run the full matching pipeline. Returns a complete response or raises."""
+def run_pipeline(request: MatchRequest) -> MatchResponse:
+    """Run the deterministic rules engine. Returns a complete response or raises (no partial results)."""
     cid = request.correlation_id
 
-    # Stage 0 — pre-flight. Fail fast, before any computation.
-    config = require_usable(load_scoring_config(request.criteria_version, settings), settings)
-    if provider.name == "none":
-        raise StageNotAvailableError(stage="semantic", reason="no embedding provider is configured (D-11).")
+    # 1 — requirement gate (v2.2 §9.2 rule 1, AC-12). Nothing is evaluated for a non-ready requirement.
+    if normalise_status(request.requirement.requirement_status) != READY_FOR_MATCHING:
+        raise RequirementNotReadyError()
 
-    # Stage 1 — preparation.
-    prepared = prepare_inputs(request)
+    # 2–3 — preparation and requirement validation (invalid configuration fails the run explicitly).
+    requirement = prepare_requirement(request.requirement)
+    plan = build_rule_plan(requirement, request.requirement.mandatory_criteria)
+    preferences = parse_preferences(request.requirement.preference_criteria, requirement.values["preferred_evidence"])
 
-    # Stage 2 — mandatory eligibility (validates every criterion first).
-    mandatory = parse_mandatory_criteria(
-        request.requirement.mandatory_criteria, prepared.requirement.values["mandatory_evidence"]
-    )
-    preferences = parse_preferences(request.requirement.preference_criteria, config)
+    # 4–7 — every candidate, or none (D-26). Any unexpected error is a rule-evaluation failure.
+    try:
+        results = [
+            _evaluate(request, source, prepare_candidate(source), plan, preferences)
+            for source in request.candidates
+        ]
+    except MatchingEngineException:
+        raise
+    except Exception as exc:
+        logger.warning("rule_evaluation_failed error=%s correlation_id=%s", type(exc).__name__, cid or "-")
+        raise RuleEvaluationError() from exc
 
-    eligible: list[tuple[PreparedCandidate, tuple[CriterionEvaluation, ...]]] = []
-    excluded: list[SupplierRankResult] = []
-    insufficient: list[SupplierRankResult] = []
-    for candidate in prepared.candidates:
-        outcome, evaluations = evaluate_candidate(mandatory, candidate.values)
-        if outcome == EligibilityOutcome.ELIGIBLE:
-            eligible.append((candidate, evaluations))
-            continue
-        result = SupplierRankResult(
-            candidate_id=candidate.candidate_id,
-            supplier_id=candidate.supplier_id,
-            eligibility=outcome,
-            criteria=_criteria(evaluations),
-            explanation=explain_ineligible(outcome, evaluations, candidate.quality_issues),
-            warnings=_warnings(candidate.quality_issues),
-            readiness_status=candidate.values.get("readiness_status"),
-        )
-        (excluded if outcome == EligibilityOutcome.EXCLUDED else insufficient).append(result)
-    log_stage(logger, "eligibility", cid, eligible=len(eligible), excluded=len(excluded),
-              insufficient=len(insufficient))
+    results.sort(key=lambda r: (_RESULT_ORDER[r.eligibility_result], r.supplier_id, r.candidate_id))
+    counts = {state: sum(1 for r in results if r.eligibility_result == state) for state in EligibilityResult}
+    log_stage(logger, "completed", cid, candidates=len(results), eligible=counts[EligibilityResult.ELIGIBLE])
 
-    # Stages 3–5 — semantic similarity and hybrid scoring, eligible candidates only.
-    scored: list[_Scored] = []
-    if eligible:
-        cosines = compute_semantic_similarities(
-            provider, prepared.requirement.embedding.text, [c.embedding.text for c, _ in eligible]
-        )
-        for (candidate, evaluations), cosine in zip(eligible, cosines, strict=True):
-            scored.append(_Scored(candidate, evaluations, score_candidate(preferences, candidate.values, cosine, config)))
-        log_stage(logger, "semantic_scoring", cid, scored=len(scored))
-
-    # Stage 6 — ranking.
-    ranked_items = rank_candidates(
-        scored,
-        hybrid_score=lambda s: s.score.hybrid_score,
-        rule_score=lambda s: s.score.rule_score,
-        supplier_id=lambda s: s.candidate.supplier_id,
-        candidate_id=lambda s: s.candidate.candidate_id,
-    )
-
-    # Stage 7 — explanations; Stage 8 — response.
-    weights = (config.hybrid_weights.rule, config.hybrid_weights.semantic)
-    ranked: list[SupplierRankResult] = []
-    for item in ranked_items:
-        s = item.item
-        ranked.append(SupplierRankResult(
-            candidate_id=s.candidate.candidate_id,
-            supplier_id=s.candidate.supplier_id,
-            eligibility=EligibilityOutcome.ELIGIBLE,
-            rank=item.rank,
-            criteria=_criteria(s.evaluations),
-            scores=ScoreBreakdown(
-                rule_score=s.score.rule_score,
-                semantic_cosine=s.score.semantic_cosine,
-                semantic_score=s.score.semantic_score,
-                hybrid_score=s.score.hybrid_score,
-                rule_weight=weights[0],
-                semantic_weight=weights[1],
-                contributions=[
-                    ScoreContribution(
-                        preference_key=p.preference_key, weight_key=p.weight_key, weight=p.weight,
-                        outcome=p.outcome, contribution=p.contribution, detail=p.detail[:255],
-                    )
-                    for p in s.score.preferences
-                ],
-            ),
-            explanation=explain_ranked(item.rank, len(ranked_items), s.evaluations, s.score, weights,
-                                       s.candidate.quality_issues),
-            warnings=_warnings(s.candidate.quality_issues),
-            readiness_status=s.candidate.values.get("readiness_status"),
-        ))
-
-    run_warnings = []
-    if config.status != ConfigurationStatus.APPROVED:
-        run_warnings.append(UNAPPROVED_CONFIG_WARNING)
-    if not ranked:
-        run_warnings.append("No eligible candidates: nothing has been promoted to fill the list (M6-AC4).")
-
-    log_stage(logger, "completed", cid, ranked=len(ranked))
     return MatchResponse(
         contract_version=CONTRACT_VERSION,
         status=RunStatus.COMPLETED,
-        mode=MatchingMode.HYBRID,
+        engine=EngineMode.DETERMINISTIC_RULES,
+        rules_version=RULES_VERSION,
+        evaluation_date=request.evaluation_date,
         requirement_id=request.requirement.requirement_id,
         requirement_version=request.requirement.requirement_version,
-        criteria_version=config.version,
-        configuration_status=config.status,
-        embedding_model_id=provider.model_id,
-        embedding_text_template_version=EMBEDDING_TEXT_TEMPLATE_VERSION,
-        ranked=ranked,
-        excluded=excluded,
-        insufficient_data=insufficient,
-        run_warnings=run_warnings,
-        metrics=PipelineMetrics(
-            candidates_received=len(prepared.candidates),
-            candidates_eligible=len(ranked),
-            candidates_excluded=len(excluded),
-            candidates_insufficient_data=len(insufficient),
+        results=results,
+        run_warnings=[] if counts[EligibilityResult.ELIGIBLE] else [NO_ELIGIBLE_WARNING],
+        metrics=RunMetrics(
+            candidates_received=len(request.candidates),
+            eligible=counts[EligibilityResult.ELIGIBLE],
+            information_required=counts[EligibilityResult.INFORMATION_REQUIRED],
+            not_eligible=counts[EligibilityResult.NOT_ELIGIBLE],
         ),
     )

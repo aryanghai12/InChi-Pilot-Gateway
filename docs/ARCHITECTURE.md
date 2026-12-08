@@ -308,95 +308,94 @@ These are binding. Owners may refine them by updating this section in a PR.
 
 ## 6. Matching implementation
 
-This implements MVP_FEATURES §7 and module M6. The matching engine combines mandatory business eligibility checks, semantic embeddings, hybrid scoring, ranking, and explainability. **Semantic matching is mandatory; failures fail explicitly with no silent fallback.**
+This implements module M6 to **Baseline v2.2 §9** (D-21, 30 Nov 2026). The matching engine **is the v2.2 deterministic rules engine**: mandatory rules, the §9.3 result logic, preferences as "Met X of Y", and deterministic explanations. It uses no embeddings, weights, scores or ranks. **D-26:** if rule evaluation can't be completed, the run fails with an error reference and no results. No alternative or fallback engine exists.
 
 > [!IMPORTANT]
 > **Decided by BNCS: D-21 and D-26 (recorded 30 Nov 2026).** The MVP matching engine is the Baseline v2.2 deterministic rules engine (§9.2 sequence, §9.3 result logic), with preferences shown as "Met X of Y", no hidden weights, no confidence percentage, and a journey that works with AI disabled. The requirement "semantic matching is mandatory" is **withdrawn**. Semantic similarity is only an optional v2.2 §3 *Could* that needs explicit human confirmation, and it is never a gate or a substitute engine. If the engine cannot complete deterministic rule evaluation, the run is `Failed`, input and rules versions are preserved, an audit event with an error reference is written, a safe message is shown and an authorised retry is allowed; no eligibility result, rule bypass, alternative engine or disposition (D-26, M6-AC5). **The pipeline text below still describes the engine as built (mandatory semantic stage, hybrid score) and is superseded where it conflicts.** Alok re-bases this section and `docs/ai/` (ISSUES.md NEW-01). Under v2.2, results are `ELIGIBLE` / `INFORMATION_REQUIRED` / `NOT_ELIGIBLE` with per-criterion Pass / Unknown / Fail, and dispositions are `ACCEPT_FOR_FOLLOW_UP` / `HOLD_FOR_INFORMATION` / `REJECT` (D-06). Section owner: Alok.
 
-### 6.1 Two-Component Architecture
+### 6.1 Two-component architecture
 
-The matching system is partitioned into two distinct components within `backend/`:
+The matching system has two components in `backend/`, both owned by Alok (C7). DRF endpoints and permissions are Abhishek's; models and migrations are Vishal's.
 
-1. **Component A: Django Matching Integration Layer (`backend/apps/matching/`)**
-   - **Role:** Coordinates the matching workflow within Django, collects business data, prepares matching requests, calls the FastAPI engine, and persists results.
-   - **`selectors/supplier_selector.py`:** Owns matching selector workflow and integration. Database query design, candidate queries, and query optimization remain Vishal's responsibility (coordinated with Vishal).
-   - **`services/request_builder.py`:** Validates and formats the payload into the required schema.
-   - **`services/matching_client.py`:** Communicates with the FastAPI AI Matching Engine over HTTP.
-   - **`services/result_handler.py`:** Handles FastAPI response processing and persistence coordination in atomic transactions. It does not independently own or modify database models, migrations, or schema (models and migrations owned by Vishal).
-   - **`views.py` & `serializers.py`:** DRF endpoints for triggering matching and retrieving results for authorized users and review workflows (M8).
-   - **`permissions.py`:** Enforces role-based access for matching operations.
-   - **`tests/`:** Django integration, workflow, request builder, and client communication tests.
+1. **Component A: Django integration layer (`backend/apps/matching/`)**
+   - **`services/matching_service.py`:** `run_matching()`.
+     - Applies the requirement gate. A requirement that isn't Ready for Matching, or that has blockers, creates no run (v2.2 AC-12).
+     - Builds the request, calls the engine, and returns a completed or failed outcome.
+     - Every engine-side failure becomes a failed outcome (D-26): no results, input and rules versions preserved, an error reference, and a safe failure message.
+   - **`services/request_builder.py`:** maps `BuyerRequirement` read-only to the contract. Free-text criteria become `manual_review`, which is always Unknown.
+   - **`services/supplier_selector.py`:** maps registry products and suppliers to candidates, with their input versions and v2.2 §7 evidence conditions. It defines no query; candidate queries are Vishal's.
+   - **`services/result_handler.py`:** builds the run and result records and stores the run and its audit event in **one transaction** (`raise_on_error=True`), through Vishal's `MatchRunPersister`.
+   - **`integrations/ai_engine_client.py`:** HTTP client to `http://matching:8001`, with typed errors.
+   - **`schemas/`:** the request and response contract. The response parser re-checks v2.2 §9.3 and rejects any other engine or rules version.
 
-2. **Component B: FastAPI AI Matching Engine (`backend/ai_matching/`)**
-   - **Role:** The core AI matching engine, running as an independent service or process.
-   - **`main.py`:** FastAPI application entry point, lifecycle events, and middleware.
-   - **`api/routes/`:** Endpoints including `/health` and `/matching` (`POST /match`).
-   - **`schemas/`:** Pydantic models defining strict request and response schemas (`supplier.py`, `requirement.py`, `matching_request.py`, `matching_response.py`).
-   - **`core/`:** Engine configuration (`config.py`), constants, and custom domain exceptions.
-   - **`engine/eligibility/`:** Evaluates mandatory criteria as hard gates.
-   - **`engine/semantic/`:** Computes semantic similarity between buyer requirements and supplier capabilities via vector embeddings and cosine similarity.
-   - **`engine/scoring/`:** Combines rule scores and semantic scores into approved hybrid scores.
-   - **`engine/ranking/`:** Sorts eligible suppliers by hybrid score descending (tie-breaking: rule score DESC → supplier ID ASC).
-   - **`engine/explainability/`:** Generates deterministic Python-based explanations and missing data warnings.
-   - **`embeddings/` & `providers/`:** Local embedding model management, vector mathematics, and provider abstraction.
-   - **`tests/`:** Algorithm-level unit tests for eligibility, embeddings, semantic similarity, scoring, ranking, and explainability.
+2. **Component B: FastAPI matching engine (`backend/ai_matching/`, `matching` Compose service, TD-11)**
+   - **`services/matching_pipeline.py`:** rule 1 gate, preparation, requirement validation (§9.1), rules 2–9, the §9.3 result, rule 10 preferences (ELIGIBLE only), and the §9.4 explanation. It returns results for all candidates or for none.
+   - **`services/eligibility.py`:** the v2.2 §9.2 rules, the configured-criterion vocabulary, and evidence conditions with expiry dates.
+   - **`services/preferences.py`, `services/explainability.py`, `services/preprocessing.py`:** preferences, explanations, and normalisation without conversion.
+   - **`schemas/`:** the Pydantic contract. `CandidateResult` enforces §9.3 and rule 10.
+   - **`api/`, `main.py`:** `POST /match` and `GET /health`. Every error envelope carries an `error_reference`.
+   - **`providers/`, `services/similarity.py`, `services/semantic_matcher.py`:** the **optional** semantic module (v2.2 §3 *Could*). It is out of MVP scope and never called by matching (§6.3).
 
 ---
 
-### 6.2 The Complete 9-Stage Matching Pipeline
+### 6.2 Matching sequence (Baseline v2.2 §9.2–§9.4, rules `v2.2-rules-r1`)
 
 ```mermaid
 flowchart TD
-    A["1. Data Preparation & Normalisation<br/>(Django selectors -> request_builder)"] --> B["2. Mandatory Eligibility Checks<br/>(Hard gates; unknown != pass)"]
-    B --> C{"Eligible?"}
-    C -->|"Fail / Unknown"| D["Excluded / Flagged as Insufficient Data<br/>(Cannot be overridden by similarity)"]
-    C -->|"Pass"| E["3. Semantic Matching<br/>(Local vector embeddings)"]
-    E --> F["4. Cosine Similarity Calculation<br/>(Bounded similarity signal)"]
-    F --> G{"Semantic Success?"}
-    G -->|"Failure / Unset"| H["Match Run FAILS Explicitly<br/>(No silent rules-only fallback)"]
-    G -->|"Success"| I["5. Hybrid Scoring<br/>(Approved weights: w_rule + w_sem)"]
-    I --> J["6. Supplier Ranking<br/>(hybrid_score DESC -> rule_score DESC)"]
-    J --> K["7. Explainability Generation<br/>(Python-based logic; NO external LLM)"]
-    K --> L["8. Structured API Response<br/>(Returned to Django result_handler)"]
-    L --> M["9. Human Review & Disposition<br/>(M8 human review: Accept / Hold / Reject)"]
+    A["Django: requirement Ready for Matching, no blockers?"] -->|No| X["No match run is created (AC-12)"]
+    A -->|Yes| B["POST /match with requirement version, candidates + input versions, rules version, evaluation date"]
+    B --> C["Rule 1 gate + requirement validation (§9.1)"]
+    C -->|"Not ready / incomplete / invalid"| F["Error envelope + error_reference; no results"]
+    C --> D["Rules 2–9 per candidate → PASS / UNKNOWN / FAIL"]
+    D --> E["§9.3 result: any FAIL → NOT_ELIGIBLE; else any UNKNOWN → INFORMATION_REQUIRED; else ELIGIBLE"]
+    E -->|"ELIGIBLE only"| P["Rule 10 preferences: Met / Not Met / Unknown (Met X of Y)"]
+    E --> G["§9.4 deterministic explanation (no score, rank or percentage)"]
+    P --> G
+    D -->|"Evaluation cannot complete"| F
+    G --> H["Django: run + results + audit event in one transaction"]
+    F --> I["Django: Failed run, versions preserved, audit event with error reference, safe message, authorised retry"]
+    H --> R["Reviewer records disposition (M7): Accept for Follow-up / Hold for Information / Reject"]
 ```
 
-1. **Stage 1 — Data Preparation and Normalisation:** Buyer requirements and supplier capabilities are assembled, validated, cleaned, and normalised into structured schemas.
-2. **Stage 2 — Mandatory Eligibility Checks (Hard Gates):**
-   - Each candidate is evaluated against mandatory criteria (e.g., category, MOQ, certifications, capacity, export capability, delivery terms — illustrative criteria examples pending formal BNCS approval under D-03).
-   - **Safeguard 1:** Failing a mandatory criterion **cannot be overridden by a high semantic similarity score**. Failing suppliers are marked `Excluded`.
-   - **Safeguard 2:** Missing or unknown mandatory data is **never treated as a pass**; it is marked `Insufficient Data` with an explicit warning.
-3. **Stage 3 — Semantic Matching (Mandatory):**
-   - Vector embeddings are generated for buyer requirement text and supplier capability text using local embedding execution.
-   - Semantic matching is mandatory. Rules-only matching is **not** an alternative successful path.
-4. **Stage 4 — Cosine Similarity Calculation:**
-   - Computes cosine similarity between requirement and supplier vectors.
-   - **Explicit Failure Policy:** If semantic processing fails or the provider raises an error, the matching run **fails explicitly** with status `Failed`. No silent fallback to rules-only matching is permitted.
-5. **Stage 5 — Hybrid Scoring:**
-   - Combines the weighted rule score and the bounded semantic similarity score using approved business weights:
-     $$	ext{hybrid\_score} = w_{	ext{rule}} 	imes 	ext{rule\_score} + w_{	ext{sem}} 	imes 	ext{semantic\_score}$$
-   - Weights and criteria are business-approved; placeholders are marked `UNAPPROVED` until formally ratified.
-6. **Stage 6 — Supplier Ranking:**
-   - Eligible candidates are sorted by `hybrid_score` descending.
-   - Tie-breaking: `rule_score` descending, then `supplier_id` ascending.
-7. **Stage 7 — Explainability Generation:**
-   - Python-based deterministic logic generates structured explanations: passed/failed criteria, score contributions, similarity value, and missing-information warnings.
-   - **No external LLM** is used for explainability (D-20).
-8. **Stage 8 — Structured Response to Django:**
-   - The FastAPI engine returns a structured JSON response (`MatchingResponse`) to Django's `result_handler.py`.
-   - Results are persisted atomically in `MatchRun` and `MatchResult` records along with an immutable `AuditEvent`.
-9. **Stage 9 — Human Review and Decision (M8):**
-   - Authorised users review the recommendations, inspect explanations, and record a disposition (`Accepted`, `Rejected`, `On hold`) with a mandatory reason.
-   - **Human-in-the-loop boundary:** AI recommends, ranks, explains, and flags uncertainty; **AI must never autonomously approve or reject suppliers**.
+| # | Rule | Applied | Outcome |
+|---|---|---|---|
+| 1 | Requirement gate | Always | Not Ready for Matching: no run (AC-12) |
+| 2 | Category fit | **Always** | Same code: Pass. Different code: Fail. Unknown, or a code from another reference list: Unknown (no mapping, D-23). |
+| 3 | Technical specification | Configured `spec.*` attributes | Compared with declared attributes. Free text only: Unknown. |
+| 4 | Quantity and capacity | Always | Capacity ≥ requested quantity in the same unit. A different unit is Unknown (AC-16). |
+| 5 | MOQ | Always | Requested quantity ≥ MOQ in the same unit |
+| 6 | Lead time and delivery | When a maximum lead time is set | Declared ≤ maximum in the same unit |
+| 7 | Required evidence | Each mandatory evidence type | A usable condition that isn't past its expiry date: Pass. Missing, `NOT_PROVIDED`, `EXPIRED`, `DISCREPANCY` or `NOT_APPLICABLE`: Unknown. |
+| 8 | Commercial fit | When a maximum target price is set | Compared only with the same currency **and** basis, otherwise Unknown (AC-17) |
+| 9 | Export and language | Only when configured | Configured criteria |
+| 10 | Preferences | ELIGIBLE results only | Met / Not Met / Unknown. They never change the result (AC-13, AC-15). |
+
+**Safeguards:**
+- No preference can override a mandatory failure.
+- Unknown is never a pass.
+- Nothing is converted: units, currencies, price bases and category lists stay as they are.
+- There are no hidden weights, scores, ranks or confidence percentages (§9.4).
+- Results are listed by result group, then by supplier and product ID. The order has no ranking meaning.
+- No LLM is used (D-20).
+- Humans make every disposition.
+
+The full contract, the rule table and the rule interpretations awaiting confirmation are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATCHING_CONTRACT.md). Failure behaviour and evaluation are in [`docs/ai/EVALUATION_AND_FALLBACK_DESIGN.md`](ai/EVALUATION_AND_FALLBACK_DESIGN.md).
 
 ---
 
-### 6.3 Technical Decisions and Open Items
+### 6.3 Technical decisions and open items
 
-- **Embedding Model (D-11):** **Not recorded.** `.env.example` currently names a model without a §9 record or Ajendra's review, and the Docker image does not install the library (AUD-07). Pilot data never leaves the environment.
-- **Vector Storage (TD-01):** pgvector column design on `Product` is **Proposed / Pending Confirmation** (co-owned with Vishal; Vishal owns database models and migrations).
-- **Runtime and Deployment (TD-11):** Implemented as a separate `matching` Compose service on the internal network (`http://matching:8001`); approved with the stack (D-01, BNCS, 30 Nov 2026). Contracts are in `docs/ai/`.
-- **Weights and criteria (D-04, D-05, D-06):** Decided by Baseline v2.2: fixed mandatory rule sequence, no weights, v2.2 disposition codes. The engine's `v0-UNAPPROVED.json` weights are not used by the decided v2.2 engine (D-21) and must be removed or left unused when the engine is re-based.
+- **Matching approach (D-21) and failure behaviour (D-26):** decided 30 Nov 2026. The MVP engine is the v2.2 rules engine. On failure the run fails with an error reference and no results. There is no fallback or alternative engine.
+- **Weights and criteria (D-04, D-05, D-06):** decided by Baseline v2.2: a fixed mandatory rule sequence, no weights, and the v2.2 disposition codes. The engine's `v0-UNAPPROVED.json` weights, hybrid scorer and ranking have been removed in the re-base (NEW-01).
+- **Optional semantic similarity:** a v2.2 §3 *Could*, out of MVP scope and never required. It would only be the one isolated v2.2 §14.2 experiment after every Must criterion passes, with BNCS approval, labelled "AI suggestion; requires human confirmation". It is never an eligibility input. Committed defaults set `EMBEDDING_PROVIDER=none` and name no model. `GET /health` reports `semantic_required: false` and whether the library is installed.
+- **Embedding model (D-11) and vector storage (TD-01):** not needed for the MVP and not recorded. Committed defaults no longer name a model (AUD-07, ISSUE-048). Pilot data never leaves the environment. Any future vector column would be Vishal's (models and migrations).
+- **Runtime (TD-11):** a separate `matching` Compose service on the internal network (`http://matching:8001`, `expose` only). Approved with the stack (D-01, BNCS, 30 Nov 2026). Contracts are in `docs/ai/`.
+- **Service authentication (ISSUE-048):** the engine currently accepts any caller on the internal network. A shared-secret header is proposed in `docs/ai/MATCHING_CONTRACT.md` O-3. **Ajendra and Abhishek decide; Aryan records it in §9.**
+- **Contract:** `0.3.0-proposed`, rules `v2.2-rules-r1`. The contract needs Abhishek's and Vishal's agreement.
+- **Dependencies:**
+  - `MatchRun` / `MatchResult` models and the persister (Vishal);
+  - the matching DRF endpoint (Abhishek);
+  - structured criteria and declared attributes at the source, plus v2.2 controlled values (D-23: Adrika, Vishal, Priyanka).
 
 ---
 

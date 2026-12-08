@@ -62,6 +62,27 @@ class CodeNormalisationTests(unittest.TestCase):
         self.assertEqual(pp.normalise_category("Minerals & Metals").code, "MINERALS")
         self.assertIsNone(pp.normalise_category("Spaceships").code)
 
+    def test_v22_category_codes_and_their_reference_list(self):
+        self.assertEqual(pp.normalise_category("Shelf-stable food").code, "SHELF_STABLE_FOOD")
+        self.assertEqual(pp.category_list("ENG_COMPONENT"), "v2.2")
+        self.assertEqual(pp.category_list("ENGINEERING"), "v1.4")
+        self.assertIsNone(pp.category_list(None))
+
+    def test_v22_units(self):
+        for raw, expected in [("PIECE", "PIECES"), ("KILOGRAM", "KG"), ("METRIC_TONNE", "MT"),
+                              ("litres", "LITRE"), ("Cartons", "CARTON")]:
+            with self.subTest(raw=raw):
+                self.assertEqual(pp.normalise_quantity_unit(raw).code, expected)
+
+    def test_evidence_condition_accepts_readiness_lowercase_codes(self):
+        self.assertEqual(pp.normalise_evidence_condition("document_received_unverified").value,
+                         "DOCUMENT_RECEIVED_UNVERIFIED")
+        self.assertIsNone(pp.normalise_evidence_condition("verified"))
+
+    def test_price_basis_token(self):
+        self.assertEqual(pp.normalise_price_basis(" fob "), "FOB")
+        self.assertIsNone(pp.normalise_price_basis(""))
+
     def test_currency_shape_only_no_conversion(self):
         self.assertEqual(pp.normalise_currency(" usd ").code, "USD")
         self.assertIsNone(pp.normalise_currency("US$").code)
@@ -76,14 +97,23 @@ class PrepareCandidateTests(unittest.TestCase):
     def test_complete_candidate_is_normalised_without_issues(self):
         prepared = pp.prepare_candidate(SupplierCandidateInput(**candidate_payload()))
         self.assertEqual(prepared.quality_issues, ())
-        self.assertEqual(prepared.values["product_category"], "ELECTRONICS")
+        self.assertEqual(prepared.values["product_category"], "ENG_COMPONENT")
         self.assertEqual(prepared.values["origin_country"], "IN")
         self.assertEqual(prepared.values["moq_unit"], "PIECES")
-        self.assertEqual(prepared.values["moq_value"], Decimal(100))
+        self.assertEqual(prepared.values["moq_value"], Decimal(1000))
         self.assertEqual(prepared.values["capacity_period"], "MONTH")
         self.assertEqual(prepared.values["lead_time_unit"], "DAYS")
         self.assertEqual(prepared.values["currency"], "USD")
-        self.assertEqual(prepared.values["evidence_types"], ("QUALITY_CERTIFICATE",))
+        self.assertEqual(prepared.values["price_basis"], "FOB")
+        evidence = prepared.values["evidence"]
+        self.assertEqual([(e.evidence_type, e.condition.value) for e in evidence],
+                         [("TEST_REPORT", "THIRD_PARTY_REPORT_SOURCE_CHECKED")])
+
+    def test_unrecognised_evidence_condition_is_flagged(self):
+        prepared = pp.prepare_candidate(SupplierCandidateInput(
+            **candidate_payload(evidence=[{"evidence_type": "TEST_REPORT", "condition": "unreviewed"}])))
+        self.assertIsNone(prepared.values["evidence"][0].condition)
+        self.assertIn((QualityFlag.UNRECOGNISED_EVIDENCE_CONDITION, "evidence[0].condition"), _flags(prepared))
 
     def test_missing_numeric_value_stays_none_and_is_flagged(self):
         """M3-AC2: unknown values are never zero or a default."""
@@ -118,11 +148,20 @@ class PrepareCandidateTests(unittest.TestCase):
 class PrepareRequirementTests(unittest.TestCase):
     def test_requirement_normalisation_and_evidence_split(self):
         prepared = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload()))
-        self.assertEqual(prepared.values["product_category"], "ELECTRONICS")
+        self.assertEqual(prepared.values["requirement_status"], "READY_FOR_MATCHING")
+        self.assertEqual(prepared.values["product_category"], "ENG_COMPONENT")
+        self.assertEqual(prepared.values["quantity_unit"], "PIECES")
         self.assertEqual(prepared.values["required_lead_time_unit"], "DAYS")
-        self.assertEqual(prepared.values["mandatory_evidence"], ("QUALITY_CERTIFICATE",))
+        self.assertEqual(prepared.values["mandatory_evidence"], ("TEST_REPORT",))
         self.assertEqual(prepared.values["preferred_evidence"], ())
         self.assertEqual(prepared.quality_issues, ())
+
+    def test_evidence_listed_twice_is_mandatory_only(self):
+        prepared = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload(evidence_criteria=[
+            {"evidence_type": "ISO", "classification": "mandatory"},
+            {"evidence_type": "ISO", "classification": "preferred"},
+        ])))
+        self.assertEqual((prepared.values["mandatory_evidence"], prepared.values["preferred_evidence"]), (("ISO",), ()))
 
     def test_missing_quantity_is_flagged(self):
         prepared = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload(quantity_value=None)))
@@ -141,7 +180,7 @@ class EmbeddingRecordTests(unittest.TestCase):
     def test_whitespace_only_changes_do_not_change_hash(self):
         base = pp.build_candidate_embedding_record(SupplierCandidateInput(**candidate_payload()))
         spaced = pp.build_candidate_embedding_record(
-            SupplierCandidateInput(**candidate_payload(description="  Synthetic   printed circuit board for testing. "))
+            SupplierCandidateInput(**candidate_payload(description="  Synthetic   stainless steel valve body. "))
         )
         self.assertEqual(base.source_hash, spaced.source_hash)
 
@@ -154,9 +193,9 @@ class EmbeddingRecordTests(unittest.TestCase):
 
     def test_text_excludes_numeric_commercial_fields(self):
         record = pp.build_candidate_embedding_record(SupplierCandidateInput(**candidate_payload()))
-        self.assertIn("Category: ELECTRONICS", record.text)
+        self.assertIn("Category: ENG_COMPONENT", record.text)
         self.assertNotIn("USD", record.text)
-        self.assertNotIn("100", record.text)
+        self.assertNotIn("1000", record.text)
 
     def test_empty_fields_are_omitted_from_text(self):
         record = pp.build_requirement_embedding_record(
