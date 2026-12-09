@@ -892,12 +892,12 @@ export default function RequirementsPage() {
                 <div className={styles.criteriaBox}>
                   <div className={styles.criteriaHeader}>
                     <span style={{ fontWeight: 700, fontSize: "0.875rem", color: "var(--color-text-main)" }}>
-                      Ranking Preferences
+                      Commercial Preferences (Desirable Attributes)
                     </span>
-                    <span className={styles.criteriaBadgePreferred}>Soft Criteria (Scoring)</span>
+                    <span className={styles.criteriaBadgePreferred}>Soft Criteria (Met X of Y)</span>
                   </div>
                   <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                    Desirable candidate attributes used strictly for score ranking among eligible candidates.
+                    Desirable candidate attributes counted as Met X of Y among eligible candidates, without weights or ranking.
                   </p>
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
