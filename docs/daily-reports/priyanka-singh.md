@@ -3,6 +3,26 @@
 # Progress Log — Priyanka Singh (Frontend)
 
 ---
+### Week 6 Progress Report
+
+- **Completed work with evidence:**
+  - **M6/M7 Match Desk (`/matching`):** Built candidate tabs (`Eligible`, `Information Required`, `Not Eligible`), criterion/preference breakdowns, `M7-AC5` safeguard, and `D-05`/`D-21` semantic-failure state (`7b909cc`, `07b9130`, `safeguards.test.ts`).
+  - **M8 Opportunities (`/opportunities`):** Built stage/outcome UI (`lifecycle.ts`, `lifecycle.test.ts`) marked `UNAPPROVED – D-07/D-24` (`52aacb3`, `d1fafc2`).
+  - **M9 Dashboard, M10 Audit & OpenAPI Sync (`/dashboard`, `/audit`, `/reports`):** Wired `SCR-01` Dashboard and M10 audit views to documented backend endpoints and regenerated `types.ts` (`52aacb3`).
+  - **PR #113 & CSP Hardening (`next.config.ts`, `d1fafc2`):** Added CSP headers (omitting `'unsafe-eval'` in prod), removed silent `catch {}` and synthetic fallbacks (gated behind opt-in `"Synthetic demo data: not persisted"` previews), stopped sending client-invented IDs/actor, and cleaned `"Verified"` / `"weighted preferences"` copy.
+- **Tests run (`d1fafc2`):** `typecheck` (0 errors), `lint` (0 errors, 0 warnings), `vitest run` (64/64 passing across 7 suites).
+- **Blockers:** Pending M6–M8 backend OpenAPI contracts, BNCS approval on `D-07`/`D-24`, and `ISSUE-043` (supplier pagination >25, queued post-PR #113).
+- **Next steps:** Bind `/matching` and `/opportunities` to finalized M6–M8 APIs, fix `ISSUE-043`, and support Week 7 UAT.
+
+### Week 5 Progress Report
+
+- **Completed work with evidence:**
+  - **Public Gateway Landing Page (`/`):** Built executive landing route (`page.tsx`, `landing.module.css`) aligned with Baseline v2.2 readiness and non-weighted preferences (`D-05`) (`c50732e`, `2f18958`, `0e5504b`, `6ea8e7f`).
+  - **Auth & Enterprise Sign-In Polish (`/login`, `(workspace)`):** Removed public demo buttons while retaining internal offline session fallback (`cf95ded`, `4de9d42`, `2214651`).
+  - **Readiness Copy Cleanup (`/readiness`):** Removed redundant baseline version table column and polished copy (`cf5641b`).
+- **Tests run:** Local `typecheck`, `lint`, and unit tests kept green across Week 5 changes.
+- **Blockers:** None.
+- **Next steps:** Week 6 — M6–M10 implementation and API integration.
 ### Week 4 Progress Report
 
 - **Completed work with evidence:**
