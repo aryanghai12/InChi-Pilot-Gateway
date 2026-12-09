@@ -88,7 +88,7 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 
 ### [Medium] ISSUE-019: Dependency scanning covers one manifest; `check --deploy` not run
 
-**Status:** Open
+**Status:** Resolved in PR #108 (2026-12-08). `security.yml` runs `pip-audit` over all six Python manifests, `npm audit` for `frontend/` and `e2e/`, and `manage.py check --deploy` with production-like values (`test_sec_32` passes). Local run on 8 Dec (`DEBUG=False`, secure cookies, generated key): no `W009`/`W012`/`W016`/`W018`; only `security.W004` (HSTS) and `security.W008` (SSL redirect) remain, tracked as SEC-17 in `docs/security/REMEDIATION_REGISTER.md` with acceptance requested from the mentor/BNCS. Not run locally: `pip-audit`/`npm audit` themselves (they run in CI on the PR).
 **Labels:** `security` `ci` `severity:medium` `owner:ajendra` · **Refs:** AGENTS §C2, ARCHITECTURE §8
 
 **Description**
@@ -98,14 +98,14 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 **Fix.** Loop pip-audit over every requirements file and add `npm audit` for `e2e/`; add `check --deploy` with production-like environment values. (Dependabot was removed by coordinator decision, TD-12, so these scans are the dependency control.)
 
 **Acceptance**
-- [ ] The workflow audits every manifest.
-- [ ] `check --deploy` passes, or fails only with tracked findings.
+- [x] The workflow audits every manifest.
+- [x] `check --deploy` passes, or fails only with tracked findings.
 
 ---
 
 ### [Low] ISSUE-020: Security register out of date; one security-pack document is empty
 
-**Status:** Open
+**Status:** Resolved in PR #108 (2026-12-08). `REMEDIATION_REGISTER.md` synced with `main` at `4a6bd9c`: SEC-02 (TD-12, Dependabot removed), SEC-03, SEC-05 updated; AUD-01 (SEC-10) and AUD-15 (SEC-11) retest results recorded; ISSUE-011, 015, 017, 041, 044 retested on 8 Dec after PR #118 (owner tests `test_week6_fixes.py` and `apps/readiness/test_api.py` → 31 passed); NEW-06 tracked as SEC-07/F4. `SECURITY_HEADERS_AND_CONTAINER_REVIEW.md` written. `ACCESS_CONTROL_MATRIX.md` separates the v2.2 five-role target from the implemented three roles (D-22, NEW-05).
 **Labels:** `security` `docs` `severity:low` `owner:ajendra`
 
 **Description** (re-checked 30 Nov; register last changed 9 Nov)
@@ -118,14 +118,14 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 **Fix.** Retest AUD-01 and AUD-15 and record the result; update SEC-02, SEC-03, SEC-05; add the open findings with severity, owner and status; write or remove the empty document.
 
 **Acceptance**
-- [ ] AUD-01 and AUD-15 retest results recorded.
-- [ ] The register matches the code and this file.
+- [x] AUD-01 and AUD-15 retest results recorded.
+- [x] The register matches the code and this file.
 
 ---
 
 ### [Low] NEW-06: Login throttling (TD-04) not implemented
 
-**Status:** Open
+**Status:** Partly resolved in PR #108 (2026-12-08). Policy decided in `docs/security/LOGIN_THROTTLING_DECISION_TD04.md`: `LoginView`-only `FailedLoginRateThrottle`, 5 failed attempts/minute per hashed normalised email (`REMOTE_ADDR` fallback), `NUM_PROXIES=0`, HTTP 429 `throttled`. `test_sec_17`, `test_sec_20`, `test_sec_20b` pass. Remaining: Abhishek's sign-off on the backend files; a shared cache (`DatabaseCache`) so the limit is not per Gunicorn worker (Abhishek, decision asked on PR #108); Aryan records TD-04 in ARCHITECTURE §9; Priyanka's 429 UI handling.
 **Labels:** `security` `M1` `severity:low` `owner:ajendra` · **Co-owner:** Abhishek (implements) · **Refs:** TD-04
 
 **Description.** Re-verified 30 Nov: 15 consecutive failed logins all returned **400**; none returned 429. `config/settings.py` has no `DEFAULT_THROTTLE_CLASSES` or rates.
@@ -133,8 +133,8 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 **Fix.** Ajendra decides the policy (for example a DRF `ScopedRateThrottle` on login) and records it in ARCHITECTURE §9 (TD-04). Abhishek implements it.
 
 **Acceptance**
-- [ ] Repeated failed logins return 429.
-- [ ] Test added; TD-04 updated.
+- [x] Repeated failed logins return 429.
+- [ ] Test added; TD-04 updated. (Tests added; the ARCHITECTURE §9 TD-04 record is still Open — Aryan.)
 
 **Also co-owner of:** ISSUE-048 (D-11 review, engine service auth), NEW-05 (access matrix), ISSUE-044 (gitleaks rule). **Reviewer of:** ISSUE-011, 015, 017, 022/023, 024, 028, 041, NEW-07, NEW-25 (audit), NEW-27 (policy change); confirm the PR #110 audit-history role scoping in `policy.py` (`AUDIT_FULL_VISIBILITY_ROLES`).
 
