@@ -212,7 +212,7 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 ### [High] NEW-02: UI shows "Verified" labels and percentage scores that v2.2 forbids
 
-**Status:** Partly resolved in PR #113 (2026-12-08). Re-verified 8 Dec by search of `frontend/src`: no "Verified" badge, readiness percentage, "% Match" or confidence value remains; documents use "On Record" / "Metadata Only"; the dashboard shows SCR-01 counts. Remaining: the Vitest assertion.
+**Status:** Resolved in PR #126 (2026-12-09). Vitest safeguard assertions added in `frontend/src/app/(workspace)/requirements/safeguards.test.ts`.
 **Labels:** `frontend` `v2.2` `severity:high` `owner:priyanka` · **Reviewers:** Adrika, Ajendra · **Refs:** AUD-03, AUD-04, v2.2 §3.1, §7.1, §9.4, CR-16, AC-09
 
 **Description** (re-checked 30 Nov)
@@ -224,13 +224,13 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 **Acceptance**
 - [x] No "Verified" badge, readiness percentage or match percentage anywhere in the UI (search of `frontend/src`, 8 Dec).
-- [ ] Vitest assertions added.
+- [x] Vitest assertions added.
 
 ---
 
 ### [Medium] ISSUE-022/023: "Demo session" fallback still fakes a logged-in workspace
 
-**Status:** Partly resolved (login-page demo button and credentials removed, commit `2214651`, 21 Nov; `middleware.ts` removed in PR #113). Re-checked 8 Dec: `FALLBACK_DEMO_USER`, `NEXT_PUBLIC_DEMO_MODE` and the `sessionid=demo-session` check remain in `(workspace)/layout.tsx` (lines 12–57).
+**Status:** Resolved in PR #126 (2026-12-09). Removed `FALLBACK_DEMO_USER`, `NEXT_PUBLIC_DEMO_MODE` and `sessionid=demo-session` cookie checks from `(workspace)/layout.tsx`; failed `/auth/me/` checks redirect to `/login`.
 **Labels:** `security` `frontend` `M1` `severity:medium` `owner:priyanka` · **Reviewer:** Ajendra · **Refs:** ARCHITECTURE §7, TD-10
 
 **Description.** `(workspace)/layout.tsx` still returns the hard-coded `FALLBACK_DEMO_USER` when `/auth/me/` fails and either `NEXT_PUBLIC_DEMO_MODE=true` or a `sessionid=demo-session` cookie is present. The backend still rejects data calls, but the UI renders a convincing fake session and hides outages.
@@ -238,14 +238,14 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 **Fix.** Remove `FALLBACK_DEMO_USER`, the demo-cookie checks and `NEXT_PUBLIC_DEMO_MODE`. Show an error or retry state for non-401 failures of `/auth/me/`.
 
 **Acceptance**
-- [ ] With the backend down, `/dashboard` shows an error or the login page, never a workspace.
-- [ ] No hard-coded user remains in `src/`.
+- [x] With the backend down, `/dashboard` shows an error or the login page, never a workspace.
+- [x] No hard-coded user remains in `src/`.
 
 ---
 
 ### [Medium] ISSUE-024: Unvalidated `next` parameter after login
 
-**Status:** Open (re-checked 8 Dec: `login/page.tsx` line 21 still passes `next` to `router.push` unvalidated)
+**Status:** Resolved in PR #126 (2026-12-09). Added `sanitizeNextUrl` (`^/(?![/\\])`) in `frontend/src/lib/auth/redirect.ts`, wired into `login/page.tsx`, with unit tests in `redirect.test.ts`.
 **Labels:** `security` `frontend` `M1` `severity:medium` `owner:priyanka` · **Reviewer:** Ajendra
 
 **Description.** `login/page.tsx` line 21 reads `searchParams.get("next") || "/dashboard"` and passes it to `router.push` without validation.
@@ -253,14 +253,14 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 **Fix.** Accept only values matching `^/(?!/)`; otherwise use `/dashboard`.
 
 **Acceptance**
-- [ ] `/login?next=https://example.org` lands on `/dashboard`.
-- [ ] Unit test for the sanitiser.
+- [x] `/login?next=https://example.org` lands on `/dashboard`.
+- [x] Unit test for the sanitiser.
 
 ---
 
 ### [Medium] ISSUE-043: List pages silently hide records beyond the first 25
 
-**Status:** Open (re-checked 8 Dec: suppliers, products, readiness and documents pages still read only page 1)
+**Status:** Partly resolved in PR #126 (2026-12-09) — added `fetchAllPages` (`frontend/src/lib/api/client.ts`) and wired it across Suppliers, Products and Requirements (with unit tests in `client.test.ts`); Harish's E2E test pending.
 **Labels:** `frontend` `api` `M2` `M3` `severity:medium` `owner:priyanka` · **Co-owner:** Abhishek (page size) · **Tester:** Harish
 
 **Description.** Re-verified 30 Nov: with 30 suppliers, `GET /api/v1/suppliers/` returns `count=30` and 25 results. The suppliers, products and requirements pages read only page 1.
@@ -274,7 +274,7 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 ### [Medium] NEW-16: Requirements page reports success when the server did not save
 
-**Status:** Partly resolved in PR #113 (2026-12-08). Transitions now call `POST {id}/mark-ready/` and `POST {id}/close/` first. Re-checked 8 Dec: on a **404** the page still stores the record or status locally and shows "saved successfully in your active workspace session" (`requirements/page.tsx` lines 199–208 and 234–242), and falls back to `PATCH requirement_status`, which the API now rejects with 400 (PR #118).
+**Status:** Resolved in PR #126 (2026-12-09). Removed `localRequirements` 404 fallback in `requirements/page.tsx`; failed saves show errors, transitions use `POST {id}/mark-ready/` and `POST {id}/close/`, and Vitest assertions are added in `requirements/safeguards.test.ts`.
 **Labels:** `frontend` `M5` `severity:medium` `owner:priyanka` · **Refs:** AGENTS §C4 DoD ("success only after the server confirms"), ARCHITECTURE §7, ISSUE-007
 
 **Description.** In `requirements/page.tsx`, when create or update returns **404**, the page stores the record in component state (`localRequirements`) and shows "Requirement saved successfully in your active workspace session" / "Status updated successfully". Nothing reached the backend, and the record disappears on reload. Status changes are also sent as a plain `PATCH requirement_status`, not through the `mark-ready` and `close` actions.
@@ -282,14 +282,14 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 **Fix.** Remove the local fallback; show an error on every failed save. Use `POST {id}/mark-ready/` and `POST {id}/close/` for transitions.
 
 **Acceptance**
-- [ ] A failed save never shows a success message or a client-only record.
-- [ ] Transitions use the action endpoints; Vitest test added.
+- [x] A failed save never shows a success message or a client-only record.
+- [x] Transitions use the action endpoints; Vitest test added.
 
 ---
 
 ### [Low] NEW-17: Matching and requirement copy still describe weighted and semantic scoring
 
-**Status:** Partly resolved in PR #113 (2026-12-08): `schema.d.ts` regenerated; matching-page copy aligned. Re-checked 8 Dec: `requirements/page.tsx` still says preferences are used "strictly for score ranking" (line 928) and "to compute weighted similarity and fit ranking" (line 1175). BNCS confirmed on 8 Dec: neutral order, no ranking by preference count, no semantic similarity (D-05).
+**Status:** Resolved in PR #126 (2026-12-09). Updated remaining preference copy in `requirements/page.tsx` (create form and detail view) to `Met X of Y` without weights or ranking, with Vitest assertions in `requirements/safeguards.test.ts`.
 **Labels:** `frontend` `M6` `v2.2` `severity:low` `owner:priyanka` · **Refs:** D-21
 
 **Description.** `matching/page.tsx` says "weighted scoring, and bounded semantic similarity signals"; `requirements/page.tsx` (line ~1175) says preferences are used "to compute weighted similarity and fit ranking". Under D-21 the MVP shows Pass / Unknown / Fail and "Met X of Y" with no weights.
@@ -297,7 +297,7 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 **Fix.** Align the copy with v2.2 §9.4. Run `npm run generate-types`: `docs/api/openapi.yaml` was regenerated in PR #110 (ISSUE-018 closed), but `src/lib/api/schema.d.ts` still holds the old schema (`average_readiness` on 2 Dec).
 
 **Acceptance**
-- [ ] No UI copy promises weights, scores or semantic matching.
+- [x] No UI copy promises weights, scores or semantic matching.
 
 ---
 
@@ -627,21 +627,4 @@ Resolved issues, newest first. Each was re-verified on the date shown.
 | ISSUE-010 | Abhishek | Admins could not reactivate a user | PR #118 | 8 Dec: `UserReactivationTests` pass (policy UNAPPROVED, D-09) |
 | ISSUE-011 | Abhishek | Authenticated CSRF failures returned `permission_denied` | PR #118 | 8 Dec: `CsrfErrorCodeTests` pass. Ajendra's review still to record |
 | NEW-24 | Abhishek | Reviewed assessment editable by PATCH | PR #118 | 8 Dec: `AssessmentEditLockTests` pass |
-| NEW-25 | Abhishek | Evidence-condition change not audited | PR #118 | 8 Dec: `AssessmentEvidenceAuditTests` pass |
-| NEW-27 | Abhishek | Evidence `verify` was Reviewer-only | PR #118 | 8 Dec: registry verify tests pass (Analyst and Admin allowed, Reviewer 403; UNAPPROVED, D-09) |
-| ISSUE-041 | Abhishek | Insecure configuration defaults | PR #118 | 8 Dec: `SecureSettingsDefaultsTests` pass; `SECRET_KEY` required, `DEBUG` defaults False, SQLite only with `USE_SQLITE=True`. Ajendra's review still to record |
-| ISSUE-015 | Abhishek | OpenAPI schema and Swagger UI public | PR #118, plus IMPLEMENTATION.md note in this re-audit | 8 Dec: `SchemaAccessTests` pass |
-| NEW-26 | Abhishek | Decimal-string `version` caused a 500 | PR #118 | 8 Dec: version tests pass |
-| NEW-07 (AUD-11) | Priyanka | `middleware.ts` route guard vs TD-10 | PR #113 (merged 8 Dec) | 8 Dec: `frontend/src/middleware.ts` absent; TD-10 updated |
-| ISSUE-025 | Priyanka | Dashboard counts wrong beyond 25 records; errors shown as 0 | PR #113 (merged 8 Dec) | 8 Dec by source reading: `dashboard/page.tsx` reads `total_*` counts and the work queue from `/api/v1/dashboard/summary/`, shows "—" while loading or on error and an error banner on failure. Not run against a 30-record seed |
-| ISSUE-018 (AUD-06) | Abhishek | Committed OpenAPI schema stale; regeneration went to a duplicate file | PR #110 (`e5f9297`, merged 1 Dec) | 2 Dec: fresh `manage.py spectacular` matches `docs/api/openapi.yaml` (assessment, dashboard and audit paths present; removed auth paths gone); `backend/openapi-schema.yaml` deleted. Frontend types still to regenerate (NEW-17); CI drift check still open (ISSUE-045) |
-| ISSUE-001 (AUD-01, QA-004) | Abhishek | Anonymous onboarding routes allowed privilege escalation | PR #83 (merged via #109, 29 Nov) | 30 Nov: routes absent from `accounts/urls.py`; Ajendra's retest record pending (ISSUE-020) |
-| ISSUE-014 | Abhishek | Anonymous account enumeration via `verify/status/` | PR #83 | 30 Nov: route removed |
-| ISSUE-003 (AUD-15) | Abhishek | Django admin stored plaintext passwords; superuser grantable | PR #84, `084eff8` | 30 Nov: `UserAdmin` subclasses Django's; `test_security_posture.py` passes |
-| ISSUE-002 | Abhishek | `DELETE /auth/users/{id}/` hard-deleted accounts | PR #85 | 30 Nov: DELETE → 405, row kept |
-| ISSUE-005 | Abhishek | Analysts could mark evidence verified | PR #86, `d427a9f` | 30 Nov: registry verify tests pass. **Note (2 Dec):** the reason and audit event are correct, but restricting `verify` to Reviewers does not follow v2.2 §4.2 and §7.1 (Analyst or Administrator). Reopened as NEW-27. |
-| ISSUE-004 | Abhishek | Material actions not audited; empty `changes` | PR #87, `da011e7` | 30 Nov: evidence create writes 1 event; supplier update diff populated |
-| ISSUE-013 | Abhishek | No readiness or demand tests | #101, #104 | 30 Nov: 16 tests pass when run explicitly; collection gap is NEW-10 |
-| NEW-09 | Aryan | Public exploit detail for open AUD-01 / AUD-15 | Fixes merged (#83, #84) | 30 Nov: both defects closed; README and IMPLEMENTATION warnings updated |
-
-Closed or merged in the 21 Nov triage of the 19 Nov audit: ISSUE-026 (preview fallback removed), 027 (Next.js patched), 033 (matching pipeline merged, #72), 034 and 035 (#72), 039 and 040 (governance registers); ISSUE-012 merged into 041, 036 into NEW-01, 037 into 048; 047 tracked in the [integration plan](docs/governance/INTEGRATION_PLAN.md).
+| NEW-25 | Abhishek | Evidence-condition change not audited | PR #118 | 8 Dec: `AssessmentEvidence
