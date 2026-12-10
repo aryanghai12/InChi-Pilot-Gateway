@@ -10,7 +10,7 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
 
 > [!WARNING]
-> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Login throttling is still not on `main` (TD-04, open PR #108); see [ISSUES.md](../ISSUES.md). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
+> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Failed logins are throttled since PR #108 (9 Dec 2026): five a minute per email, then 429 `throttled`. The limit is per worker (TD-04); see [ISSUES.md](../ISSUES.md). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
 
 **Contents**
 
@@ -418,7 +418,8 @@ Be clear about what is and is not working, so nobody demos something that cannot
 
 - The `matching` container starts and `/health` responds. The Django matching service (`apps/matching/services/matching_service.py`) can call it, but there is no Django endpoint to run a match and no table to store results; the `/matching` screen shows "not yet available" until that API exists.
 - Since PR #116 (merged 8 Dec 2026) the engine **is** the Baseline v2.2 deterministic rules engine (contract `0.3.0-proposed`, rules version `v2.2-rules-r1`). `.env.example` sets `EMBEDDING_PROVIDER=none` with an empty `EMBEDDING_MODEL_NAME`, and `POST /match` needs no model or weights (AUD-07 and QA-008 closed).
-- **BNCS, 8 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)):** rules-only with no AI influence; eligible results in neutral deterministic order; a confirmed failure is recorded only by an authorised Reviewer (NEW-28); **semantic similarity is not approved** (D-11 closed). A failed run follows **D-26**: status `Failed`, versions preserved, audit event with error reference, safe message, authorised retry, and no fallback engine.
+- **BNCS, 8 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)):** rules-only with no AI influence; eligible results in neutral deterministic order; **semantic similarity is not approved** (D-11 closed). A failed run follows **D-26**: status `Failed`, versions preserved, audit event with error reference, safe message, authorised retry, and no fallback engine.
+- **BNCS, 11 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)):** comparable contradictions may Fail automatically, and the evidence, price, capacity, unit, lead-time and country rules change (NEW-30). Until then, `v2.2-rules-r1` results are for development only, not for acceptance.
 - The optional semantic module (`requirements-semantic.txt`, `providers/download_model.py`) is still in the code but **not approved**; do not install or enable it for the pilot (NEW-29). Never commit an embedding model name as a default.
 
 ---

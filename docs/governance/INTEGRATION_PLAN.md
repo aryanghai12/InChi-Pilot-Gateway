@@ -4,7 +4,7 @@
 |---|---|
 | **Owner** | Aryan Ghai, Technical Project Coordinator |
 | **Contract owners** | Abhishek (Django API, IF-01–IF-04, IF-07, IF-08), Priyanka (frontend consumer), Vishal (models, audit storage), Alok (IF-05 engine), Harish (contract tests), Ajendra (security review) |
-| **Last updated** | 8 December 2026 (Week 7): IF-03, IF-04, IF-05, IF-06, IF-07 and IF-08 updated after PRs #113, #116 and #118 (merged 8 Dec), checked against source and the test suites; BNCS matching decisions of 8 Dec applied ([record](BNCS_DECISIONS_2026-12-08_MATCHING.md)); §5 Week 7 sequence added. Previously 2 December 2026: IF-06 read API and IF-07 updated after PR #110 (merged 1 Dec), checked against source and the backend test suites. Earlier wiring was verified against the running stack on 21 November 2026 ([audit §1](AUDIT_2026-11-21.md#1-checks-actually-run)); the Compose stack was not re-run. |
+| **Last updated** | 11 December 2026: BNCS matching-configuration directions applied to IF-04, IF-05 and IF-08 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), PR #108 reflected, §6 added. Previously 8 December 2026 (Week 7): IF-03, IF-04, IF-05, IF-06, IF-07 and IF-08 updated after PRs #113, #116 and #118 (merged 8 Dec), checked against source and the test suites; BNCS matching decisions of 8 Dec applied ([record](BNCS_DECISIONS_2026-12-08_MATCHING.md)); §5 Week 7 sequence added. Previously 2 December 2026: IF-06 read API and IF-07 updated after PR #110 (merged 1 Dec), checked against source and the backend test suites. Earlier wiring was verified against the running stack on 21 November 2026 ([audit §1](AUDIT_2026-11-21.md#1-checks-actually-run)); the Compose stack was not re-run. |
 | **Rule** | A contract changes only with its consumer's agreement, is versioned or backward-compatible, and the OpenAPI file is regenerated in the same PR (AGENTS.md §B rule 4). |
 
 ---
@@ -37,14 +37,14 @@ Wiring status: **Live** = verified on 21 Nov through the Next.js origin. **Parti
 
 - **Endpoints:** `GET /api/v1/auth/csrf/` (sets `csrftoken`), `POST /api/v1/auth/login/` (`email`, `password`; rotates session and CSRF), `POST /api/v1/auth/logout/`, `GET /api/v1/auth/me/`, `/api/v1/auth/users/` (user management, admin only).
 - **Errors:** 401 `not_authenticated`; 403 `permission_denied`; 403 `csrf_failed`. All errors use `{code, message, field_errors, correlation_id}`.
-- **AUD-01 fixed:** the anonymous `register/`, `verify/` and `verify/status/` routes were removed in PR #83 (merged via #109, 29 Nov 2026) and are absent from the URLconf on 30 Nov. Since PR #118 (8 Dec) authenticated CSRF failures return 403 `csrf_failed` and an admin can reactivate a user (ISSUE-010, ISSUE-011 closed). Open: login throttling (TD-04, PR #108).
+- **AUD-01 fixed:** the anonymous `register/`, `verify/` and `verify/status/` routes were removed in PR #83 (merged via #109, 29 Nov 2026) and are absent from the URLconf on 30 Nov. Since PR #118 (8 Dec) authenticated CSRF failures return 403 `csrf_failed` and an admin can reactivate a user (ISSUE-010, ISSUE-011 closed). Login throttling returns 429 `throttled` after five failed attempts a minute, per worker (TD-04, PR #108, merged 9 Dec).
 
 ### IF-02 Supplier, product and evidence registry — Live
 
 - `/api/v1/suppliers/` CRUD, `POST {id}/complete/`, `POST {id}/archive/`. States: draft, complete, archived. `version` for optimistic concurrency (409 on conflict).
 - `/api/v1/products/` CRUD, linked to a supplier (AC-02).
 - `/api/v1/evidence/` evidence metadata only (D-10).
-- **To align:** controlled values (category, supplier type, units, capacity period) under D-23.
+- **To align:** units, lead time, countries and price unit under CFG-03, 07, 09 and 12 (NEW-04); categories once the D-02 evidence is settled (CFG-04); supplier type under D-23.
 
 ### IF-03 China-readiness assessment — Live
 
@@ -56,13 +56,14 @@ Wiring status: **Live** = verified on 21 Nov through the Next.js origin. **Parti
 ### IF-04 Buyer requirement — Live
 
 - `/api/v1/requirements/` CRUD; `POST {id}/mark-ready/` (completeness gate, AC-11); `POST {id}/close/`. States: draft, ready_for_matching, closed (v2.2 §8.2).
-- **Since PR #118 (8 Dec):** a PATCH that changes `requirement_status` returns 400 `invalid_transition` (ISSUE-007 closed); clients use `mark-ready/` and `close/`. **Open:** Buyer Organisation entity and v2.2 category codes (D-23, D-27); requirement version history for match inputs (ISSUE-008, AC-18).
+- **Since PR #118 (8 Dec):** a PATCH that changes `requirement_status` returns 400 `invalid_transition` (ISSUE-007 closed); clients use `mark-ready/` and `close/`. **Open:** approved unit, day and country codes (NEW-04); Buyer Organisation entity (D-23, D-27); categories (CFG-04); requirement version history for match inputs (ISSUE-008, AC-18).
 
 ### IF-05 Django ↔ matching engine — Partial
 
 - **Provider:** `GET http://matching:8001/health`, `POST http://matching:8001/match`. Contract version **`0.3.0-proposed`**, rules version `v2.2-rules-r1` (PR #116, merged 8 Dec; [docs/ai/MATCHING_CONTRACT.md](../ai/MATCHING_CONTRACT.md)). Abhishek has not yet agreed the contract.
 - **Consumer:** `backend/apps/matching/integrations/ai_engine_client.py` with `services/request_builder.py`, `supplier_selector.py`, `result_handler.py` and `matching_service.run_matching()`, which cross-checks the response against the request (#119, #120) and fails the run on any mismatch.
-- **BNCS, 8 Dec 2026:** rules-only with no AI influence reconfirmed; **a confirmed failure is recorded only by an authorised Reviewer** with a reason and audit event (NEW-28, contract change); category attributes and candidate-inclusion rules come from BNCS configuration (D-29); semantic similarity not approved (NEW-29).
+- **BNCS, 8 Dec 2026:** rules-only with no AI influence reconfirmed; semantic similarity not approved (NEW-29).
+- **BNCS, 11 Dec 2026 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)):** comparable contradictions may Fail automatically (CFG-02), and only a mandatory-evidence failure needs Reviewer confirmation (NEW-28). Contract changes: what each evidence criterion accepts, the price unit, approved unit and country codes (NEW-30). Django filters candidates before the call (CFG-05, NEW-31). `-proposed` is dropped only after BNCS confirms v1.3.
 - **Missing:** no Django API to trigger a run, no `MatchRun`/`MatchResult` storage, no URL route.
 - **D-21 decided (recorded 30 Nov 2026), engine delivered in PR #116.** The response carries per-criterion Pass / Unknown / Fail, preference Met / Not Met / Unknown, eligibility ELIGIBLE / INFORMATION_REQUIRED / NOT_ELIGIBLE, the rules version, input versions and a deterministic explanation, with **no score or confidence percentage** (v2.2 §9.3, §9.4, AC-18).
 - **Failure policy (D-26, M6-AC5):** if the engine cannot complete deterministic rule evaluation, the run is stored as `Failed` with its requirement input version and rules version, an audit event with an error reference is written, the UI shows a safe failure message, and an authorised user may retry. No eligibility result, no rule bypass, no alternative or fallback engine, no disposition. Engine and Django service implement this (PR #116); storage and API are missing.
@@ -82,7 +83,7 @@ Wiring status: **Live** = verified on 21 Nov through the Next.js origin. **Parti
 
 - **Consumer (PR #113, merged 8 Dec):** the `/matching` and `/opportunities` screens call `GET/POST /api/v1/matching/runs/`, `POST /api/v1/matching/dispositions/` and `/api/v1/opportunities/...`, with request and response shapes hand-written in `frontend/src/lib/api/types.ts`. None of these endpoints exists yet; the screens show a "not yet available" message on 404. Abhishek and Alok agree the shapes with Priyanka and regenerate OpenAPI (DEP-06).
 
-- Run a match for one requirement (gate: requirement must be Ready for Matching, AC-12), list runs and results (SCR-05), open one result (SCR-06), record a disposition `ACCEPT_FOR_FOLLOW_UP` / `HOLD_FOR_INFORMATION` / `REJECT` with a mandatory reason (AC-19), and mark earlier dispositions `Superseded` when inputs change (AC-21).
+- Run a match for one requirement (gate: requirement must be Ready for Matching, AC-12; otherwise no run exists), store the report of candidates not included with their reasons (CFG-05), list runs and results (SCR-05), open one result (SCR-06), record a disposition `ACCEPT_FOR_FOLLOW_UP` / `HOLD_FOR_INFORMATION` / `REJECT` with a mandatory reason (AC-19), and mark earlier dispositions `Superseded` when inputs change (AC-21).
 
 ---
 
@@ -91,9 +92,9 @@ Wiring status: **Live** = verified on 21 Nov through the Next.js origin. **Parti
 | Gate | Date | Integration content | Status |
 |---|---|---|---|
 | Gate 1 | 6 Nov | IF-01, IF-02, IF-06 (write), single-origin proxy | Demonstrated; gate record to be added |
-| Gate 2 | 20 Nov | IF-03, IF-04 live; rule baseline (v2.2) available before AI integration | Review held; **outcome not recorded**. Since then: D-21 and D-26 decided, AUD-01 fixed; D-22 to D-25 open |
-| Gate 3 | 4 Dec | IF-05, IF-07, IF-08 live; audit read API; full journey on seeded synthetic data; feature freeze | **Freeze not declared; decisions awaited from BNCS** (D-22, D-23, D-24, D-27; D-25). IF-07 and IF-06 live in API and UI; IF-05 engine re-based; IF-08 provider and run storage missing (8 Dec) |
-| Gate 4 | 11 Dec | No critical access-control defect; regression and UAT evidence | Scheduled. No Critical issue open (8 Dec) |
+| Gate 2 | 20 Nov | IF-03, IF-04 live; rule baseline (v2.2) available before AI integration | Review held; **outcome not recorded**. Since then: D-21 and D-26 decided, AUD-01 fixed; D-25 decided; D-22 to D-24 open |
+| Gate 3 | 4 Dec | IF-05, IF-07, IF-08 live; audit read API; full journey on seeded synthetic data; feature freeze | **Freeze not declared; decisions awaited from BNCS** (D-22, D-23, D-24, D-27). IF-07 and IF-06 live in API and UI; IF-05 engine re-based; IF-08 provider and run storage missing (8 Dec) |
+| Gate 4 | 11 Dec | No critical access-control defect; regression and UAT evidence | Outcome not recorded. No Critical issue open (11 Dec) |
 | Gate 5 | 18 Dec | Repeatable demo and handover | Scheduled |
 
 ---
@@ -133,3 +134,24 @@ Week 7 (7–11 Dec) is hardening, security validation and UAT, with Gate 4 on Fr
 | Wed 10 – Thu 11 Dec | UAT on seeded data with one denied access and one controlled failed run (D-26); regression; defect triage | Harish, Adrika, Aryan | Above |
 | Fri 11 Dec | Gate 4: critical issues closed, UAT, regression and residual-risk evidence | Aryan, Ajendra, Harish | — |
 
+---
+
+## 6. After the BNCS directions of 11 December 2026
+
+**Position.** BNCS confirmed that the D-21 and D-26 work can continue now. No match-run storage, match-run API, disposition API or `seed_demo` is on `main` yet, so the §5 items for those are carried forward. The NEW-28 design item in §5 is withdrawn (CFG-02). PRs #108 and #123 merged on 9 Dec; #121 and #126 are open.
+
+The order below follows the dependencies. Dates are agreed at the Week 8 Sprint Start.
+
+| Order | Item | Owner | Depends on |
+|---|---|---|---|
+| 1 | Settle the D-02/CRQ-001 evidence and the active categories (NEW-03) | Aryan | BNCS |
+| 1 | Issue v1.3 and propose the attribute dictionary (NEW-32) | Adrika, Alok | [Record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md) §6 for the evidence |
+| 1 | Engine rules for CFG-01, 03, 07, 08, 09 and 12; new rules version (NEW-30) | Alok | Contract change agreed with Abhishek |
+| 1 | Run, result, failed-run, prefilter-report and disposition models (DEP-04, NEW-31) | Vishal | — |
+| 2 | Approved unit, day and country codes and price unit; legacy values flagged (NEW-04) | Vishal, Abhishek, Priyanka | — |
+| 2 | Prefilter, match-run API with authorised retry, disposition API, evidence-failure confirmation (NEW-31, IF-08, NEW-28) | Abhishek, Alok | Models |
+| 3 | `seed_demo` with the active categories only | Vishal | Category evidence, NEW-04 |
+| 4 | Pass, Fail and Unknown tests for each direction; UAT on the matching journey | Harish, Adrika | All above |
+| 5 | Set the approved contract version and close the configuration | Alok, Abhishek, Aryan | BNCS confirms v1.3 |
+
+Anything not finished for Gate 5 (Fri 18 Dec) is stated as a limitation in the handover, not presented as working.
