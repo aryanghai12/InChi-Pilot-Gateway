@@ -730,6 +730,8 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 **Evidence (2026-12-03, PR #116 tree, local SQLite):** `pytest ai_matching` (from `backend/`) → 164 passed, 2 skipped (opt-in real-model tests), including `test_pipeline.py` (worked examples A–C, AC-12 to AC-18, forced failure) and `test_api.py` (error envelope with `error_reference`). `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps` → 155 passed. Contract `0.3.0-proposed`, rules `v2.2-rules-r1`. Not run: PostgreSQL, Docker Compose.
 
+**Follow-up (2026-12-11, branch `fix/alok-week-7-bncs-alignment`, PR not yet raised):** the rules were updated to the BNCS CFG directions ([docs/ai/BNCS_CFG_DIRECTIONS.md](docs/ai/BNCS_CFG_DIRECTIONS.md)): rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Evidence per CFG-01, units per CFG-03, CFG-05 candidate prefilter with a not-included report, price range per CFG-07, monthly capacity per CFG-08, lead time in days per CFG-09, no mandatory export or language criterion per CFG-10, ISO alpha-2 countries per CFG-12. Worked examples A–C still reproduce. `pytest ai_matching/tests` → 188 passed, 2 skipped; `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` → 101 passed; `pytest --ds=config.settings apps` → 276 passed (SQLite). Not run: PostgreSQL, Docker Compose. The new data fields CFG needs belong to the co-owners (see "CFG dependencies" below).
+
 ---
 
 ### [Medium] ISSUE-048: Unrecorded embedding model in committed defaults; no engine service auth
@@ -743,6 +745,8 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 **Acceptance**
 - [ ] No model name in committed defaults; `/health` reflects reality; service-auth decision recorded.
+
+**Re-checked 2026-12-11:** `.env.example` lines 80–85 and `docker-compose.yml` lines 52–53 default to `EMBEDDING_PROVIDER=none` with an empty model name; `GET /health` reports `semantic_required: false` and `semantic_library_available` (`test_api.py` passes). The box stays unticked only because the service-auth decision (Ajendra, Abhishek; recorded by Aryan) is still not recorded. Alok's part is done; nothing more can be implemented until that decision exists.
 
 ---
 
@@ -760,9 +764,20 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 **Evidence (2026-12-03):** `docs/ai/` (README, MATCHING_CONTRACT v0.3, EVALUATION_AND_FALLBACK_DESIGN, EMBEDDING_MODEL_SELECTION, PREPROCESSING) and ARCHITECTURE §6.1–§6.3 rewritten for the v2.2 rules engine and D-26. A search of `docs/ai/` for "semantic matching is mandatory", "mandatory semantic", "hybrid score" and "weighted score" finds no requirement; the only matches state that there is no hybrid score and no fallback. Outside §6.1–§6.3, ARCHITECTURE still has stale lines (status line 5, layout lines 166–169, the §9 D-11 row, the §10 matching row, and the §6 banner sentence "The pipeline text below still describes the engine as built"); these are coordinator-maintained and flagged for Aryan to update.
 
+**Docs follow-up (2026-12-11, branch `fix/alok-week-7-bncs-alignment`):** `docs/ai/README.md`, `MATCHING_CONTRACT.md` (contract 0.4.0, §6 rules and vocabulary), `PREPROCESSING.md` and ARCHITECTURE §6.1–§6.3 updated for the BNCS CFG directions; the BNCS text is kept verbatim in `docs/ai/BNCS_CFG_DIRECTIONS.md`. Still no requirement for semantic matching, weights or a fallback engine.
+
 **Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (7 Ruff errors in matching code).
-- ISSUE-046, Alok's part (2026-12-03, PR #116): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6, and the engine rejects unknown keys or operators with 422. The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
-- NEW-19, Alok's part (2026-12-03, PR #116): `ruff check ai_matching apps/matching` → All checks passed. `ruff format --check ai_matching apps/matching` still reports 42 files to reformat; that belongs in the separate formatting-only PR (§G).
+- ISSUE-046, Alok's part (2026-12-03, PR #116; updated 2026-12-11): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6 and now follows CFG-03, CFG-07, CFG-08, CFG-09, CFG-10 and CFG-12; the engine rejects unknown keys, operators, non-day lead times, non-monthly capacity, price criteria without basis or price unit, and mandatory export or language criteria with 422. The CFG-06/CFG-11 attribute dictionary is a proposal with Adrika (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, not approved). The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
+- NEW-19, Alok's part (re-checked 2026-12-11, Ruff 0.17.7): `ruff check ai_matching apps/matching` → All checks passed. `ruff format --check ai_matching apps/matching` → 42 files would be reformatted. **Open:** AGENTS §G requires a separate formatting-only PR, raised after the logic PR so the two do not conflict.
+
+**CFG dependencies (2026-12-11), for the co-owners. Not Alok's code; listed so they are not lost:**
+- **Vishal:** a price-unit field on `Product` and `BuyerRequirement` (CFG-07; until then a target price is always Unknown); a supplier "Active" state and a product archive state (CFG-05; `complete` is used as Active, UNAPPROVED); canonical units and ISO country defaults at the source (CFG-03, CFG-12: `BOXES`, `CONTAINERS`, "India", "China"); storage for a Reviewer-confirmed evidence failure (CFG-01); `MatchRun`/`MatchResult` storage including `excluded_candidates` (DEP-04).
+- **Abhishek:** the matching endpoint that loads each supplier's assessments and calls `run_matching()`; the authorised retry; a Reviewer action that records a confirmed evidence failure with reason and audit event (CFG-01).
+- **Priyanka:** evidence `verification` and `declaration_permitted` inputs on the demand form (CFG-01).
+- **Adrika:** configuration v1.3 (Rule 9 wording, CFG-10/CFG-12 de-duplication, attachments); the CFG-06/CFG-11 dictionary with Alok; the active demonstration categories (CFG-04).
+- **Aryan:** record the BNCS directions and D-25 (Mohan Das, approver of record) with the date in the decision register.
+
+**GitHub issues #119 and #120 (raised by Harish, 2026-12-04):** both fixed on the PR #116 branch on 2026-12-04 (`run_matching()` checks the response against the request; malformed `warnings`/`run_warnings` raise `InvalidMatchingPayloadError`), and present in this branch's code. Tests: `test_views.py` (`test_response_*_fails_the_run`) and `test_contract.py` (`test_malformed_*`, `ResponseMatchesRequestTests`), passing on 2026-12-11. Close them on GitHub once PR #116 is merged.
 
 ---
 

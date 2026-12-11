@@ -13,7 +13,7 @@ which run_matching() records as a failed run (D-26).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from __future__ import annotations

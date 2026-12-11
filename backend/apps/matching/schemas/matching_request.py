@@ -12,12 +12,15 @@ exactly; apps/matching/tests/test_contract.py checks that the two sides agree.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # D-21: the engine is the Baseline v2.2 deterministic rules engine. D-05: no
 # weights or weight keys travel. RULES_VERSION travels with every request and is
 # stored on every run, including failed runs (AC-18, D-26).
+# 0.4.0 adds the BNCS CFG direction fields: evidence verification level and
+# declaration permission (CFG-01), price unit (CFG-07), delivery window (CFG-08)
+# and a Reviewer-confirmed evidence failure (CFG-01).
 """
 
 from __future__ import annotations
@@ -27,8 +30,11 @@ from decimal import Decimal
 from typing import Any
 
 # Must equal ai_matching.core.constants (checked by test_contract.py).
-CONTRACT_VERSION = "0.3.0-proposed"
-RULES_VERSION = "v2.2-rules-r1"
+CONTRACT_VERSION = "0.4.0-proposed"
+RULES_VERSION = "v2.2-rules-r2-proposed"
+
+EVIDENCE_PRESENCE = "presence"
+EVIDENCE_SOURCE_CHECK = "source_check"
 
 
 def _jsonable(value: Any) -> Any:
@@ -59,6 +65,8 @@ class PreferenceCriteriaPayload:
 class EvidenceCriterionPayload:
     evidence_type: str
     classification: str
+    verification: str = EVIDENCE_PRESENCE
+    declaration_permitted: bool = False
 
 
 @dataclass(frozen=True)
@@ -76,11 +84,22 @@ class BuyerRequirementPayload:
     target_price_max: Decimal | None = None
     currency_code: str = ""
     price_basis: str = ""
+    price_unit: str = ""
     required_lead_time_value: int | None = None
     required_lead_time_unit: str = ""
+    delivery_window_start: str | None = None  # ISO date
+    delivery_window_end: str | None = None  # ISO date
     mandatory_criteria: tuple[MandatoryCriteriaPayload, ...] = ()
     preference_criteria: tuple[PreferenceCriteriaPayload, ...] = ()
     evidence_criteria: tuple[EvidenceCriterionPayload, ...] = ()
+
+
+@dataclass(frozen=True)
+class ConfirmedEvidenceFailurePayload:
+    """A Reviewer-recorded objective evidence failure with its reason and audit event (CFG-01)."""
+
+    reason: str
+    audit_event_id: str
 
 
 @dataclass(frozen=True)
@@ -90,6 +109,7 @@ class EvidencePayload:
     evidence_type: str
     condition: str
     expiry_date: str | None = None
+    reviewer_confirmed_failure: ConfirmedEvidenceFailurePayload | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +135,7 @@ class SupplierCandidatePayload:
     price_max: Decimal | None = None
     currency: str = ""
     price_basis: str = ""
+    price_unit: str = ""
     capacity_quantity: Decimal | None = None
     capacity_unit: str = ""
     capacity_period: str = ""

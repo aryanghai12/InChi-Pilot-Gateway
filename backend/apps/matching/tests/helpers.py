@@ -1,5 +1,5 @@
 """
-Synthetic payload helpers for Django matching integration tests (contract 0.3.0-proposed).
+Synthetic payload helpers for Django matching integration tests (contract 0.4.0-proposed).
 
 All values are synthetic. The baseline requirement and candidate are ELIGIBLE
 under the v2.2 rules; criterion keys are examples of the data shape, not
@@ -36,9 +36,10 @@ def requirement(**overrides) -> BuyerRequirementPayload:
         "title": "Synthetic valve bodies",
         "product_category": "ENG_COMPONENT",
         "specification_text": "Synthetic stainless steel valve body.",
-        "target_market": "China",
+        "target_market": "CN",
         "quantity_value": Decimal(8000),
         "quantity_unit": "PIECES",
+        "price_unit": "PIECE",
         "required_lead_time_value": 45,
         "required_lead_time_unit": "days",
         "mandatory_criteria": (MandatoryCriteriaPayload("spec.material_grade", "equals", {"value": "SS316"}),),
@@ -55,12 +56,15 @@ def candidate(index: int = 1, **overrides) -> SupplierCandidatePayload:
         "supplier_id": f"22222222-2222-4222-8222-{index:012d}",
         "supplier_version": 1,
         "product_version": 1,
+        "assessment_id": f"33333333-3333-4333-8333-{index:012d}",
+        "assessment_version": 1,
+        "readiness_outcome": "ready_for_matching",
         "product_name": "Synthetic valve body",
         "supplier_name": "Synthetic Supplier",
         "supplier_country": "IN",
         "product_category": "Engineering Component",
         "description": "Synthetic stainless steel valve body.",
-        "origin": "India",
+        "origin": "IN",
         "moq_value": Decimal("1000.00"),
         "moq_unit": "PIECES",
         "capacity_quantity": Decimal("10000.00"),
@@ -80,9 +84,9 @@ _ELIGIBLE_RESULT = {
     "supplier_id": "22222222-2222-4222-8222-000000000001",
     "supplier_version": 1,
     "product_version": 1,
-    "assessment_id": None,
-    "assessment_version": None,
-    "readiness_outcome": None,
+    "assessment_id": "33333333-3333-4333-8333-000000000001",
+    "assessment_version": 1,
+    "readiness_outcome": "ready_for_matching",
     "eligibility_result": "ELIGIBLE",
     "mandatory_findings": [
         {"rule": "CATEGORY_FIT", "criterion_key": "category_code", "outcome": "PASS", "detail": "Synthetic."},

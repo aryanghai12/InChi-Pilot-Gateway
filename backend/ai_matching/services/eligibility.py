@@ -6,45 +6,52 @@ candidate is evaluated. This module evaluates, in order:
 
     2 Category fit ........... always: the requirement's category vs the product's.
     3 Technical specification  configured `spec.*` attributes; free text alone is Unknown.
-    4 Quantity and capacity .. requested quantity vs declared capacity, same unit only.
+    4 Quantity and capacity .. monthly capacity vs the one-month quantity, same unit (CFG-08).
     5 MOQ .................... requested quantity >= supplier MOQ, same unit only.
-    6 Lead time and delivery . when the buyer sets a maximum lead time.
-    7 Required evidence ...... expired, missing, discrepant or unrecognised -> Unknown.
-    8 Commercial fit ......... when the buyer sets a maximum price; same currency AND basis.
-    9 Export and language .... only when the buyer configured such a criterion.
+    6 Lead time and delivery . when the buyer sets a maximum; whole calendar days only (CFG-09).
+    7 Required evidence ...... presence or source check; declaration only if permitted (CFG-01).
+    8 Commercial fit ......... supplier price range vs buyer maximum (CFG-07).
+    9 Export and language .... never mandatory in the MVP (CFG-10); preferences only.
     - Free-text mandatory criteria: always Unknown (a reviewer resolves them).
 
-Findings are PASS, UNKNOWN or FAIL. Unknown is never a pass. Nothing is
-converted: different units, currencies, bases or category lists give UNKNOWN
-(AC-16, AC-17). The §9.3 result is computed by schemas.result.result_for().
+Findings are PASS, UNKNOWN or FAIL. Unknown is never a pass. CFG-02: only a
+structured, comparable contradiction gives FAIL. Missing data, free text,
+incompatible units or periods and non-comparable values give UNKNOWN, and are
+never turned into a Reviewer-confirmed failure. Nothing is converted (AC-16,
+AC-17, CFG-03). The §9.3 result is computed by schemas.result.result_for().
 
 A structurally invalid configured criterion (unknown key, unsupported operator,
 bad value) fails the run with a validation error instead of being guessed.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Implemented for D-21 (30 Nov 2026). Rule interpretations are listed in
-docs/ai/MATCHING_CONTRACT.md §6 for Adrika and BNCS to confirm.
+Status: Rules v2.2-rules-r2-proposed: D-21 (30 Nov 2026) plus the BNCS CFG
+directions (docs/ai/BNCS_CFG_DIRECTIONS.md). CFG-03 and CFG-09 are approved; the
+other directions await BNCS confirmation of configuration v1.3.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from ai_matching.core.constants import (
+    LEAD_TIME_UNIT_DAYS,
     MANUAL_REVIEW_OPERATOR,
-    UNVERIFIED_EVIDENCE_CONDITIONS,
-    USABLE_EVIDENCE_CONDITIONS,
+    MONTHLY_CAPACITY_PERIOD,
+    RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS,
+    SOURCE_CHECKED_EVIDENCE_CONDITIONS,
     CriterionOutcome,
     EvidenceCondition,
+    EvidenceVerification,
     MatchingRule,
 )
 from ai_matching.core.exceptions import InvalidRequestError, RequirementIncompleteError
 from ai_matching.services.preprocessing import (
+    EvidenceRequirement,
     PreparedEvidence,
     PreparedRequirement,
     _token,
@@ -73,6 +80,8 @@ OPERATORS: dict[str, frozenset[str]] = {
 }
 
 # Attribute criteria compare the candidate's declared_attributes[<criterion_key>].
+# Which `spec.*` attributes exist is the CFG-06/CFG-11 dictionary, still to be
+# approved by BNCS; the engine only defines how a configured one is compared.
 ATTRIBUTE_PREFIXES: dict[str, MatchingRule] = {
     "spec.": MatchingRule.TECHNICAL_SPECIFICATION,
     "export.": MatchingRule.EXPORT_LANGUAGE,
@@ -133,6 +142,7 @@ class ParsedCriterion:
     period: str | None = None
     basis: str | None = None
     description: str = ""
+    price_unit: str | None = None
 
     @property
     def is_free_text(self) -> bool:
@@ -255,14 +265,22 @@ def parse_criterion(criterion_key: str, operator: str, value: dict[str, Any], pa
         if unit is None:
             label = "currency" if field_spec.kind == MONEY else "unit"
             raise _invalid(path, f"A recognised '{label}' is required for '{criterion_key}'.")
+        if criterion_key == "lead_time" and unit != LEAD_TIME_UNIT_DAYS:
+            raise _invalid(path, "Lead time must be given in whole calendar days (CFG-09); it is not converted.")
         period = None
-        if field_spec.period_key and value.get("period"):
-            period = normalise_capacity_period(str(value["period"])).code
-            if period is None:
-                raise _invalid(path, "Unrecognised capacity 'period'.")
-        basis = normalise_price_basis(str(value["basis"])) if field_spec.kind == MONEY and value.get("basis") else None
+        if field_spec.period_key:
+            period = normalise_capacity_period(str(value.get("period") or MONTHLY_CAPACITY_PERIOD)).code
+            if period != MONTHLY_CAPACITY_PERIOD:
+                raise _invalid(path, "Capacity is compared as monthly capacity only (CFG-08).")
+        basis = price_unit = None
+        if field_spec.kind == MONEY:
+            basis = normalise_price_basis(str(value.get("basis") or ""))
+            price_unit = normalise_quantity_unit(str(value.get("price_unit") or "")).code
+            if basis is None or price_unit is None:
+                raise _invalid(path, f"A 'basis' and a recognised 'price_unit' are required for '{criterion_key}' "
+                                     "(CFG-07).")
         return ParsedCriterion(field_spec.rule, criterion_key, operator, field_spec, _decimal(raw, path),
-                               unit, period, basis)
+                               unit, period, basis, price_unit=price_unit)
 
     raw_items = raw if isinstance(raw, list) else [raw]
     if operator in ("equals", "not_equals") and isinstance(raw, list):
@@ -277,10 +295,14 @@ def parse_criterion(criterion_key: str, operator: str, value: dict[str, Any], pa
 
 
 def parse_mandatory_criteria(criteria: Sequence) -> tuple[ParsedCriterion, ...]:
-    parsed = [
-        parse_criterion(c.criterion_key, c.operator, c.value, f"requirement.mandatory_criteria.{i}")
-        for i, c in enumerate(criteria)
-    ]
+    parsed = []
+    for i, c in enumerate(criteria):
+        path = f"requirement.mandatory_criteria.{i}"
+        criterion = parse_criterion(c.criterion_key, c.operator, c.value, path)
+        if criterion.rule == MatchingRule.EXPORT_LANGUAGE:
+            raise _invalid(path, "No export-market or language criterion is mandatory in the MVP (CFG-10); "
+                                 "record it as a preference instead.")
+        parsed.append(criterion)
     keys = [p.criterion_key for p in parsed]
     if len(keys) != len(set(keys)):
         raise _invalid("requirement.mandatory_criteria", "criterion_key values must be unique.")
@@ -302,11 +324,32 @@ class RulePlan:
     target_price_max: Decimal | None
     currency: str | None
     price_basis: str | None
-    mandatory_evidence: tuple[str, ...]
+    mandatory_evidence: tuple[EvidenceRequirement, ...]
     configured: tuple[ParsedCriterion, ...] = field(default_factory=tuple)
+    price_unit: str | None = None
+    delivery_window: tuple[date, date] | None = None
 
     def configured_for(self, rule: MatchingRule) -> tuple[ParsedCriterion, ...]:
         return tuple(c for c in self.configured if c.rule == rule)
+
+
+def _one_month_after(start: date) -> date:
+    """The same day one calendar month later, clamped to the month's last day."""
+    year, month = (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
+    day = start.day
+    while True:
+        try:
+            return date(year, month, day)
+        except ValueError:
+            day -= 1
+
+
+def window_shorter_than_a_month(window: tuple[date, date] | None) -> bool:
+    """CFG-08: True when a stated fulfilment window ends before one full calendar month."""
+    if window is None:
+        return False
+    start, end = window
+    return end < _one_month_after(start) - timedelta(days=1)
 
 
 def build_rule_plan(requirement: PreparedRequirement, mandatory_criteria: Sequence) -> RulePlan:
@@ -341,6 +384,12 @@ def build_rule_plan(requirement: PreparedRequirement, mandatory_criteria: Sequen
         price_basis=values.get("price_basis"),
         mandatory_evidence=values["mandatory_evidence"],
         configured=configured,
+        price_unit=values.get("price_unit"),
+        delivery_window=(
+            (values["delivery_window_start"], values["delivery_window_end"])
+            if values.get("delivery_window_start") and values.get("delivery_window_end")
+            else None
+        ),
     )
 
 
@@ -436,6 +485,9 @@ def evaluate_criterion(criterion: ParsedCriterion, values: dict[str, Any]) -> Fi
         if criterion.basis is not None and values.get("price_basis") != criterion.basis:
             return result(CriterionOutcome.UNKNOWN,
                           f"Price basis differs or is unknown (required {criterion.basis}); prices are not compared.")
+        if criterion.price_unit is not None and values.get("price_unit") != criterion.price_unit:
+            return result(CriterionOutcome.UNKNOWN, f"Price unit differs or is unknown (required per "
+                                                    f"{criterion.price_unit}); prices are not compared.")
         actual = Decimal(str(actual))
     passed = _compare(op, actual, criterion.target)
     unit = f" {criterion.unit}" if criterion.unit else ""
@@ -460,12 +512,17 @@ _UNUSABLE_REASON = {
     EvidenceCondition.EXPIRED: "expired; a current document is needed",
     EvidenceCondition.DISCREPANCY: "has an unresolved discrepancy that needs reviewer resolution",
     EvidenceCondition.NOT_APPLICABLE: "marked Not Applicable, which needs a recorded reason and reviewer confirmation",
+    EvidenceCondition.SELF_DECLARED: "self-declared, and this criterion does not permit a declaration",
+    EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED: "received but not source-checked, and this criterion "
+                                                    "requires a source check",
+    EvidenceCondition.THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED: "received but not source-checked, and this "
+                                                              "criterion requires a source check",
 }
 
 
 @dataclass(frozen=True)
 class EvidenceAssessment:
-    usable: bool
+    outcome: CriterionOutcome
     detail: str
     notes: tuple[EvidenceNote, ...]
 
@@ -477,26 +534,59 @@ def effective_condition(item: PreparedEvidence, evaluation_date: date) -> Eviden
     return item.condition
 
 
-def assess_evidence(evidence_type: str, items: Sequence[PreparedEvidence], evaluation_date: date) -> EvidenceAssessment:
-    """Can any recorded item of this type satisfy a current requirement? Never a confirmed failure."""
-    matching = [item for item in items if item.evidence_type == evidence_type]
-    if not matching:
-        return EvidenceAssessment(False, f"No {evidence_type} evidence is recorded (not proof of absence).", ())
+def satisfies(condition: EvidenceCondition | None, requirement: EvidenceRequirement) -> bool:
+    """CFG-01: can an item in this condition satisfy this evidence criterion?"""
+    if condition in SOURCE_CHECKED_EVIDENCE_CONDITIONS:
+        return True
+    if condition in RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS:
+        return requirement.verification == EvidenceVerification.PRESENCE
+    if condition == EvidenceCondition.SELF_DECLARED:
+        return requirement.declaration_permitted
+    return False
 
+
+def assess_evidence(
+    requirement: EvidenceRequirement, items: Sequence[PreparedEvidence], evaluation_date: date
+) -> EvidenceAssessment:
+    """
+    CFG-01 for one evidence criterion:
+    * PASS when an item satisfies it (the condition is always shown: receipt is not verification);
+    * otherwise FAIL only when an authorised Reviewer recorded an objective confirmed failure,
+      with a reason and an audit event;
+    * otherwise UNKNOWN (missing, expired, discrepant or not acceptable for this criterion).
+    """
+    evidence_type = requirement.evidence_type
+    matching = [item for item in items if item.evidence_type == evidence_type]
     conditions = [(item, effective_condition(item, evaluation_date)) for item in matching]
     notes = tuple(EvidenceNote(evidence_type, c.value if c else "UNRECOGNISED") for _, c in conditions)
-    usable = [(item, c) for item, c in conditions if c in USABLE_EVIDENCE_CONDITIONS]
-    if usable:
-        item, condition = min(usable, key=lambda pair: _CONDITION_PREFERENCE.index(pair[1]))
+
+    accepted = [(item, c) for item, c in conditions if satisfies(c, requirement)]
+    if accepted:
+        item, condition = min(accepted, key=lambda pair: _CONDITION_PREFERENCE.index(pair[1]))
         detail = f"{evidence_type} recorded as {condition.value}"
-        if condition in UNVERIFIED_EVIDENCE_CONDITIONS:
+        if condition not in SOURCE_CHECKED_EVIDENCE_CONDITIONS:
             detail += " (recorded, not verified)"
         if item.expiry_date is not None:
             detail += f", valid until {item.expiry_date.isoformat()}"
-        return EvidenceAssessment(True, detail + ".", notes)
+        return EvidenceAssessment(CriterionOutcome.PASS, detail + ".", notes)
 
+    confirmed = next((item.confirmed_failure for item in matching if item.confirmed_failure), None)
+    if confirmed is not None:
+        reason, audit_event_id = confirmed
+        return EvidenceAssessment(
+            CriterionOutcome.FAIL,
+            f"{evidence_type}: a Reviewer confirmed a failure ({reason}; audit event {audit_event_id}).",
+            notes,
+        )
+
+    if not matching:
+        return EvidenceAssessment(
+            CriterionOutcome.UNKNOWN, f"No {evidence_type} evidence is recorded (not proof of absence).", ()
+        )
     reasons = sorted({_UNUSABLE_REASON.get(c, "condition not recognised") for _, c in conditions})
-    return EvidenceAssessment(False, f"{evidence_type} cannot satisfy the requirement: {'; '.join(reasons)}.", notes)
+    return EvidenceAssessment(
+        CriterionOutcome.UNKNOWN, f"{evidence_type} cannot satisfy the requirement: {'; '.join(reasons)}.", notes
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -533,10 +623,21 @@ def _quantity_capacity(plan: RulePlan, values: dict[str, Any]) -> Finding:
     reason = _unit_mismatch(values.get("capacity_unit"), plan.quantity_unit, "capacity")
     if reason:
         return Finding(rule, key, CriterionOutcome.UNKNOWN, reason)
+    # CFG-08: only monthly capacity is compared, against a one-month quantity. No period conversion.
+    period = values.get("capacity_period")
+    if period != MONTHLY_CAPACITY_PERIOD:
+        stated_period = period or "not recorded"
+        return Finding(rule, key, CriterionOutcome.UNKNOWN,
+                       f"Capacity period is {stated_period}; only monthly capacity is compared (CFG-08), "
+                       "and no period is converted.")
+    if window_shorter_than_a_month(plan.delivery_window):
+        start, end = plan.delivery_window
+        return Finding(rule, key, CriterionOutcome.UNKNOWN,
+                       f"The fulfilment window ({start.isoformat()} to {end.isoformat()}) is shorter than one "
+                       "month, so monthly capacity cannot be compared (CFG-08).")
     capacity = Decimal(str(capacity))
-    period = f" per {values['capacity_period']}" if values.get("capacity_period") else ""
-    stated = f"Declared capacity {_fmt(capacity)} {plan.quantity_unit}{period}"
-    requested = f"the requested {_fmt(plan.quantity)} {plan.quantity_unit}"
+    stated = f"Declared capacity {_fmt(capacity)} {plan.quantity_unit} per month"
+    requested = f"the requested one-month quantity of {_fmt(plan.quantity)} {plan.quantity_unit}"
     if capacity >= plan.quantity:
         return Finding(rule, key, CriterionOutcome.PASS, f"{stated} meets {requested}.")
     return Finding(rule, key, CriterionOutcome.FAIL, f"{stated} is below {requested}.")
@@ -559,12 +660,18 @@ def _moq(plan: RulePlan, values: dict[str, Any]) -> Finding:
 
 def _lead_time(plan: RulePlan, values: dict[str, Any]) -> Finding:
     rule, key = MatchingRule.LEAD_TIME_DELIVERY, "max_lead_time"
+    # CFG-09: whole calendar days only. Weeks or months are corrected by the user, never converted.
+    if plan.max_lead_time_unit != LEAD_TIME_UNIT_DAYS:
+        return Finding(rule, key, CriterionOutcome.UNKNOWN,
+                       f"The required lead time is recorded in {plan.max_lead_time_unit or 'no recognised unit'}; "
+                       "it must be corrected to whole calendar days (CFG-09).")
     lead_time = values.get("lead_time_value")
     if lead_time is None:
         return Finding(rule, key, CriterionOutcome.UNKNOWN, "The supplier's declared lead time is not recorded.")
-    reason = _unit_mismatch(values.get("lead_time_unit"), plan.max_lead_time_unit, "lead-time")
-    if reason:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN, reason)
+    if values.get("lead_time_unit") != LEAD_TIME_UNIT_DAYS:
+        return Finding(rule, key, CriterionOutcome.UNKNOWN,
+                       f"The supplier's lead time is recorded in {values.get('lead_time_unit') or 'no recognised unit'}"
+                       "; it must be corrected to whole calendar days and is not converted (CFG-09).")
     stated = f"Declared lead time {lead_time} {plan.max_lead_time_unit}"
     if lead_time <= plan.max_lead_time:
         return Finding(rule, key, CriterionOutcome.PASS,
@@ -574,13 +681,26 @@ def _lead_time(plan: RulePlan, values: dict[str, Any]) -> Finding:
 
 
 def _commercial_fit(plan: RulePlan, values: dict[str, Any]) -> Finding:
+    """
+    CFG-07: supplier range vs buyer maximum, with currency, price unit and basis identical.
+    Supplier minimum above the maximum -> FAIL; supplier maximum within it -> PASS;
+    otherwise (ranges overlap, or the bound that would decide is unknown) -> UNKNOWN.
+    The lowest price alone never produces a PASS.
+    """
     rule, key = MatchingRule.COMMERCIAL_FIT, "target_price_max"
-    lowest = values.get("price_min") if values.get("price_min") is not None else values.get("price_max")
-    if lowest is None:
+    price_min, price_max = values.get("price_min"), values.get("price_max")
+    if price_min is None and price_max is None:
         return Finding(rule, key, CriterionOutcome.UNKNOWN, "The supplier's indicative price is not recorded.")
     reason = _unit_mismatch(values.get("currency"), plan.currency, "price currency")
     if reason:
         return Finding(rule, key, CriterionOutcome.UNKNOWN, reason)
+    if plan.price_unit is None or values.get("price_unit") is None:
+        return Finding(rule, key, CriterionOutcome.UNKNOWN, "The price unit is not recorded on both sides; "
+                                                            "prices are not compared (CFG-07).")
+    if values["price_unit"] != plan.price_unit:
+        return Finding(rule, key, CriterionOutcome.UNKNOWN,
+                       f"Price units differ (per {values['price_unit']} vs per {plan.price_unit}); "
+                       "prices are not compared.")
     actual_basis = values.get("price_basis")
     if plan.price_basis is None or actual_basis is None:
         return Finding(rule, key, CriterionOutcome.UNKNOWN, "The price basis is not recorded on both sides; "
@@ -588,12 +708,23 @@ def _commercial_fit(plan: RulePlan, values: dict[str, Any]) -> Finding:
     if actual_basis != plan.price_basis:
         return Finding(rule, key, CriterionOutcome.UNKNOWN,
                        f"Price bases differ ({actual_basis} vs {plan.price_basis}); prices are not compared.")
-    lowest = Decimal(str(lowest))
-    stated = f"Lowest indicative price {_fmt(lowest)} {plan.currency} {plan.price_basis}"
-    target = f"the maximum target {_fmt(plan.target_price_max)} {plan.currency} {plan.price_basis}"
-    if lowest <= plan.target_price_max:
-        return Finding(rule, key, CriterionOutcome.PASS, f"{stated} is within {target}.")
-    return Finding(rule, key, CriterionOutcome.FAIL, f"{stated} exceeds {target}.")
+
+    terms = f"{plan.currency} per {plan.price_unit} {plan.price_basis}"
+    target = f"the buyer maximum of {_fmt(plan.target_price_max)} {terms}"
+    if price_min is not None and Decimal(str(price_min)) > plan.target_price_max:
+        return Finding(rule, key, CriterionOutcome.FAIL,
+                       f"Supplier minimum price {_fmt(Decimal(str(price_min)))} {terms} exceeds {target}.")
+    if price_max is not None and Decimal(str(price_max)) <= plan.target_price_max:
+        return Finding(rule, key, CriterionOutcome.PASS,
+                       f"Supplier maximum price {_fmt(Decimal(str(price_max)))} {terms} is within {target}.")
+    if price_max is None:
+        return Finding(rule, key, CriterionOutcome.UNKNOWN,
+                       f"Only the supplier minimum ({_fmt(Decimal(str(price_min)))} {terms}) is recorded and it is "
+                       f"within {target}; the maximum is needed to confirm a pass (CFG-07).")
+    low = _fmt(Decimal(str(price_min))) if price_min is not None else "unknown"
+    return Finding(rule, key, CriterionOutcome.UNKNOWN,
+                   f"Supplier price range {low} to {_fmt(Decimal(str(price_max)))} {terms} overlaps {target} "
+                   "(CFG-07).")
 
 
 def evaluate_candidate(plan: RulePlan, values: dict[str, Any], evaluation_date: date) -> CandidateEvaluation:
@@ -621,19 +752,17 @@ def evaluate_candidate(plan: RulePlan, values: dict[str, Any], evaluation_date: 
     if plan.max_lead_time is not None:
         findings.append(_lead_time(plan, values))
     configured(MatchingRule.LEAD_TIME_DELIVERY)
-    # Rule 7 — required evidence. Never a confirmed failure.
-    for evidence_type in plan.mandatory_evidence:
-        assessment = assess_evidence(evidence_type, values["evidence"], evaluation_date)
-        findings.append(Finding(MatchingRule.REQUIRED_EVIDENCE, f"evidence.{evidence_type}",
-                                CriterionOutcome.PASS if assessment.usable else CriterionOutcome.UNKNOWN,
-                                assessment.detail[:255]))
+    # Rule 7 — required evidence (CFG-01). FAIL only from a Reviewer-confirmed failure.
+    for requirement in plan.mandatory_evidence:
+        assessment = assess_evidence(requirement, values["evidence"], evaluation_date)
+        findings.append(Finding(MatchingRule.REQUIRED_EVIDENCE, f"evidence.{requirement.evidence_type}",
+                                assessment.outcome, assessment.detail[:255]))
         notes.extend(assessment.notes)
     # Rule 8 — commercial fit, when the buyer set a maximum price.
     if plan.target_price_max is not None:
         findings.append(_commercial_fit(plan, values))
     configured(MatchingRule.COMMERCIAL_FIT)
-    # Rule 9 — export and language, only when configured.
-    configured(MatchingRule.EXPORT_LANGUAGE)
+    # Rule 9 — export and language: never mandatory in the MVP (CFG-10); refused at parse time.
     # Free-text mandatory criteria: always Unknown.
     configured(MatchingRule.UNSTRUCTURED_CRITERION)
 

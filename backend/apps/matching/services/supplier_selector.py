@@ -7,8 +7,19 @@ Supplier and evidence metadata) to a SupplierCandidatePayload, field for field,
 without filtering, scoring or guessing. Unknown values stay unknown (M3-AC2).
 
 Each candidate carries the exact input versions it was built from: the
-supplier and product `version` columns and, when the caller supplies one, the
-readiness assessment (ID, version, outcome) — v2.2 §9.4, AC-18.
+supplier and product `version` columns and the readiness assessment (ID,
+version, outcome) — v2.2 §9.4, AC-18.
+
+Candidate inclusion (BNCS CFG-05). prefilter_candidates() admits a product only when:
+* its supplier is Active (the registry has no "active" state yet; its "complete"
+  state is treated as Active, an UNAPPROVED interpretation — see INCLUDED_SUPPLIER_STATUSES);
+* the product is not archived (the registry has no product archive state yet, so
+  every product currently passes this check);
+* the supplier's latest Review Complete readiness assessment has the outcome
+  READY_FOR_MATCHING (latest_review_complete_assessment()).
+Every other product is returned as an ExcludedCandidate with a reason code, so
+the run can report it as not included. Excluded products are never sent to the
+engine and never receive an eligibility result.
 
 Evidence condition mapping (registry EvidenceItem -> v2.2 §7 code):
 * presence_status "not_provided" / "missing" / "absent"  -> NOT_PROVIDED
@@ -20,19 +31,23 @@ The engine then judges expiry against the run's evaluation date.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.3.0-proposed (payload mapping only).
+Status: Contract 0.4.0-proposed (payload mapping and CFG-05 inclusion logic).
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database
   models, migrations, PostgreSQL schemas and database-level candidate query design.
 - This module defines NO candidate query and NO readiness query. Callers pass products
   obtained from Vishal's candidate query (select_related("supplier") and
-  prefetch_related("evidence_items", "supplier__evidence_items")) and, optionally,
-  the readiness assessment chosen for each supplier.
+  prefetch_related("evidence_items", "supplier__evidence_items")) and the readiness
+  assessment chosen for each supplier (latest_review_complete_assessment() picks it
+  from the assessments the caller loaded).
 - No eligibility filtering happens here: the v2.2 rules are evaluated by the engine.
-- The registry has no structured attribute store for v2.2 specification, export or
-  language attributes yet (D-23, Vishal), so declared_attributes is sent empty and
-  configured `spec.*`, `export.*` and `language.*` criteria are reported Unknown.
+  The CFG-05 prefilter only decides which candidates may enter the run at all.
+- The registry has no structured attribute store for v2.2 specification attributes
+  yet (D-23, Vishal; dictionary CFG-06/CFG-11 pending BNCS), so declared_attributes
+  is sent empty and configured `spec.*` criteria are reported Unknown.
+- The registry has no price unit (CFG-07), so price_unit is sent empty and a buyer
+  target price is Unknown until Vishal adds one.
 """
 
 from __future__ import annotations
@@ -53,6 +68,19 @@ V22_EVIDENCE_CONDITIONS = frozenset({
 _NOT_PROVIDED_PRESENCE = frozenset({"NOT_PROVIDED", "MISSING", "ABSENT"})
 DEFAULT_RECORDED_CONDITION = "DOCUMENT_RECEIVED_UNVERIFIED"
 
+# CFG-05. UNAPPROVED interpretation: apps.registry has no "active" supplier state; its
+# "complete" state (not draft, not archived) is treated as Active until Vishal/BNCS
+# add one. "active" is accepted already so nothing changes when it is added.
+INCLUDED_SUPPLIER_STATUSES = frozenset({"ACTIVE", "COMPLETE"})
+REVIEW_COMPLETE = "REVIEW_COMPLETE"
+READY_FOR_MATCHING = "READY_FOR_MATCHING"
+
+# Reason codes for candidates not included in a run (CFG-05 prefilter report).
+SUPPLIER_NOT_ACTIVE = "supplier_not_active"
+PRODUCT_ARCHIVED = "product_archived"
+NO_REVIEW_COMPLETE_ASSESSMENT = "no_review_complete_assessment"
+ASSESSMENT_NOT_READY_FOR_MATCHING = "assessment_not_ready_for_matching"
+
 
 @dataclass(frozen=True)
 class CandidateAssessment:
@@ -61,10 +89,67 @@ class CandidateAssessment:
     assessment_id: str
     assessment_version: int | None
     readiness_outcome: str | None
+    workflow_state: str = ""
+
+
+@dataclass(frozen=True)
+class ExcludedCandidate:
+    """A product that did not enter the run, and why (CFG-05). It has no eligibility result."""
+
+    candidate_id: str
+    supplier_id: str
+    reason_code: str
+    detail: str
 
 
 def _code(value: str | None) -> str:
     return (value or "").strip().upper().replace("-", "_").replace(" ", "_")
+
+
+def latest_review_complete_assessment(assessments: Iterable) -> CandidateAssessment | None:
+    """
+    The supplier's latest Review Complete readiness assessment (CFG-05), or None.
+
+    `assessments` are apps.readiness ReadinessAssessment rows for one supplier, loaded by
+    the caller. "Latest" is the newest created_at, then the highest version. Its outcome
+    is returned as recorded; prefilter_candidates() decides whether it is ready.
+    """
+    complete = [a for a in assessments if _code(a.workflow_state) == REVIEW_COMPLETE]
+    if not complete:
+        return None
+    latest = max(complete, key=lambda a: (a.created_at, a.version or 0))
+    return CandidateAssessment(str(latest.id), latest.version, latest.readiness_outcome, latest.workflow_state)
+
+
+def _exclusion(product, assessment: CandidateAssessment | None) -> tuple[str, str] | None:
+    """(reason_code, detail) when a product may not enter a run (CFG-05); None when it may."""
+    status = _code(getattr(product.supplier, "record_status", ""))
+    if status not in INCLUDED_SUPPLIER_STATUSES:
+        return SUPPLIER_NOT_ACTIVE, f"Supplier status is '{status.lower() or 'unknown'}', not Active."
+    if _code(getattr(product, "record_status", "")) == "ARCHIVED":
+        return PRODUCT_ARCHIVED, "The product is archived."
+    if assessment is None or _code(assessment.workflow_state) != REVIEW_COMPLETE:
+        return NO_REVIEW_COMPLETE_ASSESSMENT, "The supplier has no Review Complete readiness assessment."
+    if _code(assessment.readiness_outcome) != READY_FOR_MATCHING:
+        outcome = (assessment.readiness_outcome or "none").lower()
+        return (ASSESSMENT_NOT_READY_FOR_MATCHING,
+                f"The latest Review Complete assessment outcome is '{outcome}', not Ready for Matching.")
+    return None
+
+
+def prefilter_candidates(
+    products: Iterable, assessments_by_supplier: Mapping[str, CandidateAssessment] | None = None
+) -> tuple[list, tuple[ExcludedCandidate, ...]]:
+    """Split products into those that may enter the run and those reported as not included (CFG-05)."""
+    assessments = assessments_by_supplier or {}
+    included, excluded = [], []
+    for product in products:
+        reason = _exclusion(product, assessments.get(str(product.supplier_id)))
+        if reason is None:
+            included.append(product)
+        else:
+            excluded.append(ExcludedCandidate(str(product.id), str(product.supplier_id), *reason))
+    return included, tuple(excluded)
 
 
 def evidence_condition(item) -> str:
@@ -110,6 +195,7 @@ def candidate_from_product(product, assessment: CandidateAssessment | None = Non
         price_max=product.price_max,
         currency=product.currency or "",
         price_basis=product.price_basis or "",
+        price_unit=getattr(product, "price_unit", "") or "",  # no registry field yet (CFG-07)
         capacity_quantity=product.capacity_quantity,
         capacity_unit=product.capacity_unit or "",
         capacity_period=product.capacity_period or "",

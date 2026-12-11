@@ -184,6 +184,8 @@ class AcceptanceCriteriaTests(unittest.TestCase):
             "currency": candidate_payload(1, currency="INR"),
             "basis": candidate_payload(2, price_basis="CIF"),
             "missing basis": candidate_payload(3, price_basis=""),
+            "price unit": candidate_payload(4, price_unit="KILOGRAM"),
+            "missing price unit": candidate_payload(5, price_unit=""),
         }
         results = {r.candidate_id: r for r in _run(list(cases.values()), requirement).results}
         for name, payload in cases.items():
@@ -192,12 +194,31 @@ class AcceptanceCriteriaTests(unittest.TestCase):
                 self.assertEqual(_by_rule(result)[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.UNKNOWN])
                 self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
 
-    def test_ac17_compatible_price_is_compared(self):
+    def test_cfg07_price_range_against_buyer_maximum(self):
+        """CFG-07: min > max -> Fail; supplier max within -> Pass; overlap -> Unknown; lowest price alone never passes."""
         requirement = requirement_payload(target_price_max="11", currency_code="USD", price_basis="FOB")
-        within, above = candidate_payload(1, price_min="10"), candidate_payload(2, price_min="12", price_max="13")
-        results = {r.candidate_id: r for r in _run([within, above], requirement).results}
-        self.assertEqual(_by_rule(results[within["candidate_id"]])[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.PASS])
-        self.assertEqual(_by_rule(results[above["candidate_id"]])[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.FAIL])
+        cases = {
+            "range within": (candidate_payload(1, price_min="9", price_max="11"), CriterionOutcome.PASS),
+            "minimum above": (candidate_payload(2, price_min="12", price_max="13"), CriterionOutcome.FAIL),
+            "overlap": (candidate_payload(3, price_min="10", price_max="12"), CriterionOutcome.UNKNOWN),
+            "only minimum, within": (candidate_payload(4, price_min="10", price_max=None), CriterionOutcome.UNKNOWN),
+            "only minimum, above": (candidate_payload(5, price_min="12", price_max=None), CriterionOutcome.FAIL),
+            "only maximum, within": (candidate_payload(6, price_min=None, price_max="11"), CriterionOutcome.PASS),
+            "only maximum, above": (candidate_payload(7, price_min=None, price_max="12"), CriterionOutcome.UNKNOWN),
+        }
+        results = {r.candidate_id: r for r in _run([c for c, _ in cases.values()], requirement).results}
+        for name, (payload, expected) in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(_by_rule(results[payload["candidate_id"]])[MatchingRule.COMMERCIAL_FIT], [expected])
+
+    def test_cfg05_candidate_without_ready_assessment_is_refused_not_evaluated(self):
+        """CFG-05: a candidate that is not ready never receives an eligibility result."""
+        for overrides in ({"readiness_outcome": "information_required"}, {"readiness_outcome": None},
+                          {"assessment_id": None}, {"assessment_version": None}):
+            with self.subTest(**{k: str(v) for k, v in overrides.items()}):
+                body = match_request_payload(candidates=[candidate_payload(1, **overrides)])
+                with self.assertRaises(ValidationError):
+                    MatchRequest.model_validate(body)
 
     def test_ac18_result_retains_exact_input_versions_rules_version_date_and_findings(self):
         response = _run([candidate_payload(1)])
@@ -229,15 +250,15 @@ class ResultLogicTests(unittest.TestCase):
             target_price_max="20", currency_code="USD", price_basis="FOB",
             mandatory_criteria=[
                 {"criterion_key": "Synthetic free text", "operator": "manual_review", "value": {"text": "x"}},
-                {"criterion_key": "origin_country", "operator": "equals", "value": {"value": "IN"}},
                 {"criterion_key": "spec.material_grade", "operator": "equals", "value": {"value": "SS316"}},
             ],
         )
         rules = [f.rule for f in _only(_run([candidate_payload(1)], requirement)).mandatory_findings]
+        # Rule 9 (export and language) produces no mandatory finding in the MVP (CFG-10).
         self.assertEqual(rules, [
             MatchingRule.CATEGORY_FIT, MatchingRule.TECHNICAL_SPECIFICATION, MatchingRule.QUANTITY_CAPACITY,
             MatchingRule.MOQ, MatchingRule.LEAD_TIME_DELIVERY, MatchingRule.REQUIRED_EVIDENCE,
-            MatchingRule.COMMERCIAL_FIT, MatchingRule.EXPORT_LANGUAGE, MatchingRule.UNSTRUCTURED_CRITERION,
+            MatchingRule.COMMERCIAL_FIT, MatchingRule.UNSTRUCTURED_CRITERION,
         ])
 
     def test_optional_rules_not_applied_when_buyer_did_not_set_them(self):
