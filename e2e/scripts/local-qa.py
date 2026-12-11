@@ -4,26 +4,26 @@ Usage: .venv/Scripts/python.exe e2e/scripts/local-qa.py
 Requires installed project dependencies, Docker Desktop and Playwright Chromium.
 Credentials exist only in process environments; no .env or product settings are edited.
 """
-import json
 import argparse
+import json
 import os
-from pathlib import Path
 import secrets
 import socket
 import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--phase", choices=["full", "browser-retest"], default="full")
 parser.add_argument("--evidence-dir", type=Path)
 options = parser.parse_args()
-if subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip() not in {"test", "qa/week1-3-delivery", "qa/week4-demand-readiness-boundaries"}:
+if subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip() not in {"test", "qa/week1-3-delivery", "qa/week4-demand-readiness-boundaries", "qa/week5-6-matching-regression-baseline"}:
     raise SystemExit("Local QA runner must execute on an assigned QA branch")
-EVIDENCE = options.evidence_dir or ROOT / ".cache/qa-evidence" / datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%S")
+EVIDENCE = options.evidence_dir or ROOT / ".cache/qa-evidence" / datetime.now(UTC).strftime("%Y-%m-%dT%H%M%S")
 if (EVIDENCE / "summary.json").exists():
     raise SystemExit("Evidence already exists; select a new --evidence-dir to preserve prior results")
 RUNTIME = ROOT / ".cache/qa-local-stack"
@@ -47,7 +47,7 @@ env["DATABASE_URL"] = f"postgresql://qa_runner:{env['QA_DB_PASSWORD']}@127.0.0.1
 secret_values = [value for key, value in env.items() if key.startswith("E2E_") and key.endswith("PASSWORD")]
 secret_values += [env["QA_DB_PASSWORD"], env["SECRET_KEY"]]
 summary = {"qa_revision": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-           "started_utc": datetime.now(timezone.utc).isoformat(), "checks": []}
+           "started_utc": datetime.now(UTC).isoformat(), "checks": []}
 compose = ["docker", "--context", "desktop-linux", "compose", "-p", "inchi-qa-verification", "-f", str(ROOT / "e2e/docker-compose.qa.yml")]
 processes = []
 handles = []
@@ -61,7 +61,7 @@ def redact(text):
 
 def run(name, args, cwd=ROOT, extra=None, code=None):
     child_env = env | (extra or {})
-    result = subprocess.run(args, cwd=cwd, env=child_env, input=code, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    result = subprocess.run(args, check=False, cwd=cwd, env=child_env, input=code, capture_output=True, text=True, encoding="utf-8", errors="replace")
     log = "Command: " + " ".join(str(arg) for arg in args) + "\n" + result.stdout + result.stderr + f"\nExit code: {result.returncode}\n"
     (EVIDENCE / f"{name}.txt").write_text(redact(log), encoding="utf-8")
     summary["checks"].append({"name": name, "exit_code": result.returncode})
@@ -85,7 +85,7 @@ def wait_url(url, process):
             with urllib.request.urlopen(url, timeout=2) as response:
                 if response.status == 200:
                     return
-        except Exception:
+        except Exception:  # noqa: BLE001 - readiness poll retries any startup failure
             time.sleep(1)
     raise RuntimeError("Local service did not become ready")
 
@@ -148,7 +148,7 @@ print("Created three synthetic role accounts in the disposable QA database; cred
         path = ROOT / "e2e/test-results" / source
         if path.exists():
             (EVIDENCE / destination).write_text(redact(path.read_text(encoding="utf-8")), encoding="utf-8")
-except Exception as error:
+except Exception as error:  # noqa: BLE001 - any failure is recorded as the run blocker
     summary["blocker"] = redact(str(error))
     print(summary["blocker"], flush=True)
 finally:
@@ -163,7 +163,7 @@ finally:
     # Only remove the compose project started by this invocation.
     if any(item["name"] == "postgres-start" for item in summary["checks"]):
         run("postgres-stop", compose + ["down"])
-    summary["finished_utc"] = datetime.now(timezone.utc).isoformat()
+    summary["finished_utc"] = datetime.now(UTC).isoformat()
     (EVIDENCE / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     if summary.get("blocker") or any(item["exit_code"] for item in summary["checks"]):
         sys.exit(1)

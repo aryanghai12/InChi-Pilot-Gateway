@@ -1,0 +1,5 @@
+# QA Python (e2e/) imports the backend packages; the tests run with backend/ as the
+# working directory. Declaring them first-party keeps import sorting identical whether
+# Ruff is run from the repository root or from backend/ (as the CI job does).
+[lint.isort]
+known-first-party = ["apps", "ai_matching", "config"]
