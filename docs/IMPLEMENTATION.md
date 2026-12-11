@@ -4,13 +4,13 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 
 | | |
 |---|---|
-| **Applies to** | Repository state of 21 November 2026 (end of Week 4) |
+| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). |
 | **Verified** | Every command in §3 and the smoke checks in §3.6 were run on that date. The full stack built and all four services became healthy. Test results are in §6. |
 | **Owner** | Aryan Ghai (integration and setup guide). Reviewers: Abhishek, Priyanka, Alok, Harish. |
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
 
 > [!WARNING]
-> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Other open security items remain (settings defaults, CORS, public schema, no login throttling; see [ISSUES.md](../ISSUES.md)). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
+> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Failed logins are throttled since PR #108 (9 Dec 2026): five a minute per email, then 429 `throttled`. The limit is per worker (TD-04); see [ISSUES.md](../ISSUES.md). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
 
 **Contents**
 
@@ -152,8 +152,8 @@ All four services should show `Up … (healthy)`. On first start the backend can
 |---|---|
 | Workspace (login) | http://localhost:3000 (redirects to `/dashboard`, then to `/login` if you are not signed in) |
 | Django admin (user management) | http://localhost:3000/admin/ |
-| API documentation (Swagger UI) | http://localhost:3000/api/docs/ |
-| OpenAPI schema (YAML) | http://localhost:3000/api/schema/ |
+| API documentation (Swagger UI) | http://localhost:3000/api/docs/ (sign in first: anonymous requests get 401 since PR #118) |
+| OpenAPI schema (YAML) | http://localhost:3000/api/schema/ (sign in first; the committed contract is `docs/api/openapi.yaml`) |
 | Backend health check | http://localhost:3000/api/v1/health/ |
 
 Sign in with the `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` you set.
@@ -251,15 +251,15 @@ cp .env.example .env                     # Windows: Copy-Item .env.example .env
 **Important: the backend's own `.env` uses different variable names from the root `.env`.** `backend/config/settings.py` reads `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DATABASE_URL` and so on, without the `DJANGO_` prefix. Docker Compose translates the names for you; natively you set them directly. Edit `backend/.env`:
 
 ```dotenv
-SECRET_KEY=<any random string for local use>
-DEBUG=True
+SECRET_KEY=<any random string for local use>   # required: Django refuses to start without it (PR #118)
+DEBUG=True                                     # defaults to False when unset
 # Use the Compose database (password = POSTGRES_PASSWORD from the root .env):
 DATABASE_URL=postgres://inchi_user:<POSTGRES_PASSWORD>@127.0.0.1:5432/inchi_pilot
 # Needed only for matching integration code:
 FASTAPI_MATCHING_URL=http://127.0.0.1:8001
 ```
 
-If you leave `DATABASE_URL` empty, Django falls back to a local SQLite file (`backend/db.sqlite3`). That is fine for quick experiments and is what the unit tests use, but it is not the reference database.
+Since PR #118 there is **no silent SQLite fallback**: with `DATABASE_URL` empty Django stops with `ImproperlyConfigured` unless you set `USE_SQLITE=True`, which uses a local file (`backend/db.sqlite3`). SQLite is fine for quick experiments and unit tests, but it is not the reference database and has no audit-immutability trigger (TD-03).
 
 Then:
 
@@ -358,14 +358,15 @@ Results recorded on 21 Nov 2026 are shown so you can tell whether your run match
 
 ### 6.1 Backend (Django apps)
 
-From `backend/` with the virtual environment active. With `DATABASE_URL` empty the tests use SQLite:
+From `backend/` with the virtual environment active. To use SQLite, set `USE_SQLITE=True` (required since PR #118):
 
 ```bash
-SECRET_KEY=local-test DATABASE_URL= python -m pytest --ds=config.settings apps
+SECRET_KEY=local-test USE_SQLITE=True python -m pytest --ds=config.settings apps
+# 8 Dec: 238 passed, 1 skipped  (readiness and demand tests.py are collected since PR #118, via backend/pytest.ini)
 # 21 Nov: 84 passed, 1 skipped  (accounts 9, registry 13, matching 62 + 1 skipped; readiness 0, demand 0)
 ```
 
-PowerShell: `$env:SECRET_KEY="local-test"; $env:DATABASE_URL=""; python -m pytest --ds=config.settings apps`
+PowerShell: `$env:SECRET_KEY="local-test"; $env:USE_SQLITE="True"; python -m pytest --ds=config.settings apps`
 
 Other checks:
 
@@ -407,7 +408,7 @@ gitleaks detect --source . --verbose        # needs gitleaks installed
 
 ### 6.6 What CI runs
 
-On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, the **accounts and registry** tests and `e2e/backend/test_controls.py` on PostgreSQL; the `database/` tests; and Playwright smoke. `security.yml` runs gitleaks, npm audit, pip-audit and bandit. CI does **not** yet run the `apps/matching`, `ai_matching`, readiness or demand tests, Ruff, or an OpenAPI drift check (AUD-05).
+On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, and on PostgreSQL the accounts, registry, dashboard and audit tests, `apps/readiness/tests.py`, `apps/demand/tests.py`, `e2e/backend/test_controls.py` and `test_week4_workflows.py`; the `database/` demand tests; and Playwright smoke. `security.yml` runs gitleaks, npm audit, pip-audit and bandit. CI does **not** yet run `pytest apps` in full, the `apps/matching` or `ai_matching` suites, Ruff, or an OpenAPI drift check (ISSUE-045; proposed in open PR #121).
 
 ---
 
@@ -415,20 +416,11 @@ On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build;
 
 Be clear about what is and is not working, so nobody demos something that cannot run:
 
-- The `matching` container starts and `/health` responds. Nothing in the UI or the Django API calls it yet: there is no endpoint to run a match and no table to store results.
-- `.env.example` sets `EMBEDDING_PROVIDER=sentence_transformers` and names a model, but the Docker image does **not** include the `sentence-transformers` library. The engine's design makes semantic matching mandatory, so a match run inside Compose would fail explicitly. This is tracked as AUD-07.
-- The scoring configuration `criteria/v0-UNAPPROVED.json` has no approved weights, so the engine refuses to score (QA-008).
-- **D-21 is decided (BNCS, recorded 30 Nov 2026): the MVP engine is the Baseline v2.2 deterministic rules engine**, with no hidden weights, and the journey must work with AI disabled. "Semantic matching is mandatory" is withdrawn. A failed run follows **D-26**: status `Failed`, versions preserved, audit event with error reference, safe message, authorised retry, and no fallback engine. Do not build further semantic features; the engine is to be re-based (ISSUES.md NEW-01).
-
-To experiment with semantic matching natively (optional, not needed for the MVP):
-
-```bash
-pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install -r ai_matching/requirements-semantic.txt
-HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 python -m ai_matching.providers.download_model
-```
-
-The embedding model is not an approved decision (D-11). Never commit a different model name as a default.
+- The `matching` container starts and `/health` responds. The Django matching service (`apps/matching/services/matching_service.py`) can call it, but there is no Django endpoint to run a match and no table to store results; the `/matching` screen shows "not yet available" until that API exists.
+- Since PR #116 (merged 8 Dec 2026) the engine **is** the Baseline v2.2 deterministic rules engine (contract `0.3.0-proposed`, rules version `v2.2-rules-r1`). `.env.example` sets `EMBEDDING_PROVIDER=none` with an empty `EMBEDDING_MODEL_NAME`, and `POST /match` needs no model or weights (AUD-07 and QA-008 closed).
+- **BNCS, 8 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)):** rules-only with no AI influence; eligible results in neutral deterministic order; **semantic similarity is not approved** (D-11 closed). A failed run follows **D-26**: status `Failed`, versions preserved, audit event with error reference, safe message, authorised retry, and no fallback engine.
+- **BNCS, 11 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)):** comparable contradictions may Fail automatically, and the evidence, price, capacity, unit, lead-time and country rules change (NEW-30). Until then, `v2.2-rules-r1` results are for development only, not for acceptance.
+- The optional semantic module (`requirements-semantic.txt`, `providers/download_model.py`) is still in the code but **not approved**; do not install or enable it for the pilot (NEW-29). Never commit an embedding model name as a default.
 
 ---
 
@@ -491,14 +483,14 @@ Root `.env` (used by Docker Compose). Compose passes each service only the varia
 | `ADMIN_URL_PATH`, `DJANGO_STATIC_PREFIX` | `admin`, `static` | backend, frontend build | Rebuild after changing. |
 | `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD` | empty | backend entrypoint | Both set and no admin exists → admin created on start. |
 | `MATCHING_ENGINE_TIMEOUT_SECONDS` | `30` | backend | |
-| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL_NAME` | `sentence_transformers`, a model name | matching | See §7 and AUD-07. Model not approved (D-11). |
+| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL_NAME` | `none`, empty | matching | Leave as is. Semantic similarity is not approved (D-11 closed, D-28; NEW-29). |
 | `MATCHING_CRITERIA_VERSION`, `MATCHING_ALLOW_UNAPPROVED_CONFIG` | `v0-UNAPPROVED`, `false` | matching (native) | |
 | `HF_HUB_*`, `TRANSFORMERS_OFFLINE`, `TOKENIZERS_PARALLELISM` | offline, telemetry off | matching | Keeps pilot data on the machine. |
 | `FRONTEND_HOST_PORT`, `FRONTEND_BIND` | `3000`, `127.0.0.1` | frontend | `FRONTEND_BIND=0.0.0.0` exposes it on your network. Do not do this while the security items in ISSUES.md are open. |
 | `DB_HOST_PORT` | `5432` | db | Always bound to `127.0.0.1`. |
 | `GUNICORN_WORKERS` | `3` | backend | |
 
-Native backend (`backend/.env`, read by `config/settings.py`): `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `DATABASE_URL` (empty = SQLite), `CSRF_TRUSTED_ORIGINS`, `CORS_ALLOWED_ORIGINS`, `SESSION_COOKIE_AGE`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `ADMIN_URL_PATH`, `FASTAPI_MATCHING_URL`, `MATCHING_ENGINE_TIMEOUT_SECONDS`.
+Native backend (`backend/.env`, read by `config/settings.py`): `SECRET_KEY` (required), `DEBUG` (default False), `ALLOWED_HOSTS`, `DATABASE_URL` (required unless `USE_SQLITE=True`), `USE_SQLITE`, `CSRF_TRUSTED_ORIGINS`, `SESSION_COOKIE_AGE`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `ADMIN_URL_PATH`, `FASTAPI_MATCHING_URL`, `MATCHING_ENGINE_TIMEOUT_SECONDS`.
 
 Native frontend (`frontend/.env.local`, optional): `BACKEND_ORIGIN` (default `http://localhost:8000`), `ADMIN_URL_PATH`, `DJANGO_STATIC_PREFIX`.
 
