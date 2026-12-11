@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -29,22 +30,13 @@ from fastapi.testclient import TestClient
 from rest_framework.test import APIClient
 from test_week5_matching import InProcessEngineClient, RecordingPersister
 
-from ai_matching.api.dependencies import (
-    embedding_provider_dependency,
-    settings_dependency,
-)
+from ai_matching.core.constants import RULES_VERSION
 from ai_matching.main import app as engine_app
-from ai_matching.tests.factories import (
-    TEST_CONFIG_VERSION,
-    CriteriaDir,
-    KeywordEmbedder,
-    scoring_config,
-)
-from ai_matching.tests.factories import settings as engine_settings
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement
 from apps.matching.services.matching_service import run_matching
+from apps.matching.services.supplier_selector import CandidateAssessment
 from apps.readiness.models import ReadinessAssessment
 from apps.registry.models import EvidenceItem, Product, Supplier
 
@@ -130,15 +122,8 @@ def seeded(people):
 
 @pytest.fixture
 def engine_client():
-    with CriteriaDir(scoring_config()) as path:
-        engine_app.dependency_overrides[settings_dependency] = lambda: engine_settings(
-            path
-        )
-        engine_app.dependency_overrides[embedding_provider_dependency] = KeywordEmbedder
-        yield InProcessEngineClient(
-            TestClient(engine_app, raise_server_exceptions=False)
-        )
-        engine_app.dependency_overrides.clear()
+    with TestClient(engine_app, raise_server_exceptions=False) as client:
+        yield InProcessEngineClient(client)
 
 
 # ---------------------------------------------------------------------------
@@ -181,6 +166,9 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
             "origin": "India",
             "moq_value": "100.00",
             "moq_unit": "PIECES",
+            "capacity_quantity": "2000",
+            "capacity_unit": "PIECES",
+            "capacity_period": "MONTH",
             "price_min": "10.00",
             "price_max": "20.00",
             "currency": "USD",
@@ -264,17 +252,37 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
 
     # Stored records -> real engine (service level; no match-run API exists yet)
     persister = RecordingPersister()
+    assessment_record = ReadinessAssessment.objects.get(pk=assessment_id)
+    requirement_record = BuyerRequirement.objects.get(pk=requirement_id)
     outcome = run_matching(
-        BuyerRequirement.objects.get(pk=requirement_id),
+        requirement_record,
         Product.objects.filter(pk=product_id),
         actor=people["analyst"],
-        criteria_version=TEST_CONFIG_VERSION,
+        evaluation_date=date(2026, 12, 3),
+        assessments_by_supplier={
+            supplier_id: CandidateAssessment(
+                assessment_id,
+                assessment_record.version,
+                assessment_record.readiness_outcome,
+            )
+        },
         correlation_id="qa-w6-journey",
         client=engine_client,
         persister=persister,
     )
     assert outcome.status == "completed", outcome.error_message
-    assert [r.candidate_id for r in outcome.response.ranked] == [product_id]
+    assert [result.candidate_id for result in outcome.response.results] == [product_id]
+    result = outcome.response.results[0]
+    assert result.eligibility_result == "INFORMATION_REQUIRED"
+    findings = {item.criterion_key: item.outcome for item in result.mandatory_findings}
+    assert findings["specification_text"] == "UNKNOWN"
+    assert findings["requested_quantity_vs_capacity"] == "PASS"
+    assert findings["moq"] == findings["origin_country"] == "PASS"
+    assert result.assessment_id == assessment_id
+    assert result.assessment_version == assessment_record.version
+    assert result.readiness_outcome == "ready_for_matching"
+    assert persister.runs[0].record.rules_version == RULES_VERSION
+    assert persister.runs[0].record.requirement_version == requirement_record.version
 
     # Dashboard reconciles with the database (M9-AC1/AC3)
     summary = analyst.get(f"{API}/dashboard/summary/")
@@ -849,8 +857,8 @@ def test_w6_r7_unimplemented_apis_return_json_404(people, path):
     [
         "M8-AC1..AC5: opportunity API/models absent (no create-from-accepted-disposition, stages, history)",
         "M6/M7 journey steps 5-8 via API: no match-run or disposition endpoint; engine only reachable at service level",
-        "M9 UI reconciliation: dashboard page does not consume /dashboard/summary/ (ISSUE-025); browser run not executed",
-        "M10 UI: audit page discards API data (frontend finding W6-F01); browser run not executed",
+        "M9 UI reconciliation against the seeded API: live browser assertions pending",
+        "M10 UI role-scoped history: live browser assertions pending",
         "Five-role permission matrix (D-22): Contributor/Viewer roles absent",
         "Seeded-volume reconciliation (>=15 suppliers, >=30 products): backend seed_demo absent (ISSUE-029)",
     ],

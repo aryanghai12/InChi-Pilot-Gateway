@@ -1,5 +1,7 @@
 # Defect process and register
 
+> **December 3 baseline.** These results describe the earlier implementation. See the [current retest](retest-2026-12-11.md) for results on merged main.
+
 ## Week 5-6 findings (3 December 2026)
 
 Executed 3 Dec 2026 on `qa/week5-6-matching-regression-baseline` from `main` `0432d31`, on SQLite and on a disposable PostgreSQL 17.12. The reports are [Week 5 matching](execution-2026-12-03-week5-matching.md) and [Week 6 regression](execution-2026-12-03-week6-regression.md); the release view is the [feature-freeze baseline](feature-freeze-baseline-2026-12-03.md). Severities are QA proposals for Aryan's triage. Second pass on the same day: W5-03 and W5-04 were raised as [#119](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/119) and [#120](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/120) (assigned to Alok, owner of `apps/matching/` under AGENTS §C7). W5-02 and W6-F01 were checked against the open PR heads (#116 `30dbdc3`, #113 `d1fafc2`, extracted read-only) and are fixed there, so no duplicate issue was raised. No one was messaged.
@@ -28,7 +30,7 @@ Observations that need an owner to confirm expected behaviour (not counted as de
 
 | ID | Last recorded status | Retest on `0432d31` | Evidence | Status now |
 |---|---|---|---|---|
-| QA-001 | Open (anonymous workspace routes) | Playwright `auth.spec.ts` on the disposable full stack (production Next.js build, 3 Dec): all eight workspace routes redirect an anonymous browser to login | [Playwright evidence](evidence/week5-6/playwright-stack-2026-12-03.json): 52/52 Pass | **Fixed** (ISSUE-022/023 track the remaining demo-session item) |
+| QA-001 | Open (anonymous workspace routes) | Playwright `auth.spec.ts` on the disposable full stack (production Next.js build, 3 Dec): all eight workspace routes redirect an anonymous browser to login | [Playwright evidence](https://github.com/aryanghai12/InChi-Pilot-Gateway/blob/8069cbe51d0e6c974a273116d287ef353f7c7f2c/docs/qa/evidence/week5-6/playwright-stack-2026-12-03.json): 52/52 Pass | **Fixed** (ISSUE-022/023 track the remaining demo-session item) |
 | QA-002 | Open (`.env.example` ignored) | `git check-ignore -v frontend/.env.example` exits 1; the file is tracked | Command output | **Fixed** |
 | QA-003 | Open (implicit USD) | Priced product without currency gives 400 `currency` | `test_w6_retest_qa003_...` Pass | **Fixed** |
 | QA-004 | Confidential | Closed in ISSUES.md (AUD-01, #83). Not independently re-executed (restricted). | ISSUES.md closed log | Closed (owner record) |

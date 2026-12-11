@@ -33,7 +33,8 @@ if args.postgres and not env.get("DATABASE_URL", "").startswith(
 ):
     parser.error("--postgres requires an isolated PostgreSQL DATABASE_URL")
 if not args.postgres:
-    env["DATABASE_URL"] = ""
+    env.pop("DATABASE_URL", None)
+env["USE_SQLITE"] = "False" if args.postgres else "True"
 env.update(
     {
         "PYTHON_DOTENV_DISABLED": "1",
@@ -47,16 +48,9 @@ stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 evidence = ROOT / ".cache" / "qa-week5-6" / stamp
 evidence.mkdir(parents=True, exist_ok=False)
 
-# Listed per app: pytest drops an explicit file that lies under a directory argument
-# already given, so "apps" plus "apps/readiness/tests.py" would silently skip NEW-10 files.
+# backend/pytest.ini collects both tests.py and test_*.py (NEW-10).
 DJANGO_TARGETS = [
-    "apps/accounts/tests",
-    "apps/registry/tests",
-    "apps/matching/tests",
-    "apps/dashboard/tests",
-    "apps/audit/tests",
-    "apps/readiness/tests.py",
-    "apps/demand/tests.py",
+    "apps",
     "../e2e/backend/test_controls.py",
     "../e2e/backend/test_week4_workflows.py",
     "../e2e/backend/test_week5_matching.py",
@@ -142,7 +136,11 @@ for name, targets in SUITES.items():
     exit_code = exit_code or run.returncode
     print(f"[{name}] exit={run.returncode} {results[name]['counts']}")
 
-git = lambda *a: subprocess.check_output(["git", *a], cwd=ROOT, text=True).strip()
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
 summary = {
     "executed_utc": datetime.now(UTC).isoformat(),
     "head_sha": git("rev-parse", "HEAD"),

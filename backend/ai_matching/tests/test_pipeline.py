@@ -1,172 +1,398 @@
 """
-Unit Tests: Matching Pipeline Orchestration, Contract Schemas and Configuration.
+Unit Tests: v2.2 deterministic rules engine end to end (NEW-01).
 
-End-to-end engine tests with a deterministic test embedder and a SYNTHETIC
-approved scoring configuration: ranking, the hard-gate guarantee (M6-AC1),
-unknown-is-not-a-pass (M6-AC2), honest zero results (M6-AC4), explicit failure
-with no partial results (M6-AC5) and run metadata (M6-AC6).
+Covers Baseline v2.2 AC-12 to AC-18, the §11 worked examples A, B and C, the
+§9.3 result logic, D-26 explicit failure with no partial results, the request
+contract and engine configuration. No embedding provider, model, weight or
+score is involved anywhere (D-21).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
 """
 
+import re
 import unittest
+from datetime import date
+from unittest import mock
 
 from pydantic import ValidationError
 
 from ai_matching.core.config import load_settings
-from ai_matching.core.constants import MAX_CANDIDATES_PER_REQUEST, EligibilityOutcome
+from ai_matching.core.constants import (
+    CONTRACT_VERSION,
+    MAX_CANDIDATES_PER_REQUEST,
+    RULES_VERSION,
+    CriterionOutcome,
+    EligibilityResult,
+    MatchingRule,
+    PreferenceOutcome,
+)
 from ai_matching.core.exceptions import (
     ConfigurationError,
-    EmbeddingGenerationError,
     InvalidRequestError,
-    StageNotAvailableError,
+    RequirementIncompleteError,
+    RequirementNotReadyError,
+    RuleEvaluationError,
 )
-from ai_matching.providers.embedding_provider import NoneEmbeddingProvider
 from ai_matching.schemas.matching import MatchRequest
-from ai_matching.schemas.result import MatchResponse
-from ai_matching.services.matching_pipeline import (
-    UNAPPROVED_CONFIG_WARNING,
-    prepare_inputs,
-    run_pipeline,
-)
+from ai_matching.schemas.result import CandidateResult, MandatoryFinding, MatchResponse
+from ai_matching.services import matching_pipeline
+from ai_matching.services.matching_pipeline import run_pipeline
 from ai_matching.tests.factories import (
-    TEST_CONFIG_VERSION,
-    CriteriaDir,
-    KeywordEmbedder,
     candidate_payload,
     match_request_payload,
-    scoring_config,
-    settings,
+    requirement_payload,
+    worked_example_a,
+    worked_example_b,
+    worked_example_c,
 )
 
-STRONG_TEXT = {"product_name": "Synthetic electronic component", "description": "Synthetic electronic components."}
-WEAK_TEXT = {"product_name": "Synthetic item", "description": "Synthetic steel item.", "specifications": ""}
+
+def _run(candidates=None, requirement=None, **overrides) -> MatchResponse:
+    return run_pipeline(MatchRequest(**match_request_payload(candidates, requirement, **overrides)))
 
 
-def _request(candidates, **overrides) -> MatchRequest:
-    return MatchRequest(**match_request_payload(candidates=candidates, criteria_version=TEST_CONFIG_VERSION, **overrides))
+def _only(response: MatchResponse) -> CandidateResult:
+    assert len(response.results) == 1
+    return response.results[0]
 
 
-class PipelineRunTests(unittest.TestCase):
-    def setUp(self):
-        self._dir = CriteriaDir()
-        self.settings = settings(self._dir.__enter__())
-        self.embedder = KeywordEmbedder()
+def _by_rule(result: CandidateResult) -> dict[MatchingRule, list[CriterionOutcome]]:
+    found: dict[MatchingRule, list[CriterionOutcome]] = {}
+    for finding in result.mandatory_findings:
+        found.setdefault(finding.rule, []).append(finding.outcome)
+    return found
 
-    def tearDown(self):
-        self._dir.__exit__(None, None, None)
 
-    def _run(self, candidates, **kw):
-        return run_pipeline(_request(candidates, **kw), self.settings, self.embedder)
+_PERCENT_OR_SCORE = re.compile(r"\d\s*%|\bscore\b|\bconfidence\b|\bweight", re.IGNORECASE)
 
-    def test_completed_run_is_valid_and_traceable(self):
-        response = self._run([candidate_payload(1, **STRONG_TEXT), candidate_payload(2, **WEAK_TEXT)])
-        MatchResponse.model_validate(response.model_dump())
-        self.assertEqual(response.status, "completed")
-        self.assertEqual(response.criteria_version, TEST_CONFIG_VERSION)
-        self.assertEqual(response.configuration_status, "approved")
-        self.assertEqual(response.embedding_model_id, "keyword-test-double")
-        self.assertEqual(response.requirement_version, 1)
-        self.assertEqual(response.metrics.candidates_received, 2)
+
+class WorkedExampleTests(unittest.TestCase):
+    """Baseline v2.2 §11 — the three worked examples reproduce exactly."""
+
+    def test_example_a_eligible_engineering_component(self):
+        result = _only(run_pipeline(MatchRequest(**worked_example_a())))
+        self.assertEqual(result.eligibility_result, EligibilityResult.ELIGIBLE)
+        self.assertEqual(_by_rule(result), {
+            MatchingRule.CATEGORY_FIT: [CriterionOutcome.PASS],
+            MatchingRule.TECHNICAL_SPECIFICATION: [CriterionOutcome.PASS, CriterionOutcome.PASS],
+            MatchingRule.QUANTITY_CAPACITY: [CriterionOutcome.PASS],
+            MatchingRule.MOQ: [CriterionOutcome.PASS],
+            MatchingRule.LEAD_TIME_DELIVERY: [CriterionOutcome.PASS],
+            MatchingRule.REQUIRED_EVIDENCE: [CriterionOutcome.PASS],
+        })
+        # "ISO preference Met, but certificate remains unverified and is shown with that limitation."
+        self.assertTrue(result.preferences_evaluated)
+        self.assertEqual((result.preferences_met, result.preferences_total), (1, 1))
+        iso = result.preference_findings[0]
+        self.assertEqual((iso.preference_key, iso.outcome), ("evidence.ISO_CERTIFICATE", PreferenceOutcome.MET))
+        self.assertIn("DOCUMENT_RECEIVED_UNVERIFIED", iso.detail)
+        self.assertIn("not verified", iso.detail)
+
+    def test_example_b_information_required_shelf_stable_food(self):
+        result = _only(run_pipeline(MatchRequest(**worked_example_b())))
+        self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
+        self.assertEqual(_by_rule(result), {
+            MatchingRule.CATEGORY_FIT: [CriterionOutcome.PASS],
+            MatchingRule.TECHNICAL_SPECIFICATION: [CriterionOutcome.UNKNOWN],  # specification Partial
+            MatchingRule.QUANTITY_CAPACITY: [CriterionOutcome.PASS],
+            MatchingRule.MOQ: [CriterionOutcome.PASS],
+            MatchingRule.LEAD_TIME_DELIVERY: [CriterionOutcome.PASS],
+            MatchingRule.REQUIRED_EVIDENCE: [CriterionOutcome.UNKNOWN],  # report is expired
+        })
+        evidence = next(f for f in result.mandatory_findings if f.rule == MatchingRule.REQUIRED_EVIDENCE)
+        self.assertIn("expired", evidence.detail)
+        # "Preference findings: Not evaluated because mandatory information is unresolved."
+        self.assertFalse(result.preferences_evaluated)
+        self.assertEqual(result.preference_findings, [])
+        self.assertTrue(any(line.startswith("Preferences not evaluated") for line in result.explanation))
+
+    def test_example_c_not_eligible_for_this_requirement(self):
+        result = _only(run_pipeline(MatchRequest(**worked_example_c())))
+        self.assertEqual(result.eligibility_result, EligibilityResult.NOT_ELIGIBLE)
+        failed = [f for f in result.mandatory_findings if f.outcome == CriterionOutcome.FAIL]
+        self.assertEqual([f.rule for f in failed], [MatchingRule.MOQ])
+        self.assertIn("below the supplier MOQ of 500", failed[0].detail)
+        self.assertFalse(result.preferences_evaluated)
+
+
+class AcceptanceCriteriaTests(unittest.TestCase):
+    """Baseline v2.2 AC-12 to AC-18."""
+
+    def test_ac12_requirement_not_ready_creates_no_run(self):
+        for status in ("draft", "closed", ""):
+            with self.subTest(status=status), self.assertRaises(RequirementNotReadyError):
+                _run(requirement=requirement_payload(requirement_status=status))
+
+    def test_ac13_confirmed_mandatory_failure_is_not_eligible_and_preferences_cannot_override(self):
+        requirement = requirement_payload(preference_criteria=[
+            {"preference_key": "spec.finish", "value": {"operator": "equals", "value": "polished"}},
+        ])
+        failing = candidate_payload(1, moq_value="9000",  # MOQ above the requested 8000: confirmed Fail
+                                    declared_attributes={"spec.material_grade": "SS316", "spec.finish": "polished"})
+        result = _only(_run([failing], requirement))
+        self.assertEqual(result.eligibility_result, EligibilityResult.NOT_ELIGIBLE)
+        self.assertFalse(result.preferences_evaluated)  # a fully met preference changes nothing
+        self.assertEqual(result.preference_findings, [])
+
+    def test_ac13_any_fail_wins_over_unknown(self):
+        candidate = candidate_payload(1, moq_value="9000", capacity_quantity=None)  # Fail + Unknown
+        self.assertEqual(_only(_run([candidate])).eligibility_result, EligibilityResult.NOT_ELIGIBLE)
+
+    def test_ac14_unknown_mandatory_value_is_information_required(self):
+        result = _only(_run([candidate_payload(1, lead_time_value=None)]))
+        self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
+        self.assertIn(CriterionOutcome.UNKNOWN, _by_rule(result)[MatchingRule.LEAD_TIME_DELIVERY])
+
+    def test_ac15_all_mandatory_pass_is_eligible_with_preferences_shown_separately(self):
+        requirement = requirement_payload(preference_criteria=[
+            {"preference_key": "spec.finish", "value": {"operator": "equals", "value": "polished"}},
+            {"preference_key": "Fast shipping", "value": {"text": "Fast shipping"}},
+        ])
+        result = _only(_run([candidate_payload(1)], requirement))
+        self.assertEqual(result.eligibility_result, EligibilityResult.ELIGIBLE)
+        self.assertTrue(all(f.outcome == CriterionOutcome.PASS for f in result.mandatory_findings))
+        self.assertEqual([p.outcome for p in result.preference_findings],
+                         [PreferenceOutcome.UNKNOWN, PreferenceOutcome.UNKNOWN])  # not declared; free text
+        self.assertEqual((result.preferences_met, result.preferences_total), (0, 2))
+        self.assertTrue(any(line.startswith("Preferences: Met 0 of 2") for line in result.explanation))
+
+    def test_ac15_preference_outcomes_never_change_the_result(self):
+        requirement = requirement_payload(preference_criteria=[
+            {"preference_key": "spec.finish", "value": {"operator": "equals", "value": "polished"}},
+        ])
+        met = candidate_payload(1, declared_attributes={"spec.material_grade": "SS316", "spec.finish": "polished"})
+        not_met = candidate_payload(2, declared_attributes={"spec.material_grade": "SS316", "spec.finish": "matte"})
+        results = {r.candidate_id: r for r in _run([met, not_met], requirement).results}
+        self.assertEqual({r.eligibility_result for r in results.values()}, {EligibilityResult.ELIGIBLE})
+        self.assertEqual(results[met["candidate_id"]].preference_findings[0].outcome, PreferenceOutcome.MET)
+        self.assertEqual(results[not_met["candidate_id"]].preference_findings[0].outcome, PreferenceOutcome.NOT_MET)
+
+    def test_ac16_incompatible_quantity_units_are_unknown_not_guessed(self):
+        candidate = candidate_payload(1, capacity_unit="KG", moq_unit="BOXES")
+        result = _only(_run([candidate]))
+        rules = _by_rule(result)
+        self.assertEqual(rules[MatchingRule.QUANTITY_CAPACITY], [CriterionOutcome.UNKNOWN])
+        self.assertEqual(rules[MatchingRule.MOQ], [CriterionOutcome.UNKNOWN])
+        capacity = next(f for f in result.mandatory_findings if f.rule == MatchingRule.QUANTITY_CAPACITY)
+        self.assertIn("no conversion is applied", capacity.detail)
+        self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
+
+    def test_ac17_incompatible_currency_or_basis_is_unknown_and_nothing_is_converted(self):
+        requirement = requirement_payload(target_price_max="20", currency_code="USD", price_basis="FOB")
+        cases = {
+            "currency": candidate_payload(1, currency="INR"),
+            "basis": candidate_payload(2, price_basis="CIF"),
+            "missing basis": candidate_payload(3, price_basis=""),
+        }
+        results = {r.candidate_id: r for r in _run(list(cases.values()), requirement).results}
+        for name, payload in cases.items():
+            with self.subTest(case=name):
+                result = results[payload["candidate_id"]]
+                self.assertEqual(_by_rule(result)[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.UNKNOWN])
+                self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
+
+    def test_ac17_compatible_price_is_compared(self):
+        requirement = requirement_payload(target_price_max="11", currency_code="USD", price_basis="FOB")
+        within, above = candidate_payload(1, price_min="10"), candidate_payload(2, price_min="12", price_max="13")
+        results = {r.candidate_id: r for r in _run([within, above], requirement).results}
+        self.assertEqual(_by_rule(results[within["candidate_id"]])[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.PASS])
+        self.assertEqual(_by_rule(results[above["candidate_id"]])[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.FAIL])
+
+    def test_ac18_result_retains_exact_input_versions_rules_version_date_and_findings(self):
+        response = _run([candidate_payload(1)])
+        self.assertEqual((response.rules_version, response.evaluation_date), (RULES_VERSION, date(2026, 12, 1)))
+        self.assertEqual((response.requirement_id, response.requirement_version),
+                         ("00000000-0000-4000-8000-000000000004", 1))
+        result = response.results[0]
+        self.assertEqual((result.supplier_version, result.product_version, result.assessment_version), (3, 2, 1))
+        self.assertEqual(result.assessment_id, "33333333-3333-4333-8333-000000000001")
+        self.assertGreater(len(result.mandatory_findings), 0)
+        inputs = " ".join(result.explanation[1:3])
+        for expected in ("v3", "v2", "requirement 00000000-0000-4000-8000-000000000004 v1",
+                         "assessment 33333333-3333-4333-8333-000000000001 v1", RULES_VERSION, "2026-12-01"):
+            self.assertIn(expected, inputs)
+
+
+class ResultLogicTests(unittest.TestCase):
+    """v2.2 §9.2 sequence, §9.3 result logic and §9.4 explanation."""
+
+    def test_category_is_always_evaluated_even_without_a_category_criterion(self):
+        requirement = requirement_payload(mandatory_criteria=[])
+        result = _only(_run([candidate_payload(1, product_category="SHELF_STABLE_FOOD")], requirement))
+        self.assertEqual(result.mandatory_findings[0].rule, MatchingRule.CATEGORY_FIT)
+        self.assertEqual(result.mandatory_findings[0].outcome, CriterionOutcome.FAIL)
+        self.assertEqual(result.eligibility_result, EligibilityResult.NOT_ELIGIBLE)
+
+    def test_findings_follow_the_v22_rule_order(self):
+        requirement = requirement_payload(
+            target_price_max="20", currency_code="USD", price_basis="FOB",
+            mandatory_criteria=[
+                {"criterion_key": "Synthetic free text", "operator": "manual_review", "value": {"text": "x"}},
+                {"criterion_key": "origin_country", "operator": "equals", "value": {"value": "IN"}},
+                {"criterion_key": "spec.material_grade", "operator": "equals", "value": {"value": "SS316"}},
+            ],
+        )
+        rules = [f.rule for f in _only(_run([candidate_payload(1)], requirement)).mandatory_findings]
+        self.assertEqual(rules, [
+            MatchingRule.CATEGORY_FIT, MatchingRule.TECHNICAL_SPECIFICATION, MatchingRule.QUANTITY_CAPACITY,
+            MatchingRule.MOQ, MatchingRule.LEAD_TIME_DELIVERY, MatchingRule.REQUIRED_EVIDENCE,
+            MatchingRule.COMMERCIAL_FIT, MatchingRule.EXPORT_LANGUAGE, MatchingRule.UNSTRUCTURED_CRITERION,
+        ])
+
+    def test_optional_rules_not_applied_when_buyer_did_not_set_them(self):
+        requirement = requirement_payload(required_lead_time_value=None, evidence_criteria=[])
+        rules = _by_rule(_only(_run([candidate_payload(1)], requirement)))
+        for absent in (MatchingRule.LEAD_TIME_DELIVERY, MatchingRule.REQUIRED_EVIDENCE,
+                       MatchingRule.COMMERCIAL_FIT, MatchingRule.EXPORT_LANGUAGE):
+            self.assertNotIn(absent, rules)
+
+    def test_free_text_specification_without_attributes_is_unknown(self):
+        requirement = requirement_payload(mandatory_criteria=[])
+        result = _only(_run([candidate_payload(1)], requirement))
+        self.assertEqual(_by_rule(result)[MatchingRule.TECHNICAL_SPECIFICATION], [CriterionOutcome.UNKNOWN])
+        self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
+
+    def test_free_text_mandatory_criterion_is_unknown(self):
+        requirement = requirement_payload(mandatory_criteria=[
+            {"criterion_key": "spec.material_grade", "operator": "equals", "value": {"value": "SS316"}},
+            {"criterion_key": "manual_review_1", "operator": "manual_review", "value": {"text": "Synthetic need"}},
+        ])
+        result = _only(_run([candidate_payload(1)], requirement))
+        self.assertEqual(_by_rule(result)[MatchingRule.UNSTRUCTURED_CRITERION], [CriterionOutcome.UNKNOWN])
+        self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
+
+    def test_explanation_states_why_and_has_no_score_or_percentage(self):
+        response = _run([candidate_payload(1), candidate_payload(2, moq_value="9000"),
+                         candidate_payload(3, lead_time_value=None)])
+        for result in response.results:
+            text = " ".join(result.explanation)
+            with self.subTest(result=result.eligibility_result):
+                self.assertTrue(result.explanation[0].startswith(f"Result {result.eligibility_result.value}"))
+                self.assertIsNone(_PERCENT_OR_SCORE.search(text))
+                self.assertIn("Decision support only", result.explanation[-1])
+        dumped = response.model_dump_json()
+        for forbidden in ("hybrid", "score", "rank", "weight", "embedding"):
+            self.assertNotIn(forbidden, dumped.lower())
+
+    def test_results_grouped_then_ordered_by_ids_and_counted(self):
+        response = _run([candidate_payload(3, moq_value="9000"), candidate_payload(2, lead_time_value=None),
+                         candidate_payload(1)])
+        self.assertEqual([r.eligibility_result for r in response.results], [
+            EligibilityResult.ELIGIBLE, EligibilityResult.INFORMATION_REQUIRED, EligibilityResult.NOT_ELIGIBLE])
+        self.assertEqual((response.metrics.eligible, response.metrics.information_required,
+                          response.metrics.not_eligible, response.metrics.candidates_received), (1, 1, 1, 3))
         self.assertEqual(response.run_warnings, [])
 
-    def test_ranked_by_hybrid_score(self):
-        response = self._run([candidate_payload(1, **WEAK_TEXT), candidate_payload(2, **STRONG_TEXT)])
-        self.assertEqual([r.rank for r in response.ranked], [1, 2])
-        self.assertEqual(response.ranked[0].candidate_id, candidate_payload(2)["candidate_id"])
-        self.assertGreater(response.ranked[0].scores.hybrid_score, response.ranked[1].scores.hybrid_score)
+    def test_zero_eligible_is_honest(self):
+        response = _run([candidate_payload(1, moq_value="9000")])
+        self.assertEqual(response.metrics.eligible, 0)
+        self.assertTrue(any("No ELIGIBLE candidates" in w for w in response.run_warnings))
 
-    def test_mandatory_failure_never_ranked_despite_perfect_similarity(self):
-        """M6-AC1 / SEC-TEST-09: similarity cannot override a hard-gate failure."""
-        requirement_text = {"product_name": "Synthetic demand requirement 004",
-                            "description": "Synthetic electronic components for test matching only."}
-        failing = candidate_payload(1, origin="China", **requirement_text)
-        passing = candidate_payload(2, **WEAK_TEXT)
-        response = self._run([failing, passing])
-        self.assertEqual([r.candidate_id for r in response.excluded], [failing["candidate_id"]])
-        self.assertEqual([r.candidate_id for r in response.ranked], [passing["candidate_id"]])
-        self.assertIsNone(response.excluded[0].rank)
-        self.assertIsNone(response.excluded[0].scores)
-
-    def test_unknown_mandatory_value_is_insufficient_not_ranked(self):
-        """M6-AC2."""
-        response = self._run([candidate_payload(1, origin="")])
-        self.assertEqual(len(response.insufficient_data), 1)
-        self.assertEqual(response.insufficient_data[0].eligibility, EligibilityOutcome.INSUFFICIENT_DATA)
-        self.assertEqual(response.ranked, [])
-
-    def test_zero_eligible_is_honest_and_skips_embedding(self):
-        """M6-AC4: nothing is promoted to fill the list."""
-        response = self._run([candidate_payload(1, origin="China")])
-        self.assertEqual(response.ranked, [])
-        self.assertEqual(self.embedder.calls, 0)
-        self.assertTrue(any("No eligible candidates" in w for w in response.run_warnings))
-
-    def test_explanations_and_warnings_present(self):
-        response = self._run([candidate_payload(1, moq_value=None)])
-        ranked = response.ranked[0]
-        self.assertTrue(ranked.explanation[0].startswith("Ranked 1 of 1"))
-        self.assertIn("moq_value", {w.field for w in ranked.warnings})
-        self.assertEqual({c.criterion_key for c in ranked.criteria}, {"origin_country", "required_evidence"})
-
-    def test_unscored_preference_reported(self):
-        contributions = self._run([candidate_payload(1)]).ranked[0].scores.contributions
-        outcomes = {c.preference_key: c.outcome for c in contributions}
-        self.assertEqual(outcomes["lead_time"], "satisfied")
-        self.assertEqual(outcomes["shorter_lead_time"], "not_scored")
+    def test_empty_candidate_pool_completes(self):
+        response = _run([])
+        self.assertEqual((response.results, response.metrics.candidates_received), ([], 0))
 
     def test_deterministic(self):
-        candidates = [candidate_payload(1, **STRONG_TEXT), candidate_payload(2, **WEAK_TEXT)]
-        self.assertEqual(self._run(candidates).model_dump(), self._run(candidates).model_dump())
+        candidates = [candidate_payload(1), candidate_payload(2, lead_time_value=None)]
+        self.assertEqual(_run(candidates).model_dump(), _run(candidates).model_dump())
+
+    def test_response_identifies_the_engine_and_contract(self):
+        response = _run([candidate_payload(1)])
+        self.assertEqual((response.contract_version, response.engine.value, response.status.value),
+                         (CONTRACT_VERSION, "deterministic_rules", "completed"))
 
 
-class PipelineFailureTests(unittest.TestCase):
-    def test_embedding_failure_fails_whole_run(self):
-        """M6-AC5: no silent rules-only fallback, no partial results."""
-        with CriteriaDir() as path, self.assertRaises(EmbeddingGenerationError):
-            run_pipeline(_request([candidate_payload(1)]), settings(path), KeywordEmbedder(fail=True))
+class FailureTests(unittest.TestCase):
+    """D-26: a run that cannot complete raises; there are never partial results."""
 
-    def test_no_provider_fails_before_any_work(self):
-        with CriteriaDir() as path, self.assertRaises(StageNotAvailableError) as ctx:
-            run_pipeline(_request([candidate_payload(1)]), settings(path), NoneEmbeddingProvider())
-        self.assertEqual(ctx.exception.stage, "semantic")
+    def test_forced_rule_failure_raises_and_returns_no_results(self):
+        with mock.patch.object(matching_pipeline, "evaluate_candidate", side_effect=RuntimeError("synthetic")), \
+                self.assertRaises(RuleEvaluationError):
+            _run([candidate_payload(1), candidate_payload(2)])
 
-    def test_unapproved_config_refused(self):
-        with CriteriaDir(scoring_config(status="unapproved")) as path, self.assertRaises(StageNotAvailableError):
-            run_pipeline(_request([candidate_payload(1)]), settings(path), KeywordEmbedder())
+    def test_failure_on_a_later_candidate_still_returns_nothing(self):
+        real = matching_pipeline.evaluate_candidate
+        calls = {"n": 0}
 
-    def test_unapproved_config_allowed_is_labelled(self):
-        with CriteriaDir(scoring_config(status="unapproved")) as path:
-            response = run_pipeline(_request([candidate_payload(1)]), settings(path, allow_unapproved=True), KeywordEmbedder())
-        self.assertEqual(response.configuration_status, "unapproved")
-        self.assertIn(UNAPPROVED_CONFIG_WARNING, response.run_warnings)
+        def fail_second(*args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise ValueError("synthetic")
+            return real(*args, **kwargs)
 
-    def test_repository_placeholder_config_refused(self):
-        with self.assertRaises(StageNotAvailableError) as ctx:
-            run_pipeline(MatchRequest(**match_request_payload(criteria_version="v0-UNAPPROVED")),
-                         load_settings({}), KeywordEmbedder())
-        self.assertEqual(ctx.exception.stage, "scoring")
+        with mock.patch.object(matching_pipeline, "evaluate_candidate", side_effect=fail_second), \
+                self.assertRaises(RuleEvaluationError):
+            _run([candidate_payload(1), candidate_payload(2)])
 
-    def test_invalid_criterion_fails_run(self):
-        payload = match_request_payload(criteria_version=TEST_CONFIG_VERSION)
-        payload["requirement"]["mandatory_criteria"] = [{"criterion_key": "colour", "operator": "equals", "value": {"value": "x"}}]
-        with CriteriaDir() as path, self.assertRaises(InvalidRequestError):
-            run_pipeline(MatchRequest(**payload), settings(path), KeywordEmbedder())
+    def test_incomplete_requirement_fails_the_run(self):
+        cases = {
+            "requirement.product_category": requirement_payload(product_category=""),
+            "requirement.quantity_value": requirement_payload(quantity_value=None),
+            "requirement.specification_text": requirement_payload(specification_text="", mandatory_criteria=[]),
+        }
+        for field, requirement in cases.items():
+            with self.subTest(field=field), self.assertRaises(RequirementIncompleteError) as ctx:
+                _run([candidate_payload(1)], requirement)
+            self.assertIn(field, ctx.exception.field_errors)
 
-    def test_prepare_inputs_processes_every_candidate(self):
-        prepared = prepare_inputs(MatchRequest(**match_request_payload()))
-        self.assertEqual(len(prepared.candidates), 2)
+    def test_unrecognised_requirement_category_fails_the_run(self):
+        with self.assertRaises(RequirementIncompleteError):
+            _run([candidate_payload(1)], requirement_payload(product_category="Spaceships"))
+
+    def test_invalid_configured_criterion_fails_the_run(self):
+        requirement = requirement_payload(mandatory_criteria=[
+            {"criterion_key": "colour", "operator": "equals", "value": {"value": "x"}},
+        ])
+        with self.assertRaises(InvalidRequestError):
+            _run([candidate_payload(1)], requirement)
+
+    def test_invalid_structured_preference_fails_the_run(self):
+        requirement = requirement_payload(preference_criteria=[
+            {"preference_key": "spec.finish", "value": {"operator": "approximately", "value": "x"}},
+        ])
+        with self.assertRaises(InvalidRequestError):
+            _run([candidate_payload(1)], requirement)
+
+
+class ResultSchemaIntegrityTests(unittest.TestCase):
+    """The response schema itself refuses results that contradict v2.2 §9.3 or rule 10."""
+
+    def _result(self, **overrides) -> dict:
+        body = _only(_run([candidate_payload(1)])).model_dump()
+        body.update(overrides)
+        return body
+
+    def test_result_must_follow_the_findings(self):
+        findings = [MandatoryFinding(rule=MatchingRule.MOQ, criterion_key="moq", outcome=CriterionOutcome.FAIL)]
+        with self.assertRaises(ValidationError):
+            CandidateResult(**self._result(mandatory_findings=[f.model_dump() for f in findings]))
+
+    def test_preferences_only_for_eligible(self):
+        findings = [{"rule": "MOQ", "criterion_key": "moq", "outcome": "FAIL", "detail": ""}]
+        with self.assertRaises(ValidationError):
+            CandidateResult(**self._result(eligibility_result="NOT_ELIGIBLE", mandatory_findings=findings,
+                                           preferences_evaluated=True))
 
 
 class MatchRequestContractTests(unittest.TestCase):
     def test_wrong_contract_version_rejected(self):
         with self.assertRaises(ValidationError):
-            MatchRequest(**match_request_payload(contract_version="9.9.9"))
+            MatchRequest(**match_request_payload(contract_version="0.2.0-proposed"))
+
+    def test_wrong_rules_version_rejected(self):
+        with self.assertRaises(ValidationError):
+            MatchRequest(**match_request_payload(rules_version="v0-UNAPPROVED"))
+
+    def test_evaluation_date_required(self):
+        payload = match_request_payload()
+        del payload["evaluation_date"]
+        with self.assertRaises(ValidationError):
+            MatchRequest(**payload)
 
     def test_unknown_field_rejected(self):
         payload = match_request_payload()
-        payload["requirement"]["unexpected_field"] = "x"
+        payload["requirement"]["weight_key"] = "x"
         with self.assertRaises(ValidationError):
             MatchRequest(**payload)
 
@@ -188,11 +414,8 @@ class MatchRequestContractTests(unittest.TestCase):
             MatchRequest(**match_request_payload(candidates=too_many))
 
     def _with_criterion_value(self, value):
-        payload = match_request_payload()
-        payload["requirement"]["mandatory_criteria"] = [
-            {"criterion_key": "origin_country", "operator": "equals", "value": value}
-        ]
-        return payload
+        return match_request_payload(requirement=requirement_payload(
+            mandatory_criteria=[{"criterion_key": "origin_country", "operator": "equals", "value": value}]))
 
     def test_oversized_criterion_value_rejected(self):
         """ISSUE-034: criterion values are bounded by serialised size."""
@@ -201,17 +424,13 @@ class MatchRequestContractTests(unittest.TestCase):
 
     def test_deeply_nested_criterion_value_rejected(self):
         """ISSUE-034: criterion values are bounded by nesting depth."""
-        deep = {"a": {"b": {"c": {"d": {"e": "IN"}}}}}
         with self.assertRaises(ValidationError):
-            MatchRequest(**self._with_criterion_value(deep))
+            MatchRequest(**self._with_criterion_value({"a": {"b": {"c": {"d": {"e": "IN"}}}}}))
 
-    def test_oversized_preference_value_rejected(self):
-        payload = match_request_payload()
-        payload["requirement"]["preference_criteria"] = [
-            {"preference_key": "lead_time", "value": {"note": "x" * 5000}, "weight_key": "lead_time"}
-        ]
+    def test_oversized_declared_attributes_rejected(self):
         with self.assertRaises(ValidationError):
-            MatchRequest(**payload)
+            MatchRequest(**match_request_payload(
+                candidates=[candidate_payload(1, declared_attributes={"spec.note": "x" * 5000})]))
 
     def test_normal_criterion_values_still_accepted(self):
         request = MatchRequest(**self._with_criterion_value({"value": ["IN", "AE"]}))
@@ -219,26 +438,18 @@ class MatchRequestContractTests(unittest.TestCase):
 
 
 class ConfigurationTests(unittest.TestCase):
-    def test_defaults_have_no_model(self):
+    def test_defaults_have_no_model_and_no_provider(self):
+        """ISSUE-048: nothing semantic is configured by default."""
         s = load_settings({})
         self.assertEqual(s.embedding_provider, "none")
         self.assertIsNone(s.embedding_model_name)
+        self.assertFalse(s.embedding_model_configured)
         self.assertTrue(s.embedding_local_files_only)
-        self.assertFalse(s.allow_unapproved_config)
         self.assertEqual(s.host, "127.0.0.1")
 
-    def test_model_name_and_options_read_from_environment(self):
-        s = load_settings({
-            "EMBEDDING_PROVIDER": "sentence_transformers",
-            "EMBEDDING_MODEL_NAME": "sentence-transformers/all-MiniLM-L6-v2",
-            "EMBEDDING_MODEL_CACHE_DIR": "/models",
-            "EMBEDDING_LOCAL_FILES_ONLY": "false",
-            "MATCHING_ALLOW_UNAPPROVED_CONFIG": "true",
-        })
-        self.assertEqual(s.embedding_model_name, "sentence-transformers/all-MiniLM-L6-v2")
-        self.assertEqual(s.embedding_model_cache_dir, "/models")
-        self.assertFalse(s.embedding_local_files_only)
-        self.assertTrue(s.allow_unapproved_config)
+    def test_matching_needs_no_settings_or_provider(self):
+        """D-21: run_pipeline takes only the request; the semantic provider is not required."""
+        self.assertEqual(_only(_run([candidate_payload(1)])).eligibility_result, EligibilityResult.ELIGIBLE)
 
     def test_provider_without_model_rejected(self):
         with self.assertRaises(ConfigurationError):
@@ -254,7 +465,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_invalid_boolean_rejected(self):
         with self.assertRaises(ConfigurationError):
-            load_settings({"MATCHING_ALLOW_UNAPPROVED_CONFIG": "maybe"})
+            load_settings({"EMBEDDING_LOCAL_FILES_ONLY": "maybe"})
 
     def test_invalid_port_rejected(self):
         with self.assertRaises(ConfigurationError):

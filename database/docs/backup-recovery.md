@@ -5,7 +5,7 @@
 - Container: `inchi_postgres`
 - Database: `inchi_db`
 - User: `inchi_user`
-- Host port: `5433`
+- Host port: `5434`
 - PostgreSQL image: `pgvector/pgvector:pg17`
 - Backup format: PostgreSQL custom format (`-Fc`)
 
@@ -85,6 +85,27 @@ Verified on 12 November 2026 against PostgreSQL 17.11:
 | `requirement_delivery` rows after restore | 20 |
 | `matching_readiness_blocker` rows after restore | 15 |
 | Temporary restore database removed | Passed |
+
+### Week 6 restore verification
+
+Verified on 4 December 2026 against the running PostgreSQL 17.11 container
+(`inchi_postgres`, host port `5434`). The custom-format archive was created
+and inspected, then restored into the unused temporary database
+`inchi_restore_vishal_20261204` with `--exit-on-error`.
+
+| Table | Source rows | Restored rows |
+|---|---:|---:|
+| `supplier` | 3 | 3 |
+| `product` | 6 | 6 |
+| `buyer_requirement` | 20 | 20 |
+| `buyer_requirement_version` | 20 | 20 |
+| `readiness_assessment` | 3 | 3 |
+| `readiness_audit_event` | 0 | 0 |
+
+The restore retained two non-internal triggers on each of
+`buyer_requirement_version` and `readiness_audit_event`. The temporary
+database and the archive created for this verification were removed after
+the checks passed.
 
 Production credentials and `.env` files must never be included in a committed
 backup or documentation artifact.

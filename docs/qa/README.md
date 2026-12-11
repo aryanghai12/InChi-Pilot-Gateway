@@ -56,7 +56,7 @@ docker compose exec backend python -m pytest ai_matching/tests
 python e2e/scripts/week5-6-qa.py              # in-memory SQLite
 python e2e/scripts/week5-6-qa.py --postgres   # needs an isolated DATABASE_URL with CREATEDB
 ```
-Raw logs and JUnit go to the ignored `.cache/qa-week5-6/<timestamp>/`. Sanitised summaries are copied to `evidence/week5-6/`.
+Raw logs and JUnit go to the ignored `.cache/qa-week5-6/<timestamp>/`. See the [December 11 retest](retest-2026-12-11.md) for current results and historical evidence links.
 
 ### Frontend Tests (Vitest & TypeScript)
 ```bash

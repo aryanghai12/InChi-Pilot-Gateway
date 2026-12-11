@@ -1,5 +1,6 @@
 import uuid
 from django.contrib.auth import login, logout
+from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
 from rest_framework import status, viewsets
@@ -13,21 +14,18 @@ from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformAdmin, RolePermission
+from apps.accounts.throttling import FailedLoginRateThrottle, normalise_attempted_email
 from apps.accounts.serializers import (
     UserSerializer,
     LoginSerializer,
     UserCreateSerializer,
     UserAdminUpdateSerializer,
 )
+from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 
 
-def _attempted_email(data):
-    """Normalise the submitted email for audit without trusting its type."""
-    raw = data.get("email") if hasattr(data, "get") else None
-    if isinstance(raw, str):
-        return raw.strip().lower()[:254] or None
-    return None
+_attempted_email = normalise_attempted_email
 
 
 def _error_summary(detail):
@@ -72,6 +70,13 @@ class LoginView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [FailedLoginRateThrottle]
+    throttle_scope = "login"
+
+    def get_throttles(self):
+        if not hasattr(self, "_login_throttles"):
+            self._login_throttles = [throttle() for throttle in self.throttle_classes]
+        return self._login_throttles
 
     @extend_schema(
         summary="Internal User Login",
@@ -80,6 +85,7 @@ class LoginView(APIView):
         responses={
             200: UserSerializer,
             400: OpenApiResponse(description="Invalid credentials or inactive account."),
+            429: OpenApiResponse(description="Too many failed login attempts."),
         },
     )
     def post(self, request):
@@ -88,6 +94,9 @@ class LoginView(APIView):
         try:
             serializer.is_valid(raise_exception=True)
         except ValidationError as exc:
+            for throttle in self.get_throttles():
+                if hasattr(throttle, "record_failure"):
+                    throttle.record_failure(request)
             # Audit the failed attempt. Only the normalised email and the validation
             # messages are stored; the password is never read here.
             attempted_email = _attempted_email(request.data)
@@ -161,7 +170,7 @@ class MeView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class UserManagementViewSet(viewsets.ModelViewSet):
+class UserManagementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     Dedicated user management endpoints for Platform Administrators.
     Allows listing all users, provisioning new users, updating roles, and activating or deactivating accounts.
@@ -219,6 +228,7 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         description="Deactivates an internal user account immediately revoking access. A user cannot deactivate themselves.",
     )
     @action(detail=True, methods=["post"], url_path="deactivate")
+    @transaction.atomic
     def deactivate(self, request, pk=None):
         user = self.get_object()
 
@@ -254,6 +264,7 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         description="Reactivates a previously deactivated user account.",
     )
     @action(detail=True, methods=["post"], url_path="activate")
+    @transaction.atomic
     def activate(self, request, pk=None):
         user = self.get_object()
         old_active = user.is_active

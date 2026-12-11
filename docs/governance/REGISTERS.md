@@ -165,7 +165,7 @@ From 30 Nov 2026, new findings are raised and tracked per member in the root [`I
 
 | ID | Contract | Consumer ↔ Provider | Real endpoints (verified 21 Nov) | Status |
 |---|---|---|---|---|
-| IF-01 | Auth and session | Frontend ↔ Django (`accounts`) | `GET /api/v1/auth/csrf/`, `POST /login/`, `POST /logout/`, `GET /me/`, `/api/v1/auth/users/` (admin). The anonymous `register/`, `verify/` and `verify/status/` routes were removed in PR #83. | Active |
+| IF-01 | Auth and session | Frontend ↔ Django (`accounts`) | `GET /api/v1/auth/csrf/`, `POST /login/` (429 `throttled` + `Retry-After` on >5 failed attempts/min per worker, up to `15/min` across 3 Gunicorn workers under `LocMemCache` pending shared `CACHES`; `TD-04`), `POST /logout/`, `GET /me/`, `/api/v1/auth/users/` (admin). The anonymous `register/`, `verify/` and `verify/status/` routes were removed in PR #83. | Active (429 in PR #108, pending Abhishek) |
 | IF-02 | Supplier, product, evidence | Frontend ↔ Django (`registry`) | `/api/v1/suppliers/` (+ `{id}/complete/`, `{id}/archive/`), `/api/v1/products/`, `/api/v1/evidence/` | Active |
 | IF-03 | China-readiness assessment | Frontend ↔ Django (`readiness`) | `/api/v1/assessments/` (+ `criteria/`, `{id}/submission-gate/`, `{id}/submit/`, `{id}/start-review/`, `{id}/request-information/`, `{id}/complete-review/`), `/api/v1/assessment-evidence/` | Active; in `docs/api/openapi.yaml` since PR #110. Question text not v2.2 §6 (NEW-23) |
 | IF-04 | Buyer requirement | Frontend ↔ Django (`demand`) | `/api/v1/requirements/` (+ `{id}/mark-ready/`, `{id}/close/`) | Active; categories to align with D-02, other values under D-23 |

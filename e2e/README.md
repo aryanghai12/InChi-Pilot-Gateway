@@ -28,7 +28,7 @@ Create a Python 3.12 virtual environment and install the repository's own pins: 
 $env:DATABASE_URL = "<disposable synthetic PostgreSQL URL with CREATEDB>"; <venv>/Scripts/python.exe e2e/scripts/week5-6-qa.py --postgres
 ```
 
-The runner disables dotenv, generates the signing key in memory, sets `REQUIRE_ENGINE_TESTS=1` and lists each app suite explicitly. Listing them matters: pytest drops `apps/readiness/tests.py` when `apps` is also given (NEW-10). Raw logs and JUnit go to the ignored `.cache/qa-week5-6/<timestamp>/`.
+The runner disables dotenv, generates the signing key in memory, and explicitly selects SQLite or an isolated PostgreSQL server. It runs `pytest apps` with `backend/pytest.ini` collecting Django-style `tests.py` files (NEW-10). See the [current retest](../docs/qa/retest-2026-12-11.md). Raw logs and JUnit go to the ignored `.cache/qa-week5-6/<timestamp>/`.
 
 Genuine product failures give a nonzero exit. They stay ordinary failing assertions, linked to a defect in [defects.md](../docs/qa/defects.md); none are skipped or marked xfail. "Blocked" cases name the missing contract or decision.
 

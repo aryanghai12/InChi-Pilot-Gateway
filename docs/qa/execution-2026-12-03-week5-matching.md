@@ -1,5 +1,7 @@
 # Week 5 explainable matching: test cases, execution and findings
 
+> **December 3 baseline.** These results describe the earlier implementation. See the [current retest](retest-2026-12-11.md) for results on merged main.
+
 Owner: Harish Pal (QA). Responsibility window: Week 5, 23–27 November 2026 ("test false, missed, missing, manipulated and failure scenarios"). **Actual execution: 3 December 2026 (Week 6).** This is delayed execution, not backdated Week 5 evidence. No Week 5 matching tests were written or run during 23–27 November.
 
 Branch: `qa/week5-6-matching-regression-baseline`, created from GitHub `main` at `0432d31` (merge of PR #105). The application source comes from `main`. This branch changes only QA tests, the QA runner, the CI test job and `docs/qa/`. No product code was changed.
@@ -49,7 +51,7 @@ PostgreSQL was a disposable local `pgvector/pgvector:pg17` container (PostgreSQL
 | Engine regression (`ai_matching/tests`) | 148 / 0 / 2 | 148 / 0 / 2 |
 | Django matching regression (`apps/matching/tests`) | 63 / 0 / 0 | 63 / 0 / 0 |
 
-0 errors. The 2 engine Blocked cases are the real-model tests: they need `RUN_REAL_MODEL_TESTS=1` and an embedding model, which is not decided (D-11) and not needed under D-21. The sanitised per-case results are in [evidence/week5-6/](evidence/week5-6/) and the full-run totals are in the [Week 6 report](execution-2026-12-03-week6-regression.md#execution).
+0 errors. The 2 engine Blocked cases are the real-model tests: they need `RUN_REAL_MODEL_TESTS=1` and an embedding model, which is not decided (D-11) and not needed under D-21. The sanitised per-case results are in [archived evidence](https://github.com/aryanghai12/InChi-Pilot-Gateway/tree/8069cbe51d0e6c974a273116d287ef353f7c7f2c/docs/qa/evidence/week5-6) and the full-run totals are in the [Week 6 report](execution-2026-12-03-week6-regression.md#execution).
 
 Corrections during execution: 4 cases first failed because of a QA helper bug (`criteria_version` was passed twice). The helper was fixed and none of those failures is counted as a product result.
 

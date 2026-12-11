@@ -1,8 +1,12 @@
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework import status
 from apps.accounts.models import User, Role
+from apps.accounts.serializers import UserSerializer
 from apps.audit.models import AuditEvent
+from apps.registry.models import Supplier
+from apps.readiness.models import ReadinessAssessment, WorkflowState, ReadinessOutcome
 
 
 class SecurityPostureTests(TestCase):
@@ -13,6 +17,7 @@ class SecurityPostureTests(TestCase):
     """
 
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
 
         # Platform Admin user
@@ -139,6 +144,798 @@ class SecurityPostureTests(TestCase):
         with self.assertRaises(PermissionDenied):
             event.delete()
 
+    def test_sec_10_unauthenticated_api_endpoints_return_401(self):
+        """Baseline v2.2 SEC-01 / AC-22: Unauthenticated calls to write endpoints strictly denied."""
+        # Unauthenticated supplier creation
+        resp_sup = self.client.post("/api/v1/suppliers/", {"legal_name": "Test"}, format="json")
+        self.assertEqual(resp_sup.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(resp_sup.json().get("code"), "not_authenticated")
+
+        # Unauthenticated assessment creation
+        resp_asm = self.client.post("/api/v1/assessments/", {}, format="json")
+        self.assertEqual(resp_asm.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(resp_asm.json().get("code"), "not_authenticated")
+
+        # Unauthenticated buyer requirement creation
+        resp_req = self.client.post("/api/v1/requirements/", {}, format="json")
+        self.assertEqual(resp_req.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(resp_req.json().get("code"), "not_authenticated")
+
+    def test_sec_11_reviewer_cannot_approve_own_submitted_assessment(self):
+        """Baseline v2.2 AC-06 & SEC-TEST-06: Two-person rule blocks self-review (submitted_by != reviewer)."""
+        supplier = Supplier.objects.create(
+            legal_name="Self Review Supplier Ltd",
+            country_of_registration="IN",
+            created_by=self.reviewer,
+        )
+        assessment = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.SUBMITTED,
+            submitted_by=self.reviewer,
+            created_by=self.reviewer,
+        )
+
+        self.client.force_login(self.reviewer)
+        url = f"/api/v1/assessments/{assessment.id}/complete-review/"
+        payload = {
+            "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+            "reviewer_notes": "Attempting unauthorized self-approval.",
+        }
+        response = self.client.post(url, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        data = response.json()
+        self.assertEqual(data.get("code"), "permission_denied")
+        self.assertIn("cannot approve an assessment they submitted", data.get("message", "").lower())
+
+    def test_sec_12_analyst_forbidden_from_completing_readiness_review(self):
+        """Baseline v2.2 §4.2: Commercial Analyst forbidden from completing readiness reviews."""
+        supplier = Supplier.objects.create(
+            legal_name="Analyst Barrier Supplier Ltd",
+            country_of_registration="IN",
+            created_by=self.analyst,
+        )
+        assessment = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.SUBMITTED,
+            submitted_by=self.analyst,
+            created_by=self.analyst,
+        )
+
+        self.client.force_login(self.analyst)
+        url = f"/api/v1/assessments/{assessment.id}/complete-review/"
+        payload = {
+            "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+            "reviewer_notes": "Analyst attempting review outcome.",
+        }
+        response = self.client.post(url, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json().get("code"), "permission_denied")
+
+    def test_sec_13_platform_admin_isolated_from_buyer_requirements(self):
+        """Baseline v2.2 §4: Platform Administrator cannot create buyer requirement records."""
+        self.client.force_login(self.admin)
+        payload = {
+            "buyer_organisation_name": "Unauthorized Admin Demand Co",
+            "requirement_title": "Admin Demand Test",
+            "product_category": "engineering_components",
+        }
+        response = self.client.post("/api/v1/requirements/", payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json().get("code"), "permission_denied")
+
+    def test_sec_14_user_serializer_does_not_leak_password_or_tokens(self):
+        """Baseline v2.2 SEC-05: User profile serializer must never expose password or verification tokens."""
+        serializer = UserSerializer(self.admin)
+        data = serializer.data
+        self.assertNotIn("password", data)
+        self.assertNotIn("password_hash", data)
+        self.assertNotIn("verification_token", data)
+
+    def test_sec_15_password_hashing_enforced_through_django_admin_flow(self):
+        """
+        Baseline v2.2 §14.1 & AUD-15: Verify cryptographic PBKDF2 password hashing, superuser denial,
+        and audit logging through the actual Django Admin user-creation HTTP flow (not only create_user).
+        """
+        from django.test import Client
+        from django.urls import reverse
+
+        raw_password = "AdminFlowSecretPassword123!"
+        admin_client = Client()
+        admin_client.force_login(self.admin)
+
+        # Non-admin (non-staff) must be redirected away from the admin add-user page
+        analyst_client = Client()
+        analyst_client.force_login(self.analyst)
+        analyst_get = analyst_client.get(reverse("admin:accounts_user_add"))
+        self.assertEqual(analyst_get.status_code, status.HTTP_302_FOUND)
+        self.assertIn("login", analyst_get.url)
+
+        # Actual Django Admin add-user POST (attempting to smuggle is_superuser=True)
+        response = admin_client.post(
+            reverse("admin:accounts_user_add"),
+            {
+                "email": "admin_created_user@bncs.local",
+                "role": Role.COMMERCIAL_ANALYST,
+                "password1": raw_password,
+                "password2": raw_password,
+                "is_superuser": "on",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+
+        created = User.objects.get(email="admin_created_user@bncs.local")
+        self.assertTrue(created.password.startswith("pbkdf2_sha256$"))
+        self.assertNotEqual(created.password, raw_password)
+        self.assertTrue(created.check_password(raw_password))
+        self.assertFalse(created.check_password("WrongPassword123!"))
+        self.assertTrue(created.is_verified)
+        self.assertFalse(created.is_superuser)
+
+        # Newly admin-created user must be able to authenticate through the API login endpoint
+        login_resp = self.client.post(
+            "/api/v1/auth/login/",
+            {"email": "admin_created_user@bncs.local", "password": raw_password},
+            format="json",
+        )
+        self.assertEqual(login_resp.status_code, status.HTTP_200_OK)
+
+        # Creation is audited without exposing password or hash
+        audit_event = AuditEvent.objects.get(action="admin_create", object_id=str(created.pk))
+        self.assertEqual(audit_event.actor, self.admin)
+        self.assertNotIn(raw_password, str(audit_event.changes) + audit_event.reason)
+        self.assertNotIn("pbkdf2", str(audit_event.changes) + audit_event.reason)
+
+    def test_sec_16_aud01_self_registration_and_privilege_escalation_blocked(self):
+        """
+        Formal AUD-01 Closure Enforcement (PR #83 / QA-004 / D-12):
+        Verifies anonymous onboarding endpoints are removed (strict HTTP 404) and unauthorized
+        callers cannot register or provision privileged accounts on /api/v1/auth/users/.
+        """
+        payload = {
+            "email": "infiltrator@test.local",
+            "password": "Password123!",
+            "first_name": "Security",
+            "last_name": "Auditor",
+            "role": Role.PLATFORM_ADMIN,
+        }
+        # 1. Anonymous self-registration / verification routes strictly do not exist (404)
+        self.assertEqual(self.client.post("/api/v1/auth/register/", payload, format="json").status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.post("/api/v1/auth/verify/", {"token": "synthetic-token"}, format="json").status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.get("/api/v1/auth/verify/status/?email=infiltrator@test.local").status_code, status.HTTP_404_NOT_FOUND)
+
+        # 2. Unauthenticated user provisioning on /api/v1/auth/users/ denied with 401
+        unauth_resp = self.client.post("/api/v1/auth/users/", payload, format="json")
+        self.assertEqual(unauth_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # 3. Non-admin roles cannot escalate privileges by provisioning platform_admin accounts
+        for user in (self.analyst, self.reviewer):
+            role_client = APIClient()
+            role_client.force_login(user)
+            denied_resp = role_client.post("/api/v1/auth/users/", payload, format="json")
+            self.assertEqual(denied_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.assertFalse(User.objects.filter(email="infiltrator@test.local").exists())
+
+    def test_sec_17_login_throttling_configuration_and_semantics(self):
+        """TD-04 / NEW-06: Verify login throttling configuration and HTTP 429 semantics."""
+        from django.conf import settings
+        from rest_framework.exceptions import Throttled
+        from rest_framework.throttling import ScopedRateThrottle
+        from apps.accounts.views import LoginView
+        from config.exceptions import custom_exception_handler
+
+        # 1. Verify LoginView configuration
+        self.assertTrue(any(issubclass(cls, ScopedRateThrottle) for cls in LoginView.throttle_classes))
+        self.assertEqual(LoginView.throttle_scope, "login")
+
+        # 2. Verify throttle rate & proxy trust configuration in settings
+        self.assertEqual(settings.REST_FRAMEWORK.get("NUM_PROXIES"), 0)
+        self.assertNotIn("DEFAULT_THROTTLE_CLASSES", settings.REST_FRAMEWORK)
+        throttle_rates = settings.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {})
+        self.assertIn("login", throttle_rates)
+        self.assertEqual(throttle_rates["login"], "5/minute")
+
+        # ScopedRateThrottle.get_ident must ignore spoofed X-Forwarded-For headers when NUM_PROXIES=0
+        from rest_framework.test import APIRequestFactory
+        req = APIRequestFactory().post(
+            "/api/v1/auth/login/",
+            {},
+            HTTP_X_FORWARDED_FOR="203.0.113.99",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        self.assertEqual(ScopedRateThrottle().get_ident(req), "127.0.0.1")
+
+        # 3. Verify uniform error shape on Throttled exception
+        exc = Throttled(wait=45, detail="Request was throttled. Expected available in 45 seconds.")
+        context = {"request": None}
+        response = custom_exception_handler(exc, context)
+        self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(response.data.get("code"), "throttled")
+        self.assertIn("Request was throttled", response.data.get("message"))
+
+    def test_sec_18_match_disposition_requires_reviewer_role(self):
+        """Baseline v2.2 §4.2 / DSP-001 / AC-19: Match dispositions strictly restricted to Reviewer."""
+        from apps.accounts.policy import is_role_allowed
+
+        # Reviewer is explicitly allowed
+        self.assertTrue(is_role_allowed(Role.REVIEWER, "disposition", "create"))
+
+        # Commercial Analyst is denied
+        self.assertFalse(is_role_allowed(Role.COMMERCIAL_ANALYST, "disposition", "create"))
+
+        # Platform Admin is denied (commercial isolation)
+        self.assertFalse(is_role_allowed(Role.PLATFORM_ADMIN, "disposition", "create"))
+
+    def test_sec_19_zero_external_llm_dependencies_in_matching_engine(self):
+        """D-20 / Baseline v2.2 §14.2: Audit matching engine for absence of external LLM dependencies."""
+        from pathlib import Path
+        import inspect
+        from ai_matching.providers import embedding_provider
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent
+        req_files = [
+            repo_root / "ai_matching" / "requirements.txt",
+            repo_root / "ai_matching" / "requirements-semantic.txt",
+        ]
+
+        prohibited_sdks = ["openai", "anthropic", "google-generativeai", "cohere", "langchain", "litellm"]
+
+        for req_file in req_files:
+            if req_file.exists():
+                content = req_file.read_text(encoding="utf-8").lower()
+                for sdk in prohibited_sdks:
+                    self.assertNotIn(sdk, content, f"Prohibited LLM dependency '{sdk}' detected in {req_file}")
+
+        # Verify trust_remote_code is explicitly False in embedding provider loader
+        source = inspect.getsource(embedding_provider._load_sentence_transformer)
+        self.assertIn("trust_remote_code=False", source)
+        self.assertIn('device="cpu"', source)
+
+    def test_sec_20_login_rate_limit_blocks_repeated_failed_attempts(self):
+        """TD-04 / NEW-06: 6th consecutive failed login in 1 minute returns 429 throttled and recovers after window."""
+        from unittest.mock import patch
+        from apps.accounts.throttling import FailedLoginRateThrottle
+
+        # Valid logins alone do not fill the failure bucket (preserves multi-session E2E suites)
+        for _ in range(6):
+            ok_resp = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "analyst@bncs.local", "password": "AnalystPassword123!"},
+                format="json",
+            )
+            self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
+
+        # 5 failed login attempts return 400 validation_error and emit 5 failure audits
+        bad_payload = {"email": "analyst@bncs.local", "password": "WrongPassword!"}
+        with patch.object(FailedLoginRateThrottle, "timer", return_value=1000.0):
+            for attempt in range(5):
+                fail_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
+                self.assertEqual(fail_resp.status_code, status.HTTP_400_BAD_REQUEST, f"Attempt {attempt + 1} unexpected")
+
+            failed_audit_count = AuditEvent.objects.filter(action="login", outcome="failure").count()
+            self.assertEqual(failed_audit_count, 5)
+
+            # 6th consecutive failed attempt is blocked BEFORE LoginSerializer / PBKDF2 hashing
+            blocked_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
+            self.assertEqual(blocked_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            self.assertEqual(blocked_resp.json().get("code"), "throttled")
+            self.assertIn("Retry-After", blocked_resp.headers)
+            # Even valid password from the throttled IP during cooldown window is blocked with 429
+            cooldown_resp = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "analyst@bncs.local", "password": "AnalystPassword123!"},
+                format="json",
+            )
+            self.assertEqual(cooldown_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            # Throttled attempts do not trigger extra LoginSerializer validation audits
+            self.assertEqual(AuditEvent.objects.filter(action="login", outcome="failure").count(), 5)
+
+        # After the 60s window expires, login requests are permitted again
+        with patch.object(FailedLoginRateThrottle, "timer", return_value=1061.0):
+            recovered_resp = self.client.post("/api/v1/auth/login/", bad_payload, format="json")
+            self.assertEqual(recovered_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_sec_20b_login_throttle_resists_xff_rotation_and_isolates_accounts(self):
+        """TD-04 / SEC-07: Rotating X-Forwarded-For cannot bypass login throttling or lock out other users."""
+        from unittest.mock import patch
+        from apps.accounts.throttling import FailedLoginRateThrottle
+
+        with patch.object(FailedLoginRateThrottle, "timer", return_value=2000.0):
+            # 5 failures for the same account across rotating X-Forwarded-For headers (with casing noise)
+            for idx in range(5):
+                resp = self.client.post(
+                    "/api/v1/auth/login/",
+                    {"email": f"  ANALYST@bncs.local  " if idx % 2 else "analyst@bncs.local", "password": "Wrong!"},
+                    format="json",
+                    HTTP_X_FORWARDED_FOR=f"203.0.113.{idx + 1}",
+                )
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+            # 6th failure with another rotated X-Forwarded-For must be throttled (429)
+            blocked = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "analyst@bncs.local", "password": "Wrong!"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="198.51.100.77",
+            )
+            self.assertEqual(blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+            self.assertEqual(blocked.json().get("code"), "throttled")
+
+            # Valid password during cooldown with yet another spoofed XFF header is still 429
+            blocked_valid = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "analyst@bncs.local", "password": "AnalystPassword123!"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="198.51.100.88",
+            )
+            self.assertEqual(blocked_valid.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+            # A different legitimate user behind the same proxy REMOTE_ADDR is NOT locked out,
+            # and non-login anonymous routes such as /auth/csrf/ are not globally throttled
+            self.assertEqual(self.client.get("/api/v1/auth/csrf/").status_code, status.HTTP_200_OK)
+            other_user_resp = self.client.post(
+                "/api/v1/auth/login/",
+                {"email": "reviewer@bncs.local", "password": "ReviewerPassword123!"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="198.51.100.99",
+            )
+            self.assertEqual(other_user_resp.status_code, status.HTTP_200_OK)
+
+            # Requests missing a valid email string fall back to REMOTE_ADDR (ignoring rotating XFF)
+            for idx in range(5):
+                no_email_resp = self.client.post(
+                    "/api/v1/auth/login/",
+                    {"password": "Wrong!"},
+                    format="json",
+                    HTTP_X_FORWARDED_FOR=f"192.0.2.{idx + 1}",
+                )
+                self.assertEqual(no_email_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+            no_email_blocked = self.client.post(
+                "/api/v1/auth/login/",
+                {"password": "Wrong!"},
+                format="json",
+                HTTP_X_FORWARDED_FOR="192.0.2.250",
+            )
+            self.assertEqual(no_email_blocked.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+            # Malformed JSON flood during cooldown is also throttled on REMOTE_ADDR (never 500)
+            bad_json_resp = self.client.post(
+                "/api/v1/auth/login/",
+                data="{not-json",
+                content_type="application/json",
+            )
+            self.assertEqual(bad_json_resp.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        # In a fresh window, a single malformed JSON body fails cleanly with 400 (never 500)
+        with patch.object(FailedLoginRateThrottle, "timer", return_value=3000.0):
+            fresh_bad_json = self.client.post(
+                "/api/v1/auth/login/",
+                data="{not-json",
+                content_type="application/json",
+            )
+            self.assertEqual(fresh_bad_json.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_sec_21_env_example_and_gitignore_configuration_lock(self):
+        """Week 6 Configuration Lock (D-21, AUD-07, ISSUE-041): Root .env.example & .gitignore guardrails."""
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
+        gitignore = (repo_root / ".gitignore").read_text(encoding="utf-8")
+
+        # Root .env.example must keep DJANGO_DEBUG=False and no unapproved embedding model default
+        self.assertIn("DJANGO_DEBUG=False", env_example)
+        self.assertIn("EMBEDDING_PROVIDER=none", env_example)
+        self.assertRegex(env_example, r"(?m)^EMBEDDING_MODEL_NAME=$")
+
+        # .gitignore must block env files, private keys, and local backup dump files
+        for pattern in (".env", ".env.*", "*.pem", "*.key", "*.dump", "*.sql", "backups/"):
+            self.assertIn(pattern, gitignore, f"Missing gitignore pattern: {pattern}")
+
+    def test_sec_22_docker_compose_network_and_secret_guardrails(self):
+        """Week 6 Compose Reference Review (CIS 5.7, 5.13, TD-09): Internal services & loopback binds."""
+        from pathlib import Path
+        import yaml
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        compose = yaml.safe_load((repo_root / "docker-compose.yml").read_text(encoding="utf-8"))
+        services = compose["services"]
+
+        # Only frontend & db expose host ports, both restricted to 127.0.0.1 by default
+        db_ports = services["db"].get("ports", [])
+        self.assertTrue(any(str(p).startswith("127.0.0.1:") for p in db_ports))
+        fe_ports = services["frontend"].get("ports", [])
+        self.assertTrue(any("127.0.0.1" in str(p) for p in fe_ports))
+
+        # Backend & matching must only use internal `expose` (never published `ports`)
+        self.assertNotIn("ports", services["backend"])
+        self.assertNotIn("ports", services["matching"])
+        self.assertEqual(services["backend"].get("expose"), ["8000"])
+        self.assertEqual(services["matching"].get("expose"), ["8001"])
+
+        # CORS disabled on Compose backend (TD-09 single origin) & required secrets fail fast
+        backend_env = services["backend"]["environment"]
+        self.assertEqual(backend_env.get("CORS_ALLOWED_ORIGINS"), "")
+        self.assertIn(":?", str(backend_env.get("SECRET_KEY", "")))
+        self.assertIn(":?", str(services["db"]["environment"].get("POSTGRES_PASSWORD", "")))
+
+    def test_sec_23_readiness_review_transitions_enforce_rbac_and_two_person_rule(self):
+        """Week 6 Regression (1d0bbe8 / AC-06): Analyst denied review transitions; Reviewer cannot self-start review."""
+        supplier = Supplier.objects.create(
+            legal_name="Week 6 Readiness Lock Supplier",
+            country_of_registration="IN",
+            created_by=self.analyst,
+        )
+        submitted_by_reviewer = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.SUBMITTED,
+            submitted_by=self.reviewer,
+            created_by=self.reviewer,
+        )
+
+        # Commercial Analyst cannot start review or request information
+        self.client.force_login(self.analyst)
+        self.assertEqual(
+            self.client.post(f"/api/v1/assessments/{submitted_by_reviewer.id}/start-review/", {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/assessments/{submitted_by_reviewer.id}/request-information/",
+                {"reviewer_notes": "Analyst bypass attempt"},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Reviewer cannot start review on an assessment they submitted themselves
+        self.client.force_login(self.reviewer)
+        self.assertEqual(
+            self.client.post(f"/api/v1/assessments/{submitted_by_reviewer.id}/start-review/", {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_sec_24_assessment_readonly_fields_cannot_be_tampered_via_patch(self):
+        """Week 6 Regression (#101 / T-TM-04): Direct PATCH cannot mutate workflow_state or readiness_outcome."""
+        supplier = Supplier.objects.create(
+            legal_name="Week 6 Assessment Integrity Supplier",
+            country_of_registration="IN",
+            created_by=self.analyst,
+        )
+        assessment = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.DRAFT,
+            created_by=self.analyst,
+        )
+
+        self.client.force_login(self.analyst)
+        response = self.client.patch(
+            f"/api/v1/assessments/{assessment.id}/",
+            {
+                "workflow_state": WorkflowState.REVIEW_COMPLETE,
+                "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.DRAFT)
+        self.assertNotEqual(assessment.readiness_outcome, ReadinessOutcome.READY_FOR_MATCHING)
+
+    def test_sec_25_comprehensive_rbac_boundaries_across_all_roles(self):
+        """RBAC Validation: Verify Platform Admin, Commercial Analyst, and Reviewer boundaries end-to-end."""
+        from apps.registry.models import EvidenceItem, Product
+
+        supplier = Supplier.objects.create(legal_name="RBAC Boundary Supplier", country_of_registration="IN", created_by=self.analyst)
+        product = Product.objects.create(supplier=supplier, product_name="RBAC Part", product_category="Industrial")
+        evidence = EvidenceItem.objects.create(supplier=supplier, document_type="gst", document_name="GST", review_status="unreviewed")
+        verify_payload = {"reason": "RBAC boundary check", "condition": "official_source_checked"}
+        assessment = ReadinessAssessment.objects.create(supplier=supplier, workflow_state=WorkflowState.DRAFT, created_by=self.analyst)
+
+        # 1. Platform Admin: allowed read-only commercial views + user management; denied all commercial writes
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get("/api/v1/auth/users/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/v1/suppliers/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/v1/requirements/").status_code, status.HTTP_200_OK)
+        for method_call in (
+            self.client.post("/api/v1/products/", {"supplier": str(supplier.id), "product_name": "Admin Part"}, format="json"),
+            self.client.post("/api/v1/evidence/", {"supplier": str(supplier.id), "document_type": "x", "evidence_reference": "1"}, format="json"),
+            self.client.post("/api/v1/assessments/", {"supplier": str(supplier.id)}, format="json"),
+            self.client.post(f"/api/v1/suppliers/{supplier.id}/archive/", {}, format="json"),
+        ):
+            self.assertEqual(method_call.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 2. Commercial Analyst: allowed commercial drafting; denied user management and reviewer gates
+        self.client.force_login(self.analyst)
+        self.assertEqual(self.client.get(f"/api/v1/products/{product.id}/").status_code, status.HTTP_200_OK)
+        for denied_call in (
+            self.client.get("/api/v1/auth/users/"),
+            self.client.post("/api/v1/auth/users/", {"email": "new@bncs.local", "password": "Password123!"}, format="json"),
+            self.client.post(f"/api/v1/assessments/{assessment.id}/start-review/", {}, format="json"),
+        ):
+            self.assertEqual(denied_call.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 3. Reviewer: denied user management and commercial creation/submission
+        self.client.force_login(self.reviewer)
+        for denied_call in (
+            self.client.get("/api/v1/auth/users/"),
+            self.client.post("/api/v1/suppliers/", {"legal_name": "Reviewer Supplier", "country_of_registration": "IN"}, format="json"),
+            self.client.post("/api/v1/products/", {"supplier": str(supplier.id), "product_name": "Reviewer Part"}, format="json"),
+            self.client.post("/api/v1/requirements/", {"buyer_organisation_name": "Buyer", "requirement_title": "Req"}, format="json"),
+            self.client.post(f"/api/v1/assessments/{assessment.id}/submit/", {}, format="json"),
+            self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", verify_payload, format="json"),
+        ):
+            self.assertEqual(denied_call.status_code, status.HTTP_403_FORBIDDEN)
+
+        # 4. Evidence verify (NEW-27, PR #118; still UNAPPROVED under D-09/D-22): Commercial Analyst
+        #    and Platform Admin are granted; Reviewer is denied above.
+        for role_user in (self.analyst, self.admin):
+            granted_evidence = EvidenceItem.objects.create(
+                supplier=supplier, document_type="gst", document_name="GST", review_status="unreviewed"
+            )
+            self.client.force_login(role_user)
+            response = self.client.post(f"/api/v1/evidence/{granted_evidence.id}/verify/", verify_payload, format="json")
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+    def test_sec_26_independent_reviewer_allowed_while_self_review_denied(self):
+        """AC-06 Two-Person Rule: Independent reviewer completes review, whereas submitter cannot self-review."""
+        supplier = Supplier.objects.create(legal_name="Two Person Rule Co", country_of_registration="IN", created_by=self.analyst)
+        analyst_submitted = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.SUBMITTED,
+            submitted_by=self.analyst,
+            created_by=self.analyst,
+        )
+
+        # Independent reviewer CAN start-review and complete-review when submitted by analyst
+        self.client.force_login(self.reviewer)
+        start_resp = self.client.post(f"/api/v1/assessments/{analyst_submitted.id}/start-review/", {}, format="json")
+        self.assertEqual(start_resp.status_code, status.HTTP_200_OK)
+        complete_resp = self.client.post(
+            f"/api/v1/assessments/{analyst_submitted.id}/complete-review/",
+            {"readiness_outcome": ReadinessOutcome.INFORMATION_REQUIRED, "reviewer_notes": "Independent check."},
+            format="json",
+        )
+        self.assertEqual(complete_resp.status_code, status.HTTP_200_OK)
+
+        # Same reviewer CANNOT start-review or complete-review on an assessment they submitted themselves
+        self_submitted = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.SUBMITTED,
+            submitted_by=self.reviewer,
+            created_by=self.reviewer,
+        )
+        self.assertEqual(
+            self.client.post(f"/api/v1/assessments/{self_submitted.id}/start-review/", {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post(
+                f"/api/v1/assessments/{self_submitted.id}/complete-review/",
+                {"readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING, "reviewer_notes": "Self-approve attempt."},
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_sec_27_frontend_no_dangerously_set_inner_html(self):
+        """AI Proposal T-MCH-06 / XSS Guard: Ensure frontend renders text safely without dangerouslySetInnerHTML."""
+        from pathlib import Path
+
+        frontend_src = Path(__file__).resolve().parent.parent.parent.parent.parent / "frontend" / "src"
+        self.assertTrue(frontend_src.is_dir())
+        hits = []
+        for src_file in frontend_src.rglob("*"):
+            if src_file.suffix in (".ts", ".tsx", ".js", ".jsx") and "dangerouslySetInnerHTML" in src_file.read_text(encoding="utf-8"):
+                hits.append(str(src_file))
+        self.assertEqual(hits, [], f"Prohibited dangerouslySetInnerHTML found in: {hits}")
+
+    def test_sec_28_engine_payload_bounds_and_criteria_path_traversal(self):
+        """AI Proposal §4 & §6: Engine payload bounds (1000/4000/depth 4), extra='forbid', no docs/CORS, & path traversal."""
+        import importlib.util
+        from pathlib import Path
+        from ai_matching.core.constants import (
+            CONTRACT_VERSION,
+            MAX_CANDIDATES_PER_REQUEST,
+            MAX_CRITERIA_PER_REQUIREMENT,
+            MAX_CRITERION_VALUE_CHARS,
+            MAX_CRITERION_VALUE_DEPTH,
+            MAX_LONG_TEXT_LENGTH,
+            MAX_SHORT_TEXT_LENGTH,
+        )
+
+        # Always-verified payload limit invariants (pure stdlib)
+        self.assertEqual(MAX_CANDIDATES_PER_REQUEST, 1000)
+        self.assertEqual(MAX_CRITERION_VALUE_CHARS, 4000)
+        self.assertEqual(MAX_CRITERION_VALUE_DEPTH, 4)
+        self.assertEqual(MAX_CRITERIA_PER_REQUIREMENT, 50)
+        self.assertEqual(MAX_SHORT_TEXT_LENGTH, 255)
+        self.assertEqual(MAX_LONG_TEXT_LENGTH, 5000)
+
+        ai_root = Path(__file__).resolve().parent.parent.parent.parent / "ai_matching"
+        common_src = (ai_root / "schemas" / "common.py").read_text(encoding="utf-8")
+        self.assertIn('extra="forbid"', common_src)
+        # D-21 (PR #116): no file-loaded scoring/weights configuration remains, so there is no
+        # criteria-file path to traverse; the rules version is a fixed code constant.
+        self.assertFalse((ai_root / "core" / "scoring_config.py").exists())
+        self.assertFalse((ai_root / "criteria").exists())
+        main_src = (ai_root / "main.py").read_text(encoding="utf-8")
+        self.assertIn("docs_url=None, redoc_url=None", main_src)
+        self.assertNotIn("CORSMiddleware", main_src)
+
+        if importlib.util.find_spec("pydantic") is not None:
+            from pydantic import ValidationError as PydanticValidationError
+            from ai_matching.core.constants import RULES_VERSION
+            from ai_matching.schemas.matching import MatchRequest
+
+            base_req = {
+                "requirement_id": "req-1",
+                "requirement_version": 1,
+                "requirement_status": "ready_for_matching",
+                "title": "Test Requirement",
+                "product_category": "Chemicals",
+            }
+            valid = {
+                "contract_version": CONTRACT_VERSION,
+                "rules_version": RULES_VERSION,
+                "evaluation_date": "2026-12-08",
+                "requirement": base_req,
+                "candidates": [],
+            }
+            # Control: the well-formed request validates, so each rejection below is caused
+            # only by the tampered field.
+            MatchRequest.model_validate(valid)
+            tampered_requests = (
+                {**valid, "unexpected_injected_key": True},
+                {**valid, "rules_version": "../etc/passwd"},
+                {**valid, "requirement": {**base_req, "mandatory_criteria": [
+                    {"criterion_key": "spec", "operator": "eq", "value": {"a": {"b": {"c": {"d": {"e": 1}}}}}}
+                ]}},
+                {**valid, "requirement": {**base_req, "mandatory_criteria": [
+                    {"criterion_key": "spec", "operator": "eq", "value": {"blob": "x" * 4100}}
+                ]}},
+                {**valid, "requirement": {**base_req, "weights": {"category": 1.0}}},
+            )
+            for tampered in tampered_requests:
+                with self.assertRaises(PydanticValidationError):
+                    MatchRequest.model_validate(tampered)
+
+    def test_sec_29_django_matching_client_security_and_explicit_failure(self):
+        """AI Proposal §4 / SEC-TEST-10 / D-26: Client rejects credentials in URL and fails explicitly without partial results."""
+        from apps.matching.exceptions.matching_exceptions import (
+            MatchingEngineConnectionError,
+            MatchingEngineTimeoutError,
+        )
+        from apps.matching.integrations.ai_engine_client import AIEngineClient, MAX_RESPONSE_BYTES
+
+        # Credentials in FASTAPI_MATCHING_URL strictly rejected
+        with self.assertRaises(MatchingEngineConnectionError):
+            AIEngineClient("http://user:secret@matching:8001")
+
+        # 10 MB response cap enforced
+        self.assertEqual(MAX_RESPONSE_BYTES, 10 * 1024 * 1024)
+
+        # Unreachable engine fails explicitly via health check (no silent fallback)
+        client = AIEngineClient("http://127.0.0.1:1", timeout_seconds=0.2)
+        with self.assertRaises((MatchingEngineConnectionError, MatchingEngineTimeoutError)):
+            client.health(correlation_id="sec-29-test")
+
+    def test_sec_30_matching_explanations_contain_no_percentage_confidence(self):
+        """AI Proposal §3.1 & §6 / v2.2 §9.4: Engine explanations contain zero confidence percentages and keep human disclaimer."""
+        import importlib.util
+        import re
+        from pathlib import Path
+
+        explain_src = (
+            Path(__file__).resolve().parent.parent.parent.parent / "ai_matching" / "services" / "explainability.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("DECISION_SUPPORT_NOTE", explain_src)
+        self.assertNotRegex(explain_src, r"\d+\s*%")
+
+        if importlib.util.find_spec("pydantic") is not None:
+            from ai_matching.services.explainability import DECISION_SUPPORT_NOTE
+
+            # Every explanation ends with this note (explain()); it must keep the human
+            # decision explicit and carry no confidence percentage.
+            self.assertIn("Reviewer records the disposition", DECISION_SUPPORT_NOTE)
+            self.assertIn("not a verification", DECISION_SUPPORT_NOTE)
+            self.assertNotRegex(DECISION_SUPPORT_NOTE, r"\d+\s*%")
+
+    def test_sec_31_audit_history_role_scoping_enforced(self):
+        """Week 7 Access Review (PR #110 / M10-AC2, M10-AC3, M10-AC4): Non-admins see business events only (404 on auth/denials)."""
+        from apps.accounts.policy import AUDIT_FULL_VISIBILITY_ROLES
+
+        self.assertEqual(AUDIT_FULL_VISIBILITY_ROLES, [Role.PLATFORM_ADMIN])
+
+        auth_event = AuditEvent.objects.create(
+            actor=None,
+            action="login",
+            object_type="login",
+            object_id="analyst@bncs.local",
+            outcome="failure",
+            reason="Failed login test",
+        )
+        supplier_event = AuditEvent.objects.create(
+            actor=self.analyst,
+            action="create",
+            object_type="supplier",
+            object_id="sup-123",
+            outcome="success",
+            reason="Created supplier",
+        )
+
+        # Platform Admin reads both auth and business audit events
+        self.client.force_login(self.admin)
+        admin_list = self.client.get("/api/v1/audit/events/")
+        self.assertEqual(admin_list.status_code, status.HTTP_200_OK)
+        admin_ids = {item["id"] for item in admin_list.json()["results"]}
+        self.assertIn(str(auth_event.id), admin_ids)
+        self.assertIn(str(supplier_event.id), admin_ids)
+        self.assertEqual(self.client.get(f"/api/v1/audit/events/{auth_event.id}/").status_code, status.HTTP_200_OK)
+
+        # Commercial Analyst and Reviewer see business records only; login events are absent and return 404 by ID
+        for user in (self.analyst, self.reviewer):
+            self.client.force_login(user)
+            list_resp = self.client.get("/api/v1/audit/events/")
+            self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+            returned_ids = {item["id"] for item in list_resp.json()["results"]}
+            self.assertIn(str(supplier_event.id), returned_ids)
+            self.assertNotIn(str(auth_event.id), returned_ids)
+            self.assertEqual(self.client.get(f"/api/v1/audit/events/{auth_event.id}/").status_code, status.HTTP_404_NOT_FOUND)
+            self.assertEqual(self.client.get(f"/api/v1/audit/events/{supplier_event.id}/").status_code, status.HTTP_200_OK)
+
+        # Read-only audit endpoint blocks mutating HTTP methods (M10-AC2)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.post("/api/v1/audit/events/", {}, format="json").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.client.patch(f"/api/v1/audit/events/{supplier_event.id}/", {}, format="json").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(self.client.delete(f"/api/v1/audit/events/{supplier_event.id}/").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    def test_sec_32_ci_dependency_manifest_and_secret_hygiene_gates(self):
+        """Week 7 Secrets & Dependency Review (ISSUE-019, TD-12, AUD-01): Multi-manifest CI audit, gitleaks, & login page hygiene."""
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        sec_ci = (repo_root / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
+        for manifest in (
+            "backend/requirements.txt",
+            "backend/requirements-dev.txt",
+            "database/requirements.txt",
+            "backend/ai_matching/requirements.txt",
+            "backend/ai_matching/requirements-dev.txt",
+            "backend/ai_matching/requirements-semantic.txt",
+        ):
+            self.assertIn(manifest, sec_ci)
+        self.assertIn("npm audit --omit=dev --audit-level=high", sec_ci)
+        self.assertIn("working-directory: e2e", sec_ci)
+        self.assertIn("manage.py check --deploy", sec_ci)
+        self.assertIn("gitleaks", sec_ci)
+        self.assertIn("bandit", sec_ci)
+        self.assertFalse((repo_root / ".github" / "dependabot.yml").exists(), "TD-12: dependabot.yml should remain removed")
+
+        gitleaks_cfg = (repo_root / ".gitleaks.toml").read_text(encoding="utf-8")
+        self.assertIn("useDefault = true", gitleaks_cfg)
+
+        login_src = (repo_root / "frontend" / "src" / "app" / "login" / "page.tsx").read_text(encoding="utf-8")
+        for forbidden_secret in ("AdminPass123!", "AnalystPass123!", "AdminPassword123!", "ReviewerPassword123!"):
+            self.assertNotIn(forbidden_secret, login_src)
+
+    def test_sec_33_compose_offline_telemetry_and_no_llm_guardrails(self):
+        """Week 7 Supply Chain & AI Boundary (D-11, D-20): Compose telemetry suppression and safe model loader defaults."""
+        from pathlib import Path
+        import yaml
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        compose = yaml.safe_load((repo_root / "docker-compose.yml").read_text(encoding="utf-8"))
+        matching_env = compose["services"]["matching"]["environment"]
+        self.assertEqual(str(matching_env.get("HF_HUB_DISABLE_TELEMETRY")), "1")
+        self.assertEqual(str(matching_env.get("TRANSFORMERS_OFFLINE")), "1")
+        self.assertEqual(str(matching_env.get("EMBEDDING_PROVIDER")), "${EMBEDDING_PROVIDER:-none}")
+        self.assertEqual(str(matching_env.get("EMBEDDING_MODEL_NAME")), "${EMBEDDING_MODEL_NAME:-}")
+
+        fe_env = compose["services"]["frontend"]["environment"]
+        self.assertEqual(str(fe_env.get("NEXT_TELEMETRY_DISABLED")), "1")
+
     def test_issue_83_anonymous_onboarding_routes_return_404(self):
         """Issue #83 / QA-004 / D-12: Anonymous onboarding routes removed, must return 404."""
         response = self.client.post("/api/v1/auth/register/", {"email": "attacker@evil.com", "role": "platform_admin"}, format="json")
@@ -207,16 +1004,18 @@ class SecurityPostureTests(TestCase):
         # Value must NOT have changed to verified
         self.assertNotEqual(evidence.review_status, "verified")
 
-        # Analyst calling /verify/ action directly must be denied with 403
+        # NEW-27 (v2.2 §4.2, §7.1): a Reviewer calling /verify/ is denied with 403;
+        # the Analyst records conditions through /verify/ (with a reason), never by PATCH.
+        self.client.force_login(self.reviewer)
         verify_response = self.client.post(
             f"/api/v1/evidence/{evidence.id}/verify/",
-            {"reason": "Analyst attempting verification", "condition": "verified"},
+            {"reason": "Reviewer attempting verification", "condition": "official_source_checked"},
             format="json",
         )
         self.assertEqual(verify_response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_issue_86_reviewer_can_verify_evidence_with_audit(self):
-        """Issue #86 / §7.1: Reviewer can verify evidence with mandatory reason and audit trail."""
+    def test_issue_86_analyst_can_verify_evidence_with_audit(self):
+        """Issue #86, NEW-27 / v2.2 §7.1: the Analyst records the condition with a mandatory reason and audit trail."""
         from apps.registry.models import Supplier, EvidenceItem
         supplier = Supplier.objects.create(legal_name="Test Supplier 2", country_of_registration="IN")
         evidence = EvidenceItem.objects.create(
@@ -225,7 +1024,7 @@ class SecurityPostureTests(TestCase):
             document_name="GACC Decree 248",
             review_status="unreviewed",
         )
-        self.client.force_login(self.reviewer)
+        self.client.force_login(self.analyst)
 
         # Missing reason must fail with 400
         fail_response = self.client.post(f"/api/v1/evidence/{evidence.id}/verify/", {}, format="json")
@@ -284,6 +1083,7 @@ class PR109ReviewFollowUpTests(TestCase):
     """
 
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.admin = User.objects.create_user(
             email="pr109-admin@bncs.local", password="AdminPassword123!", role=Role.PLATFORM_ADMIN,

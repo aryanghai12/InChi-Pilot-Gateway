@@ -143,24 +143,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssessmentEvidence'
           description: ''
-    delete:
-      operationId: v1_assessment_evidence_destroy
-      description: CRUD ViewSet for AssessmentEvidence items.
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this Assessment Evidence.
-        required: true
-      tags:
-      - v1
-      security:
-      - cookieAuth: []
-      responses:
-        '204':
-          description: No response body
   /api/v1/assessments/:
     get:
       operationId: v1_assessments_list
@@ -249,10 +231,8 @@ paths:
           description: ''
     put:
       operationId: v1_assessments_update
-      description: |-
-        M4: China Readiness Assessment ViewSet.
-        Manages assessment questionnaires, submission gate validation,
-        information requests, and reviewer dispositions with strict RBAC.
+      description: PUT/PATCH an assessment. Allowed only in Draft or Information Required
+        (400 invalid_transition otherwise).
       parameters:
       - in: path
         name: id
@@ -284,6 +264,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReadinessAssessment'
           description: ''
+        '400':
+          description: 'invalid_transition: assessment is locked in its current state.'
     patch:
       operationId: v1_assessments_partial_update
       description: |-
@@ -664,6 +646,8 @@ paths:
           description: ''
         '400':
           description: Invalid credentials or inactive account.
+        '429':
+          description: Too many failed login attempts.
   /api/v1/auth/logout/:
     post:
       operationId: v1_auth_logout_create
@@ -1122,9 +1106,10 @@ paths:
   /api/v1/evidence/{id}/verify/:
     post:
       operationId: v1_evidence_verify_create
-      description: Restricted action for Reviewers to record an evidence condition
-        with a mandatory reason (v2.2 §7.1, AC-06). The status change and its audit
-        event commit together.
+      description: Records an evidence condition (default Official Source Checked)
+        with a mandatory reason. Commercial Analyst and Platform Admin only (v2.2
+        §4.2, §7.1; UNAPPROVED, D-09); Reviewers are denied. The status change and
+        its audit event commit together.
       summary: Verify Evidence Item
       parameters:
       - in: path
@@ -1522,8 +1507,8 @@ paths:
   /api/v1/requirements/{id}/close/:
     post:
       operationId: v1_requirements_close_create
-      description: Closes an active requirement, removing it from candidate matching
-        runs.
+      description: Closes a Ready for Matching requirement (v2.2 §8.2), removing it
+        from candidate matching runs. A closed requirement cannot be reopened.
       summary: Close Requirement
       parameters:
       - in: path
@@ -1544,6 +1529,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/BuyerRequirement'
           description: ''
+        '400':
+          description: 'invalid_transition: requirement is not Ready for Matching.'
   /api/v1/requirements/{id}/mark-ready/:
     post:
       operationId: v1_requirements_mark_ready_create
@@ -1570,7 +1557,8 @@ paths:
                 $ref: '#/components/schemas/BuyerRequirement'
           description: ''
         '400':
-          description: Requirement missing mandatory matching fields.
+          description: 'validation_error: mandatory matching fields missing; invalid_transition:
+            requirement is not Draft.'
   /api/v1/suppliers/:
     get:
       operationId: v1_suppliers_list
@@ -1904,6 +1892,11 @@ components:
           nullable: true
         notes:
           type: string
+        change_reason:
+          type: string
+          writeOnly: true
+          description: Required when evidence_condition changes on update; recorded
+            in the audit event.
       required:
       - assessment
       - criterion_id
@@ -2103,9 +2096,8 @@ components:
           nullable: true
         required_lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         required_lead_time_unit:
           type: string
@@ -2133,9 +2125,8 @@ components:
           readOnly: true
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
         created_by:
           type: string
@@ -2233,9 +2224,8 @@ components:
           nullable: true
         required_lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         required_lead_time_unit:
           type: string
@@ -2254,9 +2244,8 @@ components:
           $ref: '#/components/schemas/RequirementStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
       required:
       - buyer_organisation_name
@@ -2759,6 +2748,11 @@ components:
           nullable: true
         notes:
           type: string
+        change_reason:
+          type: string
+          writeOnly: true
+          description: Required when evidence_condition changes on update; recorded
+            in the audit event.
     PatchedBuyerRequirementRequest:
       type: object
       description: |-
@@ -2831,9 +2825,8 @@ components:
           nullable: true
         required_lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         required_lead_time_unit:
           type: string
@@ -2852,9 +2845,8 @@ components:
           $ref: '#/components/schemas/RequirementStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     PatchedEvidenceItemRequest:
       type: object
@@ -2964,9 +2956,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         lead_time_unit:
           oneOf:
@@ -2974,9 +2965,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     PatchedReadinessAssessmentRequest:
       type: object
@@ -3015,9 +3005,8 @@ components:
           type: string
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     PatchedSupplierRequest:
       type: object
@@ -3061,9 +3050,8 @@ components:
           $ref: '#/components/schemas/RecordStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     PatchedUserAdminUpdateRequest:
       type: object
@@ -3093,9 +3081,8 @@ components:
           maxLength: 150
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     Product:
       type: object
@@ -3177,9 +3164,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         lead_time_unit:
           oneOf:
@@ -3187,9 +3173,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
         created_by:
           type: string
@@ -3303,9 +3288,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         lead_time_value:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           nullable: true
         lead_time_unit:
           oneOf:
@@ -3313,9 +3297,8 @@ components:
           - $ref: '#/components/schemas/BlankEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
       required:
       - product_category
@@ -3404,9 +3387,8 @@ components:
           type: string
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
         completeness:
           type: integer
@@ -3484,9 +3466,8 @@ components:
           type: string
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
       required:
       - supplier
@@ -3628,9 +3609,8 @@ components:
           $ref: '#/components/schemas/RecordStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
         created_by:
           type: string
@@ -3693,9 +3673,8 @@ components:
           $ref: '#/components/schemas/RecordStatusEnum'
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     SupplierTypeEnum:
       enum:
@@ -3835,9 +3814,8 @@ components:
           maxLength: 150
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     UserAdminUpdateRequest:
       type: object
@@ -3867,9 +3845,8 @@ components:
           maxLength: 150
         version:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
           description: Optimistic concurrency tracking version.
     UserCreate:
       type: object

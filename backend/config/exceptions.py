@@ -8,16 +8,41 @@ from rest_framework.exceptions import (
     ValidationError,
     NotFound,
     MethodNotAllowed,
+    Throttled,
 )
 from rest_framework.response import Response
 from rest_framework import status
 from django.http import JsonResponse
+
+from config.authentication import CsrfFailed
 
 
 class ConflictError(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "This record has been modified by another process. Please refresh and try again."
     default_code = "conflict"
+
+
+class InvalidTransition(APIException):
+    """A workflow action or edit that the record's current state does not allow (400 invalid_transition)."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "This action is not allowed in the record's current state."
+    default_code = "invalid_transition"
+
+
+def ensure_version_current(instance, validated_version, message=None):
+    """
+    Optimistic-concurrency check shared by every versioned serializer (409 on conflict).
+
+    Compares the *validated* client version (an int from the serializer's IntegerField,
+    so "1.0" is already 1 and "abc" was already rejected with 400) with the stored one.
+    Nothing to check on create or when the client sent no version.
+    """
+    if instance is None or validated_version is None:
+        return
+    if validated_version != instance.version:
+        raise ConflictError(message or ConflictError.default_detail)
 
 
 def csrf_failure(request, reason=""):
@@ -114,6 +139,16 @@ def custom_exception_handler(exc, context):
         message = "Authentication credentials were not provided or are invalid."
         response.status_code = status.HTTP_401_UNAUTHORIZED
 
+    elif isinstance(exc, CsrfFailed):
+        error_code = "csrf_failed"
+        message = getattr(exc, "detail", CsrfFailed.default_detail)
+        response.status_code = status.HTTP_403_FORBIDDEN
+
+    elif isinstance(exc, InvalidTransition):
+        error_code = "invalid_transition"
+        message = getattr(exc, "detail", InvalidTransition.default_detail)
+        response.status_code = status.HTTP_400_BAD_REQUEST
+
     elif isinstance(exc, PermissionDenied):
         error_code = "permission_denied"
         message = getattr(exc, "detail", "You do not have permission to perform this action.")
@@ -153,6 +188,11 @@ def custom_exception_handler(exc, context):
         error_code = "method_not_allowed"
         message = getattr(exc, "detail", f"Method '{request.method}' not allowed.")
         response.status_code = status.HTTP_405_METHOD_NOT_ALLOWED
+
+    elif isinstance(exc, Throttled):
+        error_code = "throttled"
+        message = getattr(exc, "detail", "Request was throttled.")
+        response.status_code = status.HTTP_429_TOO_MANY_REQUESTS
 
     else:
         # Default fallback

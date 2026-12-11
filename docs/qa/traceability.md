@@ -1,5 +1,7 @@
 # Requirements-to-test traceability (M11-AC2)
 
+> **December 3 baseline.** These results describe the earlier implementation. See the [current retest](retest-2026-12-11.md) for results on merged main.
+
 **Week 5–6 update, executed 3 December 2026** on `main` `0432d31`: see the [Week 5 matching](execution-2026-12-03-week5-matching.md) and [Week 6 regression](execution-2026-12-03-week6-regression.md) reports and the [feature-freeze baseline](feature-freeze-baseline-2026-12-03.md). The new files are `e2e/backend/test_week5_matching.py` (114 cases), `e2e/backend/test_week6_regression.py` (61) and `frontend/src/app/(workspace)/workspace-states.qa.test.tsx` (7). Totals on SQLite / PostgreSQL 17.12: Django 428/17/22 and 430/17/20, engine 148/0/2 (passed / failed / Blocked). Week 5 work was executed late, on 3 Dec, not during 23–27 Nov. The rows below supersede the "planned / Blocked" M6–M10 rows further down. Week 1–4 rows remain the historical record.
 
 | Requirement | Week 5–6 automation (test-name prefix) | Executed status / remaining dependency |

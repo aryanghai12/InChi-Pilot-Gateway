@@ -1,5 +1,7 @@
 # Feature-freeze defect baseline (Gate 3, 4 December 2026)
 
+> **December 3 baseline.** These results describe the earlier implementation. See the [current retest](retest-2026-12-11.md) for results on merged main.
+
 Owner: Harish Pal (QA). Prepared 3 December 2026 from execution on `main` `0432d31` (via branch `qa/week5-6-matching-regression-baseline`). Evidence: [Week 5 matching](execution-2026-12-03-week5-matching.md), [Week 6 regression](execution-2026-12-03-week6-regression.md), [defect register](defects.md#week-5-6-findings-3-december-2026).
 
 This is QA's evidence baseline, not an acceptance decision. BNCS accepts the pilot. Aryan triages severities and prepares the Gate 3 decision pack. Severities marked "proposed" are QA proposals until triaged.
@@ -70,7 +72,7 @@ QA-001, QA-002, QA-003, QA-005, QA-006 (backend and proxy), W4-01, W4-02, W4-03,
 - **Databases:** in-memory SQLite, and disposable `pgvector/pgvector:pg17` (PostgreSQL 17.12) on 127.0.0.1, removed after use.
 - **Frontend:** Node 22.19.0. `npm ci`, lint, typecheck and `npm run build` all pass (exit 0).
 - **Engine configuration:** the matching engine ran on the engine team's synthetic test configuration and keyword embedder, never on an approved or real configuration.
-- **CI:** every backend check is a **blocking** step: full `pytest apps` (NEW-10 override), the engine suite, the QA cross-stack suites, `ruff check` and the OpenAPI drift check (ISSUE-045). The first GitHub Actions run (47174733258) also failed the drift check on real drift (W6-02). The frontend job runs `npm test` blocking. CI will therefore fail until the open defects close: 18 backend QA cases, 147 Ruff findings (NEW-19) and 5 Vitest cases. Nothing was made non-blocking. It has not run on GitHub Actions; the branch is not pushed. Details: [Week 6 report, second pass](execution-2026-12-03-week6-regression.md#second-pass-3-december-2026-root-cause-of-the-17-failures-and-blocking-ci).
+- **CI:** every backend check is a **blocking** step: full `pytest apps` (NEW-10 override), the engine suite, the QA cross-stack suites, `ruff check` and the OpenAPI drift check (ISSUE-045). The first GitHub Actions run (47174733258) also failed the drift check on real drift (W6-02). The frontend job runs `npm test` blocking. CI will therefore fail until the open defects close: 18 backend QA cases, 147 Ruff findings (NEW-19) and 5 Vitest cases. Nothing was made non-blocking. Details: [Week 6 report, second pass](execution-2026-12-03-week6-regression.md#second-pass-3-december-2026-root-cause-of-the-17-failures-and-blocking-ci).
 
 ## 7. QA position for Gate 3
 

@@ -63,6 +63,33 @@ tables (3 suppliers, 6 products, 20 requirements and 3 assessments).
 These fixture-scale plans do not establish production performance gains;
 compare against final dashboard queries and representative-volume data.
 
+### Final database-package verification
+
+Date: 7 December 2026
+
+From the `database/` directory, with `DJANGO_SETTINGS_MODULE=config.settings`:
+
+- `python -m django check` -> passed with no issues.
+- `python -m django makemigrations --check --dry-run` -> passed; no changes
+  detected.
+- `python -m django test apps.demand apps.readiness apps.registry` -> all 28
+  tests passed.
+
+### Backup and restore verification
+
+Date: 4 December 2026
+
+- Created and inspected a PostgreSQL custom-format backup.
+- Restored it with `pg_restore --exit-on-error` into a temporary database.
+- Compared source and restored row counts for suppliers, products, buyer
+  requirements and versions, readiness assessments, and readiness audit
+  events; all counts matched.
+- Confirmed two non-internal triggers were restored on each of
+  `buyer_requirement_version` and `readiness_audit_event`.
+- Removed the temporary restore database and the verification archive.
+
+See [backup-recovery.md](backup-recovery.md) for the recorded row counts.
+
 ## Remaining validation
 
 The backend integration team must run the full application test suite after
@@ -129,7 +156,8 @@ Date: 21 November 2026
 - Discrepancy creates a criterion-level blocker.
 - Not Applicable requires a reason.
 - Audit events retain previous and new values.
-- PostgreSQL rejects updates to readiness audit rows.
+- PostgreSQL rejects updates and deletes to readiness audit rows, and the row
+  remains present after both rejected operations.
 
 ### Live PostgreSQL Week 3 counts
 

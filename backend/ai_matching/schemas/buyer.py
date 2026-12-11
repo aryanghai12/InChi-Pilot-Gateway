@@ -1,24 +1,22 @@
 """
 Buyer Requirement Schemas.
 
-Defines BuyerRequirementInput, MandatoryCriteriaInput, and PreferenceCriteriaInput schemas.
-Mandatory criteria and preferences are structurally separate (MVP_FEATURES M5-AC1).
+Defines BuyerRequirementInput, MandatoryCriteriaInput, PreferenceCriteriaInput
+and EvidenceCriterionInput. Mandatory criteria and preferences are structurally
+separate (v2.2 REQ-014, REQ-015; MVP_FEATURES M5-AC1).
 
-Field names follow the demand schema owned by Vishal (C6) in
-database/apps/demand/models.py (RequirementEligibilityCriterion,
-RequirementPreference, RequirementEvidenceCriterion, BuyerRequirementVersion).
+The built-in v2.2 §9.2 rules read the requirement's own fields (category,
+specification, quantity and unit, maximum lead time, target price with currency
+and basis, required evidence). `mandatory_criteria` and `preference_criteria`
+carry the buyer's configured attributes (docs/ai/MATCHING_CONTRACT.md §6).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Week 2–3. Contract is PROPOSED (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# PENDING DECISION: D-04 (mandatory eligibility criteria and unknown handling).
-# criterion_key / operator / value are carried as data exactly as stored; the
-# engine does not define which keys or operators exist. Their evaluation
-# semantics are Week 4 work and need Gate 2 approval.
-# PENDING DECISION: D-05 (preference weights) — weight_key is a reference only;
-# no weight values travel in the requirement.
+# D-04 / D-05 are decided by Baseline v2.2: a fixed rule sequence and no weights.
+# No weight or weight key travels in the requirement.
 """
 
 from pydantic import Field
@@ -36,34 +34,33 @@ from ai_matching.schemas.common import (
 
 
 class MandatoryCriteriaInput(ContractModel):
-    """One mandatory (hard-gate) criterion. Mirrors RequirementEligibilityCriterion."""
+    """One buyer-configured mandatory criterion (v2.2 REQ-014)."""
 
     criterion_key: Identifier
     operator: Identifier
     value: BoundedJsonObject = Field(default_factory=dict)
-    unknown_policy: Code = ""
 
 
 class PreferenceCriteriaInput(ContractModel):
-    """One weighted preference. Mirrors RequirementPreference."""
+    """One buyer preference (v2.2 REQ-015). Shown as Met / Not Met / Unknown; never weighted."""
 
     preference_key: Identifier
     value: BoundedJsonObject = Field(default_factory=dict)
-    weight_key: Code = ""
 
 
 class EvidenceCriterionInput(ContractModel):
-    """Required or preferred evidence. Mirrors RequirementEvidenceCriterion."""
+    """Required or preferred evidence type (v2.2 REQ-016)."""
 
     evidence_type: Identifier
-    classification: Code = Field(description="'mandatory' or 'preferred' as stored by C6.")
+    classification: Code = Field(description="'mandatory' or 'preferred'.")
 
 
 class BuyerRequirementInput(ContractModel):
-    """A specific, immutable version of a buyer requirement."""
+    """One exact version of a buyer requirement (v2.2 REQ-001 to REQ-017)."""
 
     requirement_id: Identifier
     requirement_version: int = Field(ge=1)
+    requirement_status: Code = Field(description="Must be Ready for Matching (v2.2 §9.2 rule 1).")
     title: ShortText = ""
     product_category: Code = ""
     specification_text: LongText = ""
@@ -75,7 +72,6 @@ class BuyerRequirementInput(ContractModel):
     target_price_max: PositiveDecimal | None = None
     currency_code: Code = ""
     price_basis: Code = ""
-    delivery_country: Code = ""
     required_lead_time_value: int | None = Field(default=None, gt=0)
     required_lead_time_unit: Code = ""
 

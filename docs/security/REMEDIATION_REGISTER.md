@@ -3,15 +3,15 @@
 | Attribute | Specification |
 |---|---|
 | **Author & Maintainer** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Active Ledger |
-| **Severity Taxonomy** | Build Manual §9; [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §15 |
+| **Status** | Active Ledger (Synced with `upstream/main` at `4a6bd9c`: PRs #83–#87, #101, #104, #107, #109, #110, #113, #116, #118 — Week 7 retest 8 Dec 2026) |
+| **Severity Taxonomy** | Build Manual §9; [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §15; [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §15.3 |
 | **Review Cadence** | Weekly at Friday Sprint Review |
 
 ---
 
 ## 1. Severity Definitions & Action Rules
 
-Per **Build Manual §9** and **MVP_FEATURES §15**:
+Per **Build Manual §9**, **MVP_FEATURES §15**, and **Baseline v2.2 §15.3**:
 
 * **Critical**: Exposes unauthorized data or actions, risks data loss, breaks the priority journey, or makes the pilot unsafe to demonstrate. **Must be resolved before final acceptance. At Gate 4, no critical unresolved access-control defect may remain.**
 * **High**: Blocks a major MVP function or produces materially incorrect decisions. **Must be closed or have an approved, documented workaround before final review.**
@@ -21,58 +21,86 @@ Per **Build Manual §9** and **MVP_FEATURES §15**:
 
 ## 2. Active Vulnerability & Remediation Ledger
 
-| Finding ID | Severity | Component | Owner | Finding Summary | Status | Retest / Verification Evidence |
-|---|---|---|---|---|---|---|
-| **SEC-01** | High | Repository | Ajendra | Lack of root `.gitignore` risking credential or local environment leaks. | **Resolved** | Root `.gitignore` created excluding all `.env*` except `.env.example`. |
-| **SEC-02** | High | CI / Automation | Ajendra | Absence of automated dependency vulnerability and secret scanning in CI. | **Resolved** | Added `.github/workflows/security.yml` (Gitleaks, pip-audit, npm audit) & `.github/dependabot.yml`. |
-| **SEC-03** | High | Backend Auth | Abhishek | Anonymous DRF login endpoint bypasses CSRF validation unless explicitly decorated. | **In Progress** | Target for Week 2: Apply `@method_decorator(csrf_protect)` on `LoginView` (TD-05). |
-| **SEC-04** | High | Backend RBAC | Abhishek | Unapproved permissions matrix must be isolated to prevent widespread code changes. | **In Progress** | Centralize in `backend/apps/accounts/policy.py` tagged `UNAPPROVED` (TD-08). |
-| **SEC-05** | Critical | Database / Audit | Vishal | Audit logs could be modified or deleted without a database-level constraint. | **Pending** | Vishal to add PostgreSQL trigger rejecting `UPDATE` and `DELETE` on `AuditEvent` (TD-03). |
-| **SEC-06** | Critical | AI Matching | Alok | Risk of semantic similarity overriding mandatory eligibility failures. | **Verified Design** | Two-component matching architecture enforces hard filters before similarity (M6-AC1). |
-| **SEC-07** | Medium | Backend Auth | Abhishek | Lack of login attempt throttling on `/api/v1/auth/login/` (TD-04). | **In Review** | Ajendra recommended DRF scoped throttle for staging; review with Abhishek in Week 2. |
-| **SEC-08** | High | Backend Dependencies | Abhishek / Ajendra | Known DoS vulnerabilities in DRF 3.15.2 (CVE-2026-114138, PYSEC-2026-3827). | **Resolved** | Upgraded `djangorestframework>=3.18.2,<4.0.0` in `backend/requirements.txt`. |
-| **SEC-09** | Medium | Frontend Dev Tooling | Priyanka / Ajendra | Prototype pollution in offline test runner devDependency tinypool (GHSA-85c8-ppgw-ccpr). | **Mitigated** | Scoped production CI gate strictly to runtime dependencies (`--omit=dev`); tracked for Phase 2 Vitest 4 upgrade. |
+| Finding ID | Audit / Issue Ref | Severity | Component | Owner | Finding Summary | Status | Retest / Verification Evidence |
+|---|---|---|---|---|---|---|---|
+| **SEC-01** | — | High | Repository Root | Ajendra | Lack of root `.gitignore` risking credential or local environment leaks. | **Resolved** | Root `.gitignore` excludes `.env*` except `.env.example`; verified in CI `repo-hygiene`. |
+| **SEC-02** | TD-12 | High | CI / Automation | Ajendra | Automated secret scanning and multi-manifest dependency vulnerability checks in CI. | **Resolved** | `.github/workflows/security.yml` runs Gitleaks, `pip-audit`, `npm audit`, and Bandit. **TD-12 (23 Nov 2026):** `.github/dependabot.yml` removed by coordinator decision (`64f34e2`); CI audits cover dependency checks. |
+| **SEC-03** | TD-05, QA-005 | High | Backend Auth | Abhishek | Anonymous DRF login endpoint CSRF protection and standardized JSON CSRF denial envelope. | **Resolved & Verified** | `@method_decorator(csrf_protect)` on `LoginView`, `@ensure_csrf_cookie` on `CsrfCookieView`, `csrf_failure` handler verified via `test_sec_01` and `e2e/backend/test_controls.py::test_m1_ac3_real_csrf_rejects_anonymous_login`. *(See `ISSUE-011` for authenticated CSRF error-code mapping.)* |
+| **SEC-04** | D-22, NEW-05, ISSUE-010 | High | Backend RBAC | Abhishek | Policy centralization and alignment to Baseline v2.2 five-role matrix. | **In Progress (Blocked on D-22)** | Centralized in `backend/apps/accounts/policy.py` (including `start-review` restriction from `1d0bbe8`). `user.activate` missing entry (`ISSUE-010`) and 5-role migration (`NEW-05`) tracked. |
+| **SEC-05** | TD-03, M10-AC2 | Critical | Database / Audit | Vishal / Abhishek | Audit logs must be immutable at the database level and atomic with writes. | **Resolved (Trigger) / Partial (Atomicity)** | PostgreSQL trigger blocking `UPDATE`/`DELETE` implemented in `audit/0002_enforce_audit_immutability.py` and verified (`test_sec_09`, `test_m10_ac2`). `raise_on_error=True` added in `da011e7` & `d427a9f`; remaining callers tracked in `ISSUE-006`. |
+| **SEC-06** | D-21, AUD-02 | Critical | AI Matching | Alok | Risk of semantic similarity overriding mandatory eligibility failures or scoring. | **Resolved Design (D-21)** | **BNCS Decision D-21 (30 Nov 2026):** MVP engine is deterministic rules-only (Baseline v2.2 §9); semantic similarity removed from Must scope. Engine refactor tracked as `NEW-01` / `AUD-02`. |
+| **SEC-07** | TD-04, NEW-06 | Low / Medium | Backend Auth | Ajendra / Abhishek | Lack of login attempt throttling on `/api/v1/auth/login/` allowing brute-force credential guessing. | **In Remediation (Login-Only XFF Fix in PR #108; Per-Worker Limitation Documented; Pending @Abhishekkumar071 Sign-Off)** | `FailedLoginRateThrottle` (`LoginView`-only at `5/minute` per worker, i.e. up to `15/minute` across 3 Gunicorn workers under default `LocMemCache` until `@Abhishekkumar071` adds shared `DatabaseCache`) keys on hashed normalised attempted email with `REMOTE_ADDR` fallback + `NUM_PROXIES = 0` (no global `DEFAULT_THROTTLE_CLASSES` on `/auth/csrf/`). HTTP `429` (`throttled`) in `exceptions.py` & `openapi.yaml`. Single-process tests `test_sec_17`, `test_sec_20`, `test_sec_20b` pass. |
+| **SEC-08** | — | High | Backend Dependencies | Abhishek / Ajendra | Known DoS vulnerabilities in DRF 3.15.2 (CVE-2026-114138, PYSEC-2026-3827). | **Resolved** | Upgraded `djangorestframework>=3.18.2,<4.0.0` in `backend/requirements.txt`. |
+| **SEC-09** | — | Medium | Frontend Dev Tooling | Priyanka / Ajendra | Prototype pollution in offline test runner devDependency `tinypool` (GHSA-85c8-ppgw-ccpr). | **Mitigated** | Production frontend CI gate scoped strictly to runtime dependencies (`npm audit --omit=dev`). |
+| **SEC-10** | **AUD-01**, QA-004 | **Critical** | Backend Auth / M1 | Abhishek | Anonymous self-registration with arbitrary role assignment allowed attacker to become `platform_admin` and enumerate accounts. | **Resolved & Retested (PR #83 / #109)** | Fixed in PR #83 (`f20ca31`, merged 29 Nov): `RegisterView`, `VerifyAccountView`, and `verify/status/` routes removed; unverified login rejected. **Retested 1 Dec 2026 by Ajendra:** `test_sec_16_aud01_self_registration_blocked_verified_closed` and `test_issue_83_*` pass (`404` on onboarding routes, `400` on unverified login). |
+| **SEC-11** | **AUD-15** | **High** | Backend Admin / M1 | Abhishek | Django Admin `UserAdmin` saved plaintext passwords and allowed granting `is_superuser` / self-deactivation. | **Resolved & Retested (PR #84 / #109)** | Fixed in PR #84 (`312eecf`) & `084eff8` (merged 29 Nov): inherits `django.contrib.auth.admin.UserAdmin`, uses `CustomUserCreationForm` (PBKDF2), blocks `is_superuser` escalation & self role-change/deactivation, audits password changes without secrets. **Retested 1 Dec 2026 by Ajendra:** `test_sec_15`, `test_issue_84_*`, and `PR109ReviewFollowUpTests` pass. |
+| **SEC-12** | **AUD-03**, AUD-04, **NEW-02** | **High** | Frontend UI / M2, M9 | Priyanka | Documents UI shows forbidden "Verified" badges (AC-09); Dashboard shows readiness % and `% Match` bars; Products shows forbidden translation card. | **Open** | Login demo button removed in PR #78 (`2214651`), but forbidden "Verified" / percentage labels remain on `documents`, `dashboard`, and `products` pages (`NEW-02`). |
+| **SEC-13** | **AUD-05**, NEW-10, ISSUE-045 | **High** | Quality / CI | Abhishek / Harish | Readiness (M4) and Demand (M5) lacked backend tests; CI omits full backend/engine/lint/OpenAPI checks. | **Partly Resolved** | 16 readiness and demand tests added in PRs #101 & #104 (`2827ffd`, `939d501`, `1d0bbe8`), but live in `tests.py` files not collected by default `pytest apps` or CI (`NEW-10`, `ISSUE-045`). |
+| **SEC-14** | **AUD-07**, ISSUE-048 | **Medium** | AI Matching Runtime | Alok / Ajendra | `.env.example` named an unapproved embedding model default without D-11 closure; library absent from base image. | **Partly Resolved (config fixed on `main`; service auth open)** | Root `.env.example` on `main` (PR #116/#118) sets `EMBEDDING_PROVIDER=none`, empty `EMBEDDING_MODEL_NAME=` (`test_sec_21` passes). Engine service-to-service auth decision remains open (`F3`, `ISSUE-048`). |
+| **SEC-15** | **ISSUE-019** | **Medium** | CI / Security (`security.yml`) | Ajendra | `security.yml` only audited `backend/requirements.txt`, missed `e2e/package-lock.json` and 5 Python manifests, and lacked `manage.py check --deploy`. | **Resolved (This PR)** | `security.yml` audits all 6 Python manifests, `frontend` + `e2e` `npm audit`, and runs `manage.py check --deploy`. Retested 8 Dec 2026 by Ajendra (Week 7, after merging `upstream/main` at `4a6bd9c` into PR #108): `check --deploy` with production-like values (`DEBUG=False`, secure cookies, generated `SECRET_KEY`) reports no `W009`/`W012`/`W016`/`W018`; only `security.W004` (HSTS) and `security.W008` (SSL redirect) remain, tracked in `SEC-17`. The other 4 messages are `drf_spectacular.W001` schema warnings (not security). |
+| **SEC-16** | **ISSUE-011** | **Medium** | Backend Auth / Config | Abhishek | Authenticated requests without `X-CSRFToken` return `code: "permission_denied"` instead of `"csrf_failed"`, bypassing frontend CSRF retry. | **Resolved & Retested (PR #118)** | `CsrfAwareSessionAuthentication` raises `CsrfFailed` → 403 `csrf_failed`. Retested 8 Dec 2026 by Ajendra (Week 7, after merging `upstream/main` at `4a6bd9c` into PR #108): `test_week6_fixes.py::CsrfErrorCodeTests` pass (missing token → `csrf_failed`; valid token passes; role denial stays `permission_denied`). Frontend retry on `csrf_failed` to be confirmed by Priyanka. |
+| **SEC-17** | **ISSUE-041** | **Medium** | Backend Config (`settings.py`, `.env.example`) | Abhishek / Ajendra | Insecure fallback defaults (`DEBUG=True`, hardcoded fallback `SECRET_KEY`, silent SQLite fallback without audit triggers). | **Resolved & Retested (PR #118); W004/W008 tracked** | `settings.py`: no fallback `SECRET_KEY` (refuses to start), `DEBUG` defaults False, SQLite only with `USE_SQLITE=True`. Retested 8 Dec 2026 by Ajendra (Week 7, after merging `upstream/main` at `4a6bd9c` into PR #108): `SecureSettingsDefaultsTests` pass; `check --deploy` clean of `W009`/`W018`. `W004` (HSTS) and `W008` (SSL redirect) remain by design for the local HTTP Compose stack; TLS, HSTS and redirect belong to the HTTPS proxy in `STAGING_CHECKLIST.md` (D-16). Not accepted by the team: residual-risk acceptance requested from the mentor/BNCS (`RESIDUAL_RISK_STATEMENT.md`). |
+| **SEC-18** | **ISSUE-044** | **Medium** | Documentation / Secrets | Abhishek / Ajendra | Hardcoded example passwords (`AdminPass123!`, `AnalystPass123!`) published in `backend/README.md`. | **Resolved & Retested (PR #118 + this PR)** | `backend/README.md` uses placeholders (PR #118). This PR adds the hard-fail Gitleaks rule `inchi-published-demo-password` to `.gitleaks.toml` (already-remediated historical commits `114dee7`, `71b7eb1` baselined). Retested 8 Dec 2026 by Ajendra (Week 7, after merging `upstream/main` at `4a6bd9c` into PR #108) with Gitleaks 8.24.3: working tree, PR commit range and full history → no leaks; a planted literal is detected; `test_sec_32` passes. |
+| **SEC-19** | **ISSUE-022/023**, ISSUE-024 | **Medium** | Frontend Auth (`src/`) | Priyanka | `(workspace)/layout.tsx` keeps `FALLBACK_DEMO_USER` on failed `/auth/me/`; `login/page.tsx` uses unvalidated `next` query param. | **Open (re-checked 8 Dec on `main` after PR #113)** | `login/page.tsx` still calls `router.push(nextUrl)` on the raw `next` parameter (ISSUE-024). `(workspace)/layout.tsx` still returns `FALLBACK_DEMO_USER` when `NEXT_PUBLIC_DEMO_MODE=true` or a client-settable `sessionid=demo-session` cookie is present, and renders `fetchedUser \|\| FALLBACK_DEMO_USER` (ISSUE-022/023). UI-only: the backend still returns 401/403. Recommended fix: allow only `^/(?!/)` paths for `next`; remove the cookie trigger and the `\|\|` fallback. |
+| **SEC-20** | **ISSUE-015**, ISSUE-017 | **Low** | Backend API / Config | Abhishek | `/api/schema/` and `/api/docs/` lack `IsAuthenticated` serve permissions; `django-cors-headers` still installed contrary to `TD-09`. | **Resolved & Retested (PR #118)** | `SERVE_PERMISSIONS=[IsAuthenticated]`; `django-cors-headers` removed. Retested 8 Dec 2026 by Ajendra (Week 7, after merging `upstream/main` at `4a6bd9c` into PR #108): `SchemaAccessTests` (anonymous → 401, signed-in → 200) and `NoCorsTests` pass. Owner follow-ups only: `docs/IMPLEMENTATION.md` note (Aryan) and unused `CORS_ALLOWED_ORIGINS` in `docker-compose.yml` (Abhishek). |
+| **SEC-21** | **ISSUE-028**, NEW-07 | **Low** | Frontend Headers / Middleware | Priyanka | `next.config.ts` lacks `Content-Security-Policy` header; `middleware.ts` cookie-presence check vs `TD-10` needs decision record or removal. | **Resolved on `main` (PR #113); Low residual** | Retested 8 Dec 2026 by Ajendra (Week 7, after merging `upstream/main` at `4a6bd9c` into PR #108): `next.config.ts` now sends a CSP (`default-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri`/`form-action 'self'`; `'unsafe-eval'` development-only) and `frontend/src/middleware.ts` no longer exists (NEW-07). Residual: `script-src 'unsafe-inline'` (Next.js without nonces) — nonce-based CSP is a Phase 2 hardening item. Browser console check not run (stack not started). |
+| **SEC-22** | **ISSUE-032** | **Low** | Database Backup Protection | Vishal / Ajendra | Local `pg_dump` artifacts lacked `.gitignore` block; `backup-recovery.md` omits `umask 077` / post-restore `TD-03` trigger verification & uses stale port/name. | **Partly Resolved (`.gitignore` locked)** | Added `*.dump`, `*.sql`, `*.sql.gz`, `*.bak`, `backups/` to `.gitignore` (`test_sec_21`). Backup doc updates open for Vishal (`WEEK6_CONFIG_LOCK_AND_BACKUP_REVIEW.md` §4). |
+| **F1** | **AI Review F1** | **High** | AI Matching Preprocessing (`ai_matching/services/preprocessing.py:355`) | Alok | On `main`, `prepare_candidate()` builds `evidence_types` ignoring `expiry_date`, `presence_status`, and `review_status` (violates `D-04`, v2.2 §9.2 rule 7 & §7). Fix proposed in **PR #116** (`PreparedEvidence` + `effective_condition()`). | **Resolved & Retested (PR #116)** | Evidence is prepared with its recorded condition and expiry; an item past `expiry_date` is `EXPIRED` whatever was recorded, and an unrecognised condition cannot satisfy a criterion (`preprocessing.py`, `eligibility.py`). Retested 8 Dec 2026 by Ajendra (Week 7, after merging `upstream/main` at `4a6bd9c` into PR #108): `ai_matching/tests` → 164 passed, 2 skipped (12 evidence/expiry cases). |
+| **F2** | **AI Review F2**, `ISSUE-006` | **High** | Matching Audit Persistence (`apps/matching/services/result_handler.py:172`) | Abhishek / Alok / Vishal (DB) | On `main`, `persist_outcome()` calls `record_event()` inside `transaction.atomic()` without `raise_on_error=True` (`AC-23`). Fix proposed in **PR #118** (`ISSUE-006` default raise inside atomic block) and **PR #116**. | **Resolved in code (PR #116/#118); PostgreSQL proof pending** | `result_handler.py` saves the run and its audit event in one `transaction.atomic()` with `raise_on_error=True`. Retested 8 Dec 2026 by Ajendra (Week 7, after merging `upstream/main` at `4a6bd9c` into PR #108): `apps/matching/tests/test_views.py::test_audit_failure_is_not_silent` passes (SQLite). Not run: PostgreSQL rollback proof (Docker daemon not running) — Vishal. |
+| **F3** | **AI Review F3**, `ISSUE-048` | **Medium** | Django ↔ Engine Bridge (`ai_matching/api/dependencies.py`, `ai_engine_client.py`) | Alok / Ajendra / Abhishek | No service-to-service authentication header enforced between Django and FastAPI (`THREAT_MODEL` Boundary 3; still open in PR #116). | **Open** | Port `8001` is `expose`-only (`test_sec_22`). Enforce shared `X-Internal-Service-Token` or formally record local Compose isolation acceptance in `ARCHITECTURE.md §9`. |
+| **F4** | **TD-04**, `NEW-06` | **Low** | Auth & Matching Throttling | Abhishek / Ajendra | On `main`, `NEW-06` remains open. XFF-safe login throttling (`5/min`, `NUM_PROXIES=0`, hashed email key) implemented in **PR #108 (`b584533`)**; upcoming `match_run` API (`M6`) must also enforce throttling. | **Login: PR #108 (Pending Abhishek Sign-Off) · Match API: Pending M6** | Verified in PR #108 (`test_sec_17`, `test_sec_20`, `test_sec_20b`); apply M6 throttle upon integration. |
+| **F5** | **AUD-07**, `ISSUE-048`, `D-05` HTTP 503 | **Medium** | Rules-Only Config & `503` Gate (`D-05` / `D-21`) | Alok / Abhishek / Ajendra | Semantic similarity is not approved (`D-05`/`D-21`). Root `.env.example` locked in PR #108; `scoring_config.py` and weight files are removed on `main` (PR #116); the rules version is a fixed code constant (`RULES_VERSION`). Category attributes/inclusion rules must come strictly from BNCS config. | **Partly Resolved (PR #116 merged)** | Verified 8 Dec: `ai_matching/core/scoring_config.py` and `ai_matching/criteria/` absent; `test_sec_28` passes. Coordinate `D-25` / Product Authority with Aryan. |
 
 ---
 
-## 3. Detailed Finding Records
+## 3. Closed & Active Detailed Finding Records
 
-### Finding SEC-01: Absence of Root `.gitignore` Secrets Baseline
-* **Severity**: High
-* **Affected Component**: Repository Root
-* **Discovered**: Week 1 Baseline Review
-* **Reproduction**: Prior to remediation, only `frontend/.gitignore` existed, leaving root `.env` files vulnerable to accidental commits.
-* **Remediation**: Implemented root `.gitignore` strictly excluding `.env`, `.env.*`, and virtualenvs, while preserving `!.env.example`.
-* **Resolution**: Merged in `security/devsecops-baseline-and-security-pack`.
-
----
-
-### Finding SEC-02: Absence of Automated CI Security Tooling
-* **Severity**: High
-* **Affected Component**: `.github/workflows/`
-* **Discovered**: Week 1 Baseline Review
-* **Reproduction**: CI had no automated secret or dependency vulnerability checking.
-* **Remediation**: Implemented multi-job workflow `.github/workflows/security.yml` incorporating `gitleaks`, `pip-audit`, and `npm audit --audit-level=high`, plus `.github/dependabot.yml`.
-* **Resolution**: Verified workflow syntax; active in CI pipeline.
+### Finding SEC-10 / AUD-01: Anonymous Self-Registration with Arbitrary Role Assignment — **RESOLVED & RETESTED**
+* **Severity**: **Critical** (Closed)
+* **Affected Component**: `backend/apps/accounts/views.py`, `backend/apps/accounts/urls.py`, `backend/apps/accounts/serializers.py`
+* **Discovered**: Week 4 Audit (21 Nov 2026, Check 13)
+* **Lead Owner**: Abhishek Kumar (Backend) · **Verified by**: Ajendra Nath Tripathi (Security)
+* **Resolution**: Fixed in **PR #83** (`f20ca31`, merged via PR #109 on 29 Nov 2026):
+  - Removed `/api/v1/auth/register/`, `/api/v1/auth/verify/`, and `/api/v1/auth/verify/status/` routes along with `RegisterView`, `VerifyAccountView`, `RegisterSerializer`, and `VerifyAccountSerializer`.
+  - Enforced `is_verified` check on both DRF login (`LoginSerializer`) and Django Admin login (`084eff8`).
+  - Added administrator user provisioning (`POST /api/v1/auth/users/`) restricted to `IsPlatformAdmin` with atomic `AuditEvent` logging.
+* **Formal Retest Evidence (1 Dec 2026)**:
+  - Executed `backend/apps/accounts/tests/test_security_posture.py` (`test_sec_16_aud01_self_registration_blocked_verified_closed`, `test_issue_83_anonymous_onboarding_routes_return_404`, `test_issue_83_unverified_account_login_rejected`, `test_unverified_staff_admin_cannot_log_in_to_admin_site`). All assertions passed.
 
 ---
 
-### Finding SEC-03: Anonymous Login Endpoint CSRF Exemption
-* **Severity**: High
-* **Affected Component**: `backend/apps/accounts/views.py`
-* **Lead Owner**: Abhishek Kumar (Backend)
-* **Description**: DRF's `SessionAuthentication` does not enforce CSRF checks on unauthenticated users. An attacker could perform Login CSRF.
-* **Remediation Guidance**: Abhishek must decorate `LoginView.post` with `@method_decorator(csrf_protect)` and define `authentication_classes = []`. Bootstrap token via `GET /api/v1/auth/csrf/` decorated with `@ensure_csrf_cookie`.
-* **Status**: In progress (tracked for Week 2 Gate 1).
+### Finding SEC-11 / AUD-15: Plaintext Password Storage & Privilege Guards in Django Admin — **RESOLVED & RETESTED**
+* **Severity**: **High** (Closed)
+* **Affected Component**: `backend/apps/accounts/admin.py` (`UserAdmin`, `CustomUserCreationForm`)
+* **Discovered**: Week 4 Audit (21 Nov 2026, Check 15)
+* **Lead Owner**: Abhishek Kumar (Backend) · **Verified by**: Ajendra Nath Tripathi (Security)
+* **Resolution**: Fixed in **PR #84** (`312eecf`) and follow-up `084eff8` (merged via PR #109 on 29 Nov 2026):
+  - `UserAdmin` inherits from `django.contrib.auth.admin.UserAdmin` with `CustomUserCreationForm` enforcing PBKDF2 cryptographic hashing.
+  - Prevents granting `is_superuser` via admin forms/saves, blocks admin self role-change and self-deactivation, and records `admin_update` / `admin_password_change` audit events without logging plaintext passwords or hashes.
+* **Formal Retest Evidence (1 Dec 2026)**:
+  - Executed `test_sec_15_password_hashing_enforced_on_user_creation`, `test_issue_84_admin_user_creation_hashes_password_and_superuser_guarded`, and `PR109ReviewFollowUpTests` (`test_admin_password_change_creates_audit_event_without_secrets`, `test_save_model_*`). All assertions passed.
 
 ---
 
-### Finding SEC-08: Inefficient Algorithmic Complexity / DoS in DRF (CVE-2026-114138)
-* **Severity**: High
-* **Affected Component**: `backend/requirements.txt` (`djangorestframework`)
-* **Discovered**: CI Pipeline execution via `pip-audit`
-* **Vulnerability ID**: CVE-2026-114138 / PYSEC-2026-3827
-* **Description**: DRF < 3.18.2 suffers from quadratic parsing complexity when processing crafted HTTP `Accept` headers with excessive semicolons, leading to worker CPU exhaustion and DoS.
-* **Remediation**: Upgraded `djangorestframework` constraint in `backend/requirements.txt` from `>=3.15.0,<3.16.0` to `>=3.18.2,<4.0.0`.
-* **Resolution**: Pushed in PR #21; verified against pip-audit database.
+### Finding SEC-12 / AUD-03 / NEW-02: Prohibited "Verified" Badges & Percentage Scores in UI
+* **Severity**: **High** (False compliance claims in UI, direct acceptance criteria failure)
+* **Affected Component**: `frontend/src/app/(workspace)/documents/page.tsx`, `dashboard/page.tsx`, `products/page.tsx`
+* **Lead Owner**: Priyanka Singh (Frontend) · **Reviewers**: Adrika T Kumar (Product), Ajendra Nath Tripathi (Security)
+* **Violation**: Direct violation of Acceptance Criterion **AC-09** and Baseline v2.2 §3.1, §7.1, §9.4, §10.1, CR-16.
+* **Remediation Guidance**: Replace "Verified" labels with Baseline v2.2 §7 evidence conditions; remove readiness percentages and `% Match` bars; use CR-16 values (`Not Available` / `Draft` / `Human Reviewed`).
 
+---
+
+### Finding SEC-13 / AUD-05 / NEW-10: Readiness & Demand Test Collection and CI Coverage Gaps
+* **Severity**: **High** (Partly Resolved — tests authored, collection/CI gap open)
+* **Affected Component**: `backend/apps/readiness/tests.py`, `backend/apps/demand/tests.py`, `.github/workflows/ci.yml`
+* **Lead Owner**: Abhishek Kumar (Backend), Harish Pal (QA) · **Reviewer**: Ajendra Nath Tripathi (DevSecOps)
+* **Status Update**: 16 tests were added in PRs #101 & #104 (`2827ffd`, `1d0bbe8`, `939d501`), but pytest's default discovery (`test_*.py`) does not collect `tests.py`, and `ci.yml` only targets `accounts` and `registry`. Rename/reorganize into `tests/test_*.py` packages and enable full suite + matching tests + Ruff + OpenAPI drift check in `ci.yml`.
+
+---
+
+### Finding SEC-14 / AUD-07: Unapproved Embedding Model Default in `.env.example`
+* **Severity**: **Medium** (Governance violation under AGENTS.md §A & Decision D-21)
+* **Affected Component**: `.env.example`, `backend/ai_matching/`
+* **Lead Owner**: Alok Tiwari (AI) · **Reviewers**: Ajendra Nath Tripathi (Security), Aryan Ghai (Coordination)
+* **Status Update (Post D-21, 30 Nov 2026)**: Because BNCS decided under **D-21** that MVP matching is deterministic rules-only (no semantic embeddings in Must scope), no embedding library installation is required in the runtime image. Remove the unrecorded model default from `.env.example` so code/config remain clean until a post-MVP *Could* phase is approved.

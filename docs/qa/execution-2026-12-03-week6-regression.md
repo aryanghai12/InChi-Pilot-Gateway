@@ -1,5 +1,7 @@
 # Week 6 feature-set regression and defect retest
 
+> **December 3 baseline.** These results describe the earlier implementation. See the [current retest](retest-2026-12-11.md) for results on merged main.
+
 Owner: Harish Pal (QA). Responsibility window: Week 6, 30 November–4 December 2026 ("feature-set regression and defect baseline"). **Executed 3 December 2026**, within the window, before Gate 3 on 4 December.
 
 Branch: `qa/week5-6-matching-regression-baseline` from `main` `0432d31`. QA-only changes; no product code was changed. The defect baseline is in [feature-freeze-baseline-2026-12-03.md](feature-freeze-baseline-2026-12-03.md).
@@ -50,7 +52,7 @@ Commands and environment are as in the [Week 5 report](execution-2026-12-03-week
 | **Django total** | **434 / 18 / 22**, exit 1 | **436 / 18 / 20**, exit 1 |
 | Engine (`ai_matching/tests`) | 148 / 0 / 2 | 148 / 0 / 2 |
 
-Final run on 3 Dec at 18:06 UTC (SQLite) and 18:09 UTC (PostgreSQL), after the second pass. 0 errors. Exit 1 is expected: every one of the 18 failures is a product finding, listed below and in the [baseline](feature-freeze-baseline-2026-12-03.md). The sanitised per-case results are in [evidence/week5-6/](evidence/week5-6/).
+Final run on 3 Dec at 18:06 UTC (SQLite) and 18:09 UTC (PostgreSQL), after the second pass. 0 errors. Exit 1 is expected: every one of the 18 failures is a product finding, listed below and in the [baseline](feature-freeze-baseline-2026-12-03.md). The sanitised per-case results are in [archived evidence](https://github.com/aryanghai12/InChi-Pilot-Gateway/tree/8069cbe51d0e6c974a273116d287ef353f7c7f2c/docs/qa/evidence/week5-6).
 
 | Frontend check | Result |
 |---|---|
@@ -59,7 +61,7 @@ Final run on 3 Dec at 18:06 UTC (SQLite) and 18:09 UTC (PostgreSQL), after the s
 | `npm run typecheck` | Pass |
 | `npm test` (Vitest) | 45 passed / 5 failed. The failures are W6-F01 (×4) and ISSUE-043 (×1); the 42 existing cases pass. |
 | `npm run build` | Pass (exit 0) |
-| Playwright through the Next.js proxy (`local-qa.py`, disposable PostgreSQL 17 stack) | **52 passed / 0 failed** ([evidence](evidence/week5-6/playwright-stack-2026-12-03.json)) |
+| Playwright through the Next.js proxy (`local-qa.py`, disposable PostgreSQL 17 stack) | **52 passed / 0 failed** ([evidence](https://github.com/aryanghai12/InChi-Pilot-Gateway/blob/8069cbe51d0e6c974a273116d287ef353f7c7f2c/docs/qa/evidence/week5-6/playwright-stack-2026-12-03.json)) |
 
 Other checks on this branch:
 
@@ -110,7 +112,7 @@ The Week 4 run on 23 Nov also had exactly 17 failures (116 passed / 17 failed / 
 
 - Week 4 (23 Nov): 17 cases, all in `test_week4_workflows.py`. These were W4-01 (6), W4-02 (8), W4-03 (1) and W4-05 (2), fixed by `2827ffd`, `1d0bbe8` and `939d501` (#101–#104, closed 29 Nov). W4-06 (6 cases, 30 Nov retest) was fixed by `38c6ec8` (#112/#117). PR #105 was approved by Aryan on 3 Dec and merged as `0432d31`.
 - Today `test_week4_workflows.py` gives **113 passed / 0 failed / 8 Blocked** on both databases. No Week 4 fix has regressed.
-- The 17 failures in the first 3 Dec run are all **new test cases added on 3 Dec** in `test_week5_matching.py` (10) and `test_week6_regression.py` (7). They had never run before, so none is a regression. The count of 17 is a coincidence. Sources: `evidence/week4/summary.json`, `evidence/week4/retest-2026-11-30-sqlite.json` and `evidence/week5-6/backend-sqlite-2026-12-03.json`.
+- The 17 failures in the first 3 Dec run are all **new test cases added on 3 Dec** in `test_week5_matching.py` (10) and `test_week6_regression.py` (7). They had never run before, so none is a regression. The count of 17 is a coincidence. Sources: `evidence/week4/summary.json`, `evidence/week4/retest-2026-11-30-sqlite.json` and [archived SQLite results](https://github.com/aryanghai12/InChi-Pilot-Gateway/blob/8069cbe51d0e6c974a273116d287ef353f7c7f2c/docs/qa/evidence/week5-6/backend-sqlite-2026-12-03.json).
 
 | Failing cases | Classification | Origin of the behaviour | Tracking |
 |---|---|---|---|

@@ -2,18 +2,21 @@
 Integration Tests: Candidate payload mapping from registry records (Component A).
 
 Uses real registry models (synthetic records) to prove the Product -> candidate
-payload mapping is field-for-field, keeps unknown values unknown (M3-AC2) and
-does not filter candidates (eligibility is the engine's job).
+payload mapping is field-for-field, keeps unknown values unknown (M3-AC2),
+carries input versions (v2.2 AC-18), maps registry evidence to v2.2 §7
+conditions (AC-05 default) and does not filter candidates (the rules engine does).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
 """
 
+from datetime import date
 from decimal import Decimal
 
 from django.test import TestCase
 
 from apps.matching.services.supplier_selector import (
+    CandidateAssessment,
     build_candidate_payloads,
     candidate_from_product,
 )
@@ -40,43 +43,67 @@ class SupplierSelectorTests(TestCase):
             lead_time_value=30,
             lead_time_unit="DAYS",
         )
-        EvidenceItem.objects.create(
-            product=self.product, document_type="QUALITY_CERTIFICATE", evidence_reference="SYN-001"
+        self.product_evidence = EvidenceItem.objects.create(
+            product=self.product, document_type="QUALITY_CERTIFICATE", evidence_reference="SYN-001",
+            expiry_date=date(2027, 1, 31),
         )
         EvidenceItem.objects.create(
             supplier=self.supplier, document_type="ORIGIN_CERTIFICATE", evidence_reference="SYN-002"
         )
+
+    def _conditions(self):
+        return {e.evidence_type: e.condition for e in candidate_from_product(self.product).evidence}
 
     def test_maps_product_and_supplier_fields(self):
         payload = candidate_from_product(self.product)
         self.assertEqual(payload.candidate_id, str(self.product.id))
         self.assertEqual(payload.supplier_id, str(self.supplier.id))
         self.assertEqual(payload.supplier_country, "IN")
-        self.assertEqual(payload.supplier_record_status, "complete")
         self.assertEqual(payload.moq_value, Decimal("100.00"))
         self.assertEqual(payload.origin, "India")  # raw; the engine normalises
 
-    def test_includes_product_and_supplier_evidence(self):
+    def test_carries_input_versions(self):
         payload = candidate_from_product(self.product)
-        self.assertEqual(
-            sorted(item.document_type for item in payload.evidence),
-            ["ORIGIN_CERTIFICATE", "QUALITY_CERTIFICATE"],
-        )
-        self.assertTrue(all(item.review_status == "unreviewed" for item in payload.evidence))
+        self.assertEqual((payload.supplier_version, payload.product_version),
+                         (self.supplier.version, self.product.version))
+
+    def test_includes_product_and_supplier_evidence_with_expiry(self):
+        payload = candidate_from_product(self.product)
+        self.assertEqual(sorted(item.evidence_type for item in payload.evidence),
+                         ["ORIGIN_CERTIFICATE", "QUALITY_CERTIFICATE"])
+        expiry = {e.evidence_type: e.expiry_date for e in payload.evidence}
+        self.assertEqual(expiry["QUALITY_CERTIFICATE"], "2027-01-31")
+
+    def test_recorded_unreviewed_evidence_defaults_to_document_received_unverified(self):
+        """v2.2 §7.1 / AC-05: receipt is not verification."""
+        self.assertEqual(self._conditions()["QUALITY_CERTIFICATE"], "DOCUMENT_RECEIVED_UNVERIFIED")
+
+    def test_reviewed_condition_is_passed_through(self):
+        self.product_evidence.review_status = "official_source_checked"
+        self.product_evidence.save()
+        self.assertEqual(self._conditions()["QUALITY_CERTIFICATE"], "OFFICIAL_SOURCE_CHECKED")
+
+    def test_not_provided_presence_wins(self):
+        self.product_evidence.presence_status = "not_provided"
+        self.product_evidence.review_status = "official_source_checked"
+        self.product_evidence.save()
+        self.assertEqual(self._conditions()["QUALITY_CERTIFICATE"], "NOT_PROVIDED")
 
     def test_unknown_values_stay_unknown(self):
         payload = candidate_from_product(self.product)
         self.assertIsNone(payload.capacity_quantity)
         self.assertIsNone(payload.price_min)
-        self.assertIsNone(payload.readiness_status)
+        self.assertIsNone(payload.readiness_outcome)
+        self.assertIsNone(payload.assessment_id)
+        self.assertEqual(payload.declared_attributes, {})
 
     def test_does_not_filter_archived_suppliers(self):
         self.supplier.record_status = SupplierStatus.ARCHIVED
         self.supplier.save()
-        payloads = build_candidate_payloads(Product.objects.select_related("supplier"))
-        self.assertEqual(len(payloads), 1)
-        self.assertEqual(payloads[0].supplier_record_status, "archived")
+        self.assertEqual(len(build_candidate_payloads(Product.objects.select_related("supplier"))), 1)
 
-    def test_readiness_lookup_by_supplier(self):
-        payloads = build_candidate_payloads([self.product], {str(self.supplier.id): "reviewed-outcome"})
-        self.assertEqual(payloads[0].readiness_status, "reviewed-outcome")
+    def test_assessment_lookup_by_supplier(self):
+        assessment = CandidateAssessment("assessment-1", 2, "ready_for_matching")
+        payloads = build_candidate_payloads([self.product], {str(self.supplier.id): assessment})
+        self.assertEqual((payloads[0].assessment_id, payloads[0].assessment_version, payloads[0].readiness_outcome),
+                         ("assessment-1", 2, "ready_for_matching"))

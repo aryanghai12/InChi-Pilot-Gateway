@@ -3,16 +3,20 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
+from rest_framework.exceptions import ValidationError
+
 from apps.accounts.permissions import RolePermission
+from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.demand.models import (
     BuyerRequirement,
     RequirementStatus,
 )
 from apps.demand.serializers import BuyerRequirementSerializer
+from apps.demand.services import transition_requirement
 
 
-class BuyerRequirementViewSet(viewsets.ModelViewSet):
+class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     M5: Buyer Demand ViewSet.
     Handles CRUD for procurement requirements, minimum draft saving,
@@ -81,47 +85,30 @@ class BuyerRequirementViewSet(viewsets.ModelViewSet):
         request=None,
         responses={
             200: BuyerRequirementSerializer,
-            400: OpenApiResponse(description="Requirement missing mandatory matching fields."),
+            400: OpenApiResponse(
+                description="validation_error: mandatory matching fields missing; invalid_transition: requirement is not Draft."
+            ),
         },
     )
     @action(detail=True, methods=["post"], url_path="mark-ready")
     def mark_ready(self, request, pk=None):
+        """Draft -> Ready for Matching (v2.2 §8.2), only when the completeness gate passes."""
+
+        def completeness_gate(locked):
+            is_ready, blocking_reasons = locked.evaluate_readiness()
+            if not is_ready:
+                raise ValidationError({"blocking_reasons": blocking_reasons})
+
         req = self.get_object()
-
-        if req.requirement_status == RequirementStatus.CLOSED:
-            return Response(
-                {
-                    "code": "validation_error",
-                    "message": "Cannot mark a closed requirement as ready for matching.",
-                    "field_errors": {"requirement_status": ["Closed requirements cannot be reopened without administrative review."]},
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        is_ready, blocking_reasons = req.evaluate_readiness()
-        if not is_ready:
-            return Response(
-                {
-                    "code": "validation_error",
-                    "message": "Requirement cannot be marked ready for matching due to missing mandatory criteria.",
-                    "field_errors": {"blocking_reasons": blocking_reasons},
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        req.requirement_status = RequirementStatus.READY_FOR_MATCHING
-        req.version += 1
-        req.save(update_fields=["requirement_status", "version", "updated_at"])
-
-        correlation_id = getattr(request, "correlation_id", "")
-        record_event(
+        req = transition_requirement(
+            req,
+            RequirementStatus.READY_FOR_MATCHING,
             actor=request.user,
             action="mark_ready",
-            obj=req,
             reason=f"Requirement {req.requirement_title or req.id} transitioned to Ready for Matching.",
-            correlation_id=correlation_id,
+            correlation_id=getattr(request, "correlation_id", ""),
+            gate=completeness_gate,
         )
-
         return Response(
             {
                 "message": f"Requirement '{req.requirement_title or req.id}' successfully marked as Ready for Matching.",
@@ -132,26 +119,28 @@ class BuyerRequirementViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Close Requirement",
-        description="Closes an active requirement, removing it from candidate matching runs.",
+        description=(
+            "Closes a Ready for Matching requirement (v2.2 §8.2), removing it from candidate matching runs. "
+            "A closed requirement cannot be reopened."
+        ),
         request=None,
-        responses={200: BuyerRequirementSerializer},
+        responses={
+            200: BuyerRequirementSerializer,
+            400: OpenApiResponse(description="invalid_transition: requirement is not Ready for Matching."),
+        },
     )
     @action(detail=True, methods=["post"], url_path="close")
     def close(self, request, pk=None):
+        """Ready for Matching -> Closed (v2.2 §8.2). A closed requirement cannot reopen."""
         req = self.get_object()
-        req.requirement_status = RequirementStatus.CLOSED
-        req.version += 1
-        req.save(update_fields=["requirement_status", "version", "updated_at"])
-
-        correlation_id = getattr(request, "correlation_id", "")
-        record_event(
+        req = transition_requirement(
+            req,
+            RequirementStatus.CLOSED,
             actor=request.user,
             action="close",
-            obj=req,
             reason=f"Requirement {req.requirement_title or req.id} closed.",
-            correlation_id=correlation_id,
+            correlation_id=getattr(request, "correlation_id", ""),
         )
-
         return Response(
             {
                 "message": f"Requirement '{req.requirement_title or req.id}' has been closed.",

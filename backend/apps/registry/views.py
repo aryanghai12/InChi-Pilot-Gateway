@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
+from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.registry.models import (
     Supplier,
@@ -20,7 +21,7 @@ from apps.registry.serializers import (
 )
 
 
-class SupplierViewSet(viewsets.ModelViewSet):
+class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     M2: Supplier Registry ViewSet.
     Handles CRUD operations, Draft saving, Complete status transitions, and Archiving.
@@ -85,6 +86,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
         responses={200: SupplierSerializer, 400: OpenApiResponse(description="Validation failed.")},
     )
     @action(detail=True, methods=["post"], url_path="complete")
+    @transaction.atomic
     def complete(self, request, pk=None):
         supplier = self.get_object()
 
@@ -135,6 +137,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
         responses={200: SupplierSerializer},
     )
     @action(detail=True, methods=["post"], url_path="archive")
+    @transaction.atomic
     def archive(self, request, pk=None):
         supplier = self.get_object()
         supplier.record_status = SupplierStatus.ARCHIVED
@@ -159,7 +162,7 @@ class SupplierViewSet(viewsets.ModelViewSet):
         )
 
 
-class ProductViewSet(viewsets.ModelViewSet):
+class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     M3: Product Catalogue ViewSet.
     Handles product creation linked to suppliers, Mandarin attributes, and technical/commercial parameters.
@@ -217,7 +220,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         )
 
 
-class EvidenceItemViewSet(viewsets.ModelViewSet):
+class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     Evidence metadata viewset (EVD-01 to EVD-10).
     Allows linking supporting evidence references to suppliers or products.
@@ -275,8 +278,9 @@ class EvidenceItemViewSet(viewsets.ModelViewSet):
     @extend_schema(
         summary="Verify Evidence Item",
         description=(
-            "Restricted action for Reviewers to record an evidence condition with a mandatory reason "
-            "(v2.2 §7.1, AC-06). The status change and its audit event commit together."
+            "Records an evidence condition (default Official Source Checked) with a mandatory reason. "
+            "Commercial Analyst and Platform Admin only (v2.2 §4.2, §7.1; UNAPPROVED, D-09); Reviewers are denied. "
+            "The status change and its audit event commit together."
         ),
         request=EvidenceVerifySerializer,
         responses={200: EvidenceItemSerializer, 400: OpenApiResponse(description="Validation error.")},
