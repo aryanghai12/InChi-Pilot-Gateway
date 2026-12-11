@@ -18,6 +18,7 @@ describe("Frontend Governance & Security Safeguards (NEW-02, ISSUE-022/023, NEW-
     expect(reqSource).not.toMatch(/weighted similarity/i);
     expect(reqSource).not.toMatch(/weighted preferences/i);
     expect(reqSource).not.toMatch(/score ranking|\(Scoring\)/i);
+    expect(reqSource).not.toMatch(/Ranking Preferences/i);
   });
 
   it("ISSUE-022/023: workspace layout has no hard-coded demo user or demo-session cookie bypass", () => {

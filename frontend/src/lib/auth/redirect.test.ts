@@ -8,11 +8,13 @@ describe("sanitizeNextUrl (ISSUE-024)", () => {
     expect(sanitizeNextUrl("/matching/run-1#top")).toBe("/matching/run-1#top");
   });
 
-  it("rejects external URLs and protocol-relative paths", () => {
+  it("rejects external URLs, protocol-relative paths, and parser-bypass control characters", () => {
     expect(sanitizeNextUrl("https://example.org")).toBe("/dashboard");
     expect(sanitizeNextUrl("http://evil.local/phish")).toBe("/dashboard");
     expect(sanitizeNextUrl("//example.org")).toBe("/dashboard");
     expect(sanitizeNextUrl("/\\example.org")).toBe("/dashboard");
+    expect(sanitizeNextUrl("/\t//example.org")).toBe("/dashboard");
+    expect(sanitizeNextUrl("/\n//example.org")).toBe("/dashboard");
     expect(sanitizeNextUrl("javascript:alert(1)")).toBe("/dashboard");
   });
 

@@ -844,7 +844,7 @@ export default function RequirementsPage() {
               </div>
 
               {/* SECTION 4: MANDATORY ELIGIBILITY VS PREFERENCES BUILDER (BUY-SCR-06) */}
-              <span className={styles.sectionTitle}>4. Eligibility Rules vs. Ranking Preferences (BUY-022 / BUY-023)</span>
+              <span className={styles.sectionTitle}>4. Eligibility Rules vs. Commercial Preferences (BUY-022 / BUY-023)</span>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
                 {/* Mandatory Box */}
