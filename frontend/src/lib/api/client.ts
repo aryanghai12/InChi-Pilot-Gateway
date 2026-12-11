@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorPayload, unwrapPaginated } from "./types";
+import { ApiError, ApiErrorPayload, PaginatedResponse, unwrapPaginated } from "./types";
 
 export { unwrapPaginated };
 
@@ -122,4 +122,48 @@ export async function apiFetch<T = unknown>(
   }
 
   throw apiError;
+}
+
+/**
+ * Normalizes a DRF `next` pagination URL into a same-origin relative path + query
+ * so requests always route through the single-origin Next.js `/api/` proxy.
+ */
+function toRelativeApiPath(nextUrl: string): string {
+  if (nextUrl.startsWith("/")) return nextUrl;
+  try {
+    const parsed = new URL(nextUrl);
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return nextUrl;
+  }
+}
+
+/**
+ * Fetches all pages of a DRF paginated list endpoint (or returns a raw array).
+ * Prevents silent 25-record truncation on list screens (ISSUE-043).
+ */
+export async function fetchAllPages<T>(
+  initialUrl: string,
+  maxPages = 50
+): Promise<T[]> {
+  const collected: T[] = [];
+  const visited = new Set<string>();
+  let currentUrl: string | null = initialUrl;
+  let pageCount = 0;
+
+  while (currentUrl && !visited.has(currentUrl) && pageCount < maxPages) {
+    visited.add(currentUrl);
+    pageCount += 1;
+
+    const payload: T[] | PaginatedResponse<T> = await apiFetch<T[] | PaginatedResponse<T>>(currentUrl);
+    if (Array.isArray(payload)) {
+      collected.push(...payload);
+      break;
+    }
+
+    collected.push(...unwrapPaginated(payload));
+    currentUrl = payload?.next ? toRelativeApiPath(payload.next) : null;
+  }
+
+  return collected;
 }

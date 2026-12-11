@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { apiFetch, getCookie } from "./client";
+import { apiFetch, fetchAllPages, getCookie } from "./client";
 import { ApiError, unwrapPaginated, PaginatedResponse } from "./types";
 
 describe("unwrapPaginated", () => {
@@ -237,6 +237,57 @@ describe("apiFetch", () => {
 
       await expect(apiFetch("/api/v1/auth/login/")).rejects.toThrow(ApiError);
       expect(window.location.href).toBe("http://localhost:3000/login");
+    });
+  });
+
+  describe("fetchAllPages (ISSUE-043)", () => {
+    it("follows DRF next links and normalizes absolute URLs to relative paths", async () => {
+      const mockFetch = vi.mocked(fetch);
+      mockFetch
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              count: 3,
+              next: "http://backend:8000/api/v1/suppliers/?page=2",
+              previous: null,
+              results: [{ id: "1" }, { id: "2" }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              count: 3,
+              next: null,
+              previous: "http://backend:8000/api/v1/suppliers/?page=1",
+              results: [{ id: "3" }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        );
+
+      const results = await fetchAllPages<{ id: string }>("/api/v1/suppliers/");
+      expect(results).toEqual([{ id: "1" }, { id: "2" }, { id: "3" }]);
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        2,
+        "/api/v1/suppliers/?page=2",
+        expect.any(Object)
+      );
+    });
+
+    it("returns raw array responses without extra requests", async () => {
+      const mockFetch = vi.mocked(fetch);
+      mockFetch.mockResolvedValueOnce(
+        new Response(JSON.stringify([{ id: "a" }]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+
+      const results = await fetchAllPages<{ id: string }>("/api/v1/products/");
+      expect(results).toEqual([{ id: "a" }]);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
     });
   });
 });

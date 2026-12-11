@@ -91,7 +91,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
           outcome: "pass",
           required_value: "8481.80.30 (Precision Industrial Valves)",
           declared_value: "8481.80.30 declared on product registration",
-          detail: "Exact HS code alignment verified against export declarations.",
+          detail: "Exact HS code alignment confirmed against export declarations.",
         },
         {
           criterion_key: "MAX_UNIT_PRICE",
@@ -189,7 +189,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
           outcome: "pass",
           required_value: "0712.20.00 (Dehydrated Allium / Onion)",
           declared_value: "0712.20.00 declared",
-          detail: "HS code alignment verified.",
+          detail: "HS code alignment confirmed.",
         },
         {
           criterion_key: "MAX_UNIT_PRICE",
