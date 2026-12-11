@@ -27,11 +27,11 @@
 | [Adrika T Kumar](#adrika-t-kumar) | **NEW-32 (High, new 11 Dec)**, ISSUE-021, ISSUE-046, NEW-15 (Medium) |
 | [Priyanka Singh](#priyanka-singh) | NEW-02 (High), ISSUE-022/023, ISSUE-024, ISSUE-043, NEW-16 (Medium), NEW-17 (Low): fixes in open PR #126; ISSUE-028 (Low) |
 | [Abhishek Kumar](#abhishek-kumar) | NEW-05 (Medium, blocked), ISSUE-016, ISSUE-017, NEW-19 (Low) |
-| [Vishal Chauhan](#vishal-chauhan) | ISSUE-042 (High), ISSUE-008, ISSUE-029, ISSUE-030, NEW-04 (Medium; units, lead time and countries unblocked, categories on hold), ISSUE-031, ISSUE-032 (Low) |
+| [Vishal Chauhan](#vishal-chauhan) | ISSUE-042 (High), ISSUE-008, ISSUE-029, ISSUE-030, NEW-04 (Medium; units, lead time, countries and the five approved categories unblocked), ISSUE-031, ISSUE-032 (Low) |
 | [Alok Tiwari](#alok-tiwari) | **NEW-30, NEW-31 (High, new 11 Dec)**, NEW-28 (Medium, re-scoped 11 Dec), NEW-29, ISSUE-048 (Medium) |
 | [Harish Pal](#harish-pal) | ISSUE-045 (Medium), ISSUE-038, NEW-22 (Low): fixes proposed in open PR #121 |
 
-No Critical issue is open. NEW-05 is blocked on D-22. In NEW-04, categories wait for the D-02/CRQ-001 evidence (CFG-04), and supplier types and Buyer Organisation wait for D-27, then D-23. **Changed on 11 Dec:** ISSUE-019, ISSUE-020 and ISSUE-044 closed; NEW-30, NEW-31 and NEW-32 added; NEW-28 re-scoped, because BNCS approved automatic Fail for comparable contradictions (CFG-02). **Closed in this re-audit (8 Dec):** 17 issues, fixed by PRs #113, #116 and #118 (see the [closed log](#closed-log)). **New:** NEW-28 and NEW-29 from the BNCS matching decisions of 8 Dec 2026.
+No Critical issue is open. NEW-05 is blocked on D-22. In NEW-04, the active categories wait for BNCS to name them (CFG-04), and supplier types and Buyer Organisation wait for D-27, then D-23. **Changed on 11 Dec:** ISSUE-019, ISSUE-020 and ISSUE-044 closed; NEW-30, NEW-31 and NEW-32 added; NEW-28 re-scoped, because BNCS approved automatic Fail for comparable contradictions (CFG-02). **Closed in this re-audit (8 Dec):** 17 issues, fixed by PRs #113, #116 and #118 (see the [closed log](#closed-log)). **New:** NEW-28 and NEW-29 from the BNCS matching decisions of 8 Dec 2026.
 
 ---
 
@@ -41,11 +41,11 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 ### [High] NEW-03: Record the remaining BNCS decisions and the Gate outcomes
 
-**Status:** Partly resolved (11 Dec 2026): **D-25 decided** (Mohan Das, VBD and CPO, is the approver of record) and the matching-configuration directions CFG-01 to CFG-12 recorded ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)). **New and urgent:** BNCS requires the approved D-02/CRQ-001 record; until it is attached, the v2.2 categories govern. Earlier: the BNCS matching decisions of 8 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)), and D-01, D-02, D-19, D-21 and D-26 recorded on 30 Nov.
+**Status:** Partly resolved (11 Dec 2026): **D-25 decided** (Mohan Das, VBD and CPO, is the approver of record) and the matching-configuration directions CFG-01 to CFG-12 recorded ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)). **D-02/CRQ-001 settled:** BNCS approved the five categories and their products on 19 Nov 2026, and the [approved shortlist](docs/source-documents/InChi_India_China_Product_Shortlist_BNCS_Approved_2026-11-19.pdf) is on file. **Still urgent:** BNCS has to name the one or two active demonstration categories (CFG-04). Earlier: the BNCS matching decisions of 8 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)), and D-01, D-02, D-19, D-21 and D-26 recorded on 30 Nov.
 **Labels:** `governance` `severity:high` `owner:aryan` · **Refs:** [REGISTERS §1.3](docs/governance/REGISTERS.md#13-pending-decisions--escalation-list), [§7](docs/governance/REGISTERS.md#7-gate-register)
 
 **Description.** Still open on 11 Dec:
-- **D-02 / CRQ-001 evidence.** The register says "BNCS · recorded 30 Nov 2026" but names no approver and links no approval. The shortlist report does not contain one either. Attach the approval, or ask Mohan Das to approve CRQ-001.
+- **Active demonstration categories (CFG-04).** The five categories are approved (D-02, 19 Nov 2026). BNCS has not said which one or two are active. Ask in v1.3, with the approved shortlist attached.
 - **D-22** (roles), **D-23** (controlled values other than category, and Buyer Organisation), and **D-24** (is M8 in scope?). All were due 23–25 Nov.
 - **D-29**: candidate inclusion is decided (CFG-05). The attribute dictionary is now proposed by Adrika and Alok and approved by BNCS (NEW-32).
 - **Gate 3 feature freeze** (4 Dec): not declared. The decisions it depends on (D-22, D-23, D-24, D-27) were sent to BNCS and are awaited.
@@ -53,13 +53,14 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 - **Gate 2** (20 Nov) outcome, approver and conditions are not recorded. Gate 1 has no signed record.
 - Gate 1 and Gate 2 records are still missing.
 
-**Fix.** Settle the D-02/CRQ-001 evidence first, then get D-22, D-23, D-24 and D-27 answered by the approver of record. Record each outcome with approver and date in REGISTERS.md, MVP_FEATURES §12 and ARCHITECTURE §9/§10. Raise a `CRQ-###` wherever BNCS keeps current behaviour. Add Gate 1 and Gate 2 records.
+**Fix.** Get the active demonstration categories named first, then get D-22, D-23, D-24 and D-27 answered by the approver of record. Record each outcome with approver and date in REGISTERS.md, MVP_FEATURES §12 and ARCHITECTURE §9/§10. Raise a `CRQ-###` wherever BNCS keeps current behaviour. Add Gate 1 and Gate 2 records.
 
 **Acceptance**
 - [x] D-01, D-02, D-19, D-21, D-26 recorded with approver and date.
 - [x] D-25 recorded with approver and date (11 Dec 2026).
 - [x] BNCS matching-configuration directions recorded word for word and checked against the code (11 Dec 2026).
-- [ ] Approved D-02/CRQ-001 record attached, with approver and date.
+- [x] Approved D-02/CRQ-001 record filed, with approver (BNCS) and date (19 Nov 2026).
+- [ ] One or two active demonstration categories named by BNCS and recorded (CFG-04).
 - [ ] D-22, D-23 and D-24 recorded with approver and date.
 - [x] Three BNCS-approved field dictionaries added to `docs/source-documents/` and indexed (2 Dec 2026, PR #111).
 - [ ] Field-dictionary approval date and approver added; D-27 decided with approver and date.
@@ -120,7 +121,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 ### [High] NEW-32: Issue v1.3 of the configuration document and propose the attribute dictionary
 
 **Status:** Open (raised 11 Dec 2026)
-**Labels:** `product` `M6` `v2.2` `severity:high` `owner:adrika` · **Co-owners:** Alok (dictionary, technical content), Aryan (D-02 evidence, submission) · **Approver:** Mohan Das (D-25) · **Refs:** CFG-01 to CFG-12, D-29, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
+**Labels:** `product` `M6` `v2.2` `severity:high` `owner:adrika` · **Co-owners:** Alok (dictionary, technical content), Aryan (submission) · **Approver:** Mohan Das (D-25) · **Refs:** CFG-01 to CFG-12, D-29, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** BNCS reviewed v1.2 (4 Dec) and asked for a corrected v1.3 for final confirmation: "a correction and consolidation exercise, not another broad round of open questions". Matching configuration is not closed until BNCS confirms v1.3.
 
@@ -129,7 +130,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 - Correct Rule 9, which repeats the commercial price rule. Show Requirement Not Ready as a blocked precondition with no run, not under FAIL.
 - Merge CFG-06 and CFG-11. Keep country codes only in CFG-12.
 - Correct the out-of-date status: PR #116 **merged** on 8 Dec, and `main` no longer returns HTTP 503.
-- Claim five categories only if the approved D-02/CRQ-001 record is attached. Otherwise use the v2.2 categories. Name the one or two active for the demonstration.
+- Attach the [approved shortlist](docs/source-documents/InChi_India_China_Product_Shortlist_BNCS_Approved_2026-11-19.pdf) (D-02/CRQ-001, approved by BNCS on 19 Nov 2026) and state the five categories. Ask BNCS to name the one or two active for the demonstration.
 - Attach the PR #116 commit, the test report and the Section 7 documents. All are in §6 of the record.
 - Record D-25. Update the document date and the response deadline. Format in Inter, 12-point body, black, white and grey.
 - With Alok, propose the complete attribute dictionary and buyer-criteria vocabulary for one or two product types: ID, definition, data type, unit, allowed values, operator, mandatory or preferred, and what each evidence criterion accepts.
@@ -185,7 +186,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 **Description.** On 30 Nov Aryan corrected **M6-AC5** to the BNCS wording (D-26) and annotated the criteria that still assume weighted or semantic scoring. The requirement text itself is Adrika's:
 - **M6-AC3** still mentions "weighted contributions" and a "semantic signal"; **M6-AC6** "criteria/weights version" and a model ID; **M11-AC8** a "deterministic rules-only fallback" evidence item (withdrawn); MVP_FEATURES §7 pipeline steps 3–6 and the journey table row 5 ("weighted scoring, bounded semantic comparison").
-- Category references: use the v2.2 §5.1 codes until the approved D-02/CRQ-001 record is attached (CFG-04, 11 Dec), and only the one or two categories active in the demonstration.
+- Category references: use the five categories approved under D-02/CRQ-001 (19 Nov 2026), and only the one or two active in the demonstration (CFG-04).
 
 - **BNCS, 8 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)): partial specifications are Unknown; eligible results are in **neutral deterministic order** with no ranking by preference count; semantic similarity is **not approved** (so the v2.2 §3 *Could* drops out of the criteria). M6-AC1 ("never ranked as eligible ... whatever its preference or semantic score") drops the score wording.
 - **BNCS, 11 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)): comparable contradictions give Fail automatically (CFG-02); only missing, expired or discrepant mandatory evidence needs a Reviewer-confirmed failure (CFG-01); only candidates that pass the prefilter get a result (CFG-05); Requirement Not Ready is a blocked precondition, not a failed result.
@@ -438,24 +439,24 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-04: Align category and other controlled values; add the Buyer Organisation entity
 
-**Status:** Open. **Unblocked 11 Dec:** units (CFG-03), lead time (CFG-09), country codes (CFG-12) and the price unit (CFG-07). **On hold:** categories, until the D-02/CRQ-001 evidence is attached (CFG-04, NEW-03). **Blocked:** supplier types and Buyer Organisation — D-27, then D-23.
+**Status:** Open. **Unblocked 11 Dec:** units (CFG-03), lead time (CFG-09), country codes (CFG-12), the price unit (CFG-07) and the five approved categories (D-02). **Waiting:** which one or two categories are active (CFG-04, NEW-03). **Blocked:** supplier types and Buyer Organisation — D-27, then D-23.
 **Labels:** `database` `v2.2` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (serializers), Alok (engine category rule), Priyanka (pickers) · **Refs:** D-02, CRQ-001, v2.2 §5.1, BYR-001–003, D-23
 
 **Description**
-- **Categories (on hold, CFG-04):** BNCS said on 11 Dec that the v2.2 codes (`ENG_COMPONENT`, `INDUSTRIAL_INPUT`, `SHELF_STABLE_FOOD`) govern until the approved D-02/CRQ-001 record is attached. Do not migrate to either list yet. D-02 as recorded on 30 Nov names five shortlist categories: **Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products**. `demand.ProductCategory` has seven values (includes Textiles, Engineering Goods, Electronic Goods; no Petroleum Products), taken from the v1.4 buyer dictionary's seven *working* groups. That dictionary is now in `docs/source-documents/`; under D-02 its categories are superseded, and its own Product Scope sheet marks them "pending finalisation". Update the model docstring that cites v1.4. `registry.Product.product_category` is free text. Matching rule 2 (category fit) needs one shared list.
+- **Categories (D-02, CRQ-001):** BNCS approved five shortlist categories on 19 Nov 2026, replacing the v2.2 codes (`ENG_COMPONENT`, `INDUSTRIAL_INPUT`, `SHELF_STABLE_FOOD`): **Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products**. `demand.ProductCategory` has seven values (includes Textiles, Engineering Goods, Electronic Goods; no Petroleum Products), taken from the v1.4 buyer dictionary's seven *working* groups. That dictionary is now in `docs/source-documents/`; under D-02 its categories are superseded, and its own Product Scope sheet marks them "pending finalisation". Update the model docstring that cites v1.4. `registry.Product.product_category` is free text. Matching rule 2 (category fit) needs one shared list.
 - **Units (CFG-03):** `registry.QuantityUnit` is `MT`, `KG`, `PIECES`, `BOXES`, `CONTAINERS`; BNCS approved only `PIECE`, `KILOGRAM`, `METRIC_TONNE`, `LITRE`, `CARTON`. `demand.quantity_unit` is free text.
 - **Lead time (CFG-09):** whole calendar days only. `LeadTimeUnit` allows weeks and months, and `demand.required_lead_time_unit` is free text.
 - **Countries (CFG-12):** ISO 3166-1 alpha-2. `Product.origin` and `demand.target_market` are free text, and the registry serializer silently maps "India" and "China" to codes.
 - **Price unit (CFG-07):** unit must match exactly, but neither products nor requirements store a price unit.
 - **Other code lists (D-23 open, D-27 first):** supplier types differ from v2.2 §5.1; Buyer Organisation is a name field, not an entity. The built values follow the BNCS-approved M2/M3 and v1.4 field dictionaries, so do not change supplier types or add the entity until D-27 says whether v2.2 or the dictionary governs (DS-23).
 
-**Fix.** Now: approved unit, day and country codes and a price unit in `registry` and `demand`, with a migration and impact note. Spelling variants of an approved unit may be normalised. Flag `BOXES`, `CONTAINERS`, weeks, months and free-text countries for the user to correct; do not convert or map them. Once NEW-03 settles the category evidence: one shared category list with only the active categories. After D-23: supplier types and `BuyerOrganisation`.
+**Fix.** Now: approved unit, day and country codes and a price unit in `registry` and `demand`, with a migration and impact note. Spelling variants of an approved unit may be normalised. Flag `BOXES`, `CONTAINERS`, weeks, months and free-text countries for the user to correct; do not convert or map them. Also now: one shared list of the five approved categories. Once BNCS names them (NEW-03): only the active one or two offered in the demonstration. After D-23: supplier types and `BuyerOrganisation`.
 
 **Acceptance**
 - [ ] Registry, demand and engine share the approved unit, lead-time and country codes; migration plus impact note reviewed by Abhishek, Alok and Harish.
 - [ ] Legacy values are flagged, and a test proves none is converted or silently mapped.
 - [ ] Price unit stored on products and requirements.
-- [ ] One approved category list shared by all three, after the D-02/CRQ-001 evidence is settled.
+- [ ] The five approved categories (D-02) shared by all three, with only the one or two active categories offered in the demonstration.
 - [ ] Supplier types and Buyer Organisation aligned after D-23.
 
 ---
@@ -532,7 +533,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 | CFG-09 lead time | Compares weeks with weeks and months with months | Whole calendar days only; anything else Unknown |
 | CFG-12 countries | Maps `INDIA` and `CHINA` to codes | ISO alpha-2 codes only; free text flagged |
 
-**Fix.** Change the rules in `ai_matching/services/` and the mirrored Django payloads, and update `docs/ai/`. Increment the rules version. The evidence acceptance type and the price unit are new inputs, so agree the contract change with Abhishek. Keep `-proposed` in the contract version until BNCS confirms v1.3, then set the approved version. Do not change the category lists before NEW-03 settles the evidence. Where the directions are silent, use §4 of the record.
+**Fix.** Change the rules in `ai_matching/services/` and the mirrored Django payloads, and update `docs/ai/`. Increment the rules version. The evidence acceptance type and the price unit are new inputs, so agree the contract change with Abhishek. Keep `-proposed` in the contract version until BNCS confirms v1.3, then set the approved version. Align the category list with the five approved under D-02, together with NEW-04. Where the directions are silent, use §4 of the record.
 
 **Acceptance**
 - [ ] Pass, Fail and Unknown tests for each row, including overlapping price ranges and quarterly or yearly capacity.

@@ -34,5 +34,5 @@
 - Gate 1 and Gate 2 review records (outcome, approver, conditions, evidence links).
 - Gate 3 feature-freeze decision record, once BNCS answers D-22, D-23, D-24 and D-27 (freeze not declared on 11 Dec 2026).
 - Gate 4 review record (11 Dec 2026).
-- The approval document for D-02/CRQ-001 (CFG-04).
+- The BNCS choice of the one or two categories active in the demonstration (CFG-04).
 - Weekly BNCS report copies or links.

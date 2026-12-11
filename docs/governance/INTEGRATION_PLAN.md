@@ -44,7 +44,7 @@ Wiring status: **Live** = verified on 21 Nov through the Next.js origin. **Parti
 - `/api/v1/suppliers/` CRUD, `POST {id}/complete/`, `POST {id}/archive/`. States: draft, complete, archived. `version` for optimistic concurrency (409 on conflict).
 - `/api/v1/products/` CRUD, linked to a supplier (AC-02).
 - `/api/v1/evidence/` evidence metadata only (D-10).
-- **To align:** units, lead time, countries and price unit under CFG-03, 07, 09 and 12 (NEW-04); categories once the D-02 evidence is settled (CFG-04); supplier type under D-23.
+- **To align:** units, lead time, countries and price unit under CFG-03, 07, 09 and 12 (NEW-04); categories to the five approved under D-02; supplier type under D-23.
 
 ### IF-03 China-readiness assessment — Live
 
@@ -144,7 +144,7 @@ The order below follows the dependencies. Dates are agreed at the Week 8 Sprint 
 
 | Order | Item | Owner | Depends on |
 |---|---|---|---|
-| 1 | Settle the D-02/CRQ-001 evidence and the active categories (NEW-03) | Aryan | BNCS |
+| 1 | Get the one or two active demonstration categories named; the D-02/CRQ-001 approval is on file (NEW-03) | Aryan | BNCS |
 | 1 | Issue v1.3 and propose the attribute dictionary (NEW-32) | Adrika, Alok | [Record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md) §6 for the evidence |
 | 1 | Engine rules for CFG-01, 03, 07, 08, 09 and 12; new rules version (NEW-30) | Alok | Contract change agreed with Abhishek |
 | 1 | Run, result, failed-run, prefilter-report and disposition models (DEP-04, NEW-31) | Vishal | — |
