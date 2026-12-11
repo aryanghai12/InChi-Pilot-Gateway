@@ -10,12 +10,16 @@ mandatory criterion failed or is unresolved (v2.2 §11.2 Example B).
 Preferences come from two places in the requirement:
 * preference_criteria: structured ({"operator": ..., "value": ...}, the same
   vocabulary as mandatory criteria) or free text (always UNKNOWN);
-* evidence_criteria classified as preferred, judged like required evidence
-  (usable recorded condition -> MET with its limitation shown, otherwise UNKNOWN).
+* evidence_criteria classified as preferred, judged exactly like required
+  evidence under CFG-01 (PASS -> MET with its limitation shown, a
+  Reviewer-confirmed failure -> NOT_MET, otherwise UNKNOWN).
+
+Export-market and language criteria (CFG-10) may only appear here, never as
+mandatory criteria.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Implemented for D-21 (30 Nov 2026).
+Status: Implemented for D-21 (30 Nov 2026); evidence per BNCS CFG-01.
 """
 
 from __future__ import annotations
@@ -33,7 +37,7 @@ from ai_matching.services.eligibility import (
     evaluate_criterion,
     parse_criterion,
 )
-from ai_matching.services.preprocessing import normalise_text
+from ai_matching.services.preprocessing import EvidenceRequirement, normalise_text
 
 _OUTCOME_MAP = {
     CriterionOutcome.PASS: PreferenceOutcome.MET,
@@ -46,7 +50,7 @@ _OUTCOME_MAP = {
 class ParsedPreference:
     preference_key: str
     criterion: ParsedCriterion | None = None  # structured preference
-    evidence_type: str | None = None  # preferred evidence
+    evidence: EvidenceRequirement | None = None  # preferred evidence
     free_text: str = ""  # unstructured preference
 
 
@@ -57,7 +61,9 @@ class PreferenceResult:
     detail: str
 
 
-def parse_preferences(preferences: Sequence, preferred_evidence: Sequence[str]) -> tuple[ParsedPreference, ...]:
+def parse_preferences(
+    preferences: Sequence, preferred_evidence: Sequence[EvidenceRequirement]
+) -> tuple[ParsedPreference, ...]:
     """Validate every preference once per run. A structured preference with a bad operator or value fails the run."""
     parsed: list[ParsedPreference] = []
     for i, pref in enumerate(preferences):
@@ -72,8 +78,7 @@ def parse_preferences(preferences: Sequence, preferred_evidence: Sequence[str]) 
         else:
             text = normalise_text(str(value.get("text", "")))[:200]
             parsed.append(ParsedPreference(pref.preference_key, free_text=text or pref.preference_key))
-    parsed.extend(ParsedPreference(f"evidence.{evidence_type}", evidence_type=evidence_type)
-                  for evidence_type in preferred_evidence)
+    parsed.extend(ParsedPreference(f"evidence.{item.evidence_type}", evidence=item) for item in preferred_evidence)
 
     keys = [p.preference_key for p in parsed]
     if len(keys) != len(set(keys)):
@@ -93,10 +98,10 @@ def evaluate_preferences(
         if pref.criterion is not None:
             finding = evaluate_criterion(pref.criterion, values)
             results.append(PreferenceResult(pref.preference_key, _OUTCOME_MAP[finding.outcome], finding.detail))
-        elif pref.evidence_type is not None:
-            assessment = assess_evidence(pref.evidence_type, values["evidence"], evaluation_date)
-            outcome = PreferenceOutcome.MET if assessment.usable else PreferenceOutcome.UNKNOWN
-            results.append(PreferenceResult(pref.preference_key, outcome, assessment.detail[:255]))
+        elif pref.evidence is not None:
+            assessment = assess_evidence(pref.evidence, values["evidence"], evaluation_date)
+            results.append(PreferenceResult(pref.preference_key, _OUTCOME_MAP[assessment.outcome],
+                                            assessment.detail[:255]))
         else:
             detail = (f"Free-text preference ('{pref.free_text}') cannot be evaluated automatically; "
                       "a reviewer must judge it.")

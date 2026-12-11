@@ -13,7 +13,7 @@ eligibility result, bypasses a mandatory rule or invokes an alternative engine.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 """
 
 

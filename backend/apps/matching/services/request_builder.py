@@ -17,10 +17,16 @@ lists; the adapter maps each entry without inventing rules:
   INFORMATION_REQUIRED until a reviewer resolves it (v2.2 §9.3).
 * Structured preferences ({"preference_key", "value": {"operator", ...}}) pass
   through; free-text preferences are carried and always reported as Unknown.
+* Evidence entries carry the CFG-01 reading: "verification" ("presence" or
+  "source_check") and "declaration_permitted", when the entry states them.
+  Otherwise presence is enough and no self-declaration is accepted.
+* price_unit (CFG-07) has no source field in BuyerRequirement yet, so it is sent
+  empty and a target price cannot pass until Vishal/Abhishek add one.
+* delivery_window_start/end are the fulfilment window for CFG-08.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # The requirement must be Ready for Matching (v2.2 §9.2 rule 1, AC-12).
@@ -36,6 +42,8 @@ from typing import Any
 
 from apps.matching.exceptions.matching_exceptions import InvalidMatchingPayloadError
 from apps.matching.schemas.matching_request import (
+    EVIDENCE_PRESENCE,
+    EVIDENCE_SOURCE_CHECK,
     RULES_VERSION,
     BuyerRequirementPayload,
     EvidenceCriterionPayload,
@@ -132,20 +140,37 @@ def _preferences(entries: Any) -> tuple[PreferenceCriteriaPayload, ...]:
     return tuple(result)
 
 
+def _verification(entry: dict) -> str:
+    """CFG-01 reading of an evidence entry. Anything but an explicit source check means presence."""
+    value = str(entry.get("verification") or "").strip().lower().replace("-", "_").replace(" ", "_")
+    return EVIDENCE_SOURCE_CHECK if value == EVIDENCE_SOURCE_CHECK else EVIDENCE_PRESENCE
+
+
 def _evidence(entries: Any) -> tuple[EvidenceCriterionPayload, ...]:
     result = []
     for entry in entries or []:
+        verification, declaration_permitted = EVIDENCE_PRESENCE, False
         if isinstance(entry, dict):
             evidence_type = entry.get("evidence_type") or entry.get("document_type") or entry.get("document_name")
             if "classification" in entry:
                 classification = str(entry["classification"])
             else:
                 classification = "preferred" if entry.get("is_mandatory") is False else "mandatory"
+            verification = _verification(entry)
+            # Only an explicit True permits a declaration, and never with a source check (CFG-01).
+            declaration_permitted = entry.get("declaration_permitted") is True and verification == EVIDENCE_PRESENCE
         else:
             evidence_type, classification = entry, "mandatory"
         if isinstance(evidence_type, str) and evidence_type.strip():
-            result.append(EvidenceCriterionPayload(evidence_type=evidence_type.strip(), classification=classification))
+            result.append(EvidenceCriterionPayload(
+                evidence_type=evidence_type.strip(), classification=classification,
+                verification=verification, declaration_permitted=declaration_permitted,
+            ))
     return tuple(result)
+
+
+def _iso(value) -> str | None:
+    return value.isoformat() if value else None
 
 
 def requirement_payload_from_model(requirement) -> BuyerRequirementPayload:
@@ -169,8 +194,11 @@ def requirement_payload_from_model(requirement) -> BuyerRequirementPayload:
         target_price_max=requirement.target_price_max,
         currency_code=requirement.currency_code or "",
         price_basis=requirement.price_basis or "",
+        price_unit=getattr(requirement, "price_unit", "") or "",  # no source field yet (CFG-07)
         required_lead_time_value=requirement.required_lead_time_value,
         required_lead_time_unit=requirement.required_lead_time_unit or "",
+        delivery_window_start=_iso(requirement.delivery_window_start),
+        delivery_window_end=_iso(requirement.delivery_window_end),
         mandatory_criteria=_mandatory_criteria(requirement.mandatory_criteria),
         preference_criteria=_preferences(requirement.preferred_criteria),
         evidence_criteria=_evidence(requirement.required_evidence),

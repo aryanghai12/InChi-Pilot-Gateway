@@ -11,7 +11,13 @@ Architecture: Component B (FastAPI AI Matching Engine)
 import unittest
 from decimal import Decimal
 
-from ai_matching.core.constants import EMBEDDING_TEXT_TEMPLATE_VERSION, QualityFlag
+from pydantic import ValidationError
+
+from ai_matching.core.constants import (
+    EMBEDDING_TEXT_TEMPLATE_VERSION,
+    EvidenceVerification,
+    QualityFlag,
+)
 from ai_matching.schemas.buyer import BuyerRequirementInput
 from ai_matching.schemas.supplier import SupplierCandidateInput
 from ai_matching.services import preprocessing as pp
@@ -40,9 +46,20 @@ class NormaliseTextTests(unittest.TestCase):
 
 class CodeNormalisationTests(unittest.TestCase):
     def test_quantity_unit_aliases(self):
-        for raw, expected in [("kg", "KG"), ("Kilograms", "KG"), ("metric tonnes", "MT"), ("pcs", "PIECES")]:
+        """CFG-03: spelling aliases, including the registry codes, map onto the canonical codes."""
+        for raw, expected in [("kg", "KILOGRAM"), ("Kilograms", "KILOGRAM"), ("metric tonnes", "METRIC_TONNE"),
+                              ("MT", "METRIC_TONNE"), ("pcs", "PIECE"), ("PIECES", "PIECE")]:
             with self.subTest(raw=raw):
                 self.assertEqual(pp.normalise_quantity_unit(raw).code, expected)
+
+    def test_only_cfg03_canonical_units_exist(self):
+        """CFG-03: PIECE, KILOGRAM, METRIC_TONNE, LITRE, CARTON; BOXES and CONTAINERS stay unrecognised."""
+        from ai_matching.core.constants import CANONICAL_QUANTITY_UNITS
+
+        self.assertEqual(set(pp.QUANTITY_UNIT_ALIASES.values()), set(CANONICAL_QUANTITY_UNITS))
+        for raw in ("BOXES", "box", "CONTAINERS", "L"):
+            with self.subTest(raw=raw):
+                self.assertIsNone(pp.normalise_quantity_unit(raw).code)
 
     def test_ambiguous_ton_is_not_guessed(self):
         result = pp.normalise_quantity_unit("ton")
@@ -52,10 +69,13 @@ class CodeNormalisationTests(unittest.TestCase):
     def test_lead_time_unit_matches_demand_seed_lowercase(self):
         self.assertEqual(pp.normalise_lead_time_unit("days").code, "DAYS")
 
-    def test_country_names_map_to_iso_alpha2(self):
-        self.assertEqual(pp.normalise_country("India").code, "IN")
-        self.assertEqual(pp.normalise_country("CHN").code, "CN")
-        self.assertIsNone(pp.normalise_country("Atlantis").code)
+    def test_country_codes_are_iso_alpha2_and_names_are_never_mapped(self):
+        """CFG-12: IN and CN are accepted in any case; names and alpha-3 codes are not mapped."""
+        self.assertEqual(pp.normalise_country("in").code, "IN")
+        self.assertEqual(pp.normalise_country("CN").code, "CN")
+        for raw in ("India", "CHN", "China", "Atlantis"):
+            with self.subTest(raw=raw):
+                self.assertIsNone(pp.normalise_country(raw).code)
 
     def test_category_display_name_maps_to_reference_code(self):
         self.assertEqual(pp.normalise_category("Electronic Goods").code, "ELECTRONICS")
@@ -69,7 +89,7 @@ class CodeNormalisationTests(unittest.TestCase):
         self.assertIsNone(pp.category_list(None))
 
     def test_v22_units(self):
-        for raw, expected in [("PIECE", "PIECES"), ("KILOGRAM", "KG"), ("METRIC_TONNE", "MT"),
+        for raw, expected in [("PIECE", "PIECE"), ("KILOGRAM", "KILOGRAM"), ("METRIC_TONNE", "METRIC_TONNE"),
                               ("litres", "LITRE"), ("Cartons", "CARTON")]:
             with self.subTest(raw=raw):
                 self.assertEqual(pp.normalise_quantity_unit(raw).code, expected)
@@ -99,7 +119,8 @@ class PrepareCandidateTests(unittest.TestCase):
         self.assertEqual(prepared.quality_issues, ())
         self.assertEqual(prepared.values["product_category"], "ENG_COMPONENT")
         self.assertEqual(prepared.values["origin_country"], "IN")
-        self.assertEqual(prepared.values["moq_unit"], "PIECES")
+        self.assertEqual(prepared.values["moq_unit"], "PIECE")
+        self.assertEqual(prepared.values["price_unit"], "PIECE")
         self.assertEqual(prepared.values["moq_value"], Decimal(1000))
         self.assertEqual(prepared.values["capacity_period"], "MONTH")
         self.assertEqual(prepared.values["lead_time_unit"], "DAYS")
@@ -131,8 +152,22 @@ class PrepareCandidateTests(unittest.TestCase):
         )
         self.assertIsNone(prepared.values["origin_country"])
         self.assertIsNone(prepared.values["product_category"])
-        self.assertIn((QualityFlag.UNRECOGNISED_COUNTRY, "origin"), _flags(prepared))
+        self.assertIn((QualityFlag.LEGACY_FREE_TEXT_VALUE, "origin"), _flags(prepared))
         self.assertIn((QualityFlag.UNRECOGNISED_CATEGORY, "product_category"), _flags(prepared))
+
+    def test_legacy_country_name_is_flagged_for_correction_not_mapped(self):
+        """CFG-12: 'India' is not silently turned into IN."""
+        prepared = pp.prepare_candidate(SupplierCandidateInput(**candidate_payload(origin="India")))
+        self.assertIsNone(prepared.values["origin_country"])
+        issue = next(i for i in prepared.quality_issues if i.field == "origin")
+        self.assertEqual(issue.flag, QualityFlag.LEGACY_FREE_TEXT_VALUE)
+        self.assertIn("ISO 3166-1 alpha-2", issue.message)
+
+    def test_reviewer_confirmed_failure_is_carried_with_reason_and_audit_event(self):
+        item = {"evidence_type": "TEST_REPORT", "condition": "DISCREPANCY",
+                "reviewer_confirmed_failure": {"reason": "Batch number does not match", "audit_event_id": "evt-1"}}
+        prepared = pp.prepare_candidate(SupplierCandidateInput(**candidate_payload(evidence=[item])))
+        self.assertEqual(prepared.values["evidence"][0].confirmed_failure, ("Batch number does not match", "evt-1"))
 
     def test_single_price_bound_is_incomplete_range(self):
         prepared = pp.prepare_candidate(SupplierCandidateInput(**candidate_payload(price_max=None)))
@@ -150,9 +185,9 @@ class PrepareRequirementTests(unittest.TestCase):
         prepared = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload()))
         self.assertEqual(prepared.values["requirement_status"], "READY_FOR_MATCHING")
         self.assertEqual(prepared.values["product_category"], "ENG_COMPONENT")
-        self.assertEqual(prepared.values["quantity_unit"], "PIECES")
+        self.assertEqual(prepared.values["quantity_unit"], "PIECE")
         self.assertEqual(prepared.values["required_lead_time_unit"], "DAYS")
-        self.assertEqual(prepared.values["mandatory_evidence"], ("TEST_REPORT",))
+        self.assertEqual(prepared.values["mandatory_evidence"], (pp.EvidenceRequirement("TEST_REPORT"),))
         self.assertEqual(prepared.values["preferred_evidence"], ())
         self.assertEqual(prepared.quality_issues, ())
 
@@ -161,7 +196,29 @@ class PrepareRequirementTests(unittest.TestCase):
             {"evidence_type": "ISO", "classification": "mandatory"},
             {"evidence_type": "ISO", "classification": "preferred"},
         ])))
-        self.assertEqual((prepared.values["mandatory_evidence"], prepared.values["preferred_evidence"]), (("ISO",), ()))
+        self.assertEqual((prepared.values["mandatory_evidence"], prepared.values["preferred_evidence"]),
+                         ((pp.EvidenceRequirement("ISO"),), ()))
+
+    def test_evidence_listed_twice_takes_the_stricter_reading(self):
+        """CFG-01: a source check if either entry asks for one; a declaration only if every entry permits it."""
+        prepared = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload(evidence_criteria=[
+            {"evidence_type": "ISO", "classification": "mandatory", "declaration_permitted": True},
+            {"evidence_type": "ISO", "classification": "mandatory", "verification": "source_check"},
+        ])))
+        self.assertEqual(prepared.values["mandatory_evidence"],
+                         (pp.EvidenceRequirement("ISO", EvidenceVerification.SOURCE_CHECK, False),))
+
+    def test_source_check_criterion_cannot_permit_a_declaration(self):
+        with self.assertRaises(ValidationError):
+            BuyerRequirementInput(**requirement_payload(evidence_criteria=[
+                {"evidence_type": "ISO", "classification": "mandatory", "verification": "source_check",
+                 "declaration_permitted": True},
+            ]))
+
+    def test_delivery_window_must_be_ordered(self):
+        with self.assertRaises(ValidationError):
+            BuyerRequirementInput(**requirement_payload(delivery_window_start="2026-12-10",
+                                                        delivery_window_end="2026-12-01"))
 
     def test_missing_quantity_is_flagged(self):
         prepared = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload(quantity_value=None)))

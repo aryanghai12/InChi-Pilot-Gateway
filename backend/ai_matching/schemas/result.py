@@ -14,7 +14,7 @@ reference instead, so no partial result can be stored (D-26).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from datetime import date

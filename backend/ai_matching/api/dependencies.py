@@ -5,7 +5,7 @@ FastAPI dependency providers for settings and the request correlation ID.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # OPEN (ISSUE-048): service-to-service authentication between Django and this

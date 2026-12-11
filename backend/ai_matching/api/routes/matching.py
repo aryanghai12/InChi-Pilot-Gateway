@@ -9,7 +9,7 @@ D-26) by the exception handlers in main.py.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 """
 
 from typing import Annotated

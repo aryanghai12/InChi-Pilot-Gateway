@@ -12,16 +12,25 @@ carry the buyer's configured attributes (docs/ai/MATCHING_CONTRACT.md §6).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # D-04 / D-05 are decided by Baseline v2.2: a fixed rule sequence and no weights.
 # No weight or weight key travels in the requirement.
+# BNCS CFG-01: each evidence criterion says whether presence is enough or a
+# source check is needed, and whether a self-declaration is permitted.
+# BNCS CFG-07: price_unit must match the supplier's exactly.
+# BNCS CFG-08: the delivery window is the fulfilment window for monthly capacity.
 """
 
-from pydantic import Field
+from datetime import date
 
-from ai_matching.core.constants import MAX_CRITERIA_PER_REQUIREMENT
+from pydantic import Field, model_validator
+
+from ai_matching.core.constants import (
+    MAX_CRITERIA_PER_REQUIREMENT,
+    EvidenceVerification,
+)
 from ai_matching.schemas.common import (
     BoundedJsonObject,
     Code,
@@ -53,6 +62,19 @@ class EvidenceCriterionInput(ContractModel):
 
     evidence_type: Identifier
     classification: Code = Field(description="'mandatory' or 'preferred'.")
+    verification: EvidenceVerification = Field(
+        default=EvidenceVerification.PRESENCE,
+        description="CFG-01: 'presence' (an unverified document is enough) or 'source_check'.",
+    )
+    declaration_permitted: bool = Field(
+        default=False, description="CFG-01: a SELF_DECLARED item may satisfy this criterion only when true."
+    )
+
+    @model_validator(mode="after")
+    def _declaration_needs_presence_only(self) -> "EvidenceCriterionInput":
+        if self.declaration_permitted and self.verification == EvidenceVerification.SOURCE_CHECK:
+            raise ValueError("A source-check evidence criterion cannot also permit a self-declaration.")
+        return self
 
 
 class BuyerRequirementInput(ContractModel):
@@ -72,8 +94,11 @@ class BuyerRequirementInput(ContractModel):
     target_price_max: PositiveDecimal | None = None
     currency_code: Code = ""
     price_basis: Code = ""
+    price_unit: Code = Field(default="", description="Quantity unit the target price is per (CFG-07).")
     required_lead_time_value: int | None = Field(default=None, gt=0)
     required_lead_time_unit: Code = ""
+    delivery_window_start: date | None = None
+    delivery_window_end: date | None = None
 
     mandatory_criteria: list[MandatoryCriteriaInput] = Field(
         default_factory=list, max_length=MAX_CRITERIA_PER_REQUIREMENT
@@ -84,3 +109,10 @@ class BuyerRequirementInput(ContractModel):
     evidence_criteria: list[EvidenceCriterionInput] = Field(
         default_factory=list, max_length=MAX_CRITERIA_PER_REQUIREMENT
     )
+
+    @model_validator(mode="after")
+    def _delivery_window_ordered(self) -> "BuyerRequirementInput":
+        start, end = self.delivery_window_start, self.delivery_window_end
+        if start is not None and end is not None and end < start:
+            raise ValueError("delivery_window_end must not be before delivery_window_start.")
+        return self

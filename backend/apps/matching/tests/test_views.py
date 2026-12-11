@@ -34,6 +34,13 @@ from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services import result_handler, weekly_summary
 from apps.matching.services.matching_service import SAFE_FAILURE_MESSAGE, run_matching
 from apps.matching.services.request_builder import requirement_payload_from_model
+from apps.matching.services.supplier_selector import (
+    ASSESSMENT_NOT_READY_FOR_MATCHING,
+    NO_REVIEW_COMPLETE_ASSESSMENT,
+    SUPPLIER_NOT_ACTIVE,
+    CandidateAssessment,
+    latest_review_complete_assessment,
+)
 from apps.matching.tests.helpers import (
     EVALUATION_DATE,
     eligible_result,
@@ -66,7 +73,7 @@ def _ready_requirement(**overrides) -> BuyerRequirement:
     fields = {
         "buyer_organisation_name": "Synthetic Buyer Ltd",
         "requirement_title": "Synthetic circuit boards",
-        "target_market": "China",
+        "target_market": "CN",
         "product_category": "Electronic Goods",
         "product_specifications": "Synthetic two-layer boards.",
         "quantity_value": Decimal(500),
@@ -74,7 +81,7 @@ def _ready_requirement(**overrides) -> BuyerRequirement:
         "delivery_location": "Synthetic Port",
         "requirement_status": RequirementStatus.READY_FOR_MATCHING,
         "mandatory_criteria": [
-            {"criterion_key": "origin_country", "operator": "equals", "value": {"value": "IN"}},
+            {"criterion_key": "moq", "operator": "lte", "value": {"value": 500, "unit": "PIECE"}},
             {"id": "m-1", "name": "Synthetic ISO certificate", "type": "mandatory"},
         ],
         "preferred_criteria": [{"id": "p-1", "name": "Fast delivery", "type": "preferred"}],
@@ -87,7 +94,8 @@ def _ready_requirement(**overrides) -> BuyerRequirement:
 class RequirementAdapterTests(TestCase):
     def test_structured_criteria_pass_through(self):
         first = requirement_payload_from_model(_ready_requirement()).mandatory_criteria[0]
-        self.assertEqual((first.criterion_key, first.operator, first.value), ("origin_country", "equals", {"value": "IN"}))
+        self.assertEqual((first.criterion_key, first.operator, first.value),
+                         ("moq", "lte", {"value": 500, "unit": "PIECE"}))
 
     def test_free_text_criterion_becomes_manual_review(self):
         second = requirement_payload_from_model(_ready_requirement()).mandatory_criteria[1]
@@ -122,23 +130,57 @@ class RequirementAdapterTests(TestCase):
         req = _ready_requirement(mandatory_criteria=[{"id": "m-1", "name": "y" * 3000, "type": "mandatory"}])
         self.assertEqual(len(requirement_payload_from_model(req).mandatory_criteria[0].value["text"]), 500)
 
+    def test_evidence_verification_and_declaration_are_carried(self):
+        """CFG-01: presence by default, no declaration unless explicitly permitted, never with a source check."""
+        req = _ready_requirement(required_evidence=[
+            {"document_name": "TEST_REPORT", "is_mandatory": True},
+            {"document_name": "ISO", "is_mandatory": True, "verification": "Source Check"},
+            {"document_name": "LABEL", "is_mandatory": True, "declaration_permitted": True},
+            {"document_name": "MSDS", "is_mandatory": True, "verification": "source_check",
+             "declaration_permitted": True},
+        ])
+        got = [(e.evidence_type, e.verification, e.declaration_permitted)
+               for e in requirement_payload_from_model(req).evidence_criteria]
+        self.assertEqual(got, [("TEST_REPORT", "presence", False), ("ISO", "source_check", False),
+                               ("LABEL", "presence", True), ("MSDS", "source_check", False)])
+
+    def test_delivery_window_and_price_unit(self):
+        """CFG-08 window is carried; CFG-07 price unit has no source field yet, so it is empty."""
+        payload = requirement_payload_from_model(_ready_requirement(
+            delivery_window_start=date(2026, 12, 1), delivery_window_end=date(2026, 12, 31)))
+        self.assertEqual((payload.delivery_window_start, payload.delivery_window_end), ("2026-12-01", "2026-12-31"))
+        self.assertEqual(payload.price_unit, "")
+
+
+def _ready_assessment(**overrides) -> CandidateAssessment:
+    fields = {"assessment_id": "44444444-4444-4444-8444-000000000001", "assessment_version": 2,
+              "readiness_outcome": "ready_for_matching", "workflow_state": "review_complete"}
+    fields.update(overrides)
+    return CandidateAssessment(**fields)
+
 
 class MatchingServiceTests(TestCase):
     def setUp(self):
-        supplier = Supplier.objects.create(legal_name="Synthetic Supplier", country_of_registration="IN",
-                                           supplier_type="manufacturer", record_status=SupplierStatus.COMPLETE)
-        self.product = Product.objects.create(supplier=supplier, product_name="Synthetic Board",
-                                              product_category="Electronic Goods", origin="India")
+        self.supplier = Supplier.objects.create(legal_name="Synthetic Supplier", country_of_registration="IN",
+                                                supplier_type="manufacturer", record_status=SupplierStatus.COMPLETE)
+        self.product = Product.objects.create(supplier=self.supplier, product_name="Synthetic Board",
+                                              product_category="Electronic Goods", origin="IN")
         self.requirement = _ready_requirement()
+        self.assessment = _ready_assessment()
 
-    def _run(self, client, **kw):
-        return run_matching(self.requirement, [self.product], evaluation_date=EVALUATION_DATE, client=client, **kw)
+    def _run(self, client, assessment="default", **kw):
+        assessment = self.assessment if assessment == "default" else assessment
+        assessments = {str(self.supplier.id): assessment} if assessment is not None else {}
+        return run_matching(self.requirement, [self.product], evaluation_date=EVALUATION_DATE, client=client,
+                            assessments_by_supplier=assessments, **kw)
 
     def _body(self, **result_overrides) -> dict:
         """An engine body that answers this run: its requirement and its one candidate."""
         result = eligible_result(
             candidate_id=str(self.product.id), supplier_id=str(self.product.supplier_id),
             supplier_version=self.product.supplier.version, product_version=self.product.version,
+            assessment_id=self.assessment.assessment_id, assessment_version=self.assessment.assessment_version,
+            readiness_outcome=self.assessment.readiness_outcome,
         )
         result.update(result_overrides)
         return engine_success_response(requirement_id=str(self.requirement.id),
@@ -271,6 +313,75 @@ class MatchingServiceTests(TestCase):
     def test_response_changing_input_versions_fails_the_run(self):
         self._assert_rejected_as_failed_run(self._body(product_version=self.product.version + 1))
         self._assert_rejected_as_failed_run(self._body(assessment_id="00000000-0000-4000-8000-0000000000aa"))
+
+    # BNCS CFG-05: only Active suppliers with a latest Review Complete READY_FOR_MATCHING
+    # assessment enter the run; the rest are reported as not included and never evaluated.
+    def _assert_not_included(self, reason_code, **run_kw):
+        client, persister = _FakeClient(MatchingResponsePayload.from_dict(
+            engine_success_response(requirement_id=str(self.requirement.id),
+                                    requirement_version=self.requirement.version, results=[]))), _FakePersister()
+        outcome = self._run(client, persister=persister, **run_kw)
+        self.assertEqual(client.requests[0].candidates, ())  # never sent to the engine
+        self.assertEqual(outcome.candidates_submitted, 0)
+        self.assertEqual([(e.candidate_id, e.reason_code) for e in outcome.excluded_candidates],
+                         [(str(self.product.id), reason_code)])
+        record = persister.saved[0]
+        self.assertEqual((record.status, record.results), ("completed", ()))
+        self.assertEqual(record.excluded_candidates[0]["reason_code"], reason_code)
+        event = AuditEvent.objects.get(action="match_run")
+        self.assertEqual((event.changes["candidates_not_included"], event.changes["not_included_reasons"]),
+                         (1, {reason_code: 1}))
+
+    def test_draft_supplier_is_not_included(self):
+        self.supplier.record_status = SupplierStatus.DRAFT
+        self.supplier.save()
+        self.product.supplier.refresh_from_db()
+        self._assert_not_included(SUPPLIER_NOT_ACTIVE)
+
+    def test_archived_supplier_is_not_included(self):
+        self.supplier.record_status = SupplierStatus.ARCHIVED
+        self.supplier.save()
+        self.product.supplier.refresh_from_db()
+        self._assert_not_included(SUPPLIER_NOT_ACTIVE)
+
+    def test_supplier_without_review_complete_assessment_is_not_included(self):
+        self._assert_not_included(NO_REVIEW_COMPLETE_ASSESSMENT, assessment=None)
+
+    def test_assessment_not_yet_review_complete_is_not_included(self):
+        self._assert_not_included(NO_REVIEW_COMPLETE_ASSESSMENT,
+                                  assessment=_ready_assessment(workflow_state="under_review"))
+
+    def test_review_complete_but_not_ready_is_not_included(self):
+        self._assert_not_included(ASSESSMENT_NOT_READY_FOR_MATCHING,
+                                  assessment=_ready_assessment(readiness_outcome="information_required"))
+
+    def test_ready_candidate_is_sent_with_its_assessment_versions(self):
+        client = _FakeClient(self._response())
+        outcome = self._run(client)
+        sent = client.requests[0].candidates[0]
+        self.assertEqual((sent.assessment_id, sent.assessment_version, sent.readiness_outcome),
+                         (self.assessment.assessment_id, 2, "ready_for_matching"))
+        self.assertEqual(outcome.excluded_candidates, ())
+
+
+class LatestAssessmentTests(TestCase):
+    """CFG-05: the latest Review Complete assessment decides; later drafts do not."""
+
+    def _a(self, id_, state, outcome, day, version=1):
+        return SimpleNamespace(id=id_, workflow_state=state, readiness_outcome=outcome, version=version,
+                               created_at=datetime(2026, 12, day, tzinfo=UTC))
+
+    def test_latest_review_complete_is_chosen_and_newer_drafts_are_ignored(self):
+        chosen = latest_review_complete_assessment([
+            self._a("old", "review_complete", "ready_for_matching", 1),
+            self._a("new", "review_complete", "information_required", 5),
+            self._a("draft", "draft", "", 9),
+        ])
+        self.assertEqual((chosen.assessment_id, chosen.readiness_outcome), ("new", "information_required"))
+
+    def test_none_when_no_assessment_is_review_complete(self):
+        self.assertIsNone(latest_review_complete_assessment([self._a("d", "submitted", "", 1)]))
+        self.assertIsNone(latest_review_complete_assessment([]))
 
 
 class ResultRecordTests(TestCase):

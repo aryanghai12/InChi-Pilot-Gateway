@@ -7,13 +7,16 @@ codes and technical payload bounds.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # D-21 (30 Nov 2026): the MVP engine IS the Baseline v2.2 deterministic rules
 #   engine (§9.2–§9.4). There are no weights, scores or percentages (D-05).
 # D-26: if deterministic rule evaluation cannot complete, the run fails with an
 #   error reference and no results; no alternative engine is ever invoked.
+# BNCS configuration directions CFG-01 to CFG-12 (docs/ai/BNCS_CFG_DIRECTIONS.md):
+#   CFG-03 (units) and CFG-09 (lead time in days) are approved; the others are
+#   immediate directions pending BNCS confirmation of configuration v1.3.
 # The vocabularies below are the v2.2 codes (§5.1, §7, §9.2, §9.3). The payload
 # bounds are technical limits (THREAT_MODEL T-DS-01), not commercial policy.
 """
@@ -21,15 +24,19 @@ NOTE ON ARCHITECTURE & DECISIONS:
 from enum import Enum
 
 # Django <-> engine contract version. Bump on any breaking change and record it
-# in docs/ai/MATCHING_CONTRACT.md. "-proposed" until Abhishek (C5) agrees it.
+# in docs/ai/MATCHING_CONTRACT.md. "-proposed" until Abhishek (C5) agrees it and
+# BNCS closes the configuration; the approved version is not chosen here.
 # 0.3.0: v2.2 deterministic rules engine (D-21, D-26); scores and weights removed.
-CONTRACT_VERSION = "0.3.0-proposed"
+# 0.4.0: BNCS CFG directions (evidence verification level, delivery window,
+#        price unit, reviewer-confirmed evidence failure, candidate inclusion).
+CONTRACT_VERSION = "0.4.0-proposed"
 
 # Version of the deterministic rule set implemented in services/eligibility.py and
 # services/preferences.py (Baseline v2.2 §9.2–§9.4). Bump whenever a rule's
 # behaviour changes. Django sends it with every request and stores it on every
-# run, including failed runs (AC-18, D-26).
-RULES_VERSION = "v2.2-rules-r1"
+# run, including failed runs (AC-18, D-26). r2 implements the BNCS CFG
+# directions; it stays "-proposed" until BNCS closes the configuration.
+RULES_VERSION = "v2.2-rules-r2-proposed"
 
 # Version of the deterministic text template for embedding-ready records
 # (docs/ai/PREPROCESSING.md). Used only by the optional semantic module, which is
@@ -130,24 +137,44 @@ class EvidenceCondition(str, Enum):
     NOT_APPLICABLE = "NOT_APPLICABLE"
 
 
-# Conditions under which a recorded item can satisfy an evidence requirement. The
-# condition is always shown with the finding: receipt is not verification (§7).
-# NOT_PROVIDED and EXPIRED cannot satisfy a current requirement; DISCREPANCY needs
-# reviewer resolution; NOT_APPLICABLE needs a reason and reviewer confirmation for a
-# mandatory criterion (§7). Those four therefore give Unknown, never Pass.
-USABLE_EVIDENCE_CONDITIONS = frozenset({
-    EvidenceCondition.SELF_DECLARED,
-    EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
+class EvidenceVerification(str, Enum):
+    """
+    What a buyer evidence criterion asks for (BNCS CFG-01).
+
+    PRESENCE: a recorded document is enough, even unverified.
+    SOURCE_CHECK: only a source-checked document satisfies it.
+    """
+
+    PRESENCE = "presence"
+    SOURCE_CHECK = "source_check"
+
+
+# CFG-01. The condition is always shown with the finding: receipt is not verification (§7).
+# * Source-checked items satisfy any evidence criterion.
+# * Received-but-unverified items satisfy a presence-only criterion, never a source-check one.
+# * SELF_DECLARED satisfies a criterion only when the buyer explicitly permits a declaration.
+# * NOT_PROVIDED, EXPIRED, DISCREPANCY and NOT_APPLICABLE never satisfy one: Unknown,
+#   unless an authorised Reviewer recorded an objective confirmed failure (then Fail).
+SOURCE_CHECKED_EVIDENCE_CONDITIONS = frozenset({
     EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
-    EvidenceCondition.THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED,
     EvidenceCondition.THIRD_PARTY_REPORT_SOURCE_CHECKED,
 })
 
-UNVERIFIED_EVIDENCE_CONDITIONS = frozenset({
-    EvidenceCondition.SELF_DECLARED,
+RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS = frozenset({
     EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
     EvidenceCondition.THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED,
 })
+
+# CFG-03 (approved): the only canonical quantity units. Spelling aliases map onto
+# them; no unit or quantity conversion is performed.
+CANONICAL_QUANTITY_UNITS = frozenset({"PIECE", "KILOGRAM", "METRIC_TONNE", "LITRE", "CARTON"})
+
+# CFG-09 (approved): lead time is recorded and compared in whole calendar days only.
+LEAD_TIME_UNIT_DAYS = "DAYS"
+
+# CFG-08: capacity is compared only as monthly capacity, against a buyer quantity
+# that represents one month of fulfilment.
+MONTHLY_CAPACITY_PERIOD = "MONTH"
 
 
 # Operator emitted by Django for criteria recorded as free text. No rule can
@@ -168,6 +195,7 @@ class QualityFlag(str, Enum):
     UNRECOGNISED_UNIT = "unrecognised_unit"
     UNRECOGNISED_CURRENCY = "unrecognised_currency"
     UNRECOGNISED_COUNTRY = "unrecognised_country"
+    LEGACY_FREE_TEXT_VALUE = "legacy_free_text_value"
     UNRECOGNISED_CATEGORY = "unrecognised_category"
     UNRECOGNISED_EVIDENCE_CONDITION = "unrecognised_evidence_condition"
     INCOMPLETE_RANGE = "incomplete_range"

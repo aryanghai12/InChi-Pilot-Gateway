@@ -5,8 +5,8 @@
 | **Lead engineer** | Alok Tiwari (`@role: ai`, `@role: matching`) |
 | **Modules** | M6 (explainable matching), feeding M7 (human review and disposition) |
 | **Governing source** | [Baseline v2.2](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §9 (matching rules), §11 (worked examples), §12 (AC-12 to AC-18), §14.2 (AI boundary) |
-| **Decisions** | **D-21** (30 Nov 2026): the MVP engine is the v2.2 deterministic rules engine. **D-26**: on failure, the run fails with an error reference and no results; there is no alternative engine. D-04 and D-05 were decided by v2.2 §9: a fixed rule sequence, and no weights. |
-| **Status** | Engine and Django integration implemented to contract `0.3.0-proposed` and rules `v2.2-rules-r1`. Waiting on: match-run storage (Vishal), the DRF endpoint (Abhishek), and structured criteria and attributes at the source ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
+| **Decisions** | **D-21** (30 Nov 2026): the MVP engine is the v2.2 deterministic rules engine. **D-26**: on failure, the run fails with an error reference and no results; there is no alternative engine. D-04 and D-05 were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md), verbatim): CFG-03 and CFG-09 approved; the other items are immediate directions pending configuration v1.3; D-25 names Mohan Das as approver of record. |
+| **Status** | Engine and Django integration implemented to contract `0.4.0-proposed` and rules `v2.2-rules-r2-proposed` (the CFG directions). Waiting on: match-run storage (Vishal), the DRF endpoint (Abhishek), structured criteria and attributes at the source, and the CFG data fields (price unit, supplier Active state, Reviewer-confirmed evidence failure) ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
 
 ## 1. Purpose and principles
 
@@ -17,7 +17,8 @@ The workstream matches one buyer requirement version against candidate supplier�
 
 **Principles:**
 - **Mandatory rules decide; preferences never do.** A confirmed mandatory failure gives `NOT_ELIGIBLE`, and preferences aren't even evaluated unless every mandatory criterion passes (AC-13, AC-15).
-- **Unknown is not a pass.** Missing values, different units, currencies or bases, and expired, missing or discrepant evidence all give Unknown and `INFORMATION_REQUIRED` (AC-14, AC-16, AC-17). Nothing is converted or guessed.
+- **Unknown is not a pass.** Missing values, different units, currencies, price units, bases or capacity periods, lead times not in days, and expired, missing or discrepant evidence all give Unknown and `INFORMATION_REQUIRED` (AC-14, AC-16, AC-17, CFG-02). Nothing is converted or guessed. Only a structured, comparable contradiction, or a Reviewer-confirmed evidence failure, gives Fail.
+- **Only eligible candidates enter a run (CFG-05).** Django prefilters out suppliers that are not Active, archived products and suppliers without a latest Review Complete `READY_FOR_MATCHING` assessment, and reports them as not included. They get no eligibility result.
 - **No hidden weights.** There are no scores, ranks, weights or confidence percentages anywhere (D-05, §9.4).
 - **Explicit failure (D-26).** If rule evaluation can't be completed, the run fails with an error reference, preserved input and rules versions, an audit event and a safe message. There is no partial result, no mandatory-rule bypass and no alternative or fallback engine. The engine never records a disposition.
 - **Humans decide.** A Reviewer records every disposition (v2.2 §8.3). No LLM is used (D-20).
@@ -34,10 +35,10 @@ backend/
 
 | File | Role |
 |---|---|
-| `services/matching_service.py` | `run_matching()`. Applies the requirement gate (no run unless Ready for Matching, AC-12), builds the request, calls the engine, and turns every engine-side failure into a failed outcome with an error reference (D-26). |
-| `services/request_builder.py` | Maps `BuyerRequirement` read-only to the contract. Free-text criteria become `manual_review`. |
-| `services/supplier_selector.py` | Maps registry `Product` and `Supplier` to candidates: input versions, and evidence conditions per v2.2 §7 (AC-05 default). Defines no query; candidate queries are Vishal's. |
-| `services/result_handler.py` | Builds `MatchRunRecord` and `MatchResultRecord`. Stores the run and its audit event atomically through Vishal's persister. |
+| `services/matching_service.py` | `run_matching()`. Applies the requirement gate (no run unless Ready for Matching, AC-12), the CFG-05 prefilter, builds the request, calls the engine, checks the response answers the request (#119), and turns every engine-side failure into a failed outcome with an error reference (D-26). |
+| `services/request_builder.py` | Maps `BuyerRequirement` read-only to the contract. Free-text criteria become `manual_review`. Evidence entries carry the CFG-01 verification level. |
+| `services/supplier_selector.py` | CFG-05 prefilter (`prefilter_candidates`, `latest_review_complete_assessment`). Maps registry `Product` and `Supplier` to candidates: input versions, and evidence conditions per v2.2 §7 (AC-05 default). Defines no query; candidate queries are Vishal's. |
+| `services/result_handler.py` | Builds `MatchRunRecord` (including the not-included candidates) and `MatchResultRecord`. Stores the run and its audit event atomically through Vishal's persister. |
 | `services/weekly_summary.py` | Weekly counts for reports |
 | `integrations/ai_engine_client.py` | Standard-library HTTP client with typed errors |
 | `schemas/` | Request and response dataclasses. The response parser re-checks v2.2 §9.3. |
@@ -57,15 +58,17 @@ The DRF endpoints, serializers and permissions are Abhishek's. Models and migrat
 | `api/`, `main.py` | `POST /match`, `GET /health`, and the error envelope with `error_reference` |
 | `providers/`, `services/similarity.py`, `services/semantic_matcher.py` | **Optional semantic module. Out of MVP scope and unused** (§4) |
 
-## 3. Pipeline (rules `v2.2-rules-r1`)
+## 3. Pipeline (rules `v2.2-rules-r2-proposed`)
 
 ```mermaid
 flowchart TD
-    A["Django: requirement Ready for Matching?"] -->|No| X["No run is created (AC-12)"]
-    A -->|Yes| B["POST /match: requirement, candidates with input versions, rules version, evaluation date"]
+    A["Django: requirement Ready for Matching?"] -->|No| X["No run is created (AC-12): blocked precondition"]
+    A -->|Yes| Q["CFG-05 prefilter: Active supplier, product not archived, latest Review Complete READY_FOR_MATCHING"]
+    Q -->|"Not admitted"| N["Reported as not included on the run and in the audit event; no eligibility result"]
+    Q --> B["POST /match: requirement, admitted candidates with input versions, rules version, evaluation date"]
     B --> C["Rule 1 gate + requirement validation (§9.1)"]
     C -->|"Invalid / incomplete"| F["Error envelope + error reference, no results (D-26)"]
-    C --> D["Rules 2–9 per candidate: category, specification, quantity/capacity, MOQ, lead time, evidence, commercial, export/language"]
+    C --> D["Rules 2–8 per candidate: category, specification, monthly capacity, MOQ, lead time in days, evidence (CFG-01), price range (CFG-07)"]
     D --> E["§9.3: any FAIL → NOT_ELIGIBLE; else any UNKNOWN → INFORMATION_REQUIRED; else ELIGIBLE"]
     E -->|ELIGIBLE only| P["Rule 10: preferences Met / Not Met / Unknown"]
     E --> G["§9.4 deterministic explanation"]
@@ -94,7 +97,7 @@ See [EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md) and [PREPROCESS
 |---|---|
 | **Abhishek (C5)** | DRF endpoint that calls `run_matching()`: `match_run` permission, the assessment to cite per supplier, and showing the safe failure message with its reference. Agrees the contract. |
 | **Vishal (C6)** | `MatchRun` / `MatchResult` models and the `MatchRunPersister`; candidate queries; attribute storage and v2.2 controlled values (D-23) |
-| **Adrika (C3)** | Structured criteria in the field dictionary. Confirms the rule interpretations in MATCHING_CONTRACT.md §6. Explanation wording. |
+| **Adrika (C3)** | Structured criteria in the field dictionary. Issues configuration v1.3 for BNCS. With Alok, the CFG-06/CFG-11 attribute dictionary ([proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md)). Explanation wording. |
 | **Priyanka (C4)** | Shows results, findings, "Met X of Y" and explanations, with no scores or percentages, and failures with their reference |
 | **Harish (C8)** | Evaluation set and AC-25 demo dataset; runs `ai_matching` and `apps/matching` tests in CI with `REQUIRE_ENGINE_TESTS=1` |
 | **Ajendra (C2)** | Service-authentication decision (MATCHING_CONTRACT.md O-3); review of any future semantic experiment |
@@ -107,7 +110,12 @@ See [EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md) and [PREPROCESS
 | D-21 | Matching approach | **Decided 30 Nov 2026:** v2.2 deterministic rules engine |
 | D-26 | Behaviour when rule evaluation fails | **Decided 30 Nov 2026:** failed run with error reference; no fallback or alternative engine |
 | D-04, D-05 | Mandatory rules, preferences, weights | **Decided by v2.2 §9** (16 Nov 2026): fixed sequence, no weights |
-| D-23 | Controlled values (category, unit) | Open. The engine accepts both lists and maps neither onto the other. |
+| CFG-03, CFG-09 | Canonical units; lead time in days | **Approved by BNCS** and implemented |
+| CFG-01, 02, 05, 07, 08, 10, 12 | Evidence, contradictions, inclusion, price, capacity, export/language, country codes | **BNCS immediate directions**, implemented; final confirmation in configuration v1.3 |
+| CFG-04 | Categories | Baseline categories govern until the D-02/CRQ-001 record is attached; active demo categories not chosen |
+| CFG-06 + CFG-11 | Attribute dictionary | Proposal in progress (Adrika and Alok); BNCS approves |
+| D-25 | Approver of record | **Decided:** Mohan Das, BNCS Product Authority |
+| D-23 | Controlled values (category, unit) | Open for categories. The engine accepts both category lists and maps neither onto the other. Units are settled by CFG-03. |
 | D-11 | Embedding model | Not recorded and not needed for the MVP |
-| TD-11 | Engine as its own Compose service | Implemented; mentor confirmation pending |
+| TD-11 | Engine as its own Compose service | Approved with the stack (D-01, 30 Nov 2026) |
 | D-20 | LLM | None in v0.1 |

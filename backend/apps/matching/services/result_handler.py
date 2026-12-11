@@ -14,11 +14,15 @@ deterministic rules engine:
   raise_on_error=True: if the audit event cannot be written, the run is not
   stored either (v2.2 AC-23, D-26 "an audit event with an error reference").
 
+* Candidates the CFG-05 prefilter did not admit are carried on the run record as
+  `excluded_candidates` (candidate, supplier, reason) and counted in the audit
+  event: the prefilter report. They have no result record and no eligibility result.
+
 Nothing here records a disposition. Dispositions are human decisions (M7).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.3.0-proposed. Waiting on Vishal's MatchRun / MatchResult models.
+Status: Contract 0.4.0-proposed. Waiting on Vishal's MatchRun / MatchResult models.
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database
@@ -86,6 +90,7 @@ class MatchRunRecord:
     error_reference: str = ""
     run_warnings: tuple[str, ...] = ()
     results: tuple[MatchResultRecord, ...] = field(default_factory=tuple)
+    excluded_candidates: tuple[dict[str, str], ...] = ()  # CFG-05 prefilter report; never evaluated
 
 
 class MatchRunPersister(Protocol):
@@ -134,6 +139,7 @@ def build_run_record(outcome) -> MatchRunRecord:
         "finished_at": outcome.finished_at,
         "candidates_submitted": outcome.candidates_submitted,
         "input_versions": tuple(asdict(v) for v in outcome.input_versions),
+        "excluded_candidates": tuple(asdict(e) for e in getattr(outcome, "excluded_candidates", ())),
     }
     if response is None:
         return MatchRunRecord(
@@ -162,6 +168,13 @@ def build_run_record(outcome) -> MatchRunRecord:
     )
 
 
+def _reason_counts(excluded: tuple[dict[str, str], ...]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for item in excluded:
+        counts[item["reason_code"]] = counts.get(item["reason_code"], 0) + 1
+    return dict(sorted(counts.items()))
+
+
 def persist_outcome(outcome, persister: MatchRunPersister, actor=None) -> Any:
     """Save the run record and its audit event atomically; neither is stored without the other."""
     record = build_run_record(outcome)
@@ -183,6 +196,8 @@ def persist_outcome(outcome, persister: MatchRunPersister, actor=None) -> Any:
                 "candidates_eligible": record.candidates_eligible,
                 "candidates_information_required": record.candidates_information_required,
                 "candidates_not_eligible": record.candidates_not_eligible,
+                "candidates_not_included": len(record.excluded_candidates),
+                "not_included_reasons": _reason_counts(record.excluded_candidates),
                 "error_reference": record.error_reference,
             },
             correlation_id=record.correlation_id,

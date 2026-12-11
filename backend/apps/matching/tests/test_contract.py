@@ -1,5 +1,5 @@
 """
-Contract Tests: Django payloads vs the FastAPI engine's Pydantic schemas (0.3.0-proposed).
+Contract Tests: Django payloads vs the FastAPI engine's Pydantic schemas (0.4.0-proposed).
 
 Proves both sides of the contract (docs/ai/MATCHING_CONTRACT.md) agree: a
 request built by Django validates against the engine's MatchRequest, the real
@@ -16,6 +16,7 @@ Architecture: Component A + Component B
 
 import os
 import unittest
+from decimal import Decimal
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -98,6 +99,34 @@ class DjangoEngineContractTests(SimpleTestCase):
             candidate(3).candidate_id: "INFORMATION_REQUIRED",
         })
         self.assertEqual((parsed.engine, parsed.rules_version), ("deterministic_rules", matching_request.RULES_VERSION))
+
+    def test_cfg_fields_round_trip_through_the_real_engine(self):
+        """0.4.0: evidence verification (CFG-01), price unit (CFG-07) and delivery window (CFG-08) are honoured."""
+        req = requirement(
+            evidence_criteria=(matching_request.EvidenceCriterionPayload("TEST_REPORT", "mandatory", "source_check"),),
+            target_price_max=Decimal(12), currency_code="USD", price_basis="FOB",
+            delivery_window_start="2026-12-01", delivery_window_end="2026-12-31",
+        )
+        cand = candidate(1, price_min=Decimal(9), price_max=Decimal(11), currency="USD", price_basis="FOB",
+                         price_unit="PIECES")
+        request = build_matching_request(req, [cand], EVALUATION_DATE, "corr-1")
+        response = TestClient(engine_app).post("/match", json=request.to_dict())
+        self.assertEqual(response.status_code, 200, response.text)
+        parsed = MatchingResponsePayload.from_dict(response.json())
+        parsed.check_matches_request(request)
+        findings = {f.rule: f.outcome for f in parsed.results[0].mandatory_findings}
+        self.assertEqual(findings["COMMERCIAL_FIT"], "PASS")
+        self.assertEqual(findings["QUANTITY_CAPACITY"], "PASS")
+        self.assertEqual(findings["REQUIRED_EVIDENCE"], "UNKNOWN")  # unverified document, source check needed
+        self.assertEqual(parsed.results[0].eligibility_result, "INFORMATION_REQUIRED")
+
+    def test_candidate_without_ready_assessment_is_refused_by_the_engine(self):
+        """CFG-05: a candidate Django should have prefiltered out is refused (422), never evaluated."""
+        body = build_matching_request(requirement(), [candidate(1, readiness_outcome="information_required")],
+                                      EVALUATION_DATE, "corr-1").to_dict()
+        response = TestClient(engine_app).post("/match", json=body)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["code"], "validation_error")
 
     def test_real_engine_response_answers_the_request_it_was_sent(self):
         """#119: the real engine's echo of IDs and input versions passes Django's cross-check."""

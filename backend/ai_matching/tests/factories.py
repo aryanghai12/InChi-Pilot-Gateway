@@ -1,5 +1,5 @@
 """
-Synthetic test payload factories (contract 0.3.0-proposed).
+Synthetic test payload factories (contract 0.4.0-proposed).
 
 All values are synthetic and clearly fake. The baseline requirement and
 candidate are built so that the candidate is ELIGIBLE under the v2.2 rules;
@@ -34,6 +34,7 @@ _REQUIREMENT = {
     "target_price_max": None,
     "currency_code": "",
     "price_basis": "",
+    "price_unit": "PIECE",
     "required_lead_time_value": 45,
     "required_lead_time_unit": "days",
     "mandatory_criteria": [
@@ -58,13 +59,14 @@ _CANDIDATE = {
     "product_category": "Engineering Component",
     "description": "Synthetic stainless steel valve body.",
     "specifications": "Synthetic grade SS316.",
-    "origin": "India",
+    "origin": "IN",
     "moq_value": "1000",
     "moq_unit": "PIECES",
     "price_min": "10",
     "price_max": "12",
     "currency": "usd",
     "price_basis": "FOB",
+    "price_unit": "PIECES",
     "capacity_quantity": "10000",
     "capacity_unit": "PIECES",
     "capacity_period": "monthly",

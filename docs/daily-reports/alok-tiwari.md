@@ -12,6 +12,66 @@ Only Alok Tiwari writes in this file. Newest entry first.
 
 <!-- Add new entries directly below this line. -->
 
+## Week 7 - 7-11 December 2026
+
+_Drafted with an AI coding agent on 2026-12-11 from the working tree of branch `fix/alok-week-7-bncs-alignment`; to be checked after the Friday sprint review._
+
+**Completed**
+- Matching rules updated to the BNCS configuration directions: evidence per CFG-01, canonical units per CFG-03, price range per CFG-07, monthly capacity and delivery window per CFG-08, lead time in days per CFG-09, no mandatory export/language criterion per CFG-10, ISO alpha-2 countries per CFG-12; rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed` - drafted (uncommitted, PR not raised) - [eligibility.py](../../backend/ai_matching/services/eligibility.py), [preprocessing.py](../../backend/ai_matching/services/preprocessing.py)
+- CFG-05 candidate prefilter: only Active suppliers, non-archived products and a latest Review Complete `READY_FOR_MATCHING` assessment enter a run; the rest are reported on the run record and audit event as not included; the engine refuses any other candidate - drafted - [supplier_selector.py](../../backend/apps/matching/services/supplier_selector.py), [result_handler.py](../../backend/apps/matching/services/result_handler.py)
+- BNCS response recorded verbatim with per-item implementation status; CFG-06/CFG-11 attribute dictionary proposal drafted for Adrika (marked Proposed); `docs/ai/`, ARCHITECTURE §6.1–§6.3 and my ISSUES.md section updated - drafted - [BNCS_CFG_DIRECTIONS.md](../ai/BNCS_CFG_DIRECTIONS.md), [ATTRIBUTE_DICTIONARY_PROPOSAL.md](../ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md), [MATCHING_CONTRACT.md](../ai/MATCHING_CONTRACT.md)
+
+**Meetings, reviews and coordination**
+- None recorded.
+
+**In progress**
+- CFG-06/CFG-11 attribute dictionary with Adrika for BNCS approval - [proposal](../ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md)
+- NEW-19 formatting-only PR (`ruff format`, 42 files) - to follow the logic PR (AGENTS §G)
+
+**Tests and validation**
+- `pytest ai_matching/tests` -> 188 passed, 2 skipped (opt-in real-model tests); worked examples A–C unchanged
+- `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` (SQLite) -> 101 passed
+- `pytest --ds=config.settings apps` (SQLite) -> 276 passed
+- `ruff check ai_matching apps/matching` -> All checks passed; `ruff format --check ai_matching apps/matching` -> 42 files would be reformatted (NEW-19)
+- Not run: PostgreSQL, Docker Compose, Playwright
+
+**Blocked, dependencies and decisions needed**
+- Price-unit field, supplier Active state, product archive state, Reviewer-confirmed evidence failure storage, `MatchRun` storage - waiting on Vishal - since 2026-12-11 (DEP-04 since 2026-11-16) - [ISSUES.md](../../ISSUES.md#alok-tiwari) "CFG dependencies"
+- Matching endpoint, authorised retry, Reviewer confirmed-failure action - waiting on Abhishek - since 2026-12-11 - same
+- Configuration v1.3, active demo categories (CFG-04) - waiting on Adrika and BNCS - since 2026-12-11 - [BNCS_CFG_DIRECTIONS.md](../ai/BNCS_CFG_DIRECTIONS.md)
+- Service authentication decision (ISSUE-048) - waiting on Ajendra and Abhishek - since 2026-12-03 - MATCHING_CONTRACT O-3
+
+**Next week**
+- Raise the CFG logic PR, then the NEW-19 formatting PR; finalise the attribute dictionary with Adrika; evaluation dataset with Harish (M11-AC8)
+
+## Week 6 - 30 November-4 December 2026
+
+_Recorded late on 2026-12-11, with an AI coding agent from the session record and commits `911c2af` and `30dbdc3` on `fix/ai-resolve-issue`._
+
+**Completed**
+- Matching engine re-based on the Baseline v2.2 deterministic rules engine (D-21) with D-26 failure handling; hybrid scoring, weights and the mandatory semantic stage removed; contract `0.3.0-proposed`, rules `v2.2-rules-r1` - in review - PR #116 (`911c2af`) - NEW-01, NEW-21 resolved, ISSUE-048 partly resolved
+- PR #116 branch rebased onto `main`; ARCHITECTURE.md §6.3 conflict resolved keeping my section - 2026-12-03 - PR #116
+- Weekly reports for Weeks 1–5 recorded late and my ISSUES.md section updated - 2026-12-03 - `30dbdc3`
+- Fixed Harish's GitHub issues #119 (run record trusted the engine's IDs) and #120 (malformed `warnings` crashed the run) - 2026-12-04 - on the PR #116 branch
+
+**Meetings, reviews and coordination**
+- Reviewed Adrika's draft BNCS Configuration Request against the engine and prepared corrections (notably: r1 treated unverified evidence as a pass) - 2026-12-04
+
+**In progress**
+- None.
+
+**Tests and validation**
+- 2026-12-03: `pytest ai_matching` -> 164 passed, 2 skipped; `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps` -> 155 passed
+- 2026-12-04, after #119/#120: `pytest --ds=config.settings` (backend) -> 332 passed, 3 skipped; `pytest ai_matching/tests` -> 164 passed, 2 skipped; `ruff check apps/matching ai_matching` -> All checks passed
+
+**Blocked, dependencies and decisions needed**
+- BNCS answers to the five rule interpretations - waiting on BNCS via Adrika and Aryan - since 2026-12-03 - answered in Week 7 (CFG directions)
+- `MatchRun`/`MatchResult` storage - waiting on Vishal - since 2026-11-16 - DEP-04
+- Matching endpoint and authorised retry - waiting on Abhishek - since 2026-12-03 - MATCHING_CONTRACT O-5
+
+**Next week**
+- Apply the BNCS configuration answers to the rules; evaluation dataset (M11-AC8); NEW-19 formatting PR
+
 ## Week 5 - 23-27 November 2026
 
 _Recorded late on 2026-12-03, with an AI coding agent from `git log`, ISSUES.md and the governance registers._
