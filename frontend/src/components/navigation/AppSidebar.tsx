@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -139,6 +139,7 @@ export function AppSidebar({ user, userRole = "commercial_analyst" }: AppSidebar
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   const handleLogout = async () => {
     try {
@@ -182,24 +183,57 @@ export function AppSidebar({ user, userRole = "commercial_analyst" }: AppSidebar
     return user.role_display || user.role || "";
   };
 
+  if (isCollapsed) {
+    return (
+      <div className={styles.collapsedRail}>
+        <button
+          type="button"
+          onClick={() => setIsCollapsed(false)}
+          className={styles.expandSidebarBtn}
+          aria-label="Show navigation sidebar"
+          aria-expanded={false}
+          title="Show navigation sidebar"
+        >
+          <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+    );
+  }
+
   return (
     <aside className={styles.sidebar} aria-label="Main Application Navigation">
       <div className={styles.sidebarTop}>
-        {/* Brand Header */}
-        <Link href="/dashboard" className={styles.brand}>
-          <div className={styles.brandIconBox} aria-hidden="true">
-            {/* 8-point Spark / Asterisk Icon */}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M4.93 19.07l14.14-14.14" />
-            </svg>
-          </div>
-          <div className={styles.brandText}>
-            <div className={styles.brandHeaderRow}>
-              <span className={styles.brandTitle}>InChi Gateway</span>
+        {/* Brand Header with Collapse Toggle */}
+        <div className={styles.brandRow}>
+          <Link href="/dashboard" className={styles.brand}>
+            <div className={styles.brandIconBox} aria-hidden="true">
+              {/* 8-point Spark / Asterisk Icon */}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M4.93 19.07l14.14-14.14" />
+              </svg>
             </div>
-            <span className={styles.brandSubtitle}>CROSS-BORDER PLATFORM</span>
-          </div>
-        </Link>
+            <div className={styles.brandText}>
+              <div className={styles.brandHeaderRow}>
+                <span className={styles.brandTitle}>InChi Gateway</span>
+              </div>
+              <span className={styles.brandSubtitle}>CROSS-BORDER PLATFORM</span>
+            </div>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(true)}
+            className={styles.collapseSidebarBtn}
+            aria-label="Hide navigation sidebar"
+            aria-expanded={true}
+            title="Hide navigation sidebar"
+          >
+            <svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+        </div>
 
         {/* Navigation Items */}
         <nav>

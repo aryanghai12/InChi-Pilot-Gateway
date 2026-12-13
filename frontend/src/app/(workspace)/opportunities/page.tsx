@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./opportunities.module.css";
 import { apiFetch } from "@/lib/api/client";
+import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import {
   Opportunity,
   OpportunityStage,
@@ -115,6 +116,9 @@ export default function OpportunitiesPage() {
   const [transitionNotes, setTransitionNotes] = useState("");
   const [blockedReasonInput, setBlockedReasonInput] = useState("");
   const [drawerError, setDrawerError] = useState<string | null>(null);
+
+  useEscapeKey(isCreateOpen, () => setIsCreateOpen(false));
+  useEscapeKey(Boolean(selectedOppId), () => setSelectedOppId(null));
 
   const [notification, setNotification] = useState<{
     type: "success" | "warning" | "error";
@@ -655,10 +659,16 @@ export default function OpportunitiesPage() {
           ====================================================================== */}
       {isCreateOpen && (
         <div className={styles.modalOverlay} onClick={() => setIsCreateOpen(false)}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div
+            className={styles.modal}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create Opportunity from Accepted Match"
+          >
             <div className={styles.drawerHeader}>
               <h2 style={{ fontSize: "1.1rem", fontWeight: 700 }}>Create Opportunity from Accepted Match</h2>
-              <button type="button" className={styles.closeBtn} onClick={() => setIsCreateOpen(false)}>
+              <button type="button" className={styles.closeBtn} onClick={() => setIsCreateOpen(false)} aria-label="Close modal">
                 ×
               </button>
             </div>
@@ -727,7 +737,13 @@ export default function OpportunitiesPage() {
           ====================================================================== */}
       {selectedOpp && (
         <div className={styles.overlay} onClick={() => setSelectedOppId(null)}>
-          <div className={styles.drawer} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div
+            className={styles.drawer}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedOpp.title}
+          >
             <div className={styles.drawerHeader}>
               <div>
                 <h2 style={{ fontSize: "1.1rem", fontWeight: 700 }}>{selectedOpp.title}</h2>
@@ -735,7 +751,7 @@ export default function OpportunitiesPage() {
                   {selectedOpp.opportunity_id} · Owner: {selectedOpp.owner}
                 </span>
               </div>
-              <button type="button" className={styles.closeBtn} onClick={() => setSelectedOppId(null)}>
+              <button type="button" className={styles.closeBtn} onClick={() => setSelectedOppId(null)} aria-label="Close drawer">
                 ×
               </button>
             </div>
