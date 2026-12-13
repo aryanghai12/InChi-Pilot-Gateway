@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./opportunities.module.css";
 import { apiFetch } from "@/lib/api/client";
+import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import {
   Opportunity,
   OpportunityStage,
@@ -115,6 +116,9 @@ export default function OpportunitiesPage() {
   const [transitionNotes, setTransitionNotes] = useState("");
   const [blockedReasonInput, setBlockedReasonInput] = useState("");
   const [drawerError, setDrawerError] = useState<string | null>(null);
+
+  useEscapeKey(isCreateOpen, () => setIsCreateOpen(false));
+  useEscapeKey(Boolean(selectedOppId), () => setSelectedOppId(null));
 
   const [notification, setNotification] = useState<{
     type: "success" | "warning" | "error";
@@ -451,26 +455,26 @@ export default function OpportunitiesPage() {
       <section className={styles.statsGrid} aria-label="Opportunity Statistics">
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Total Opportunities</span>
-          <span className={styles.statValue}>{isLoading ? "—" : opportunities.length}</span>
+          <span className={styles.statValue}>{isLoading || (isError && !isDemoPreview) ? "—" : opportunities.length}</span>
           <span className={styles.statHint}>Linked to accepted dispositions</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Active Open</span>
           <span className={styles.statValue} style={{ color: "var(--color-primary)" }}>
-            {isLoading ? "—" : openCount}
+            {isLoading || (isError && !isDemoPreview) ? "—" : openCount}
           </span>
           <span className={styles.statHint}>In commercial progression</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Blocked</span>
           <span className={styles.statValue} style={{ color: "var(--color-warning-text)" }}>
-            {isLoading ? "—" : blockedCount}
+            {isLoading || (isError && !isDemoPreview) ? "—" : blockedCount}
           </span>
           <span className={styles.statHint}>Needs attention / unblocking</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Closed</span>
-          <span className={styles.statValue}>{isLoading ? "—" : closedCount}</span>
+          <span className={styles.statValue}>{isLoading || (isError && !isDemoPreview) ? "—" : closedCount}</span>
           <span className={styles.statHint}>Won, Lost, or Withdrawn</span>
         </div>
       </section>
@@ -531,7 +535,7 @@ export default function OpportunitiesPage() {
         <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
           <LoadingSpinner label="Loading commercial pipeline..." />
         </div>
-      ) : filteredOpportunities.length === 0 ? (
+      ) : isError && !isDemoPreview ? null : filteredOpportunities.length === 0 ? (
         <EmptyState
           title="No Commercial Opportunities Found"
           guidance="Opportunities are created exclusively from accepted candidate dispositions on the Matching Desk."
@@ -655,10 +659,16 @@ export default function OpportunitiesPage() {
           ====================================================================== */}
       {isCreateOpen && (
         <div className={styles.modalOverlay} onClick={() => setIsCreateOpen(false)}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div
+            className={styles.modal}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create Opportunity from Accepted Match"
+          >
             <div className={styles.drawerHeader}>
               <h2 style={{ fontSize: "1.1rem", fontWeight: 700 }}>Create Opportunity from Accepted Match</h2>
-              <button type="button" className={styles.closeBtn} onClick={() => setIsCreateOpen(false)}>
+              <button type="button" className={styles.closeBtn} onClick={() => setIsCreateOpen(false)} aria-label="Close modal">
                 ×
               </button>
             </div>
@@ -727,7 +737,13 @@ export default function OpportunitiesPage() {
           ====================================================================== */}
       {selectedOpp && (
         <div className={styles.overlay} onClick={() => setSelectedOppId(null)}>
-          <div className={styles.drawer} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div
+            className={styles.drawer}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedOpp.title}
+          >
             <div className={styles.drawerHeader}>
               <div>
                 <h2 style={{ fontSize: "1.1rem", fontWeight: 700 }}>{selectedOpp.title}</h2>
@@ -735,7 +751,7 @@ export default function OpportunitiesPage() {
                   {selectedOpp.opportunity_id} · Owner: {selectedOpp.owner}
                 </span>
               </div>
-              <button type="button" className={styles.closeBtn} onClick={() => setSelectedOppId(null)}>
+              <button type="button" className={styles.closeBtn} onClick={() => setSelectedOppId(null)} aria-label="Close drawer">
                 ×
               </button>
             </div>

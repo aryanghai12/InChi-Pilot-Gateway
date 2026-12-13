@@ -57,10 +57,15 @@ export default function WorkspaceLayout({
 
   return (
     <div className={styles.container}>
+      <a href="#main-content" className="skipLink">
+        Skip to main content
+      </a>
       <AppSidebar user={fetchedUser} userRole={fetchedUser.role} />
       <div className={styles.contentWrapper}>
         <AppHeader user={fetchedUser} />
-        <main className={styles.main}>{children}</main>
+        <main id="main-content" tabIndex={-1} className={styles.main}>
+          {children}
+        </main>
       </div>
     </div>
   );

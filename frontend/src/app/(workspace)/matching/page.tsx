@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./matching.module.css";
 import { apiFetch } from "@/lib/api/client";
+import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import {
   MatchRun,
   RankedCandidate,
@@ -339,6 +340,7 @@ function MatchingDeskContent() {
 
   // Selected Candidate for Breakdown Drawer
   const [activeCandidate, setActiveCandidate] = useState<RankedCandidate | null>(null);
+  useEscapeKey(Boolean(activeCandidate), () => setActiveCandidate(null));
 
   // Disposition Review Form State
   const [selectedDisposition, setSelectedDisposition] = useState<ReviewerDisposition>("Accept for Follow-up");
@@ -989,7 +991,13 @@ function MatchingDeskContent() {
           ====================================================================== */}
                 {currentActiveCandidate && (
                   <div className={styles.drawerOverlay} onClick={() => setActiveCandidate(null)}>
-                    <div className={styles.drawer} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+                    <div
+                      className={styles.drawer}
+                      onClick={(e) => e.stopPropagation()}
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label={`Candidate details for ${currentActiveCandidate.supplier_name}`}
+                    >
                       {/* Drawer Header */}
                       <div className={styles.drawerHeader}>
                         <div className={styles.drawerTitleGroup}>
