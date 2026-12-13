@@ -6,6 +6,95 @@ Only Abhishek Kumar writes in this file. Newest entry first.
 
 <!-- Add new entries directly below this line. -->
 
+## Week 7 - 7-11 December 2026
+
+_Recorded late on 2026-12-13, prepared with an AI coding agent from git log, PRs and repository files._
+
+**Completed**
+- ISSUES.md backend fixes (NEW-10, NEW-24, NEW-25, NEW-26, NEW-27, ISSUE-006, 007, 009, 010, 011, 041 resolved; NEW-23, ISSUE-015, 016, 017, 044 partly resolved; statuses updated in my ISSUES.md section) - merged 8 Dec - [PR #118](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/118).
+- Issue #122 (W6-02): `docs/api/openapi.yaml` regenerated on the PostgreSQL backend (21 integer fields now 32-bit, no `int64`); [docs/api/README.md](../api/README.md) now requires PostgreSQL for generation - merged 9 Dec - [PR #127](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/127).
+
+**Meetings, reviews and coordination**
+- Ajendra's [PR #108](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/108) (merged 9 Dec) added login throttling to my files (`apps/accounts/throttling.py`, `views.py`, `config/settings.py`, `config/exceptions.py`). ISSUES.md NEW-06 records that my sign-off and a shared-cache decision were requested on that PR.
+- Meetings: none recorded in the repo; see the linked PR checks.
+
+**In progress**
+- NEW-06 / TD-04: sign-off on the PR #108 backend changes and a shared cache (`DatabaseCache`) so the limit is not per Gunicorn worker - with Ajendra.
+- NEW-01 (D-26): match-run endpoint and authorised retry - not started; waits on DEP-04 and DEP-05 below.
+- NEW-19: separate formatting-only PR (§G) - not started.
+
+**Tests and validation** (8 Dec, branch `api/fix-122-openapi-postgres`, run locally in the agent session)
+- `manage.py spectacular --file ../docs/api/openapi.yaml` with `DATABASE_URL` set to PostgreSQL -> vendor `postgresql`, 0 errors; a second run was byte-identical.
+- `manage.py check` -> no issues; `manage.py makemigrations --check --dry-run` -> No changes detected.
+- `pytest apps/accounts/tests apps/registry/tests apps/dashboard/tests apps/audit/tests ../e2e/backend/test_controls.py` -> 105 passed, 2 skipped (SQLite).
+- `pytest apps/readiness/tests.py apps/demand/tests.py` -> 22 passed (SQLite).
+
+**Blocked, dependencies and decisions needed**
+- `MatchRun`, `MatchResult` and disposition models and the run persister - waiting on Vishal - since 2026-12-02 - DEP-04 (REGISTERS), NEW-01.
+- Locked engine contract version (code says `0.3.0-proposed`; DEP-05 still records `0.2.0-proposed`) - waiting on Alok - since 2026-12-02 - DEP-05.
+- ISSUE-017 remainder: `test_sec_22` asserts the unused `CORS_ALLOWED_ORIGINS: ""` in `docker-compose.yml`, so the leftover cannot be removed until that test changes - waiting on Ajendra - since 2026-12-09 - PR #108.
+- ISSUE-048 engine service-auth decision - waiting on Ajendra (with me), Aryan to record - since 2026-12-03 - PR #116.
+- IF-08 contract (match run, results, disposition) - lock with Priyanka once DEP-04/DEP-05 land - REGISTERS IF-08 "Not built".
+- D-22 role model (NEW-05 blocked; `policy.py` stays `UNAPPROVED` against the decided D-09 matrix) and D-24 (M8 opportunity APIs in scope?) - waiting on BNCS - since 2026-11-23 - ISSUES.md NEW-03.
+
+**Next week**
+- Match-run and disposition endpoints with D-26 failure handling once DEP-04/DEP-05 land - NEW-01, M6, M7.
+- NEW-06 shared cache and sign-off; NEW-19 formatting PR.
+- Week 8 C5 handover: API documentation, auth and RBAC notes, environment variables, backend setup and integration notes; regenerate OpenAPI on PostgreSQL for any new endpoint.
+
+## Week 6 - 30 November-4 December 2026
+
+_Recorded late on 2026-12-13, prepared with an AI coding agent from git log, PRs and repository files._
+
+**Completed**
+- M9 dashboard summary `GET /api/v1/dashboard/summary/` (SCR-01, IF-07) and role-scoped read-only audit history `GET /api/v1/audit/events/` (M10, IF-06); archived suppliers excluded from counts; OpenAPI regenerated and duplicate `backend/openapi-schema.yaml` removed (AUD-06); [M9/M10 frontend guide](../../backend/FRONTEND_INTEGRATION_M9_M10_DASHBOARD_AUDIT.md) - merged 1 Dec - [PR #110](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/110).
+- Issue #112: a no-op assessment PATCH keeps `version` and writes no audit event (`38c6ec8`) - merged 3 Dec - [PR #117](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/117).
+- ISSUES.md fixes on branch `api/issues-abhishek-2026-12-03` (5 commits, 3 Dec: secure config defaults, `csrf_failed`, CORS removed, atomic audit, transition rules, v2.2 questionnaire, test collection) - submitted (merged 8 Dec as PR #118).
+
+**Meetings, reviews and coordination**
+- Addressed PR #110 review items: dashboard and audit tests added to the backend CI job (`fb73902`), audit scoping by role (`11919b3`), archived-supplier exclusion (`d92f535`).
+- Meetings: none recorded in the repo; see the linked PR checks.
+
+**In progress**
+- PR #118 (ISSUES.md fixes) - awaiting review.
+
+**Tests and validation**
+- None recorded in the repo; see the PR checks on #110, #117 and #118.
+
+**Blocked, dependencies and decisions needed**
+- Match-run storage models - waiting on Vishal - since 2026-12-02 - DEP-04.
+- Engine contract aligned to v2.2 §9 and D-26 - waiting on Alok - since 2026-12-02 - DEP-05.
+- D-22 roles (NEW-05) and D-24 (M8 opportunity APIs, my Week 6 task) - waiting on BNCS - since 2026-11-23 - ISSUES.md NEW-03.
+
+**Next week**
+- Get PR #118 merged; start match orchestration once DEP-04/DEP-05 land - NEW-01.
+
+## Week 5 - 23-27 November 2026
+
+_Recorded late on 2026-12-13, prepared with an AI coding agent from git log, PRs and repository files._
+
+**Completed**
+- Security and audit fixes (23 Nov): anonymous onboarding routes disabled and unverified logins rejected (AUD-01, #83); admin passwords hashed and superuser flag restricted (AUD-15, #84); soft-delete only, 405 on DELETE (#85); evidence `review_status` read-only, `verify` restricted (#86); audit events for logins, denials and field diffs (#87) - merged via [PR #109](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/109) on 29 Nov.
+- Readiness workflow, outcome and reviewer fields made read-only on the assessment serializer (#101, 27 Nov) - merged via PR #109.
+- PR #109 review fixes (29 Nov): start-review transition, locked transitions, tighter evidence gate; validated evidence `verify`; admin and self-edit guards; explicit audit metadata and FK-aware diffs; demand gate tests (#104); OpenAPI and M4 guide regenerated - merged 29 Nov - PR #109.
+
+**Meetings, reviews and coordination**
+- Removed Harish's C8 QA files from the backend PR, since they belong to his PR #105 (`b51987f`).
+- Meetings: none recorded in the repo; see the linked PR checks.
+
+**In progress**
+- M9 dashboard and M10 audit read APIs (first commit `8c03af9`, 29 Nov) - IF-06, IF-07 - submitted as PR #110.
+
+**Tests and validation**
+- None recorded in the repo; see the PR checks on #109.
+
+**Blocked, dependencies and decisions needed**
+- Match orchestration (M6) - waiting on BNCS D-21 (rules engine) - since 2026-11-23 - DEP-01 (decided 30 Nov).
+- D-22 role model - waiting on BNCS - since 2026-11-23 - DEP-02.
+
+**Next week**
+- Merge the M9/M10 APIs and regenerated OpenAPI (AUD-06) - PR #110.
+
 ## Week 4 - 16-20 November 2026
 
 **Completed**
