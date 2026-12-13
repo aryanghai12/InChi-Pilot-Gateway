@@ -455,26 +455,26 @@ export default function OpportunitiesPage() {
       <section className={styles.statsGrid} aria-label="Opportunity Statistics">
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Total Opportunities</span>
-          <span className={styles.statValue}>{isLoading ? "—" : opportunities.length}</span>
+          <span className={styles.statValue}>{isLoading || (isError && !isDemoPreview) ? "—" : opportunities.length}</span>
           <span className={styles.statHint}>Linked to accepted dispositions</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Active Open</span>
           <span className={styles.statValue} style={{ color: "var(--color-primary)" }}>
-            {isLoading ? "—" : openCount}
+            {isLoading || (isError && !isDemoPreview) ? "—" : openCount}
           </span>
           <span className={styles.statHint}>In commercial progression</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Blocked</span>
           <span className={styles.statValue} style={{ color: "var(--color-warning-text)" }}>
-            {isLoading ? "—" : blockedCount}
+            {isLoading || (isError && !isDemoPreview) ? "—" : blockedCount}
           </span>
           <span className={styles.statHint}>Needs attention / unblocking</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Closed</span>
-          <span className={styles.statValue}>{isLoading ? "—" : closedCount}</span>
+          <span className={styles.statValue}>{isLoading || (isError && !isDemoPreview) ? "—" : closedCount}</span>
           <span className={styles.statHint}>Won, Lost, or Withdrawn</span>
         </div>
       </section>
@@ -535,7 +535,7 @@ export default function OpportunitiesPage() {
         <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
           <LoadingSpinner label="Loading commercial pipeline..." />
         </div>
-      ) : filteredOpportunities.length === 0 ? (
+      ) : isError && !isDemoPreview ? null : filteredOpportunities.length === 0 ? (
         <EmptyState
           title="No Commercial Opportunities Found"
           guidance="Opportunities are created exclusively from accepted candidate dispositions on the Matching Desk."
