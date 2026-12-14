@@ -24,7 +24,7 @@ import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 import {
   ACTIVE_MVP_CATEGORY,
-  PRODUCT_CATEGORIES,
+  PRODUCT_CATEGORY_OPTIONS,
   evaluateRequirementCompleteness,
   validatePriceBounds,
 } from "@/lib/requirements/completeness";
@@ -412,9 +412,9 @@ export default function RequirementsPage() {
             aria-label="Filter by category"
           >
             <option value="All">All Categories</option>
-            {PRODUCT_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat === ACTIVE_MVP_CATEGORY ? `${cat} (Active MVP)` : `${cat} (Phase 2 — inactive)`}
+            {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </Select>
@@ -667,9 +667,9 @@ export default function RequirementsPage() {
                     value={formData.product_category_id}
                     onChange={(e) => setFormData({ ...formData, product_category_id: e.target.value as ProductCategory })}
                   >
-                    {PRODUCT_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat === ACTIVE_MVP_CATEGORY ? `${cat} (Active MVP)` : `${cat} (Phase 2 — inactive)`}
+                    {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
                     ))}
                   </Select>

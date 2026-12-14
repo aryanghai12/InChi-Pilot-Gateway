@@ -381,21 +381,32 @@ export interface SupplierAssessment {
  * M5: Buyer Requirement Types (from Buyer Requirement Field Dictionary v1.2)
  * ============================================================================
  */
-export type RequirementStatus = "Draft" | "Ready for Matching" | "Closed";
+/**
+ * Requirement lifecycle status matching OpenAPI `docs/api/openapi.yaml` (`draft` | `ready_for_matching` | `closed`).
+ */
+export type RequirementStatus =
+  | "draft"
+  | "ready_for_matching"
+  | "closed"
+  | "Draft"
+  | "Ready for Matching"
+  | "Closed";
 export type CompletenessStatus = "Complete" | "Incomplete";
 export type OrderFrequency = "One-off" | "Monthly" | "Quarterly" | "Annual";
 
 /**
- * D-02 / Configuration Request v1.3 categories.
- * Only `Agriculture & Food` (`AGRICULTURE_FOOD`) is active for the MVP pilot;
- * the remaining categories are deferred to Phase 2 and must not receive a Category Fail.
+ * Current backend/OpenAPI wire values (`backend/apps/demand/models.py`).
+ * Display labels mark `Agriculture and Food` as `Agriculture & Food (Active MVP)`
+ * (`AGRICULTURE_FOOD` under CR v1.3) until the backend migration updates stored values.
  */
 export type ProductCategory =
-  | "Agriculture & Food"
-  | "Minerals & Metals"
-  | "Marine Products"
+  | "Agriculture and Food"
+  | "Textiles"
+  | "Engineering Goods"
+  | "Electronic Goods"
   | "Chemicals"
-  | "Petroleum Products";
+  | "Minerals & Metals"
+  | "Marine Products";
 
 export type MvpCategoryCode = "AGRICULTURE_FOOD";
 export type MvpProductTypeCode = "CUMIN_SEEDS" | "BLACK_PEPPER";

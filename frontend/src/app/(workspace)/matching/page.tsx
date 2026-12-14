@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./matching.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
+import { isRequirementEligibleForMatchRun } from "@/lib/requirements/completeness";
 import {
   MatchRun,
   RankedCandidate,
@@ -38,7 +39,7 @@ const CANONICAL_BASELINE_REQUIREMENT: BuyerRequirement = {
   buyer_reference: "SPM-2026-VALVE-09",
   owner_user_id: "priyanka.singh",
   target_market: "China (Tier-1 Coastal Manufacturing Hubs)",
-  product_category_id: "Agriculture & Food",
+  product_category_id: "Agriculture and Food",
   requirement_title: "Precision Industrial Valve Bodies & Flow Assemblies",
   product_specifications: "Stainless steel valve bodies VB-40, alloy grade 316, CNC precision machined to ISO standards.",
   quantity_value: 10000,
@@ -468,9 +469,7 @@ function MatchingDeskContent() {
   // ==========================================================================
   const [isRunningEvaluation, setIsRunningEvaluation] = useState(false);
 
-  const isRequirementReadyForMatching =
-    activeRequirement?.requirement_status === "Ready for Matching" &&
-    Boolean(activeRequirement?.matching_ready);
+  const isRequirementReadyForMatching = isRequirementEligibleForMatchRun(activeRequirement);
 
   const handleExecuteMatchRun = async () => {
     if (!activeRequirement || isDemoPreview) return;

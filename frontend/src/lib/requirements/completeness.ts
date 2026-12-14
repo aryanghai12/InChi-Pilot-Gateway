@@ -1,9 +1,9 @@
 import { ProductCategory, CompletenessStatus } from "@/lib/api/types";
 
-// 5 D-02 / Configuration Request v1.3 categories.
-// Only `Agriculture & Food` (`AGRICULTURE_FOOD`) is active for the MVP pilot;
-// all other categories are deferred to Phase 2 (blocked/excluded, not a Category Fail).
-export const ACTIVE_MVP_CATEGORY: ProductCategory = "Agriculture & Food";
+// Keep wire values matching the live backend/OpenAPI enum (`apps/demand/models.py`).
+// Display labels show `Agriculture & Food (Active MVP)` (`AGRICULTURE_FOOD` under CR v1.3)
+// until the backend migration switches stored values to D-02 codes (NEW-04).
+export const ACTIVE_MVP_CATEGORY: ProductCategory = "Agriculture and Food";
 export const MVP_CATEGORY_CODE = "AGRICULTURE_FOOD" as const;
 
 export const MVP_PRODUCT_TYPES = [
@@ -11,13 +11,39 @@ export const MVP_PRODUCT_TYPES = [
   { code: "BLACK_PEPPER", label: "Black pepper" },
 ] as const;
 
+export interface ProductCategoryOption {
+  value: ProductCategory;
+  label: string;
+  isActiveMvp: boolean;
+}
+
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
-  "Agriculture & Food",
+  "Agriculture and Food",
+  "Textiles",
+  "Engineering Goods",
+  "Electronic Goods",
+  "Chemicals",
   "Minerals & Metals",
   "Marine Products",
-  "Chemicals",
-  "Petroleum Products",
 ];
+
+export const PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] = PRODUCT_CATEGORIES.map((cat) =>
+  cat === ACTIVE_MVP_CATEGORY
+    ? { value: cat, label: "Agriculture & Food (Active MVP)", isActiveMvp: true }
+    : { value: cat, label: `${cat} (Phase 2 — inactive)`, isActiveMvp: false }
+);
+
+/**
+ * Checks whether a buyer requirement may start a match run (CR v1.3).
+ * Accepts the OpenAPI wire value `"ready_for_matching"` and requires `matching_ready === true`.
+ */
+export function isRequirementEligibleForMatchRun(
+  req: { requirement_status?: string; matching_ready?: boolean } | null | undefined
+): boolean {
+  if (!req) return false;
+  const normalizedStatus = (req.requirement_status || "").toLowerCase().replace(/\s+/g, "_");
+  return normalizedStatus === "ready_for_matching" && req.matching_ready === true;
+}
 
 export interface RequirementFormData {
   buyer_organisation_name: string;

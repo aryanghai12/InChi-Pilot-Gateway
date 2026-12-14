@@ -4,7 +4,9 @@ import {
   MVP_CATEGORY_CODE,
   MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORIES,
+  PRODUCT_CATEGORY_OPTIONS,
   evaluateRequirementCompleteness,
+  isRequirementEligibleForMatchRun,
   validatePriceBounds,
   RequirementFormData,
 } from "./completeness";
@@ -13,7 +15,7 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
   const validData: RequirementFormData = {
     buyer_organisation_name: "Shanghai Food Trading Co.",
     requirement_title: "Cumin Seeds Export Lot (200 MT)",
-    product_category_id: "Agriculture & Food",
+    product_category_id: "Agriculture and Food",
     quantity_value: 200,
     quantity_unit: "tonnes",
     delivery_location: "Shanghai Port, China",
@@ -21,23 +23,58 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
     target_price_max: 1800,
   };
 
-  it("exposes D-02 / CR v1.3 categories with AGRICULTURE_FOOD active and approved MVP product types", () => {
-    expect(PRODUCT_CATEGORIES).toEqual([
-      "Agriculture & Food",
+  it("keeps wire category values compatible with the live OpenAPI enum while labelling Agriculture & Food active", () => {
+    const openapiEnum = [
+      "Agriculture and Food",
+      "Textiles",
+      "Engineering Goods",
+      "Electronic Goods",
+      "Chemicals",
       "Minerals & Metals",
       "Marine Products",
-      "Chemicals",
-      "Petroleum Products",
-    ]);
-    expect(ACTIVE_MVP_CATEGORY).toBe("Agriculture & Food");
+    ];
+    expect(PRODUCT_CATEGORIES).toEqual(openapiEnum);
+    expect(openapiEnum).toContain(ACTIVE_MVP_CATEGORY);
+    expect(ACTIVE_MVP_CATEGORY).toBe("Agriculture and Food");
     expect(MVP_CATEGORY_CODE).toBe("AGRICULTURE_FOOD");
     expect(MVP_PRODUCT_TYPES).toEqual([
       { code: "CUMIN_SEEDS", label: "Cumin seeds" },
       { code: "BLACK_PEPPER", label: "Black pepper" },
     ]);
-    expect(PRODUCT_CATEGORIES).not.toContain("Textiles");
-    expect(PRODUCT_CATEGORIES).not.toContain("Engineering Goods");
-    expect(PRODUCT_CATEGORIES).not.toContain("Electronic Goods");
+    expect(PRODUCT_CATEGORIES).not.toContain("Petroleum Products");
+    expect(PRODUCT_CATEGORIES).not.toContain("Agriculture & Food");
+
+    const activeOpt = PRODUCT_CATEGORY_OPTIONS.find((opt) => opt.value === ACTIVE_MVP_CATEGORY);
+    expect(activeOpt?.label).toBe("Agriculture & Food (Active MVP)");
+    expect(activeOpt?.isActiveMvp).toBe(true);
+  });
+
+  it("enables match-run guard for API-shaped ready_for_matching records and blocks non-ready ones", () => {
+    expect(
+      isRequirementEligibleForMatchRun({
+        requirement_status: "ready_for_matching",
+        matching_ready: true,
+      })
+    ).toBe(true);
+    expect(
+      isRequirementEligibleForMatchRun({
+        requirement_status: "ready_for_matching",
+        matching_ready: false,
+      })
+    ).toBe(false);
+    expect(
+      isRequirementEligibleForMatchRun({
+        requirement_status: "draft",
+        matching_ready: true,
+      })
+    ).toBe(false);
+    expect(
+      isRequirementEligibleForMatchRun({
+        requirement_status: "closed",
+        matching_ready: false,
+      })
+    ).toBe(false);
+    expect(isRequirementEligibleForMatchRun(null)).toBe(false);
   });
 
   it("marks requirement as Matching Ready and Complete when all mandatory gates are met", () => {

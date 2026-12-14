@@ -14,7 +14,7 @@ import {
   Supplier,
   ApiError,
 } from "@/lib/api/types";
-import { PRODUCT_CATEGORIES, ACTIVE_MVP_CATEGORY } from "@/lib/requirements/completeness";
+import { PRODUCT_CATEGORIES, PRODUCT_CATEGORY_OPTIONS } from "@/lib/requirements/completeness";
 import { Button } from "@/components/forms/Button";
 import { FormField } from "@/components/forms/FormField";
 import { Input } from "@/components/forms/Input";
@@ -355,9 +355,9 @@ export default function ProductsPage() {
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
             <option value="All">All Categories</option>
-            {PRODUCT_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat === ACTIVE_MVP_CATEGORY ? `${cat} (Active MVP)` : `${cat} (Phase 2 — inactive)`}
+            {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -669,9 +669,9 @@ export default function ProductsPage() {
                       value={formData.product_category}
                       onChange={(e) => setFormData({ ...formData, product_category: e.target.value as ProductCategory })}
                     >
-                      {PRODUCT_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat === ACTIVE_MVP_CATEGORY ? `${cat} (Active MVP)` : `${cat} (Phase 2 — inactive)`}
+                      {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
                         </option>
                       ))}
                     </Select>
