@@ -6,6 +6,52 @@ Only Ajendra Nath Tripathi writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## Week 7 - 7-11 December 2026
+
+_Recorded on 14 December 2026. The Week 7 retests listed under "Completed on branch" were finished on 14 Dec and are in a pull request awaiting review._
+
+**Completed**
+- Resolved the PR #108 merge conflict requested in review by merging `upstream/main` (`4a6bd9c`) into the branch; aligned four security tests with behaviour merged in PRs #116 and #118 (`NEW-27` evidence verify roles, `D-21` engine re-base, D-26 explicit failure) — merged - evidence: PR #108, commit `b6f7d65`
+- Week 7 remediation retest of PRs #113, #116 and #118 (`ISSUE-011`, `015`, `017`, `041`, `044`, `F1`, `F2`, `F5`, `ISSUE-028`, `NEW-07`) recorded in the remediation register and residual-risk statement; added the hard-fail Gitleaks rule `inchi-published-demo-password` for the withdrawn demo passwords (`ISSUE-044`) — merged - evidence: PR #108, commit `01f5ca8`, [`.gitleaks.toml`](../../.gitleaks.toml), [`docs/security/REMEDIATION_REGISTER.md`](../security/REMEDIATION_REGISTER.md)
+- Fixed the failing CI step "Django Deploy Configuration Check" after PR #118 removed the SQLite fallback: the step now sets a non-secret placeholder `DATABASE_URL` — merged - evidence: PR #108, commit `46f73de`, [`.github/workflows/security.yml`](../../.github/workflows/security.yml)
+- PR #108 approved and merged by Aryan Ghai on 9 Dec 2026, closing `ISSUE-019` and `ISSUE-020` and partly resolving `NEW-06` (TD-04) — merged - evidence: PR #108
+
+**Completed on branch `security/week7-retests-and-hardening` (pull request awaiting review)**
+- Retested `NEW-25` (assessment evidence-condition audit, no DELETE), `NEW-27`, `AUDIT_FULL_VISIBILITY_ROLES` (PR #110), the PR #126/#132 frontend closures (`ISSUE-022/023` demo fallback removed, `ISSUE-024` `next` redirect sanitised) and the PR #123 restore evidence; added security tests `test_sec_34` to `test_sec_37` — verified - evidence: [`backend/apps/accounts/tests/test_security_posture.py`](../../backend/apps/accounts/tests/test_security_posture.py)
+- Recorded the security recommendation for engine service authentication (`O-3`, `ISSUE-048`): shared-secret `X-Engine-Token` header, required before any hosted staging (`D-16`) — drafted, needs Abhishek's co-decision and Aryan's ARCHITECTURE §9 record - evidence: [`docs/security/REMEDIATION_REGISTER.md`](../security/REMEDIATION_REGISTER.md) (`F3`)
+- Week 7 dependency review: all six Python manifests and the frontend runtime and e2e dependencies are clean; 11 frontend development-only advisories (1 Critical `cross-spawn`, 1 High `ws`, Moderate `vitest`, `minimatch`, `@typescript-eslint/*`) recorded for Priyanka under `SEC-09` — reviewed - evidence: [`docs/security/REMEDIATION_REGISTER.md`](../security/REMEDIATION_REGISTER.md)
+- Documented the TD-04 targeted short-lockout trade-off raised in Aryan's PR #108 review — drafted - evidence: [`docs/security/LOGIN_THROTTLING_DECISION_TD04.md`](../security/LOGIN_THROTTLING_DECISION_TD04.md) §4.1, [`docs/security/RESIDUAL_RISK_STATEMENT.md`](../security/RESIDUAL_RISK_STATEMENT.md) Risk 1
+- Synced the security pack (`README.md`, threat model, access matrix, headers review, AI security proposal, test specifications) with `main` at `fda1e99` — updated - evidence: [`docs/security/`](../security/)
+
+**Meetings, reviews and coordination**
+- PR #108: addressed Aryan Ghai's review requests (conflict resolution, CI failure); approved by Aryan on 9 Dec.
+- Reviewer for PR #118 (Abhishek Kumar), PR #116 (Alok Tiwari) and PRs #113/#126/#132 (Priyanka Singh): retest results recorded in the remediation register.
+
+**In progress**
+- `NEW-29` (removal of the unapproved semantic module): review pending Alok Tiwari's change.
+- Live browser CSP console check for `ISSUE-028` (needs the Compose stack running).
+
+**Tests and validation**
+- `pytest --ds=config.settings apps` (SQLite, 14 Dec) -> `261 passed, 7 skipped`.
+- `pytest --ds=config.settings apps/accounts/tests/test_security_posture.py` -> `61 passed`.
+- `pytest apps/readiness/tests.py apps/demand/tests.py` -> `22 passed`; `pytest ai_matching/tests` -> `164 passed, 2 skipped`.
+- `manage.py makemigrations --check` -> `No changes detected`. `manage.py spectacular` on SQLite differs from the committed schema only in integer bounds (int32 vs int64), because the schema is generated on PostgreSQL (PR #127); not checked on PostgreSQL.
+- `pip-audit -r` over all six Python manifests (pip-audit 2.10.1) -> `No known vulnerabilities found` for each.
+- `npm audit --omit=dev --audit-level=high` (frontend) and `npm audit --audit-level=high` (e2e) -> `found 0 vulnerabilities`; `npm audit` (frontend, all) -> 11 dev-only advisories (above).
+- Gitleaks 8.24.3 on 8 Dec: working tree, PR commit range and full history -> no leaks; a planted literal was detected.
+- PR #108 CI on `46f73de` -> all 9 checks passed.
+- Not run: PostgreSQL-only behaviour (audit trigger, `F2` rollback), Docker Compose stack, Playwright E2E, live browser CSP check.
+
+**Blocked, dependencies and decisions needed**
+- `O-3` engine service authentication — needs Abhishek Kumar's co-decision and Aryan Ghai's ARCHITECTURE §9 record.
+- `TD-04` shared cache (`DatabaseCache`) and backend sign-off — Abhishek Kumar; TD-04 §9 record — Aryan Ghai; 429 UI — Priyanka Singh.
+- `NEW-05` five-role matrix — blocked on BNCS decision `D-22`.
+- `F2` PostgreSQL rollback proof — Vishal Chauhan.
+- Mentor/BNCS acceptance of residuals: `security.W004`/`W008`, CSP `'unsafe-inline'`, TD-04 targeted short lockout.
+
+**Next week**
+- Week 8: deliver the security pack and residual-risk statement for handover, retest `NEW-29` and any frontend dependency upgrades, and confirm Gate 5 evidence.
+
 ## Week 6 - 30 November - 4 December 2026
 
 _Recorded on 1 December 2026; updated 3 December 2026 (PR #108 Product UX review follow-up)._
