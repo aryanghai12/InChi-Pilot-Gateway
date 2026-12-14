@@ -79,6 +79,10 @@ export function unwrapPaginated<T>(data: T[] | PaginatedResponse<T> | null | und
  * Lifecycle: draft / complete / archived
  * ============================================================================
  */
+/**
+ * Supplier lifecycle status (CR v1.3: `Complete` is treated as `Active` for this MVP only,
+ * subject to the backend's explicit versioned mapping).
+ */
 export type SupplierStatus =
   | "draft"
   | "complete"
@@ -381,14 +385,20 @@ export type RequirementStatus = "Draft" | "Ready for Matching" | "Closed";
 export type CompletenessStatus = "Complete" | "Incomplete";
 export type OrderFrequency = "One-off" | "Monthly" | "Quarterly" | "Annual";
 
+/**
+ * D-02 / Configuration Request v1.3 categories.
+ * Only `Agriculture & Food` (`AGRICULTURE_FOOD`) is active for the MVP pilot;
+ * the remaining categories are deferred to Phase 2 and must not receive a Category Fail.
+ */
 export type ProductCategory =
-  | "Agriculture and Food"
-  | "Textiles"
-  | "Engineering Goods"
-  | "Electronic Goods"
-  | "Chemicals"
+  | "Agriculture & Food"
   | "Minerals & Metals"
-  | "Marine Products";
+  | "Marine Products"
+  | "Chemicals"
+  | "Petroleum Products";
+
+export type MvpCategoryCode = "AGRICULTURE_FOOD";
+export type MvpProductTypeCode = "CUMIN_SEEDS" | "BLACK_PEPPER";
 
 export interface RequirementCriterion {
   id: string;

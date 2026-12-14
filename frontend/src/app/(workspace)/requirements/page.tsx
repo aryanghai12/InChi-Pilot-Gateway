@@ -23,6 +23,7 @@ import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 import {
+  ACTIVE_MVP_CATEGORY,
   PRODUCT_CATEGORIES,
   evaluateRequirementCompleteness,
   validatePriceBounds,
@@ -92,7 +93,7 @@ export default function RequirementsPage() {
     buyer_reference: "",
     requirement_title: "",
     target_market: "China",
-    product_category_id: "Agriculture and Food" as ProductCategory,
+    product_category_id: ACTIVE_MVP_CATEGORY as ProductCategory,
     product_specifications: "",
     quantity_value: "",
     quantity_unit: "tonnes",
@@ -128,7 +129,7 @@ export default function RequirementsPage() {
       buyer_reference: "",
       requirement_title: "",
       target_market: "China",
-      product_category_id: "Agriculture and Food",
+      product_category_id: ACTIVE_MVP_CATEGORY,
       product_specifications: "",
       quantity_value: "",
       quantity_unit: "tonnes",
@@ -413,7 +414,7 @@ export default function RequirementsPage() {
             <option value="All">All Categories</option>
             {PRODUCT_CATEGORIES.map((cat) => (
               <option key={cat} value={cat}>
-                {cat}
+                {cat === ACTIVE_MVP_CATEGORY ? `${cat} (Active MVP)` : `${cat} (Phase 2 — inactive)`}
               </option>
             ))}
           </Select>
@@ -668,7 +669,7 @@ export default function RequirementsPage() {
                   >
                     {PRODUCT_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {cat === ACTIVE_MVP_CATEGORY ? `${cat} (Active MVP)` : `${cat} (Phase 2 — inactive)`}
                       </option>
                     ))}
                   </Select>

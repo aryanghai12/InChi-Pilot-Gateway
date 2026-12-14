@@ -38,7 +38,7 @@ const CANONICAL_BASELINE_REQUIREMENT: BuyerRequirement = {
   buyer_reference: "SPM-2026-VALVE-09",
   owner_user_id: "priyanka.singh",
   target_market: "China (Tier-1 Coastal Manufacturing Hubs)",
-  product_category_id: "Engineering Goods",
+  product_category_id: "Agriculture & Food",
   requirement_title: "Precision Industrial Valve Bodies & Flow Assemblies",
   product_specifications: "Stainless steel valve bodies VB-40, alloy grade 316, CNC precision machined to ISO standards.",
   quantity_value: 10000,
@@ -468,8 +468,20 @@ function MatchingDeskContent() {
   // ==========================================================================
   const [isRunningEvaluation, setIsRunningEvaluation] = useState(false);
 
+  const isRequirementReadyForMatching =
+    activeRequirement?.requirement_status === "Ready for Matching" &&
+    Boolean(activeRequirement?.matching_ready);
+
   const handleExecuteMatchRun = async () => {
     if (!activeRequirement || isDemoPreview) return;
+    if (!isRequirementReadyForMatching) {
+      setNotification({
+        type: "error",
+        title: "Requirement Not Ready for Matching",
+        message: "Only requirements with status Ready for Matching can start a match run (Configuration Request v1.3).",
+      });
+      return;
+    }
     setIsRunningEvaluation(true);
     setNotification(null);
 
@@ -593,7 +605,7 @@ function MatchingDeskContent() {
         <Button
           variant="primary"
           onClick={handleExecuteMatchRun}
-          disabled={isRunningEvaluation || isDemoPreview || !activeRequirement?.matching_ready}
+          disabled={isRunningEvaluation || isDemoPreview || !isRequirementReadyForMatching}
         >
           {isRunningEvaluation ? "Evaluating Hard Gates..." : "Execute Candidate Match Run"}
         </Button>

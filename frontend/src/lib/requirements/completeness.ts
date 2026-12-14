@@ -1,14 +1,22 @@
 import { ProductCategory, CompletenessStatus } from "@/lib/api/types";
 
-// 7 Top-Level Working Categories defined in Buyer Requirement Field Dictionary v1.2
+// 5 D-02 / Configuration Request v1.3 categories.
+// Only `Agriculture & Food` (`AGRICULTURE_FOOD`) is active for the MVP pilot;
+// all other categories are deferred to Phase 2 (blocked/excluded, not a Category Fail).
+export const ACTIVE_MVP_CATEGORY: ProductCategory = "Agriculture & Food";
+export const MVP_CATEGORY_CODE = "AGRICULTURE_FOOD" as const;
+
+export const MVP_PRODUCT_TYPES = [
+  { code: "CUMIN_SEEDS", label: "Cumin seeds" },
+  { code: "BLACK_PEPPER", label: "Black pepper" },
+] as const;
+
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
-  "Agriculture and Food",
-  "Textiles",
-  "Engineering Goods",
-  "Electronic Goods",
-  "Chemicals",
+  "Agriculture & Food",
   "Minerals & Metals",
   "Marine Products",
+  "Chemicals",
+  "Petroleum Products",
 ];
 
 export interface RequirementFormData {

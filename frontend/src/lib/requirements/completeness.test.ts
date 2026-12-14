@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+  ACTIVE_MVP_CATEGORY,
+  MVP_CATEGORY_CODE,
+  MVP_PRODUCT_TYPES,
+  PRODUCT_CATEGORIES,
   evaluateRequirementCompleteness,
   validatePriceBounds,
   RequirementFormData,
@@ -8,14 +12,33 @@ import {
 describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
   const validData: RequirementFormData = {
     buyer_organisation_name: "Shanghai Food Trading Co.",
-    requirement_title: "Organic Turmeric Powder (200 MT)",
-    product_category_id: "Agriculture and Food",
+    requirement_title: "Cumin Seeds Export Lot (200 MT)",
+    product_category_id: "Agriculture & Food",
     quantity_value: 200,
     quantity_unit: "tonnes",
     delivery_location: "Shanghai Port, China",
     target_price_min: 1500,
     target_price_max: 1800,
   };
+
+  it("exposes D-02 / CR v1.3 categories with AGRICULTURE_FOOD active and approved MVP product types", () => {
+    expect(PRODUCT_CATEGORIES).toEqual([
+      "Agriculture & Food",
+      "Minerals & Metals",
+      "Marine Products",
+      "Chemicals",
+      "Petroleum Products",
+    ]);
+    expect(ACTIVE_MVP_CATEGORY).toBe("Agriculture & Food");
+    expect(MVP_CATEGORY_CODE).toBe("AGRICULTURE_FOOD");
+    expect(MVP_PRODUCT_TYPES).toEqual([
+      { code: "CUMIN_SEEDS", label: "Cumin seeds" },
+      { code: "BLACK_PEPPER", label: "Black pepper" },
+    ]);
+    expect(PRODUCT_CATEGORIES).not.toContain("Textiles");
+    expect(PRODUCT_CATEGORIES).not.toContain("Engineering Goods");
+    expect(PRODUCT_CATEGORIES).not.toContain("Electronic Goods");
+  });
 
   it("marks requirement as Matching Ready and Complete when all mandatory gates are met", () => {
     const result = evaluateRequirementCompleteness(validData, 1);
