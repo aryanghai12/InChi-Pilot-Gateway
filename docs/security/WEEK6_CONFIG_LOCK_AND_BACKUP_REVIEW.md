@@ -5,7 +5,7 @@
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Governing Mandate** | [`../../AGENTS.md`](../../AGENTS.md) §C2 (Week 6); [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §7, §8; Baseline v2.2 §14 |
 | **Reviewers** | Priyanka Singh (Frontend), Abhishek Kumar (Backend), Vishal Chauhan (Data), Aryan Ghai (Coordination) |
-| **Status** | Formal Week 6 Deliverable (1 December 2026) |
+| **Status** | Formal Week 6 Deliverable (1 Dec 2026) · Updated with Week 7 Retest Note (14 Dec 2026 after PRs #113, #118, #123, #126) |
 
 ---
 

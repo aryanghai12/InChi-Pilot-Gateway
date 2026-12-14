@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Governing Authority** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §4, §4.2 (Target 5-Role Standard); [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §5 & [`../../backend/apps/accounts/policy.py`](../../backend/apps/accounts/policy.py) (Active 3-Role Interim Implementation) |
-| **Status** | Dual-Model Reference (Synced 3 Dec 2026): **Target Baseline v2.2 (5 Roles)** vs **Currently Implemented Code (3 Roles, Pending Decision D-22 / `NEW-05`)** |
+| **Status** | Dual-Model Reference (Updated 14 Dec 2026): **Target Baseline v2.2 (5 Roles)** vs **Currently Implemented Code (3 Roles, Pending Decision D-22 / `NEW-05`)** |
 | **Enforcement Point** | `backend/apps/accounts/policy.py` (Abhishek Kumar) |
 | **Reviewers** | Adrika T Kumar (Product UX), Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
 
@@ -81,7 +81,7 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`, m
 | **Match Dispositions** (`disposition`) | `list`, `retrieve` / `create` *(M7 API pending integration)* | **Read only** *(403 on `create`)* | **Read only** *(403 on `create`)* | **Read + `create`** | `test_sec_18` |
 | **Opportunities** (`opportunity`) | `list`, `retrieve` / `create`, `update`, `transition`, `close` *(M8 pending `D-24`)* | **Read only** | `create`, `update`, `transition` | `transition`, `close` | `policy.py` defined |
 | **Dashboard** (`dashboard`) | `view` | **Yes** | **Yes** | **Yes** | `policy.py` defined |
-| **Audit Events** (`audit_event`) | `list`, `retrieve` | **Yes (All)** | **Read only (Business records)** *(404 on auth/user/access_control)* | **Read only (Business records)** *(404 on auth/user/access_control)* | `test_audit_api` (PR #110), `AUDIT_FULL_VISIBILITY_ROLES` |
+| **Audit Events** (`audit_event`) | `list`, `retrieve` | **Yes (All)** | **Read only (Business records)** *(404 on `login`/`user`/`access_control`)* | **Read only (Business records)** *(404 on `login`/`user`/`access_control`)* | `test_audit_api` (PR #110), `test_sec_31`, `test_sec_37` |
 
 ### 4.2 Interim-to-Target Transition Mapping (`D-22` / `NEW-05`)
 
@@ -102,11 +102,13 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`, m
    - In the currently implemented 3-role backend, `Role.PLATFORM_ADMIN` has **read-only (`list`/`retrieve`)** access to commercial workflows and **zero create, edit, verification, or disposition permissions** on suppliers, products, evidence, readiness assessments, buyer requirements, or match dispositions (verified by `test_sec_06`, `test_sec_13`, `test_sec_18`, `test_sec_25`).
    - Administrators are also blocked from changing their own role or deactivating themselves (`test_sec_07`, `PR109ReviewFollowUpTests`), and cannot grant `is_superuser` via Django Admin (`test_sec_15`).
    - *Reconciliation under `D-22`*: If BNCS/Product Authority adopts Baseline v2.2 §4.2's broader operational `Yes` permissions for `Administrator` rather than keeping `MVP_FEATURES §5` least-privilege commercial isolation, `policy.py` and this guardrail will be updated accordingly alongside a recorded `D-22`/`CRQ` decision.
-3. **Disposition & Evidence Verification Exclusivity (`AC-19` / `PR #86` — Target v2.2 + Active Interim)**:
-   - Commercial Analysts cannot mark evidence verified (`test_issue_86_*`) or create dispositions (`test_sec_18`). Both actions require human justification (`reason`).
-4. **Append-Only Audit Immutability (`AC-23` / `SEC-06` / `TD-03` — Target v2.2 + Active Interim)**:
+3. **Disposition & Evidence Verification Exclusivity (`AC-19` / `PR #86` / `NEW-25` / `NEW-27`)**:
+   - Under `NEW-27` (PR #118, flagged `UNAPPROVED D-09/D-22`), `commercial_analyst` and `platform_admin` record registry `EvidenceItem` conditions via `/verify/` with mandatory justification (`reason`), while `reviewer` is blocked (`test_issue_86_*`, `test_sec_25`). On readiness assessments (`NEW-25`, PR #118), modifying `evidence_condition` via `PATCH /api/v1/assessment-evidence/{id}/` requires `change_reason`, emits an atomic `AuditEvent`, and `DELETE` is blocked with `405` (`test_sec_34`). Match dispositions remain exclusive to `reviewer` (`test_sec_18`) in the 3-role backend.
+4. **Audit History Role Scoping Confirmation (`AUDIT_FULL_VISIBILITY_ROLES`, PR #110 — Confirmed by Security 14 Dec 2026)**:
+   - `backend/apps/accounts/policy.py` restricts full audit access (`AUDIT_FULL_VISIBILITY_ROLES = [Role.PLATFORM_ADMIN]`) so `commercial_analyst` and `reviewer` view `BUSINESS_AUDIT_OBJECT_TYPES` (`test_sec_31`, `test_sec_37`), while authentication (`login`), user provisioning (`user`), and access-denial (`access_control`) logs return HTTP 404 to non-admins. Security formally confirms this least-privilege narrowing (protecting attempted emails and denial telemetry while keeping business record History mandatory under M10) subject to BNCS final sign-off under `D-09` / `D-22`.
+5. **Append-Only Audit Immutability (`AC-23` / `SEC-06` / `TD-03` — Target v2.2 + Active Interim)**:
    - No role (including `platform_admin`) can update or delete `AuditEvent` records. The PostgreSQL database trigger rejects SQL `UPDATE` and `DELETE` (`test_sec_09`, `test_m10_ac2`).
-5. **No Self-Registration or Role Elevation (`AUD-01` Closed)**:
+6. **No Self-Registration or Role Elevation (`AUD-01` Closed)**:
    - Public registration routes removed in PR #83; `/api/v1/auth/users/` strictly enforces `IsPlatformAdmin` (`test_sec_16`, `test_issue_83_*`).
 
 ---
