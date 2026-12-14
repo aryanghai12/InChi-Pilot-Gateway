@@ -6,6 +6,69 @@ Only Aryan Ghai writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## Week 7 - 7-11 December 2026
+
+_Recorded late on 2026-12-14._
+
+**Completed**
+- Recorded the BNCS response on AI matching (D-04, D-05, D-21, D-26, D-28, D-11 closed, D-29 opened) and re-audited ISSUES.md after PRs #113, #116 and #118 - 8 Dec - evidence: [record](../governance/BNCS_DECISIONS_2026-12-08_MATCHING.md), commit `c81ac86` in PR #124 (open).
+- Recorded the BNCS matching-configuration directions CFG-01 to CFG-12 and D-25 word for word, with a check against the code. Added NEW-30, NEW-31 and NEW-32, and closed ISSUE-019, ISSUE-020 and ISSUE-044. Filed the D-02/CRQ-001 approved shortlist (approved 19 Nov 2026) - 11 Dec - evidence: [record](../governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md), commits `9482750` and `e6400a9` in PR #124 (open).
+- Merged team PRs: #113 (Priyanka), #116 (Alok) and #118 (Abhishek) on 8 Dec; #108 (Ajendra), #123 (Vishal), #125 (Priyanka) and #127 (Abhishek) on 9 Dec; #126 (Priyanka) on 11 Dec - evidence: `merged_by` on each PR.
+
+**Meetings, reviews and coordination**
+- PR reviews: #113 approved 8 Dec; #108 and #127 approved 9 Dec; #126 changes requested 9 Dec and again 10 Dec, approved 11 Dec; #130 (Alok, CFG directions in the engine) changes requested 11 Dec - evidence: GitHub review history.
+- Configuration Request v1.3 (dated 11 Dec) went to BNCS for final confirmation. BNCS confirmed it with comments on 14 Dec (recorded in Week 8).
+
+**In progress**
+- PR #124 (governance records for 8, 11 and 14 Dec, Week 7 re-audit) - open.
+- Gate 4 (Fri 11 Dec) review record - outcome not recorded.
+
+**Tests and validation**
+- 11 Dec, `pytest --ds=config.settings apps` (SQLite, `main` at `6a90a94`) -> 263 passed, 1 skipped; `pytest ai_matching` -> 164 passed, 2 skipped; `makemigrations --check --dry-run` -> no changes. Docker Compose, PostgreSQL-only behaviour, Playwright and frontend checks not run that day.
+
+**Blocked, dependencies and decisions needed**
+- D-22, D-23, D-24, D-27 - waiting on BNCS - since 2026-11-21 / 2026-12-02 - [REGISTERS §1.3](../governance/REGISTERS.md#13-pending-decisions--escalation-list).
+- Gate 2 and Gate 4 outcomes unrecorded - since 2026-11-20 and 2026-12-11.
+- Match-run storage (Vishal, DEP-04) and match-run and disposition APIs (Abhishek, IF-08) - still not started.
+- Weekly reports missing - [NEW-08](../../ISSUES.md#aryan-ghai).
+
+**Next week**
+- Week 8: demo runbook, handover index, final report and Phase 2 backlog; Gate 5 (Fri 18 Dec) - revised timeline Week 8.
+- Record the BNCS answer on v1.3 and drive PR #130, the dictionary and the closure package - NEW-03, NEW-32.
+
+## Week 6 - 30 November-4 December 2026
+
+_Recorded late on 2026-12-08._
+
+**Completed**
+- Week 5 re-audit: per-member [ISSUES.md](../../ISSUES.md) and the AGENTS.md §G fix-and-mark workflow; BNCS decisions D-01, D-02, D-19, D-21 and D-26 recorded with approver and date; the three BNCS-approved field dictionaries added to `docs/source-documents/`, with D-27, DS-23 and DS-24 raised; NEW-23 to NEW-27 added for Abhishek - merged 2 Dec - evidence: PR #111.
+- Merged team PRs: #110 (Abhishek, dashboard summary and audit-history APIs, OpenAPI regenerated) on 1 Dec; #117 (Abhishek, no-op readiness PATCH keeps version and skips audit, fixes #112) and #105 (Harish, Week 4 readiness and buyer-demand boundary tests) on 3 Dec - evidence: `merged_by` on each PR.
+
+**Meetings, reviews and coordination**
+- PR reviews: #110 changes requested 30 Nov, approved 1 Dec; #105 changes requested 30 Nov, approved 3 Dec; #108 (Ajendra, security pack and TD-04) changes requested 3 Dec; #113 (Priyanka, matching, opportunity, dashboard and audit screens) changes requested 3 Dec - evidence: GitHub review history.
+- Sent the decisions the Gate 3 feature freeze depends on (D-22, D-23, D-24, D-27) to BNCS for approval - awaiting answer - evidence: [escalation list](../governance/REGISTERS.md#13-pending-decisions--escalation-list).
+
+**In progress**
+- Gate 3 (Fri 4 Dec) feature-freeze decision pack - Gate 3 / D-19 - **freeze not declared**; waiting on the BNCS answers above. Journey not demonstrable end to end: no match-run or disposition API (RSK-05).
+- Reviews of #113, #116 (Alok, v2.2 rules engine) and #118 (Abhishek, ISSUES.md fixes), opened 1–2 Dec - carried into Week 7 (merged Mon 8 Dec).
+
+**Tests and validation**
+- 2 Dec, `pytest --ds=config.settings apps` (SQLite) -> 137 passed, 6 skipped; readiness and demand `tests.py` -> 16 passed; `apps/dashboard/tests apps/audit/tests` -> 28 passed.
+- 2 Dec, `pytest ai_matching` -> 148 passed, 2 skipped; `ruff check .` -> 146 errors; `ruff format --check .` -> 93 files; fresh `manage.py spectacular` matches `docs/api/openapi.yaml`.
+- 2 Dec, frontend lint and typecheck clean; Vitest 42 passed. Docker Compose, PostgreSQL-only behaviour and Playwright not run.
+
+**Blocked, dependencies and decisions needed**
+- D-22 (roles), D-23 (controlled values, Buyer Organisation), D-24 (M8 scope), D-25 (approver of record) - waiting on BNCS - since 2026-11-21 - [REGISTERS §1.3](../governance/REGISTERS.md#13-pending-decisions--escalation-list).
+- D-27 (field dictionaries vs v2.2) - waiting on BNCS - since 2026-12-02 - PR #111.
+- Gate 2 outcome still unrecorded - waiting on BNCS - since 2026-11-20.
+- M6–M7 APIs - waiting on Vishal (run models, DEP-04) and Abhishek (orchestration, IF-08) - since 2026-11-23.
+- Weekly reports: Week 5 missing for Abhishek, Adrika, Ajendra, Harish, Priyanka and Vishal - [NEW-08](../../ISSUES.md#aryan-ghai).
+
+**Next week**
+- Week 7: UAT, defect triage and acceptance tracking; finish M6–M7 integration first ([INTEGRATION_PLAN §5](../governance/INTEGRATION_PLAN.md#5-week-7-integration-sequence-8-dec-2026)) - revised timeline Week 7, Gate 4 (Fri 11 Dec).
+- Record the BNCS response on AI matching and re-audit ISSUES.md after #113, #116, #118 - D-04, D-05, D-21, NEW-03.
+- Record the Gate 3 feature freeze once BNCS answers D-22, D-23, D-24 and D-27 - NEW-03.
+
 ## Week 5 - 23-27 November 2026
 
 **Completed**

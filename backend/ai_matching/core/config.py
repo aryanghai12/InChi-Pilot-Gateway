@@ -13,7 +13,7 @@ name is read; no other module reads or hard-codes it.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 
 Environment variables:
     MATCHING_ENGINE_HOST / MATCHING_ENGINE_PORT  bind address (default 127.0.0.1:8001)

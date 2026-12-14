@@ -13,7 +13,7 @@ which run_matching() records as a failed run (D-26).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from __future__ import annotations
@@ -123,6 +123,25 @@ class MatchWarningPayload:
 
 
 @dataclass(frozen=True)
+class NotIncludedPayload:
+    """A candidate the engine did not evaluate (configuration v1.3: Phase 2 category). No result."""
+
+    candidate_id: str
+    supplier_id: str
+    reason_code: str
+    detail: str
+
+    @classmethod
+    def from_dict(cls, data: Any, where: str) -> NotIncludedPayload:
+        return cls(
+            _require(data, "candidate_id", str, where),
+            _require(data, "supplier_id", str, where),
+            _require(data, "reason_code", str, where),
+            _require(data, "detail", str, where),
+        )
+
+
+@dataclass(frozen=True)
 class CandidateResultPayload:
     candidate_id: str
     supplier_id: str
@@ -203,6 +222,7 @@ class MatchingResponsePayload:
     results: tuple[CandidateResultPayload, ...]
     run_warnings: tuple[str, ...]
     metrics: dict[str, int]
+    not_included: tuple[NotIncludedPayload, ...] = ()
 
     def count(self, eligibility_result: str) -> int:
         return sum(1 for r in self.results if r.eligibility_result == eligibility_result)
@@ -222,7 +242,11 @@ class MatchingResponsePayload:
             CandidateResultPayload.from_dict(item, f"results[{i}]")
             for i, item in enumerate(_require(data, "results", list, "response"))
         )
-        ids = [r.candidate_id for r in results]
+        not_included = tuple(
+            NotIncludedPayload.from_dict(item, f"response.not_included[{i}]")
+            for i, item in enumerate(_optional_list(data, "not_included", "response"))
+        )
+        ids = [r.candidate_id for r in results] + [n.candidate_id for n in not_included]
         if len(ids) != len(set(ids)):
             raise InvalidMatchingPayloadError("Engine response lists a candidate more than once.")
         run_warnings = _optional_list(data, "run_warnings", "response")
@@ -240,6 +264,7 @@ class MatchingResponsePayload:
             results=results,
             run_warnings=tuple(run_warnings),
             metrics=dict(_require(data, "metrics", dict, "response")),
+            not_included=not_included,
         )
 
     def check_matches_request(self, request) -> None:
@@ -248,7 +273,9 @@ class MatchingResponsePayload:
 
         The run record must cite the requirement, rules version, evaluation date and
         candidate input versions Django submitted, so the engine's copies are checked:
-        exactly one result per submitted candidate, with that candidate's IDs and versions.
+        every submitted candidate appears exactly once, either as a result (with that
+        candidate's IDs and versions) or as not included (with its supplier ID), and
+        nothing else appears.
         """
         req = request.requirement
         if (self.requirement_id, self.requirement_version) != (req.requirement_id, req.requirement_version):
@@ -259,8 +286,14 @@ class MatchingResponsePayload:
             raise InvalidMatchingPayloadError("Engine response uses a different evaluation date from the request.")
 
         submitted = {c.candidate_id: c for c in request.candidates}
-        if {r.candidate_id for r in self.results} != set(submitted) or len(self.results) != len(submitted):
-            raise InvalidMatchingPayloadError("Engine response does not have exactly one result per submitted candidate.")
+        answered = [r.candidate_id for r in self.results] + [n.candidate_id for n in self.not_included]
+        if set(answered) != set(submitted) or len(answered) != len(submitted):
+            raise InvalidMatchingPayloadError(
+                "Engine response does not account for each submitted candidate exactly once."
+            )
+        for n in self.not_included:
+            if n.supplier_id != submitted[n.candidate_id].supplier_id:
+                raise InvalidMatchingPayloadError("Engine response changes a not-included candidate's supplier.")
         for r in self.results:
             c = submitted[r.candidate_id]
             sent = (c.supplier_id, c.supplier_version, c.product_version, c.assessment_id, c.assessment_version,

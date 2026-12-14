@@ -12,7 +12,7 @@ Messages never contain payload values, URLs with credentials or secrets.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 """
 
 

@@ -186,6 +186,7 @@ export default function AuditPage() {
       </div>
 
       {/* Audit Table */}
+      {!isError && (
       <div className={styles.tableCard}>
         {isLoading ? (
           <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
@@ -269,6 +270,7 @@ export default function AuditPage() {
           </table>
         )}
       </div>
+      )}
 
       {/* Pagination Bar */}
       {totalCount > 0 && (
