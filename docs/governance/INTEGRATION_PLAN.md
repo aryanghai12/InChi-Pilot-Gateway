@@ -4,7 +4,7 @@
 |---|---|
 | **Owner** | Aryan Ghai, Technical Project Coordinator |
 | **Contract owners** | Abhishek (Django API, IF-01–IF-04, IF-07, IF-08), Priyanka (frontend consumer), Vishal (models, audit storage), Alok (IF-05 engine), Harish (contract tests), Ajendra (security review) |
-| **Last updated** | 11 December 2026: BNCS matching-configuration directions applied to IF-04, IF-05 and IF-08 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), PR #108 reflected, §6 added. Previously 8 December 2026 (Week 7): IF-03, IF-04, IF-05, IF-06, IF-07 and IF-08 updated after PRs #113, #116 and #118 (merged 8 Dec), checked against source and the test suites; BNCS matching decisions of 8 Dec applied ([record](BNCS_DECISIONS_2026-12-08_MATCHING.md)); §5 Week 7 sequence added. Previously 2 December 2026: IF-06 read API and IF-07 updated after PR #110 (merged 1 Dec), checked against source and the backend test suites. Earlier wiring was verified against the running stack on 21 November 2026 ([audit §1](AUDIT_2026-11-21.md#1-checks-actually-run)); the Compose stack was not re-run. |
+| **Last updated** | 14 December 2026: BNCS confirmation of v1.3 applied ([record](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)); §7 Week 8 sequence added; PRs #126 and #132 (frontend, merged 11 and 13 Dec) reflected. Previously 11 December 2026: BNCS matching-configuration directions applied to IF-04, IF-05 and IF-08 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), PR #108 reflected, §6 added. Previously 8 December 2026 (Week 7): IF-03, IF-04, IF-05, IF-06, IF-07 and IF-08 updated after PRs #113, #116 and #118 (merged 8 Dec), checked against source and the test suites; BNCS matching decisions of 8 Dec applied ([record](BNCS_DECISIONS_2026-12-08_MATCHING.md)); §5 Week 7 sequence added. Previously 2 December 2026: IF-06 read API and IF-07 updated after PR #110 (merged 1 Dec), checked against source and the backend test suites. Earlier wiring was verified against the running stack on 21 November 2026 ([audit §1](AUDIT_2026-11-21.md#1-checks-actually-run)); the Compose stack was not re-run. |
 | **Rule** | A contract changes only with its consumer's agreement, is versioned or backward-compatible, and the OpenAPI file is regenerated in the same PR (AGENTS.md §B rule 4). |
 
 ---
@@ -144,7 +144,7 @@ The order below follows the dependencies. Dates are agreed at the Week 8 Sprint 
 
 | Order | Item | Owner | Depends on |
 |---|---|---|---|
-| 1 | Get the one or two active demonstration categories named; the D-02/CRQ-001 approval is on file (NEW-03) | Aryan | BNCS |
+| 1 | ~~Get the one or two active demonstration categories named~~ **Done 14 Dec:** Agriculture & Food, cumin seeds and black pepper; the D-02/CRQ-001 approval is on file (NEW-03) | Aryan | BNCS |
 | 1 | Issue v1.3 and propose the attribute dictionary (NEW-32) | Adrika, Alok | [Record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md) §6 for the evidence |
 | 1 | Engine rules for CFG-01, 03, 07, 08, 09 and 12; new rules version (NEW-30) | Alok | Contract change agreed with Abhishek |
 | 1 | Run, result, failed-run, prefilter-report and disposition models (DEP-04, NEW-31) | Vishal | — |
@@ -155,3 +155,25 @@ The order below follows the dependencies. Dates are agreed at the Week 8 Sprint 
 | 5 | Set the approved contract version and close the configuration | Alok, Abhishek, Aryan | BNCS confirms v1.3 |
 
 Anything not finished for Gate 5 (Fri 18 Dec) is stated as a limitation in the handover, not presented as working.
+
+---
+
+## 7. Week 8 sequence after the v1.3 confirmation (14 December 2026)
+
+**Position.** BNCS confirmed v1.3 with comments on 14 Dec ([record](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). The demonstration is **Agriculture & Food only (`AGRICULTURE_FOOD`), with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`)**. `main` is at `339a6b4`. The frontend fixes from PR #126 and the Week 7 accessibility work from PR #132 are merged. PR #130 (engine rules r2, contract 0.4.0) is open with changes requested. Not yet on `main`: match-run storage, the match-run API, the disposition API and `seed_demo`. §6 rows 1 (active categories) and 5 (v1.3 confirmation) are done. Gate 5 is **Fri 18 Dec 2026**.
+
+| Order | Item | Owner | Depends on |
+|---|---|---|---|
+| 1 | Rework PR #130 for v1.3-C1 (product-linked assessment), C3 (missing assurance level gives Unknown, with no default), C4 (inactive category gives exclusion with a reason, not Fail), C5 (versioned Complete→Active mapping) and the `AGRICULTURE_FOOD` code. Then merge (NEW-30, NEW-31) | Alok; reviews by Abhishek, Vishal, Harish, Adrika, Ajendra | DEP-13 wording |
+| 1 | Propose the cumin seeds and black pepper dictionary with stable IDs and submit it to BNCS separately (NEW-32, v1.3-C6) | Adrika, Alok | — |
+| 1 | Issue the final controlled copy of the configuration request (approval date, reference `CFG-v1.3-CONF-01`, comments) | Adrika, Aryan | — |
+| 1 | Run, result, failed-run, prefilter-report and disposition models (DEP-04) | Vishal | — |
+| 2 | Ready gate: assurance level required on mandatory evidence criteria; inactive-category requirements blocked (NEW-33) | Abhishek, Priyanka | DEP-13 |
+| 2 | Store `AGRICULTURE_FOOD` and the product codes, and flag legacy categories (NEW-04) | Vishal, Abhishek, Priyanka | — |
+| 2 | Match-run API with authorised retry, and disposition API (IF-08) | Abhishek | Models |
+| 3 | `seed_demo`: Agriculture & Food, cumin seeds and black pepper, plus edge cases (ISSUE-029) | Vishal | NEW-04 |
+| 4 | Post-merge regression: PASS, FAIL, UNKNOWN and D-26 failure (v1.3-C8); UAT on the demo journey | Harish, Adrika | PR #130 merged |
+| 5 | Closure package: original D-02 approval source, standalone test report, fixed technical documents at the PR #130 merge commit (v1.3-C7) | Aryan | Row 4 |
+| 5 | Finalise the rules and contract versions; record configuration closure and implementation acceptance | Alok, Abhishek, Aryan | BNCS approves the dictionary; row 4 |
+
+Until the dictionary is approved and built, every specification criterion is Unknown, so no candidate can be ELIGIBLE. The Gate 5 demo states this as a limitation (RSK-12).

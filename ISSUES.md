@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Re-verified on** | **Updated 11 December 2026** for the BNCS matching-configuration directions ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)) and the merge of `main` at `6a90a94` (PRs #108, #123, #125, #127). Only the issues these affect were re-checked; this is not a full re-audit. Last full re-audit: **8 December 2026 (start of Week 7)**, on branch `governance/week6-bncs-matching-decisions` from `origin/main` at `4a6bd9c` (after PRs #113, #116 and #118 merged on 8 Dec), and against the BNCS matching decisions recorded the same day ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)). Previously: 30 November 2026 (start of Week 6), on branch `governance/week5-audit-and-bncs-decisions` from `origin/main` at `61d99ae` (merge of PR #109). **Updated 2 December 2026** after merging `origin/main` at `d841195` (PR #110: dashboard and audit read APIs, OpenAPI regenerated) and the PR #111 review: ISSUE-018 closed, NEW-23 to NEW-27 added, ISSUE-005 note corrected. Later on 2 December: the three BNCS-approved field dictionaries (`.xlsx`) added to `docs/source-documents/`; ISSUE-021 partly resolved; D-27, DS-23 and DS-24 raised. |
+| **Re-verified on** | **Updated 14 December 2026 (Week 8)** for the BNCS confirmation of Configuration Request v1.3 ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)) and the merge of `main` at `339a6b4` (PRs #126, #131, #132). Priyanka's PR #126 issues were re-checked against `main`, and five were closed. Issues affected by the confirmation were updated, and NEW-33 was added. Open PR #130 was read for the 14 Dec conditions. This is not a full re-audit. Earlier: **Updated 11 December 2026** for the BNCS matching-configuration directions ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)) and the merge of `main` at `6a90a94` (PRs #108, #123, #125, #127). Only the issues these affect were re-checked; this is not a full re-audit. Last full re-audit: **8 December 2026 (start of Week 7)**, on branch `governance/week6-bncs-matching-decisions` from `origin/main` at `4a6bd9c` (after PRs #113, #116 and #118 merged on 8 Dec), and against the BNCS matching decisions recorded the same day ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)). Previously: 30 November 2026 (start of Week 6), on branch `governance/week5-audit-and-bncs-decisions` from `origin/main` at `61d99ae` (merge of PR #109). **Updated 2 December 2026** after merging `origin/main` at `d841195` (PR #110: dashboard and audit read APIs, OpenAPI regenerated) and the PR #111 review: ISSUE-018 closed, NEW-23 to NEW-27 added, ISSUE-005 note corrected. Later on 2 December: the three BNCS-approved field dictionaries (`.xlsx`) added to `docs/source-documents/`; ISSUE-021 partly resolved; D-27, DS-23 and DS-24 raised. |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
-| **How verified** | **11 Dec run** (SQLite, Python 3.14, backend code of `main` at `6a90a94`): `pytest --ds=config.settings apps` → 263 passed, 1 skipped; `pytest ai_matching` → 164 passed, 2 skipped; `makemigrations --check --dry-run` → no changes. Engine rules, unit, country and price handling read in source. Not run on 11 Dec: Ruff, frontend checks, Docker Compose, Playwright. **8 Dec re-run (SQLite, Python 3.14 local):** `pytest --ds=config.settings apps` → 238 passed, 1 skipped (readiness and demand now collected); `pytest ai_matching` → 164 passed, 2 skipped; `makemigrations --check --dry-run` → no changes; `ruff check .` → 149 errors; `ruff format --check .` → 95 files to reformat (Ruff 0.17.5). Frontend: `vitest run` → 64 passed (7 files); `npm run typecheck` and `npm run lint` → no output (clean). Source checks: frontend search for "Verified", percentages, "semantic" and "weighted"; the 18 CR questions served by `criteria/` compared word for word with Adrika's PR #111 workbook (18 of 18 match); engine rule outcomes read in `ai_matching/services/eligibility.py`. **Not run:** Docker Compose, PostgreSQL-only behaviour, Playwright, CI on this branch. **Earlier runs:** Backend: `pytest --ds=config.settings apps` (SQLite) → 114 passed, 1 skipped; `pytest apps/readiness/tests.py apps/demand/tests.py` → 16 passed; `ai_matching` tests → 148 passed, 2 skipped; `ruff check .` → 138 errors; `ruff format --check .` → 86 files to reformat; `makemigrations --check` → no changes; `manage.py spectacular` compared with `docs/api/openapi.yaml`. Frontend: `npm run typecheck` → clean, `npm run lint` → clean, `vitest run` → 42 passed. Plus 16 scratch reproduction tests (Django test client, outside the repository) and source reading. **2 Dec re-run:** `pytest --ds=config.settings apps` → 137 passed, 6 skipped; readiness and demand `tests.py` → 16 passed; `apps/dashboard/tests apps/audit/tests` → 28 passed; `ai_matching` → 148 passed, 2 skipped; `ruff check .` → 146 errors, `ruff format --check .` → 93 files (Ruff 0.17.5); fresh `manage.py spectacular` matches `docs/api/openapi.yaml`; frontend lint and typecheck clean, 42 tests passed; 4 scratch reproductions for NEW-24 to NEW-27 (deleted after the run). **Not run:** the Docker Compose stack, PostgreSQL-only behaviour (audit trigger) and the Playwright E2E suite (Docker unavailable). |
+| **How verified** | **14 Dec run** (SQLite, Python 3.14, `main` at `339a6b4`): `pytest --ds=config.settings apps` → 263 passed, 1 skipped; `pytest ai_matching` → 164 passed, 2 skipped; `makemigrations --check --dry-run` → no changes. Frontend: `vitest run` → 83 passed (12 files); `npm run typecheck` and `npm run lint` → clean. Source search of `frontend/src` for "Verified", `FALLBACK_DEMO_USER`, `demo-session`, `localRequirements`, "weighted", "semantic" and "Ranking". PR #130 (`7ef2efd`) read in source, not run. Not run on 14 Dec: Ruff, Docker Compose, PostgreSQL-only behaviour, Playwright. **11 Dec run** (SQLite, Python 3.14, backend code of `main` at `6a90a94`): `pytest --ds=config.settings apps` → 263 passed, 1 skipped; `pytest ai_matching` → 164 passed, 2 skipped; `makemigrations --check --dry-run` → no changes. Engine rules, unit, country and price handling read in source. Not run on 11 Dec: Ruff, frontend checks, Docker Compose, Playwright. **8 Dec re-run (SQLite, Python 3.14 local):** `pytest --ds=config.settings apps` → 238 passed, 1 skipped (readiness and demand now collected); `pytest ai_matching` → 164 passed, 2 skipped; `makemigrations --check --dry-run` → no changes; `ruff check .` → 149 errors; `ruff format --check .` → 95 files to reformat (Ruff 0.17.5). Frontend: `vitest run` → 64 passed (7 files); `npm run typecheck` and `npm run lint` → no output (clean). Source checks: frontend search for "Verified", percentages, "semantic" and "weighted"; the 18 CR questions served by `criteria/` compared word for word with Adrika's PR #111 workbook (18 of 18 match); engine rule outcomes read in `ai_matching/services/eligibility.py`. **Not run:** Docker Compose, PostgreSQL-only behaviour, Playwright, CI on this branch. **Earlier runs:** Backend: `pytest --ds=config.settings apps` (SQLite) → 114 passed, 1 skipped; `pytest apps/readiness/tests.py apps/demand/tests.py` → 16 passed; `ai_matching` tests → 148 passed, 2 skipped; `ruff check .` → 138 errors; `ruff format --check .` → 86 files to reformat; `makemigrations --check` → no changes; `manage.py spectacular` compared with `docs/api/openapi.yaml`. Frontend: `npm run typecheck` → clean, `npm run lint` → clean, `vitest run` → 42 passed. Plus 16 scratch reproduction tests (Django test client, outside the repository) and source reading. **2 Dec re-run:** `pytest --ds=config.settings apps` → 137 passed, 6 skipped; readiness and demand `tests.py` → 16 passed; `apps/dashboard/tests apps/audit/tests` → 28 passed; `ai_matching` → 148 passed, 2 skipped; `ruff check .` → 146 errors, `ruff format --check .` → 93 files (Ruff 0.17.5); fresh `manage.py spectacular` matches `docs/api/openapi.yaml`; frontend lint and typecheck clean, 42 tests passed; 4 scratch reproductions for NEW-24 to NEW-27 (deleted after the run). **Not run:** the Docker Compose stack, PostgreSQL-only behaviour (audit trigger) and the Playwright E2E suite (Docker unavailable). |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
-| **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) for readiness, matching, disposition and permissions, plus BNCS decisions D-01, D-02, D-19, D-21 and D-26 (recorded 30 Nov 2026) and D-04, D-05, D-21, D-26 and D-28 (recorded 8 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)), and the matching-configuration directions CFG-01 to CFG-12 and D-25 (recorded 11 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)); [decision register](docs/governance/REGISTERS.md#11-business-decisions). |
-| **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs (#83–#87, #101, #104 via #109; #110; #113, #116, #118) and confirmed against the code. PRs #108, #123, #125 and #127 merged on 8–9 Dec. Open PRs #121 (Harish) and #126 (Priyanka) are noted on their issues but not counted as fixes. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
+| **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) for readiness, matching, disposition and permissions, plus BNCS decisions D-01, D-02, D-19, D-21 and D-26 (recorded 30 Nov 2026) and D-04, D-05, D-21, D-26 and D-28 (recorded 8 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)), and the matching-configuration directions CFG-01 to CFG-12 and D-25 (recorded 11 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), and the **v1.3 confirmation with comments** (Mohan Das, 14 Dec 2026, conditions v1.3-C1 to C8, [record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)); [decision register](docs/governance/REGISTERS.md#11-business-decisions). |
+| **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs (#83–#87, #101, #104 via #109; #110; #113, #116, #118) and confirmed against the code. PRs #108, #123, #125 and #127 merged on 8–9 Dec; #126 on 11 Dec; #131 and #132 on 13 Dec. Open PRs #121 (Harish) and #130 (Alok) are noted on their issues but not counted as fixes. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
 
 ## How to use this file
 
@@ -24,14 +24,14 @@
 |---|---|
 | [Aryan Ghai](#aryan-ghai) | NEW-03 (High), NEW-08 (Low) |
 | [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | NEW-06 (Low, partly resolved) |
-| [Adrika T Kumar](#adrika-t-kumar) | **NEW-32 (High, new 11 Dec)**, ISSUE-021, ISSUE-046, NEW-15 (Medium) |
-| [Priyanka Singh](#priyanka-singh) | NEW-02 (High), ISSUE-022/023, ISSUE-024, ISSUE-043, NEW-16 (Medium), NEW-17 (Low): fixes in open PR #126; ISSUE-028 (Low) |
-| [Abhishek Kumar](#abhishek-kumar) | NEW-05 (Medium, blocked), ISSUE-016, ISSUE-017, NEW-19 (Low) |
-| [Vishal Chauhan](#vishal-chauhan) | ISSUE-042 (High), ISSUE-008, ISSUE-029, ISSUE-030, NEW-04 (Medium; units, lead time, countries and the five approved categories unblocked), ISSUE-031, ISSUE-032 (Low) |
-| [Alok Tiwari](#alok-tiwari) | **NEW-30, NEW-31 (High, new 11 Dec)**, NEW-28 (Medium, re-scoped 11 Dec), NEW-29, ISSUE-048 (Medium) |
+| [Adrika T Kumar](#adrika-t-kumar) | NEW-32 (High, partly resolved 14 Dec: v1.3 confirmed; dictionary for cumin seeds and black pepper and the final controlled copy remain), ISSUE-021, ISSUE-046, NEW-15 (Medium) |
+| [Priyanka Singh](#priyanka-singh) | ISSUE-043 (Medium, partly resolved in PR #126), ISSUE-028 (Low) |
+| [Abhishek Kumar](#abhishek-kumar) | **NEW-33 (High, new 14 Dec)**, NEW-05 (Medium, blocked), ISSUE-016, ISSUE-017, NEW-19 (Low) |
+| [Vishal Chauhan](#vishal-chauhan) | ISSUE-042 (High), ISSUE-008, ISSUE-029, ISSUE-030, NEW-04 (Medium; units, lead time, countries and the active category `AGRICULTURE_FOOD` with `CUMIN_SEEDS` and `BLACK_PEPPER` unblocked), ISSUE-031, ISSUE-032 (Low) |
+| [Alok Tiwari](#alok-tiwari) | NEW-30, NEW-31 (High; fixes in open PR #130, which needs the 14 Dec conditions), NEW-28 (Medium, re-scoped 11 Dec), NEW-29, ISSUE-048 (Medium) |
 | [Harish Pal](#harish-pal) | ISSUE-045 (Medium), ISSUE-038, NEW-22 (Low): fixes proposed in open PR #121 |
 
-No Critical issue is open. NEW-05 is blocked on D-22. In NEW-04, the active categories wait for BNCS to name them (CFG-04), and supplier types and Buyer Organisation wait for D-27, then D-23. **Changed on 11 Dec:** ISSUE-019, ISSUE-020 and ISSUE-044 closed; NEW-30, NEW-31 and NEW-32 added; NEW-28 re-scoped, because BNCS approved automatic Fail for comparable contradictions (CFG-02). **Closed in this re-audit (8 Dec):** 17 issues, fixed by PRs #113, #116 and #118 (see the [closed log](#closed-log)). **New:** NEW-28 and NEW-29 from the BNCS matching decisions of 8 Dec 2026.
+No Critical issue is open. NEW-05 is blocked on D-22. In NEW-04, supplier types and Buyer Organisation wait for D-27, then D-23. **Changed on 14 Dec:** BNCS confirmed v1.3 with comments. CFG-04 is decided (Agriculture & Food only, with cumin seeds and black pepper), so NEW-03's category item and NEW-04's category wait are cleared. **NEW-33** was added for the Ready-gate conditions (v1.3-C3, C4). NEW-30, NEW-31 and NEW-32 were updated for the conditions. Priyanka's NEW-02, ISSUE-022/023, ISSUE-024, NEW-16 and NEW-17 are closed (PR #126, merged 11 Dec). **Changed on 11 Dec:** ISSUE-019, ISSUE-020 and ISSUE-044 closed; NEW-30, NEW-31 and NEW-32 added; NEW-28 re-scoped, because BNCS approved automatic Fail for comparable contradictions (CFG-02). **Closed in this re-audit (8 Dec):** 17 issues, fixed by PRs #113, #116 and #118 (see the [closed log](#closed-log)). **New:** NEW-28 and NEW-29 from the BNCS matching decisions of 8 Dec 2026.
 
 ---
 
@@ -41,53 +41,56 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 ### [High] NEW-03: Record the remaining BNCS decisions and the Gate outcomes
 
-**Status:** Partly resolved (11 Dec 2026): **D-25 decided** (Mohan Das, VBD and CPO, is the approver of record) and the matching-configuration directions CFG-01 to CFG-12 recorded ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)). **D-02/CRQ-001 settled:** BNCS approved the five categories and their products on 19 Nov 2026, and the [approved shortlist](docs/source-documents/InChi_India_China_Product_Shortlist_BNCS_Approved_2026-11-19.pdf) is on file. **Still urgent:** BNCS has to name the one or two active demonstration categories (CFG-04). Earlier: the BNCS matching decisions of 8 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)), and D-01, D-02, D-19, D-21 and D-26 recorded on 30 Nov.
+**Status:** Partly resolved (14 Dec 2026): **BNCS confirmed Configuration Request v1.3 with comments** (Mohan Das, reference `CFG-v1.3-CONF-01`, [record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). **CFG-04 decided:** Agriculture & Food (`AGRICULTURE_FOOD`), product types `CUMIN_SEEDS` and `BLACK_PEPPER`, no second category. Remaining: the D-29 dictionary approval, the closure package (v1.3-C7), implementation acceptance (v1.3-C8), D-22, D-23, D-24, D-27 and the gate records. Earlier (11 Dec): **D-25 decided** (Mohan Das, VBD and CPO, is the approver of record) and the matching-configuration directions CFG-01 to CFG-12 recorded ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)). **D-02/CRQ-001 settled:** BNCS approved the five categories and their products on 19 Nov 2026, and the [approved shortlist](docs/source-documents/InChi_India_China_Product_Shortlist_BNCS_Approved_2026-11-19.pdf) is on file. **Still urgent:** BNCS has to name the one or two active demonstration categories (CFG-04). Earlier: the BNCS matching decisions of 8 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)), and D-01, D-02, D-19, D-21 and D-26 recorded on 30 Nov.
 **Labels:** `governance` `severity:high` `owner:aryan` · **Refs:** [REGISTERS §1.3](docs/governance/REGISTERS.md#13-pending-decisions--escalation-list), [§7](docs/governance/REGISTERS.md#7-gate-register)
 
-**Description.** Still open on 11 Dec:
-- **Active demonstration categories (CFG-04).** The five categories are approved (D-02, 19 Nov 2026). BNCS has not said which one or two are active. Ask in v1.3, with the approved shortlist attached.
+**Description.** Still open on 14 Dec:
+- **Closure package (v1.3-C7).** The original D-02/CRQ-001 approval source of 19 Nov 2026 (message or email) is not on file, because the filed PDF carries no signature. Also needed: a standalone test report, and the fixed technical documents once PR #130 merges.
+- **Configuration closure.** This needs BNCS approval of the cumin seeds and black pepper dictionary (v1.3-C6, NEW-32). **Implementation acceptance** needs PR #130 merged, versions finalised and regression evidence (v1.3-C8).
 - **D-22** (roles), **D-23** (controlled values other than category, and Buyer Organisation), and **D-24** (is M8 in scope?). All were due 23–25 Nov.
-- **D-29**: candidate inclusion is decided (CFG-05). The attribute dictionary is now proposed by Adrika and Alok and approved by BNCS (NEW-32).
+- **D-29**: candidate inclusion is decided (CFG-05, sharpened 14 Dec). The attribute dictionary for cumin seeds and black pepper is proposed by Adrika and Alok and approved by BNCS (NEW-32).
 - **Gate 3 feature freeze** (4 Dec): not declared. The decisions it depends on (D-22, D-23, D-24, D-27) were sent to BNCS and are awaited.
 - **D-27** (new, 2 Dec): the three field dictionaries are recorded as BNCS-approved on the coordinator's statement, but the **approval date and approver name are not yet recorded**, and BNCS must say whether v2.2 or the dictionary governs each DS-23 conflict.
-- **Gate 2** (20 Nov) outcome, approver and conditions are not recorded. Gate 1 has no signed record.
-- Gate 1 and Gate 2 records are still missing.
+- **Gate 2** (20 Nov) outcome, approver and conditions are not recorded. Gate 1 has no signed record. **Gate 4** (11 Dec) outcome is not recorded.
 
-**Fix.** Get the active demonstration categories named first, then get D-22, D-23, D-24 and D-27 answered by the approver of record. Record each outcome with approver and date in REGISTERS.md, MVP_FEATURES §12 and ARCHITECTURE §9/§10. Raise a `CRQ-###` wherever BNCS keeps current behaviour. Add Gate 1 and Gate 2 records.
+**Fix.** Request the original D-02 approval message from BNCS and file it. Build the closure package. Get D-22, D-23, D-24 and D-27 answered by the approver of record. Record each outcome with approver and date in REGISTERS.md, MVP_FEATURES §12 and ARCHITECTURE §9/§10. Raise a `CRQ-###` wherever BNCS keeps current behaviour. Add Gate 1 and Gate 2 records.
 
 **Acceptance**
 - [x] D-01, D-02, D-19, D-21, D-26 recorded with approver and date.
 - [x] D-25 recorded with approver and date (11 Dec 2026).
 - [x] BNCS matching-configuration directions recorded word for word and checked against the code (11 Dec 2026).
 - [x] Approved D-02/CRQ-001 record filed, with approver (BNCS) and date (19 Nov 2026).
-- [ ] One or two active demonstration categories named by BNCS and recorded (CFG-04).
+- [x] Active demonstration category named by BNCS and recorded (CFG-04): Agriculture & Food, `CUMIN_SEEDS`, `BLACK_PEPPER`; 14 Dec 2026.
 - [ ] D-22, D-23 and D-24 recorded with approver and date.
 - [x] Three BNCS-approved field dictionaries added to `docs/source-documents/` and indexed (2 Dec 2026, PR #111).
 - [ ] Field-dictionary approval date and approver added; D-27 decided with approver and date.
 - [x] BNCS matching decisions of 8 Dec recorded with a verbatim record and code verification (D-04, D-05, D-21, D-26, D-28, D-11).
 - [x] Adrika's D-27 recommendation workbook added to `docs/source-documents/` and indexed (8 Dec 2026).
 - [ ] D-29: attribute dictionary approved by BNCS and recorded (NEW-32).
-- [ ] BNCS final confirmation of v1.3 recorded; matching configuration closed.
-- [ ] Gate 1 and Gate 2 records exist in `docs/governance/`.
+- [x] BNCS confirmation of v1.3 recorded with approver, date and reference (confirmed with comments, 14 Dec 2026).
+- [ ] Matching configuration closed (dictionary approved, v1.3 §8 (c)) and closure package filed (v1.3-C7).
+- [ ] Implementation acceptance recorded (v1.3-C8).
+- [ ] Gate 1, Gate 2 and Gate 4 records exist in `docs/governance/`.
 - [ ] Feature-freeze decision pack published for Gate 3, and the freeze recorded with approver and date.
 
 ---
 
 ### [Low] NEW-08: Missing or non-template weekly reports
 
-**Status:** Open (re-checked 11 Dec: Ajendra and Vishal are now complete through Week 6)
+**Status:** Open (re-checked 14 Dec: Abhishek is now complete through Week 7, PR #131; Aryan's Week 7 is added in PR #124)
 **Labels:** `governance` `weekly-report` `severity:low` `owner:aryan`
 
-**Description.** Re-checked 11 Dec against `docs/daily-reports/` on `main` (after PRs #108, #123 and #125):
-- **Week 5 (23–27 Nov) missing:** Abhishek, Adrika, Harish.
-- **Week 6 (30 Nov–4 Dec) missing:** Abhishek, Adrika, Alok, Harish.
+**Description.** Re-checked 14 Dec against `docs/daily-reports/` on `main` at `339a6b4`:
+- **Week 5 (23–27 Nov) missing:** Adrika, Harish.
+- **Week 6 (30 Nov–4 Dec) missing:** Adrika, Harish. Alok's is in open PR #130.
+- **Week 7 (7–11 Dec) missing:** Adrika, Ajendra, Harish, Priyanka, Vishal. Alok's is in open PR #130.
 - **Priyanka:** Weeks 1–6 are filed, but not under the weekly template headings (`## Week N - dates` with the six headings).
-- **Complete through Week 6:** Ajendra, Vishal, Aryan (Week 6 is in PR #124).
+- **Complete through Week 7:** Abhishek (PR #131), Aryan (Weeks 6 and 7 in PR #124).
 
 **Fix.** Remind each member in the team channel. Only that member writes their report (late ones carry `_Recorded late on YYYY-MM-DD._`). List any still missing at the next weekly check in the BNCS weekly report.
 
 **Acceptance**
-- [ ] All Week 1–6 reports present in the template.
+- [ ] All Week 1–7 reports present in the template.
 
 **Also co-owner of:** ISSUE-042 (record the decision on the `database/` project), ISSUE-046 (record the criteria contract as IF-04/IF-05).
 
@@ -120,7 +123,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 ### [High] NEW-32: Issue v1.3 of the configuration document and propose the attribute dictionary
 
-**Status:** Open (raised 11 Dec 2026)
+**Status:** Partly resolved (14 Dec 2026): v1.3 was issued (11 Dec), and BNCS **confirmed it with comments** on 14 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). Remaining: (1) the **final controlled copy** with the comments, approval date 14 Dec 2026, reference `CFG-v1.3-CONF-01` and the filled §10 form; (2) the **CFG-06/11 dictionary for cumin seeds and black pepper**, with stable IDs, submitted to BNCS separately (v1.3-C6). The draft in PR #130 (valve body, mango pulp) does not count.
 **Labels:** `product` `M6` `v2.2` `severity:high` `owner:adrika` · **Co-owners:** Alok (dictionary, technical content), Aryan (submission) · **Approver:** Mohan Das (D-25) · **Refs:** CFG-01 to CFG-12, D-29, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** BNCS reviewed v1.2 (4 Dec) and asked for a corrected v1.3 for final confirmation: "a correction and consolidation exercise, not another broad round of open questions". Matching configuration is not closed until BNCS confirms v1.3.
@@ -133,12 +136,14 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 - Attach the [approved shortlist](docs/source-documents/InChi_India_China_Product_Shortlist_BNCS_Approved_2026-11-19.pdf) (D-02/CRQ-001, approved by BNCS on 19 Nov 2026) and state the five categories. Ask BNCS to name the one or two active for the demonstration.
 - Attach the PR #116 commit, the test report and the Section 7 documents. All are in §6 of the record.
 - Record D-25. Update the document date and the response deadline. Format in Inter, 12-point body, black, white and grey.
-- With Alok, propose the complete attribute dictionary and buyer-criteria vocabulary for one or two product types: ID, definition, data type, unit, allowed values, operator, mandatory or preferred, and what each evidence criterion accepts.
+- With Alok, propose the complete attribute dictionary and buyer-criteria vocabulary for **`CUMIN_SEEDS` and `BLACK_PEPPER`** (14 Dec). Each row needs a stable attribute ID, business definition, engine key, data type, canonical unit, controlled values, operator, Mandatory or Preferred, accepted evidence type, verification mode, declaration permission and Unknown handling (v1.3 §4.6). Map the standard fields (capacity, MOQ, price, origin, evidence) to their engine fields; do not duplicate them.
+- **14 Dec:** issue the final controlled copy with BNCS's eight conditions (v1.3-C1 to C8), the approval date and the reference.
 
 **Acceptance**
-- [ ] v1.3 covers every correction in §1 of the record and is sent to BNCS.
-- [ ] The dictionary is proposed, then approved by BNCS with approver and date.
-- [ ] BNCS final confirmation is recorded in the register.
+- [x] v1.3 covers every correction in §1 of the record and is sent to BNCS (v1.3 of 11 Dec, filed in `docs/source-documents/`).
+- [x] BNCS confirmation is recorded in the register (confirmed with comments, 14 Dec 2026).
+- [ ] Final controlled copy issued with the comments, approval date and reference.
+- [ ] The cumin seeds and black pepper dictionary is proposed, then approved by BNCS with approver and date.
 
 ---
 
@@ -161,7 +166,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 ### [Medium] ISSUE-046: Requirement criteria format not agreed (UI free text, API any JSON, engine structured)
 
-**Status:** Open. Alok's part done in PR #116 (engine vocabulary in `docs/ai/MATCHING_CONTRACT.md` §6; unknown operators and bare prefixes → 422). **11 Dec:** BNCS merged CFG-06 and CFG-11 into one item. Adrika and Alok propose the dictionary and vocabulary for one or two product types, and BNCS approves it (NEW-32). Do not implement unspecified attributes.
+**Status:** Open. **14 Dec:** the dictionary is for cumin seeds and black pepper. A mandatory evidence criterion must state its accepted assurance level, or the requirement cannot reach Ready (v1.3-C3; Ready-gate check in NEW-33). Alok's part done in PR #116 (engine vocabulary in `docs/ai/MATCHING_CONTRACT.md` §6; unknown operators and bare prefixes → 422). **11 Dec:** BNCS merged CFG-06 and CFG-11 into one item. Adrika and Alok propose the dictionary and vocabulary for one or two product types (cumin seeds and black pepper, chosen 14 Dec), and BNCS approves it (NEW-32). Do not implement unspecified attributes.
 **Labels:** `integration` `M5` `M6` `severity:medium` `owner:adrika` · **Co-owners:** Abhishek (validation), Priyanka (UI), Alok (engine contract), Aryan (interface register) · **Refs:** v2.2 REQ-014, REQ-015, §9.2
 
 **Description.** The requirements UI saves criteria as free text. Re-verified 30 Nov: the API accepts `mandatory_criteria=[{"anything": "goes"}, 42, "free"]` and `priority_weights={"x": 999}` with **201**. The engine evaluates only structured criteria. Buyer-entered weights contradict v2.2 (no hidden weights; D-05, D-21).
@@ -186,17 +191,18 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 **Description.** On 30 Nov Aryan corrected **M6-AC5** to the BNCS wording (D-26) and annotated the criteria that still assume weighted or semantic scoring. The requirement text itself is Adrika's:
 - **M6-AC3** still mentions "weighted contributions" and a "semantic signal"; **M6-AC6** "criteria/weights version" and a model ID; **M11-AC8** a "deterministic rules-only fallback" evidence item (withdrawn); MVP_FEATURES §7 pipeline steps 3–6 and the journey table row 5 ("weighted scoring, bounded semantic comparison").
-- Category references: use the five categories approved under D-02/CRQ-001 (19 Nov 2026), and only the one or two active in the demonstration (CFG-04).
+- Category references: use the five categories approved under D-02/CRQ-001 (19 Nov 2026), and only Agriculture & Food, with cumin seeds and black pepper, in the demonstration (CFG-04, 14 Dec).
 
 - **BNCS, 8 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)): partial specifications are Unknown; eligible results are in **neutral deterministic order** with no ranking by preference count; semantic similarity is **not approved** (so the v2.2 §3 *Could* drops out of the criteria). M6-AC1 ("never ranked as eligible ... whatever its preference or semantic score") drops the score wording.
 - **BNCS, 11 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)): comparable contradictions give Fail automatically (CFG-02); only missing, expired or discrepant mandatory evidence needs a Reviewer-confirmed failure (CFG-01); only candidates that pass the prefilter get a result (CFG-05); Requirement Not Ready is a blocked precondition, not a failed result.
+- **BNCS, 14 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)): Agriculture & Food is the only active category, with cumin seeds and black pepper. Readiness is checked per candidate product (C1). Any requirement that is not Ready for Matching is blocked before a run, with no "Not Ready" status (C2). A mandatory evidence criterion with no assurance level blocks Ready (C3). Inactive categories are excluded with a reason, never failed (C4).
 - **CR-05 gate question** (moved here from NEW-23, closed 8 Dec): v2.2 §6 marks CR-05 Required but §6.1 does not list it in the submission gate. The code follows §6.1. Confirm, or ask BNCS if it changes the gate.
 
 **Fix.** Rewrite M6-AC1, M6-AC3, M6-AC6, M7, M11-AC8 and §7 to v2.2 §9 as clarified on 8 and 11 Dec (Pass / Unknown / Fail, Reviewer-confirmed evidence failure, prefilter, Met X of Y, neutral order, rules version, `Failed` run per D-26).
 
 **Acceptance**
 - [ ] No acceptance criterion requires weights, semantic scoring or a fallback engine.
-- [ ] Requirement examples use only approved, active categories (CFG-04).
+- [ ] Requirement examples use only Agriculture & Food, cumin seeds or black pepper (CFG-04, 14 Dec).
 - [ ] M6/M7 criteria state when Fail is automatic, when a Reviewer confirms an evidence failure, what the prefilter excludes, and that eligible results have a neutral order.
 
 ---
@@ -205,58 +211,9 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
-### [High] NEW-02: UI shows "Verified" labels and percentage scores that v2.2 forbids
-
-**Status:** Fix in open PR #126 (not merged on 11 Dec; ticked boxes describe that branch, not `main`). Vitest safeguard assertions added in `frontend/src/app/(workspace)/requirements/safeguards.test.ts`.
-**Labels:** `frontend` `v2.2` `severity:high` `owner:priyanka` · **Reviewers:** Adrika, Ajendra · **Refs:** AUD-03, AUD-04, v2.2 §3.1, §7.1, §9.4, CR-16, AC-09
-
-**Description** (re-checked 30 Nov)
-- `documents/page.tsx`: labels a record **"Verified"** whenever its supplier is `Complete`; shows a "Verified Compliance" count and a "Verified" filter.
-- `dashboard/page.tsx`: renders `average_readiness` as a **percentage**, `"{score}% Match"` bars, and the copy "verified Chinese demand".
-- `products/page.tsx`: a "Mandarin Translation Verified" card. v2.2 CR-16 allows only Not Available / Draft / Human Reviewed.
-
-**Fix.** Use v2.2 evidence-condition labels (for example "Document Received (Unverified)"); remove readiness percentages and match-score bars (show SCR-01 counts when the API exists); use the CR-16 values; don't rely on colour alone (AC-24).
-
-**Acceptance**
-- [x] No "Verified" badge, readiness percentage or match percentage anywhere in the UI (search of `frontend/src`, 8 Dec).
-- [x] Vitest assertions added.
-
----
-
-### [Medium] ISSUE-022/023: "Demo session" fallback still fakes a logged-in workspace
-
-**Status:** Fix in open PR #126 (not merged on 11 Dec; ticked boxes describe that branch, not `main`). Removed `FALLBACK_DEMO_USER`, `NEXT_PUBLIC_DEMO_MODE` and `sessionid=demo-session` cookie checks from `(workspace)/layout.tsx`; failed `/auth/me/` checks redirect to `/login`.
-**Labels:** `security` `frontend` `M1` `severity:medium` `owner:priyanka` · **Reviewer:** Ajendra · **Refs:** ARCHITECTURE §7, TD-10
-
-**Description.** `(workspace)/layout.tsx` still returns the hard-coded `FALLBACK_DEMO_USER` when `/auth/me/` fails and either `NEXT_PUBLIC_DEMO_MODE=true` or a `sessionid=demo-session` cookie is present. The backend still rejects data calls, but the UI renders a convincing fake session and hides outages.
-
-**Fix.** Remove `FALLBACK_DEMO_USER`, the demo-cookie checks and `NEXT_PUBLIC_DEMO_MODE`. Show an error or retry state for non-401 failures of `/auth/me/`.
-
-**Acceptance**
-- [x] With the backend down, `/dashboard` shows an error or the login page, never a workspace.
-- [x] No hard-coded user remains in `src/`.
-
----
-
-### [Medium] ISSUE-024: Unvalidated `next` parameter after login
-
-**Status:** Fix in open PR #126 (not merged on 11 Dec; ticked boxes describe that branch, not `main`). Added `sanitizeNextUrl` (`^/(?![/\\])`) in `frontend/src/lib/auth/redirect.ts`, wired into `login/page.tsx`, with unit tests in `redirect.test.ts`. **Not complete:** the coordinator review of PR #126 found that the check needs strengthening. Details stay off this public file.
-**Labels:** `security` `frontend` `M1` `severity:medium` `owner:priyanka` · **Reviewer:** Ajendra
-
-**Description.** `login/page.tsx` line 21 reads `searchParams.get("next") || "/dashboard"` and passes it to `router.push` without validation.
-
-**Fix.** Accept only values matching `^/(?!/)`; otherwise use `/dashboard`.
-
-**Acceptance**
-- [x] `/login?next=https://example.org` lands on `/dashboard`.
-- [x] Unit test for the sanitiser.
-- [ ] Review finding on PR #126 fixed and covered by a test.
-
----
-
 ### [Medium] ISSUE-043: List pages silently hide records beyond the first 25
 
-**Status:** Fix in open PR #126 (not merged on 11 Dec; ticked boxes describe that branch, not `main`). Added `fetchAllPages` (`frontend/src/lib/api/client.ts`) and wired it across Suppliers, Products and Requirements (with unit tests in `client.test.ts`); Harish's E2E test pending.
+**Status:** Partly resolved in PR #126 (merged 2026-12-11). Re-checked 14 Dec on `main`: `fetchAllPages` (`frontend/src/lib/api/client.ts`) is used by the Suppliers, Products and Requirements pages, and its unit tests pass (Vitest 83 passed). Remaining: there is no seed in `backend/` (ISSUE-029), so reachability of every seeded record has not been shown; Harish's E2E test is pending.
 **Labels:** `frontend` `api` `M2` `M3` `severity:medium` `owner:priyanka` · **Co-owner:** Abhishek (page size) · **Tester:** Harish
 
 **Description.** Re-verified 30 Nov: with 30 suppliers, `GET /api/v1/suppliers/` returns `count=30` and 25 results. The suppliers, products and requirements pages read only page 1.
@@ -265,35 +222,6 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 **Acceptance**
 - [ ] Every seeded record is reachable in each list.
-
----
-
-### [Medium] NEW-16: Requirements page reports success when the server did not save
-
-**Status:** Fix in open PR #126 (not merged on 11 Dec; ticked boxes describe that branch, not `main`). Removed `localRequirements` 404 fallback in `requirements/page.tsx`; failed saves show errors, transitions use `POST {id}/mark-ready/` and `POST {id}/close/`, and Vitest assertions are added in `requirements/safeguards.test.ts`.
-**Labels:** `frontend` `M5` `severity:medium` `owner:priyanka` · **Refs:** AGENTS §C4 DoD ("success only after the server confirms"), ARCHITECTURE §7, ISSUE-007
-
-**Description.** In `requirements/page.tsx`, when create or update returns **404**, the page stores the record in component state (`localRequirements`) and shows "Requirement saved successfully in your active workspace session" / "Status updated successfully". Nothing reached the backend, and the record disappears on reload. Status changes are also sent as a plain `PATCH requirement_status`, not through the `mark-ready` and `close` actions.
-
-**Fix.** Remove the local fallback; show an error on every failed save. Use `POST {id}/mark-ready/` and `POST {id}/close/` for transitions.
-
-**Acceptance**
-- [x] A failed save never shows a success message or a client-only record.
-- [x] Transitions use the action endpoints; Vitest test added.
-
----
-
-### [Low] NEW-17: Matching and requirement copy still describe weighted and semantic scoring
-
-**Status:** Fix in open PR #126 (not merged on 11 Dec; ticked boxes describe that branch, not `main`). Updated remaining preference copy in `requirements/page.tsx` (create form and detail view) to `Met X of Y` without weights or ranking, with Vitest assertions in `requirements/safeguards.test.ts`. One heading still says "Ranking Preferences" (`requirements/page.tsx` line 847 on that branch).
-**Labels:** `frontend` `M6` `v2.2` `severity:low` `owner:priyanka` · **Refs:** D-21
-
-**Description.** `matching/page.tsx` says "weighted scoring, and bounded semantic similarity signals"; `requirements/page.tsx` (line ~1175) says preferences are used "to compute weighted similarity and fit ranking". Under D-21 the MVP shows Pass / Unknown / Fail and "Met X of Y" with no weights.
-
-**Fix.** Align the copy with v2.2 §9.4. Run `npm run generate-types`: `docs/api/openapi.yaml` was regenerated in PR #110 (ISSUE-018 closed), but `src/lib/api/schema.d.ts` still holds the old schema (`average_readiness` on 2 Dec).
-
-**Acceptance**
-- [x] No UI copy promises weights, scores or semantic matching.
 
 ---
 
@@ -307,13 +235,33 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 **Acceptance**
 - [ ] CSP added and reviewed by Ajendra; no console CSP errors on the main pages.
 
-**Also co-owner of:** ISSUE-046 (structured criteria inputs), NEW-04 (unit, whole-day lead-time and country pickers; show legacy values for correction), NEW-31 (show candidates not included, with the reason), NEW-28 (Reviewer control for an evidence failure). The `/matching` and `/opportunities` screens (PR #113) call endpoints that do not exist yet; agree the shapes in `types.ts` with Abhishek and Alok (DEP-06, IF-08). Disposition labels in `types.ts` (`Accept for Follow-up` etc.) should be the v2.2 codes `ACCEPT_FOR_FOLLOW_UP`, `HOLD_FOR_INFORMATION`, `REJECT` (D-06) when the API arrives.
+**Also co-owner of:** ISSUE-046 (structured criteria inputs), NEW-04 (unit, whole-day lead-time and country pickers; show legacy values for correction), NEW-31 (show candidates not included, with the reason), NEW-28 (Reviewer control for an evidence failure). The `/matching` and `/opportunities` screens (PR #113) call endpoints that do not exist yet; agree the shapes in `types.ts` with Abhishek and Alok (DEP-06, IF-08). **14 Dec:** offer only `AGRICULTURE_FOOD` and the cumin seeds and black pepper product types on the requirement and product forms, and require an assurance level on each mandatory evidence criterion (NEW-04, NEW-33). Disposition labels in `types.ts` (`Accept for Follow-up` etc.) should be the v2.2 codes `ACCEPT_FOR_FOLLOW_UP`, `HOLD_FOR_INFORMATION`, `REJECT` (D-06) when the API arrives.
 
 ---
 
 ## Abhishek Kumar
 
 Application Backend and Access-Control Engineer. Area: `backend/config/`, serializers, views, permissions, services and URLs, `docs/api/openapi.yaml`, `requirements*.txt`, `.env.example`, `backend/README.md`.
+
+### [High] NEW-33: Ready gate accepts evidence criteria without an assurance level and requirements in inactive categories
+
+**Status:** Open (raised 14 Dec 2026)
+**Labels:** `api` `validation` `M5` `v2.2` `severity:high` `owner:abhishek` · **Co-owners:** Adrika (wording and allowed values, DEP-13), Priyanka (form inputs), Vishal (stored field if needed), Alok (engine side of C3 in NEW-30), Harish (tests) · **Refs:** v1.3-C3, v1.3-C4, CFG-01, CFG-04, D-15, [record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)
+
+**Description.** BNCS set two conditions on 14 Dec that the requirement gate (`mark-ready/`) must enforce:
+- **C3:** a mandatory evidence criterion that does not state its accepted assurance level (declaration permitted, presence only, or source check) is incomplete and must stop the requirement from reaching Ready for Matching. Today `demand.required_evidence` is free JSON with no assurance level, and `mark-ready/` does not look at it.
+- **C4:** a requirement in an inactive Phase 2 category must be blocked, with a recorded reason. Only Agriculture & Food (`AGRICULTURE_FOOD`) is active. Today any of the seven v1.4 working categories can reach Ready.
+
+C2 is already met: there is no "Not Ready" status, and `matching_service.py` refuses any requirement that is not `ready_for_matching` before a run is created. Keep it that way.
+
+**Fix.** Add both checks to the Ready gate, returning 400 with field errors in the standard shape and no state change. Record the inactive-category reason in the error and in the audit event. Accept the assurance level only from the values Adrika fixes under DEP-13, and do not invent a default. Update the policy and serializer notes and regenerate OpenAPI. Allowed values are configuration marked UNAPPROVED until they match the BNCS-approved wording.
+
+**Acceptance**
+- [ ] `mark-ready/` returns 400 for a mandatory evidence criterion with no assurance level; test added.
+- [ ] `mark-ready/` returns 400 with a recorded reason for a requirement outside `AGRICULTURE_FOOD`; test added.
+- [ ] A Ready requirement in the active category with complete evidence criteria still passes; OpenAPI regenerated.
+
+---
 
 ### [Medium] NEW-05: Align the role model with v2.2 (five roles)
 
@@ -371,7 +319,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-**Also co-owner of:** ISSUE-043 (page size), ISSUE-046 (criteria validation), NEW-06 (sign off the application-layer changes merged in PR #108; shared cache for the throttle), ISSUE-042 (schema choice), ISSUE-048 (service auth), NEW-28 (Reviewer action for an evidence failure: permission, reason and audit event), NEW-30 (contract change), NEW-31 (prefilter report in the match-run API), NEW-04 (serializers; stop silently mapping country names). **Build work (not an issue, tracked in [INTEGRATION_PLAN §6](docs/governance/INTEGRATION_PLAN.md#6-after-the-bncs-directions-of-11-december-2026)), which BNCS confirmed on 11 Dec may continue now:** match-run API with D-26 failure handling and authorised retry, disposition API, agreement of engine contract `0.3.0-proposed` and of the PR #113 request shapes.
+**Also co-owner of:** ISSUE-043 (page size), ISSUE-046 (criteria validation), NEW-06 (sign off the application-layer changes merged in PR #108; shared cache for the throttle), ISSUE-042 (schema choice), ISSUE-048 (service auth), NEW-28 (Reviewer action for an evidence failure: permission, reason and audit event), NEW-30 (contract change), NEW-31 (prefilter report in the match-run API), NEW-04 (serializers; stop silently mapping country names; offer only `AGRICULTURE_FOOD` and its two product types). **Build work (not an issue, tracked in [INTEGRATION_PLAN §7](docs/governance/INTEGRATION_PLAN.md#7-week-8-sequence-after-the-v13-confirmation-14-december-2026)), which BNCS confirmed on 11 Dec may continue now:** match-run API with D-26 failure handling and authorised retry, disposition API, agreement of engine contract `0.3.0-proposed` and of the PR #113 request shapes.
 
 ---
 
@@ -414,7 +362,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Description.** `seed_demo` exists only in `database/` and seeds buyer requirements only. The demo journey and AC-25 cannot be reproduced on the running backend.
 
-**Fix.** Add `seed_demo` to `backend/` meeting v2.2 §3.2 (≥3 suppliers × 2 products, 3 requirements, 6 runs, at least one Eligible, one Information Required, one Not Eligible, one expired document, one discrepancy; one user per role with `DEMO_USER_PASSWORD`). Use only the one or two categories approved for the demonstration (CFG-04), the approved unit, day and country codes, and monthly capacity (CFG-08). Include at least one candidate that the prefilter leaves out (CFG-05). All data stays synthetic.
+**Fix.** Add `seed_demo` to `backend/` meeting v2.2 §3.2 (≥3 suppliers × 2 products, 3 requirements, 6 runs, at least one Eligible, one Information Required, one Not Eligible, one expired document, one discrepancy; one user per role with `DEMO_USER_PASSWORD`). Use only **Agriculture & Food (`AGRICULTURE_FOOD`) with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`)** (CFG-04, decided 14 Dec), the approved unit, day and country codes, and monthly capacity (CFG-08). Include candidates that the prefilter leaves out (CFG-05): one whose product has no Ready assessment while another product of the same supplier does (v1.3-C1), and one in an inactive category (v1.3-C4). Add a requirement whose evidence criterion has no assurance level, which must not reach Ready (v1.3-C3). Specification attributes wait for the approved dictionary (NEW-32). All data stays synthetic.
 
 **Acceptance**
 - [ ] `python manage.py seed_demo` runs on an empty database and is idempotent; documented in IMPLEMENTATION.md.
@@ -439,7 +387,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-04: Align category and other controlled values; add the Buyer Organisation entity
 
-**Status:** Open. **Unblocked 11 Dec:** units (CFG-03), lead time (CFG-09), country codes (CFG-12), the price unit (CFG-07) and the five approved categories (D-02). **Waiting:** which one or two categories are active (CFG-04, NEW-03). **Blocked:** supplier types and Buyer Organisation — D-27, then D-23.
+**Status:** Open. **Unblocked 11 Dec:** units (CFG-03), lead time (CFG-09), country codes (CFG-12), the price unit (CFG-07) and the five approved categories (D-02). **Unblocked 14 Dec:** the active category is **`AGRICULTURE_FOOD`** and the product types are **`CUMIN_SEEDS`** and **`BLACK_PEPPER`** (CFG-04). **Blocked:** supplier types and Buyer Organisation — D-27, then D-23.
 **Labels:** `database` `v2.2` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (serializers), Alok (engine category rule), Priyanka (pickers) · **Refs:** D-02, CRQ-001, v2.2 §5.1, BYR-001–003, D-23
 
 **Description**
@@ -450,13 +398,13 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 - **Price unit (CFG-07):** unit must match exactly, but neither products nor requirements store a price unit.
 - **Other code lists (D-23 open, D-27 first):** supplier types differ from v2.2 §5.1; Buyer Organisation is a name field, not an entity. The built values follow the BNCS-approved M2/M3 and v1.4 field dictionaries, so do not change supplier types or add the entity until D-27 says whether v2.2 or the dictionary governs (DS-23).
 
-**Fix.** Now: approved unit, day and country codes and a price unit in `registry` and `demand`, with a migration and impact note. Spelling variants of an approved unit may be normalised. Flag `BOXES`, `CONTAINERS`, weeks, months and free-text countries for the user to correct; do not convert or map them. Also now: one shared list of the five approved categories. Once BNCS names them (NEW-03): only the active one or two offered in the demonstration. After D-23: supplier types and `BuyerOrganisation`.
+**Fix.** Now: approved unit, day and country codes and a price unit in `registry` and `demand`, with a migration and impact note. Spelling variants of an approved unit may be normalised. Flag `BOXES`, `CONTAINERS`, weeks, months and free-text countries for the user to correct; do not convert or map them. Also now: one shared list of the five approved categories using stable codes, with `AGRICULTURE_FOOD` the only active one, and a product-type code (`CUMIN_SEEDS`, `BLACK_PEPPER`) on products and requirements. Flag legacy and free-text categories for correction rather than mapping them. Inactive categories stay storable but are excluded from matching (v1.3-C4, NEW-31, NEW-33). After D-23: supplier types and `BuyerOrganisation`.
 
 **Acceptance**
 - [ ] Registry, demand and engine share the approved unit, lead-time and country codes; migration plus impact note reviewed by Abhishek, Alok and Harish.
 - [ ] Legacy values are flagged, and a test proves none is converted or silently mapped.
 - [ ] Price unit stored on products and requirements.
-- [ ] The five approved categories (D-02) shared by all three, with only the one or two active categories offered in the demonstration.
+- [ ] The five approved categories (D-02) shared by all three; only `AGRICULTURE_FOOD` active and offered in the demonstration; `CUMIN_SEEDS` and `BLACK_PEPPER` stored as product types.
 - [ ] Supplier types and Buyer Organisation aligned after D-23.
 
 ---
@@ -483,7 +431,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 **Acceptance**
 - [ ] The notes work when followed literally.
 
-**Also co-owner of:** NEW-05 (role migration), ISSUE-016 (evidence parent constraint), NEW-28 (store the Reviewer's confirmed evidence failure, reason and actor), NEW-31 (candidate query, product archive state, stored "not included" report). **Week 7 build (DEP-04):** `MatchRun`/`MatchResult`/disposition models in `backend/` storing input version, rules version and error reference for D-26 (was a co-owner part of NEW-01, closed 8 Dec). BNCS confirmed on 11 Dec that this work may continue now. PR #123 (merged 9 Dec) added `database/` restore and index evidence (ISSUE-032).
+**Also co-owner of:** NEW-05 (role migration), ISSUE-016 (evidence parent constraint), NEW-28 (store the Reviewer's confirmed evidence failure, reason and actor), NEW-31 (candidate query including the assessment–product link (v1.3-C1), product archive state, stored "not included" report, versioned Complete→Active mapping (v1.3-C5)). **Week 7 build (DEP-04):** `MatchRun`/`MatchResult`/disposition models in `backend/` storing input version, rules version and error reference for D-26 (was a co-owner part of NEW-01, closed 8 Dec). BNCS confirmed on 11 Dec that this work may continue now. PR #123 (merged 9 Dec) added `database/` restore and index evidence (ISSUE-032).
 
 ---
 
@@ -491,6 +439,8 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `backend/ai_matching/`, `docs/ai/`.
 
+> **Message from Aryan (BNCS v1.3 confirmation recorded 14 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)).** BNCS confirmed v1.3 with comments. Before PR #130 can merge, it needs five changes. (1) Take readiness from the latest Review Complete assessment **linked to the candidate product**, not the supplier's latest (C1). (2) Remove the `presence` default on `EvidenceCriterionInput.verification`: a missing assurance level is Unknown (C3). (3) Exclude candidates in inactive categories as "not included" with a reason, never a Category Fail (C4). (4) Make the Complete→Active reading a versioned mapping that the run record cites (C5). (5) Use the category code `AGRICULTURE_FOOD`, not `AGRI_FOOD`. Replace the valve and mango draft dictionary with one for cumin seeds and black pepper, with Adrika (C6). Acceptance comes after merge, finalised versions and regression evidence (C8).
+>
 > **Message from Aryan (BNCS directions recorded 11 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)).** BNCS approved the engine returning **Fail** automatically for structured, comparable contradictions (CFG-02), so what you built in #116 stays and NEW-28 shrinks to the Reviewer-confirmed *evidence* failure. Please do not add a "pending confirmation" state. Three rules do change: evidence (CFG-01), price ranges (CFG-07) and capacity period (CFG-08). They are in **NEW-30**, and the prefilter is **NEW-31**. You also propose the attribute dictionary with Adrika (NEW-32). Where the message below says only a Reviewer may record a failure, this one replaces it.
 >
 > **Message from Aryan (BNCS decisions recorded 8 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)).** Thank you for #116: neutral ordering, no weights or scores, evidence gaps as Unknown and the D-26 error path all match what BNCS has now confirmed, and the old `/match` 503 tied to D-05 is gone (QA-008 closed). Two follow-ups come from the 8 Dec response: **NEW-28** (only an authorised Reviewer may record a confirmed failure) and **NEW-29** (semantic similarity is not approved). The category attributes and candidate-inclusion rules must come from BNCS configuration (D-29); please do not add attribute lists of your own.
@@ -519,8 +469,8 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [High] NEW-30: Align the engine rules with the BNCS configuration directions
 
-**Status:** Open (raised 11 Dec 2026)
-**Labels:** `ai-matching` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Abhishek (contract), Harish (tests) · **Refs:** CFG-01, 03, 07, 08, 09, 12, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
+**Status:** Open (raised 11 Dec 2026). Fix proposed in **open PR #130** (`7ef2efd`, rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`; changes requested 11 Dec). Its tests were not run in this check. **14 Dec conditions still to apply in PR #130:** remove the `presence` default on the evidence assurance level, so a missing level gives Unknown (v1.3-C3); use `AGRICULTURE_FOOD` (PR #130 normalises to `AGRI_FOOD`); acceptance needs merge, finalised versions and post-merge regression for PASS, FAIL, UNKNOWN and D-26 (v1.3-C8).
+**Labels:** `ai-matching` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Abhishek (contract), Harish (tests) · **Refs:** CFG-01, 03, 07, 08, 09, 12, v1.3-C3, v1.3-C8, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** The engine (`v2.2-rules-r1`) gives different results from the BNCS directions, and some are a **false Pass**:
 
@@ -533,28 +483,33 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 | CFG-09 lead time | Compares weeks with weeks and months with months | Whole calendar days only; anything else Unknown |
 | CFG-12 countries | Maps `INDIA` and `CHINA` to codes | ISO alpha-2 codes only; free text flagged |
 
-**Fix.** Change the rules in `ai_matching/services/` and the mirrored Django payloads, and update `docs/ai/`. Increment the rules version. The evidence acceptance type and the price unit are new inputs, so agree the contract change with Abhishek. Keep `-proposed` in the contract version until BNCS confirms v1.3, then set the approved version. Align the category list with the five approved under D-02, together with NEW-04. Where the directions are silent, use §4 of the record.
+**Fix.** Change the rules in `ai_matching/services/` and the mirrored Django payloads, and update `docs/ai/`. Increment the rules version. The evidence acceptance type and the price unit are new inputs, so agree the contract change with Abhishek. Keep `-proposed` in the contract version until the conditions of v1.3-C8 are met (BNCS confirmed v1.3 with comments on 14 Dec), then set the approved version. Align the category list with the five approved under D-02, with `AGRICULTURE_FOOD` as the code of the only active one, together with NEW-04. Where the directions are silent, use §4 of the record.
 
 **Acceptance**
 - [ ] Pass, Fail and Unknown tests for each row, including overlapping price ranges and quarterly or yearly capacity.
 - [ ] The v2.2 worked examples A–C still reproduce, or a difference is explained by a CFG direction.
 - [ ] Rules version incremented in the engine and Django; `docs/ai/MATCHING_CONTRACT.md` §6 updated.
+- [ ] An evidence criterion with no assurance level gives Unknown, never a default (v1.3-C3).
+- [ ] Post-merge regression on `main` shows PASS, FAIL, UNKNOWN and D-26 failure handling; the rules and contract versions are finalised (v1.3-C8).
 
 ---
 
 ### [High] NEW-31: No candidate prefilter; every candidate gets an eligibility result
 
-**Status:** Open (raised 11 Dec 2026)
-**Labels:** `ai-matching` `integration` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Vishal (query, product archive state, storage), Abhishek (API), Priyanka (display), Harish (tests) · **Refs:** CFG-05, D-29, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
+**Status:** Open (raised 11 Dec 2026). Prefilter proposed in **open PR #130**. Against the 14 Dec conditions, PR #130 still: picks the **supplier's** latest Review Complete assessment rather than the one linked to the candidate product (`latest_review_complete_assessment()`, v1.3-C1); has no active-category exclusion (v1.3-C4); and reads Complete as Active through an unversioned code constant (`INCLUDED_SUPPLIER_STATUSES`, v1.3-C5).
+**Labels:** `ai-matching` `integration` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Vishal (query, product archive state, storage), Abhishek (API), Priyanka (display), Harish (tests) · **Refs:** CFG-05, D-29, v1.3-C1, C4, C5, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** BNCS decided that only Active suppliers, non-archived products and the latest Review Complete assessment with a `READY_FOR_MATCHING` outcome may enter a run. `supplier_selector.py` maps every product it is given and filters nothing, and the readiness outcome does not affect the run. `registry.Product` has no status, so a product cannot be archived. The supplier status is `complete` rather than Active (DS-23 item 1).
 
-**Fix.** Filter in Django before the engine call. Record every candidate left out, with its reason, in a prefilter report stored with the run. Send only the rest to the engine. Read "Active" as `complete` until D-27.
+**Fix.** Filter in Django before the engine call. Record every candidate left out, with its reason, in a prefilter report stored with the run. Send only the rest to the engine. **14 Dec:** take the readiness outcome from the latest Review Complete assessment whose `linked_products` include the candidate product (C1). Exclude candidates outside `AGRICULTURE_FOOD` as "not included" with a reason (C4). Read "Active" as `complete` through an explicit, versioned mapping recorded with each run, for the MVP only (C5).
 
 **Acceptance**
 - [ ] Draft or archived suppliers, archived products, and suppliers without a latest Review Complete and `READY_FOR_MATCHING` assessment never reach the engine.
 - [ ] Each one appears as "not included" with a reason and has no eligibility result.
 - [ ] A later assessment that is not ready excludes a supplier that was ready before.
+- [ ] A product with no Ready assessment of its own is excluded even when another product of the same supplier is Ready (C1).
+- [ ] A candidate in an inactive category is "not included" with a reason and never gets a Category Fail (C4).
+- [ ] The run record cites the version of the Complete→Active mapping (C5).
 
 ---
 
@@ -638,7 +593,7 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 **Acceptance**
 - [ ] Every v2.2 AC and SEC ID appears in the traceability matrix with a coverage status.
 
-**Also co-owner of:** ISSUE-045 now covers running the readiness and demand tests in CI (NEW-10 closed), NEW-28 (tests for a Reviewer-confirmed evidence failure), NEW-30 and NEW-31 (rule and prefilter tests for each CFG direction), ISSUE-043 (no-hidden-records test), ISSUE-029 (seed verification).
+**Also co-owner of:** ISSUE-045 now covers running the readiness and demand tests in CI (NEW-10 closed), NEW-28 (tests for a Reviewer-confirmed evidence failure), NEW-30 and NEW-31 (rule and prefilter tests for each CFG direction and the 14 Dec conditions; the post-merge regression evidence BNCS asked for, v1.3-C8), NEW-33 (Ready-gate tests), ISSUE-043 (no-hidden-records test), ISSUE-029 (seed verification).
 
 ---
 
@@ -648,6 +603,11 @@ Resolved issues, newest first. Each was re-verified on the date shown.
 
 | ID | Owner | Issue | Resolved in | Verified |
 |---|---|---|---|---|
+| NEW-02 (AUD-03, AUD-04) | Priyanka | UI showed "Verified" labels and percentage scores that v2.2 forbids | PRs #113 and #126 (merged 8 and 11 Dec) | 14 Dec: search of `frontend/src` finds no rendered "Verified" badge, readiness percentage or "% Match" (the only "Verified" is a backend status value in the `EvidenceReviewStatus` type); `safeguards.test.ts` in the Vitest run, 83 passed |
+| ISSUE-022/023 | Priyanka | "Demo session" fallback faked a logged-in workspace | PR #126 (merged 11 Dec) | 14 Dec: no `FALLBACK_DEMO_USER`, `NEXT_PUBLIC_DEMO_MODE` or `demo-session` in `frontend/src`. Ajendra's review to record |
+| ISSUE-024 | Priyanka | Unvalidated `next` parameter after login | PR #126 (`fc5dece`, merged 11 Dec) | 14 Dec: `sanitizeNextUrl` accepts only `^/(?![/\\])` paths whose parsed origin stays internal, otherwise `/dashboard`; the coordinator review finding is fixed; `redirect.test.ts` passes. Ajendra's review to record |
+| NEW-16 | Priyanka | Requirements page reported success when the server did not save | PR #126 (merged 11 Dec) | 14 Dec: no `localRequirements` in `frontend/src`; transitions use `mark-ready/` and `close/`; `safeguards.test.ts` passes |
+| NEW-17 | Priyanka | Matching and requirement copy described weighted and semantic scoring | PR #126 (`850b255`, `fc5dece`, merged 11 Dec) | 14 Dec: no "weighted", "semantic" or "Ranking Preferences" copy; preferences read "Met X of Y ... without weights or ranking"; `schema.d.ts` no longer has `average_readiness` |
 | ISSUE-019 | Ajendra | Dependency scanning covered one manifest; no `check --deploy` | PR #108 (merged 9 Dec) | 11 Dec by source reading: `security.yml` audits all six Python manifests and both npm lockfiles and runs `check --deploy`; the scheduled run on `main` passed on 10 Dec. HSTS and SSL-redirect warnings stay tracked as SEC-17 |
 | ISSUE-020 | Ajendra | Security register out of date; one document empty | PR #108 (merged 9 Dec) | 11 Dec: AUD-01 and AUD-15 retests are recorded (SEC-10, SEC-11); `SECURITY_HEADERS_AND_CONTAINER_REVIEW.md` is written |
 | ISSUE-044 | Abhishek, Ajendra | Example passwords published in `backend/README.md` | PR #118, plus the gitleaks rule in PR #108 | 11 Dec: the literals remain only in text about this finding (this file, the gitleaks rule comment, the security register and a weekly report) and in tests; the rule is in `.gitleaks.toml` and the scheduled scan passed on 10 Dec |

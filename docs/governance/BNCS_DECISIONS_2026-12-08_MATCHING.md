@@ -1,6 +1,6 @@
 # BNCS decisions on AI matching — recorded 8 December 2026
 
-> **Amended on 11 December 2026** by the [BNCS matching-configuration directions](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md). Structured, comparable contradictions may Fail automatically, and only a mandatory-evidence failure needs Reviewer confirmation (D-04). D-25 is decided. Candidate inclusion (D-29) is decided. Below, the "Gap" verdict on engine-recorded failures and actions 2, 4 and 5 are superseded. The rest is kept as recorded on 8 December.
+> **Amended on 11 December 2026** by the [BNCS matching-configuration directions](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md). Structured, comparable contradictions may Fail automatically, and only a mandatory-evidence failure needs Reviewer confirmation (D-04). D-25 is decided. Candidate inclusion (D-29) is decided. Below, the "Gap" verdict on engine-recorded failures and actions 2, 4 and 5 are superseded. The rest is kept as recorded on 8 December. **14 December 2026:** BNCS confirmed Configuration Request v1.3 with comments ([record](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). The D-29 dictionary is now for cumin seeds and black pepper in Agriculture & Food.
 
 | | |
 |---|---|

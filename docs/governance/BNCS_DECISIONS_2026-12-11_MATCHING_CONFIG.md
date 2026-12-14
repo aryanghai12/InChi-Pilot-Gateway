@@ -1,5 +1,7 @@
 # BNCS directions on matching configuration — recorded 11 December 2026
 
+> **Followed on 14 December 2026** by the [BNCS confirmation of v1.3](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md), which is "confirmed with comments" (Mohan Das). CFG-04 is decided: Agriculture & Food (`AGRICULTURE_FOOD`) is the only active category, with cumin seeds and black pepper; no second category in the MVP. The §4 team readings are confirmed, with two amendments. An evidence criterion that does not state its assurance level now blocks Ready for Matching (it no longer means "source check only"). Complete is treated as Active through a versioned mapping, for the MVP only. CFG-05 now uses the latest Review Complete assessment **linked to the candidate product**. Inactive categories are excluded, not failed. Configuration closes once BNCS approves the cumin seeds and black pepper dictionary. The rest of this record stands.
+
 | | |
 |---|---|
 | **Recorded by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1) |

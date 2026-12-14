@@ -6,6 +6,36 @@ Only Aryan Ghai writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## Week 7 - 7-11 December 2026
+
+_Recorded late on 2026-12-14._
+
+**Completed**
+- Recorded the BNCS response on AI matching (D-04, D-05, D-21, D-26, D-28, D-11 closed, D-29 opened) and re-audited ISSUES.md after PRs #113, #116 and #118 - 8 Dec - evidence: [record](../governance/BNCS_DECISIONS_2026-12-08_MATCHING.md), commit `c81ac86` in PR #124 (open).
+- Recorded the BNCS matching-configuration directions CFG-01 to CFG-12 and D-25 word for word, with a check against the code. Added NEW-30, NEW-31 and NEW-32, and closed ISSUE-019, ISSUE-020 and ISSUE-044. Filed the D-02/CRQ-001 approved shortlist (approved 19 Nov 2026) - 11 Dec - evidence: [record](../governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md), commits `9482750` and `e6400a9` in PR #124 (open).
+- Merged team PRs: #113 (Priyanka), #116 (Alok) and #118 (Abhishek) on 8 Dec; #108 (Ajendra), #123 (Vishal), #125 (Priyanka) and #127 (Abhishek) on 9 Dec; #126 (Priyanka) on 11 Dec - evidence: `merged_by` on each PR.
+
+**Meetings, reviews and coordination**
+- PR reviews: #113 approved 8 Dec; #108 and #127 approved 9 Dec; #126 changes requested 9 Dec and again 10 Dec, approved 11 Dec; #130 (Alok, CFG directions in the engine) changes requested 11 Dec - evidence: GitHub review history.
+- Configuration Request v1.3 (dated 11 Dec) went to BNCS for final confirmation. BNCS confirmed it with comments on 14 Dec (recorded in Week 8).
+
+**In progress**
+- PR #124 (governance records for 8, 11 and 14 Dec, Week 7 re-audit) - open.
+- Gate 4 (Fri 11 Dec) review record - outcome not recorded.
+
+**Tests and validation**
+- 11 Dec, `pytest --ds=config.settings apps` (SQLite, `main` at `6a90a94`) -> 263 passed, 1 skipped; `pytest ai_matching` -> 164 passed, 2 skipped; `makemigrations --check --dry-run` -> no changes. Docker Compose, PostgreSQL-only behaviour, Playwright and frontend checks not run that day.
+
+**Blocked, dependencies and decisions needed**
+- D-22, D-23, D-24, D-27 - waiting on BNCS - since 2026-11-21 / 2026-12-02 - [REGISTERS §1.3](../governance/REGISTERS.md#13-pending-decisions--escalation-list).
+- Gate 2 and Gate 4 outcomes unrecorded - since 2026-11-20 and 2026-12-11.
+- Match-run storage (Vishal, DEP-04) and match-run and disposition APIs (Abhishek, IF-08) - still not started.
+- Weekly reports missing - [NEW-08](../../ISSUES.md#aryan-ghai).
+
+**Next week**
+- Week 8: demo runbook, handover index, final report and Phase 2 backlog; Gate 5 (Fri 18 Dec) - revised timeline Week 8.
+- Record the BNCS answer on v1.3 and drive PR #130, the dictionary and the closure package - NEW-03, NEW-32.
+
 ## Week 6 - 30 November-4 December 2026
 
 _Recorded late on 2026-12-08._
