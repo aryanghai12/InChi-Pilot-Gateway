@@ -449,7 +449,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [Medium] NEW-28: No way for a Reviewer to confirm a mandatory-evidence failure
 
-**Status:** Open (raised 8 Dec 2026; **re-scoped 11 Dec** after CFG-01 and CFG-02, severity High → Medium)
+**Status:** Partly resolved in PR #130 (2026-12-14): Alok's engine part is done. The engine accepts `reviewer_confirmed_failure {reason, audit_event_id}` on an evidence item; that criterion is Fail with it and Unknown without it, and the engine never creates one itself. Still open: Abhishek (Reviewer action, permission, audit), Vishal (storage), Priyanka (UI). Raised 8 Dec 2026; **re-scoped 11 Dec** after CFG-01 and CFG-02, severity High → Medium.
 **Labels:** `ai-matching` `M6` `M7` `v2.2` `severity:medium` `owner:alok` · **Co-owners:** Abhishek (API, permission, audit), Vishal (storage), Priyanka (UI) · **Reviewer:** Ajendra (permission) · **Refs:** D-04, CFG-01, CFG-02, v2.2 §9.2 rule 7, AC-19
 
 **Description.** This issue first said the engine must not return Fail on its own. BNCS decided otherwise on 11 Dec: structured, comparable contradictions may Fail automatically, which is what the engine does. What remains is mandatory **evidence**. Missing, expired or discrepant evidence stays Unknown unless an authorised Reviewer records an objective confirmed failure with a reason and an audit event, and no such action exists.
@@ -461,7 +461,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 - **Priyanka:** the Reviewer control.
 
 **Acceptance**
-- [ ] Missing, expired or discrepant evidence is Unknown without a confirmation and Fail with one.
+- [x] Missing, expired or discrepant evidence is Unknown without a confirmation and Fail with one. Engine level, PR #130: `test_reviewer_confirmed_failure_is_the_only_evidence_fail`, `test_engine_never_invents_a_confirmed_failure`; passed 2026-12-14.
 - [ ] A non-Reviewer gets 403; a missing reason gets 400; an audit event is written.
 - [ ] A criterion the engine cannot interpret cannot be turned into a confirmed failure.
 
@@ -469,7 +469,12 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [High] NEW-30: Align the engine rules with the BNCS configuration directions
 
-**Status:** Open (raised 11 Dec 2026). Fix proposed in **open PR #130** (`7ef2efd`, rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`; changes requested 11 Dec). Its tests were not run in this check. **14 Dec conditions still to apply in PR #130:** remove the `presence` default on the evidence assurance level, so a missing level gives Unknown (v1.3-C3); use `AGRICULTURE_FOOD` (PR #130 normalises to `AGRI_FOOD`); acceptance needs merge, finalised versions and post-merge regression for PASS, FAIL, UNKNOWN and D-26 (v1.3-C8).
+**Status:** Partly resolved in PR #130 (2026-12-14). Rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. The 14 Dec conditions are applied in commit `7892030`; the D-02 categories and the C3 "declaration permitted" level are added in the merge-resolution commit:
+- no default assurance level: undefined gives Unknown, and "declaration permitted" counts as a defined level (v1.3-C3);
+- `AGRICULTURE_FOOD` is the code, and `AGRI_FOOD` is only an alias;
+- all five D-02 categories are recognised, so the four inactive ones are excluded rather than evaluated (v1.3-C4).
+
+**Remaining:** merge, finalised versions and the post-merge regression (v1.3-C8). Raised 11 Dec 2026.
 **Labels:** `ai-matching` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Abhishek (contract), Harish (tests) · **Refs:** CFG-01, 03, 07, 08, 09, 12, v1.3-C3, v1.3-C8, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** The engine (`v2.2-rules-r1`) gives different results from the BNCS directions, and some are a **false Pass**:
@@ -486,17 +491,29 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 **Fix.** Change the rules in `ai_matching/services/` and the mirrored Django payloads, and update `docs/ai/`. Increment the rules version. The evidence acceptance type and the price unit are new inputs, so agree the contract change with Abhishek. Keep `-proposed` in the contract version until the conditions of v1.3-C8 are met (BNCS confirmed v1.3 with comments on 14 Dec), then set the approved version. Align the category list with the five approved under D-02, with `AGRICULTURE_FOOD` as the code of the only active one, together with NEW-04. Where the directions are silent, use §4 of the record.
 
 **Acceptance**
-- [ ] Pass, Fail and Unknown tests for each row, including overlapping price ranges and quarterly or yearly capacity.
-- [ ] The v2.2 worked examples A–C still reproduce, or a difference is explained by a CFG direction.
-- [ ] Rules version incremented in the engine and Django; `docs/ai/MATCHING_CONTRACT.md` §6 updated.
-- [ ] An evidence criterion with no assurance level gives Unknown, never a default (v1.3-C3).
+- [x] Pass, Fail and Unknown tests for each row, including overlapping price ranges and quarterly or yearly capacity (`test_cfg07_price_range_against_buyer_maximum`, `MonthlyCapacityTests`, `RequiredEvidenceTests`, `test_only_cfg03_canonical_units_exist`, `test_weeks_or_months_on_both_sides_are_unknown_not_compared`, `test_country_codes_are_iso_alpha2_and_names_are_never_mapped`).
+- [x] The v2.2 worked examples A–C still reproduce. They run in their own v2.2 categories, which are Phase 2 under v1.3-C4 (`WORKED_EXAMPLE_CATEGORIES`).
+- [x] Rules version incremented in the engine and Django (`v2.2-rules-r2-proposed`, checked equal by `test_shared_constants_agree`); `docs/ai/MATCHING_CONTRACT.md` §6 updated.
+- [x] An evidence criterion with no assurance level gives Unknown, never a default (v1.3-C3): `EvidenceAssuranceLevelTests`, `test_undefined_evidence_assurance_level_is_unknown_through_the_engine`.
 - [ ] Post-merge regression on `main` shows PASS, FAIL, UNKNOWN and D-26 failure handling; the rules and contract versions are finalised (v1.3-C8).
+
+**Evidence (2026-12-14, PR #130 branch after merging `origin/main`, SQLite):**
+- `pytest ai_matching/tests` → 197 passed, 2 skipped;
+- `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` → 115 passed;
+- `ruff check ai_matching apps/matching` → All checks passed.
+
+Pre-merge report: `docs/ai/TEST_REPORT_v1.3.md`. Not run: PostgreSQL, Docker Compose.
 
 ---
 
 ### [High] NEW-31: No candidate prefilter; every candidate gets an eligibility result
 
-**Status:** Open (raised 11 Dec 2026). Prefilter proposed in **open PR #130**. Against the 14 Dec conditions, PR #130 still: picks the **supplier's** latest Review Complete assessment rather than the one linked to the candidate product (`latest_review_complete_assessment()`, v1.3-C1); has no active-category exclusion (v1.3-C4); and reads Complete as Active through an unversioned code constant (`INCLUDED_SUPPLIER_STATUSES`, v1.3-C5).
+**Status:** Resolved in PR #130 (2026-12-14), pending merge. The 14 Dec conditions are applied in commit `7892030`:
+- readiness comes from the latest Review Complete assessment whose `linked_products` include the candidate product (`latest_review_complete_assessment(assessments, product_id)`, `run_matching(assessments_by_product=…)`, v1.3-C1);
+- Phase 2 categories are excluded as "not included" with `category_not_active`, and a Phase 2 requirement is blocked (v1.3-C4);
+- `SUPPLIER_STATUS_MAPPING` (`COMPLETE → ACTIVE`), version `mvp-supplier-status-v1`, is cited on every run record and audit event (v1.3-C5).
+
+The co-owners still hold their own parts: Vishal stores the report with the run (DEP-04) and adds a product archive state; Abhishek's endpoint loads assessments with `linked_products`. Raised 11 Dec 2026.
 **Labels:** `ai-matching` `integration` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Vishal (query, product archive state, storage), Abhishek (API), Priyanka (display), Harish (tests) · **Refs:** CFG-05, D-29, v1.3-C1, C4, C5, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** BNCS decided that only Active suppliers, non-archived products and the latest Review Complete assessment with a `READY_FOR_MATCHING` outcome may enter a run. `supplier_selector.py` maps every product it is given and filters nothing, and the readiness outcome does not affect the run. `registry.Product` has no status, so a product cannot be archived. The supplier status is `complete` rather than Active (DS-23 item 1).
@@ -504,12 +521,14 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 **Fix.** Filter in Django before the engine call. Record every candidate left out, with its reason, in a prefilter report stored with the run. Send only the rest to the engine. **14 Dec:** take the readiness outcome from the latest Review Complete assessment whose `linked_products` include the candidate product (C1). Exclude candidates outside `AGRICULTURE_FOOD` as "not included" with a reason (C4). Read "Active" as `complete` through an explicit, versioned mapping recorded with each run, for the MVP only (C5).
 
 **Acceptance**
-- [ ] Draft or archived suppliers, archived products, and suppliers without a latest Review Complete and `READY_FOR_MATCHING` assessment never reach the engine.
-- [ ] Each one appears as "not included" with a reason and has no eligibility result.
-- [ ] A later assessment that is not ready excludes a supplier that was ready before.
-- [ ] A product with no Ready assessment of its own is excluded even when another product of the same supplier is Ready (C1).
-- [ ] A candidate in an inactive category is "not included" with a reason and never gets a Category Fail (C4).
-- [ ] The run record cites the version of the Complete→Active mapping (C5).
+- [x] Draft or archived suppliers, archived products, and suppliers without a latest Review Complete and `READY_FOR_MATCHING` assessment never reach the engine (`test_draft_supplier_is_not_included`, `test_archived_supplier_is_not_included`, `test_archived_product_is_not_included`, `test_supplier_without_review_complete_assessment_is_not_included`; no product archive field exists yet, so the product case is tested with a stub).
+- [x] Each one appears as "not included" with a reason and has no eligibility result (`_assert_not_included`: not sent to the engine, run record and audit counts).
+- [x] A later assessment that is not ready excludes a supplier that was ready before (`test_latest_review_complete_is_chosen_and_newer_drafts_are_ignored`, `test_review_complete_but_not_ready_is_not_included`).
+- [x] A product with no Ready assessment of its own is excluded even when another product of the same supplier is Ready (C1): `test_only_assessments_linked_to_the_product_count`, `test_assessment_cited_for_another_product_does_not_count`, `test_reads_linked_products_from_the_real_model`.
+- [x] A candidate in an inactive category is "not included" with a reason and never gets a Category Fail (C4): `ActiveCategoryTests`, `test_engine_not_included_candidate_is_recorded_without_a_result`.
+- [x] The run record cites the version of the Complete→Active mapping (C5): `test_supplier_status_mapping_version_is_recorded`.
+
+**Evidence (2026-12-14):** `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` → 115 passed (SQLite). Not run: PostgreSQL.
 
 ---
 
@@ -541,11 +560,34 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 - [x] No model name in committed defaults; `/health` reflects reality (8 Dec).
 - [ ] Service-auth decision recorded.
 
+**Re-checked 2026-12-11:** `.env.example` lines 80–85 and `docker-compose.yml` lines 52–53 default to `EMBEDDING_PROVIDER=none` with an empty model name; `GET /health` reports `semantic_required: false` and `semantic_library_available` (`test_api.py` passes). The box stays unticked only because the service-auth decision (Ajendra, Abhishek; recorded by Aryan) is still not recorded. Alok's part is done; nothing more can be implemented until that decision exists.
+
 ---
 
 **Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (7 Ruff errors in matching code).
-- ISSUE-046, Alok's part (2026-12-03, PR #116): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6, and the engine rejects unknown keys or operators with 422. The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
-- NEW-19, Alok's part (2026-12-03, PR #116): `ruff check ai_matching apps/matching` → All checks passed. `ruff format --check ai_matching apps/matching` still reports 42 files to reformat; that belongs in the separate formatting-only PR (§G).
+- ISSUE-046, Alok's part (2026-12-03, PR #116; updated 2026-12-11): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6 and now follows CFG-03, CFG-07, CFG-08, CFG-09, CFG-10 and CFG-12; the engine rejects unknown keys, operators, non-day lead times, non-monthly capacity, price criteria without basis or price unit, and mandatory export or language criteria with 422. The CFG-06/CFG-11 attribute dictionary is a proposal with Adrika (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, not approved). The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
+- NEW-19, Alok's part (re-checked 2026-12-14, Ruff 0.17.7): `ruff check ai_matching apps/matching` → All checks passed. **Open:** `ruff format`. AGENTS §G requires a separate formatting-only PR, raised after PR #130 merges, so the two do not conflict.
+
+**CFG and v1.3 dependencies (updated 2026-12-14), for the co-owners. Not Alok's code; listed so they are not lost:**
+- **Vishal:**
+  - a price-unit field on `Product` and `BuyerRequirement` (CFG-07; until then a target price is always Unknown);
+  - a product archive state (CFG-05). A supplier "Active" state is no longer needed for the MVP: v1.3 confirmed Complete = Active as a versioned mapping;
+  - canonical units and ISO country defaults at the source (CFG-03, CFG-12: `BOXES`, `CONTAINERS`, "India", "China");
+  - storage for a Reviewer-confirmed evidence failure (CFG-01);
+  - `MatchRun`/`MatchResult` storage including `excluded_candidates` and `supplier_status_mapping_version` (DEP-04).
+- **Abhishek:**
+  - the matching endpoint that loads each product's assessments with `linked_products` (v1.3: readiness per exact product) and calls `run_matching(assessments_by_product=…)`;
+  - the authorised retry;
+  - the demand readiness gate (`BuyerRequirement.evaluate_readiness` / mark-ready) must refuse a mandatory evidence criterion without an assurance level (v1.3; with Vishal);
+  - a Reviewer action that records a confirmed evidence failure with reason and audit event (CFG-01).
+- **Priyanka:** evidence `verification` (assurance level) and `declaration_permitted` inputs on the demand form (CFG-01, v1.3).
+- **Adrika:**
+  - the final controlled copy of configuration v1.3;
+  - the CFG-06/CFG-11 dictionary for cumin seeds and black pepper with Alok (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, stable-ID skeleton ready), submitted separately to BNCS;
+  - the closure package with the D-02/CRQ-001 source.
+- **Aryan:** record the BNCS directions, D-25 and the v1.3 approval date and reference in the decision register.
+
+**GitHub issues #119 and #120 (raised by Harish, 2026-12-04):** both fixed on the PR #116 branch on 2026-12-04 (`run_matching()` checks the response against the request; malformed `warnings`/`run_warnings` raise `InvalidMatchingPayloadError`), and present in this branch's code. Tests: `test_views.py` (`test_response_*_fails_the_run`) and `test_contract.py` (`test_malformed_*`, `ResponseMatchesRequestTests`), passing on 2026-12-11. Close them on GitHub once PR #116 is merged.
 
 ---
 

@@ -102,8 +102,11 @@ class SupplierSelectorTests(TestCase):
         self.supplier.save()
         self.assertEqual(len(build_candidate_payloads(Product.objects.select_related("supplier"))), 1)
 
-    def test_assessment_lookup_by_supplier(self):
+    def test_assessment_lookup_by_product(self):
+        """Configuration v1.3: the assessment is cited per exact product, not per supplier."""
         assessment = CandidateAssessment("assessment-1", 2, "ready_for_matching")
-        payloads = build_candidate_payloads([self.product], {str(self.supplier.id): assessment})
+        payloads = build_candidate_payloads([self.product], {str(self.product.id): assessment})
         self.assertEqual((payloads[0].assessment_id, payloads[0].assessment_version, payloads[0].readiness_outcome),
                          ("assessment-1", 2, "ready_for_matching"))
+        by_supplier = build_candidate_payloads([self.product], {str(self.supplier.id): assessment})
+        self.assertIsNone(by_supplier[0].assessment_id)

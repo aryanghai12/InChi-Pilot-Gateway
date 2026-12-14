@@ -28,6 +28,7 @@ from ai_matching.core.constants import (
     PreferenceOutcome,
 )
 from ai_matching.core.exceptions import (
+    CategoryNotActiveError,
     ConfigurationError,
     InvalidRequestError,
     RequirementIncompleteError,
@@ -39,6 +40,7 @@ from ai_matching.schemas.result import CandidateResult, MandatoryFinding, MatchR
 from ai_matching.services import matching_pipeline
 from ai_matching.services.matching_pipeline import run_pipeline
 from ai_matching.tests.factories import (
+    WORKED_EXAMPLE_CATEGORIES,
     candidate_payload,
     match_request_payload,
     requirement_payload,
@@ -50,6 +52,11 @@ from ai_matching.tests.factories import (
 
 def _run(candidates=None, requirement=None, **overrides) -> MatchResponse:
     return run_pipeline(MatchRequest(**match_request_payload(candidates, requirement, **overrides)))
+
+
+def _worked(body: dict) -> MatchResponse:
+    """The v2.2 §11 examples illustrate rule logic in categories that are Phase 2 for the MVP."""
+    return run_pipeline(MatchRequest(**body), active_categories=WORKED_EXAMPLE_CATEGORIES)
 
 
 def _only(response: MatchResponse) -> CandidateResult:
@@ -71,7 +78,7 @@ class WorkedExampleTests(unittest.TestCase):
     """Baseline v2.2 §11 — the three worked examples reproduce exactly."""
 
     def test_example_a_eligible_engineering_component(self):
-        result = _only(run_pipeline(MatchRequest(**worked_example_a())))
+        result = _only(_worked(worked_example_a()))
         self.assertEqual(result.eligibility_result, EligibilityResult.ELIGIBLE)
         self.assertEqual(_by_rule(result), {
             MatchingRule.CATEGORY_FIT: [CriterionOutcome.PASS],
@@ -90,7 +97,7 @@ class WorkedExampleTests(unittest.TestCase):
         self.assertIn("not verified", iso.detail)
 
     def test_example_b_information_required_shelf_stable_food(self):
-        result = _only(run_pipeline(MatchRequest(**worked_example_b())))
+        result = _only(_worked(worked_example_b()))
         self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
         self.assertEqual(_by_rule(result), {
             MatchingRule.CATEGORY_FIT: [CriterionOutcome.PASS],
@@ -108,7 +115,7 @@ class WorkedExampleTests(unittest.TestCase):
         self.assertTrue(any(line.startswith("Preferences not evaluated") for line in result.explanation))
 
     def test_example_c_not_eligible_for_this_requirement(self):
-        result = _only(run_pipeline(MatchRequest(**worked_example_c())))
+        result = _only(_worked(worked_example_c()))
         self.assertEqual(result.eligibility_result, EligibilityResult.NOT_ELIGIBLE)
         failed = [f for f in result.mandatory_findings if f.outcome == CriterionOutcome.FAIL]
         self.assertEqual([f.rule for f in failed], [MatchingRule.MOQ])
@@ -184,6 +191,8 @@ class AcceptanceCriteriaTests(unittest.TestCase):
             "currency": candidate_payload(1, currency="INR"),
             "basis": candidate_payload(2, price_basis="CIF"),
             "missing basis": candidate_payload(3, price_basis=""),
+            "price unit": candidate_payload(4, price_unit="KILOGRAM"),
+            "missing price unit": candidate_payload(5, price_unit=""),
         }
         results = {r.candidate_id: r for r in _run(list(cases.values()), requirement).results}
         for name, payload in cases.items():
@@ -192,12 +201,31 @@ class AcceptanceCriteriaTests(unittest.TestCase):
                 self.assertEqual(_by_rule(result)[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.UNKNOWN])
                 self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
 
-    def test_ac17_compatible_price_is_compared(self):
+    def test_cfg07_price_range_against_buyer_maximum(self):
+        """CFG-07: min > max -> Fail; supplier max within -> Pass; overlap -> Unknown; lowest price alone never passes."""
         requirement = requirement_payload(target_price_max="11", currency_code="USD", price_basis="FOB")
-        within, above = candidate_payload(1, price_min="10"), candidate_payload(2, price_min="12", price_max="13")
-        results = {r.candidate_id: r for r in _run([within, above], requirement).results}
-        self.assertEqual(_by_rule(results[within["candidate_id"]])[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.PASS])
-        self.assertEqual(_by_rule(results[above["candidate_id"]])[MatchingRule.COMMERCIAL_FIT], [CriterionOutcome.FAIL])
+        cases = {
+            "range within": (candidate_payload(1, price_min="9", price_max="11"), CriterionOutcome.PASS),
+            "minimum above": (candidate_payload(2, price_min="12", price_max="13"), CriterionOutcome.FAIL),
+            "overlap": (candidate_payload(3, price_min="10", price_max="12"), CriterionOutcome.UNKNOWN),
+            "only minimum, within": (candidate_payload(4, price_min="10", price_max=None), CriterionOutcome.UNKNOWN),
+            "only minimum, above": (candidate_payload(5, price_min="12", price_max=None), CriterionOutcome.FAIL),
+            "only maximum, within": (candidate_payload(6, price_min=None, price_max="11"), CriterionOutcome.PASS),
+            "only maximum, above": (candidate_payload(7, price_min=None, price_max="12"), CriterionOutcome.UNKNOWN),
+        }
+        results = {r.candidate_id: r for r in _run([c for c, _ in cases.values()], requirement).results}
+        for name, (payload, expected) in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(_by_rule(results[payload["candidate_id"]])[MatchingRule.COMMERCIAL_FIT], [expected])
+
+    def test_cfg05_candidate_without_ready_assessment_is_refused_not_evaluated(self):
+        """CFG-05: a candidate that is not ready never receives an eligibility result."""
+        for overrides in ({"readiness_outcome": "information_required"}, {"readiness_outcome": None},
+                          {"assessment_id": None}, {"assessment_version": None}):
+            with self.subTest(**{k: str(v) for k, v in overrides.items()}):
+                body = match_request_payload(candidates=[candidate_payload(1, **overrides)])
+                with self.assertRaises(ValidationError):
+                    MatchRequest.model_validate(body)
 
     def test_ac18_result_retains_exact_input_versions_rules_version_date_and_findings(self):
         response = _run([candidate_payload(1)])
@@ -219,25 +247,97 @@ class ResultLogicTests(unittest.TestCase):
 
     def test_category_is_always_evaluated_even_without_a_category_criterion(self):
         requirement = requirement_payload(mandatory_criteria=[])
-        result = _only(_run([candidate_payload(1, product_category="SHELF_STABLE_FOOD")], requirement))
+        result = _only(_run([candidate_payload(1, product_category="Agriculture and Food")], requirement))
         self.assertEqual(result.mandatory_findings[0].rule, MatchingRule.CATEGORY_FIT)
-        self.assertEqual(result.mandatory_findings[0].outcome, CriterionOutcome.FAIL)
-        self.assertEqual(result.eligibility_result, EligibilityResult.NOT_ELIGIBLE)
+        self.assertEqual(result.mandatory_findings[0].outcome, CriterionOutcome.PASS)
+
+    def test_different_code_in_active_categories_is_a_category_fail(self):
+        """A structured, comparable contradiction still FAILs (CFG-02) when both categories are active."""
+        requirement = requirement_payload(mandatory_criteria=[])
+        response = run_pipeline(
+            MatchRequest(**match_request_payload([candidate_payload(1, product_category="TEXTILES")], requirement)),
+            active_categories=frozenset({"AGRICULTURE_FOOD", "TEXTILES"}),
+        )
+        self.assertEqual(_only(response).mandatory_findings[0].outcome, CriterionOutcome.FAIL)
+
+
+class ActiveCategoryTests(unittest.TestCase):
+    """Configuration v1.3: AGRICULTURE_FOOD is the only active MVP category; the rest are Phase 2."""
+
+    def test_candidate_in_phase2_category_is_not_included_and_gets_no_category_fail(self):
+        response = _run([candidate_payload(1), candidate_payload(2, product_category="SHELF_STABLE_FOOD"),
+                         candidate_payload(3, product_category="Marine Products")])
+        self.assertEqual([r.candidate_id for r in response.results], [candidate_payload(1)["candidate_id"]])
+        self.assertEqual([(n.candidate_id, n.reason_code) for n in response.not_included], [
+            (candidate_payload(2)["candidate_id"], "category_not_active"),
+            (candidate_payload(3)["candidate_id"], "category_not_active"),
+        ])
+        self.assertEqual((response.metrics.candidates_received, response.metrics.not_included), (3, 2))
+        self.assertFalse(any(f.outcome == CriterionOutcome.FAIL and f.rule == MatchingRule.CATEGORY_FIT
+                             for r in response.results for f in r.mandatory_findings))
+
+    def test_every_inactive_d02_category_is_excluded_not_evaluated(self):
+        """v1.3-C4: Minerals & Metals, Marine Products, Chemicals and Petroleum Products are Phase 2."""
+        for index, category in enumerate(("Minerals & Metals", "Marine Products", "Chemicals",
+                                          "Petroleum Products"), start=2):
+            with self.subTest(category=category):
+                response = _run([candidate_payload(index, product_category=category)])
+                self.assertEqual((response.results, [n.reason_code for n in response.not_included]),
+                                 ([], ["category_not_active"]))
+
+    def test_requirement_in_phase2_category_is_blocked_before_evaluation(self):
+        for category in ("ENG_COMPONENT", "Marine Products", "TEXTILES", "Petroleum Products"):
+            with self.subTest(category=category), self.assertRaises(CategoryNotActiveError):
+                _run([candidate_payload(1)], requirement_payload(product_category=category))
+
+    def test_unrecognised_candidate_category_is_evaluated_as_unknown_not_excluded(self):
+        """An unrecognised value is not a Phase 2 category: CFG-02 keeps it Unknown."""
+        response = _run([candidate_payload(1, product_category="Spices of the world")])
+        self.assertEqual(response.not_included, [])
+        self.assertEqual(_by_rule(_only(response))[MatchingRule.CATEGORY_FIT], [CriterionOutcome.UNKNOWN])
+
+    def test_display_spellings_of_the_active_category(self):
+        for raw in ("AGRICULTURE_FOOD", "Agriculture & Food", "Agriculture and Food", "agri-food"):
+            with self.subTest(raw=raw):
+                response = _run([candidate_payload(1, product_category=raw)])
+                self.assertEqual(_by_rule(_only(response))[MatchingRule.CATEGORY_FIT], [CriterionOutcome.PASS])
+
+
+class EvidenceAssuranceLevelTests(unittest.TestCase):
+    """Configuration v1.3: a mandatory evidence criterion without an accepted assurance level is incomplete."""
+
+    def test_undefined_assurance_level_is_unknown_even_with_source_checked_evidence(self):
+        requirement = requirement_payload(evidence_criteria=[{"evidence_type": "TEST_REPORT",
+                                                              "classification": "mandatory"}])
+        result = _only(_run([candidate_payload(1)], requirement))
+        evidence = next(f for f in result.mandatory_findings if f.rule == MatchingRule.REQUIRED_EVIDENCE)
+        self.assertEqual(evidence.outcome, CriterionOutcome.UNKNOWN)
+        self.assertIn("assurance level", evidence.detail)
+        self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
+
+    def test_declaration_permitted_is_itself_a_defined_assurance_level(self):
+        """v1.3-C3 lists 'declaration permitted' as an accepted assurance level."""
+        requirement = requirement_payload(evidence_criteria=[{"evidence_type": "TEST_REPORT",
+                                                              "classification": "mandatory",
+                                                              "declaration_permitted": True}])
+        candidate = candidate_payload(1, evidence=[{"evidence_type": "TEST_REPORT", "condition": "SELF_DECLARED"}])
+        result = _only(_run([candidate], requirement))
+        self.assertEqual(_by_rule(result)[MatchingRule.REQUIRED_EVIDENCE], [CriterionOutcome.PASS])
 
     def test_findings_follow_the_v22_rule_order(self):
         requirement = requirement_payload(
             target_price_max="20", currency_code="USD", price_basis="FOB",
             mandatory_criteria=[
                 {"criterion_key": "Synthetic free text", "operator": "manual_review", "value": {"text": "x"}},
-                {"criterion_key": "origin_country", "operator": "equals", "value": {"value": "IN"}},
                 {"criterion_key": "spec.material_grade", "operator": "equals", "value": {"value": "SS316"}},
             ],
         )
         rules = [f.rule for f in _only(_run([candidate_payload(1)], requirement)).mandatory_findings]
+        # Rule 9 (export and language) produces no mandatory finding in the MVP (CFG-10).
         self.assertEqual(rules, [
             MatchingRule.CATEGORY_FIT, MatchingRule.TECHNICAL_SPECIFICATION, MatchingRule.QUANTITY_CAPACITY,
             MatchingRule.MOQ, MatchingRule.LEAD_TIME_DELIVERY, MatchingRule.REQUIRED_EVIDENCE,
-            MatchingRule.COMMERCIAL_FIT, MatchingRule.EXPORT_LANGUAGE, MatchingRule.UNSTRUCTURED_CRITERION,
+            MatchingRule.COMMERCIAL_FIT, MatchingRule.UNSTRUCTURED_CRITERION,
         ])
 
     def test_optional_rules_not_applied_when_buyer_did_not_set_them(self):

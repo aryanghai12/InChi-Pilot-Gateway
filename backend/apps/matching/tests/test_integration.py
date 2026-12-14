@@ -27,6 +27,7 @@ from apps.matching.exceptions.matching_exceptions import (
     MatchingEngineTimeoutError,
 )
 from apps.matching.integrations.ai_engine_client import AIEngineClient
+from apps.matching.schemas.matching_request import RULES_VERSION
 from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services.request_builder import build_matching_request
 from apps.matching.tests.helpers import (
@@ -82,7 +83,7 @@ class AIEngineClientTests(SimpleTestCase):
         result = self.client.match(self.payload)
         self.assertIsInstance(result, MatchingResponsePayload)
         self.assertEqual(result.results[0].eligibility_result, "ELIGIBLE")
-        self.assertEqual(self.server.received_body["rules_version"], "v2.2-rules-r1")
+        self.assertEqual(self.server.received_body["rules_version"], RULES_VERSION)
         self.assertEqual(self.server.received_body["evaluation_date"], "2026-12-01")
 
     def test_correlation_id_is_forwarded(self):

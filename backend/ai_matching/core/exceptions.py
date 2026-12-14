@@ -13,7 +13,7 @@ eligibility result, bypasses a mandatory rule or invokes an alternative engine.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 """
 
 
@@ -44,6 +44,14 @@ class RequirementNotReadyError(MatchingEngineException):
     code = "requirement_not_ready"
     http_status = 409
     default_message = "The buyer requirement is not Ready for Matching; no match run can be created."
+
+
+class CategoryNotActiveError(MatchingEngineException):
+    """Configuration v1.3: the requirement's category is a Phase 2 category, so it cannot be matched."""
+
+    code = "category_not_active"
+    http_status = 409
+    default_message = "The buyer requirement's category is not active for the MVP; no match run can be created."
 
 
 class RequirementIncompleteError(MatchingEngineException):

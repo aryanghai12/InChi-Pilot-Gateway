@@ -19,15 +19,20 @@ docs/ai/PREPROCESSING.md.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# Canonical unit codes mirror backend/apps/registry/models.py (QuantityUnit,
-# LeadTimeUnit) plus the v2.2 §5.1 units that have no registry equivalent (LITRE,
-# CARTON). Category codes include BOTH the v2.2 §5.1 list and the provisional
-# "Field Dictionary v1.4" list used by apps.demand today; which list is
-# authoritative is D-23. Codes from different lists are never mapped onto each
-# other.
+# BNCS CFG-03 (approved): the canonical quantity units are PIECE, KILOGRAM,
+# METRIC_TONNE, LITRE and CARTON. Spelling aliases (including the registry codes
+# PIECES, KG and MT) map onto them; any other unit (e.g. BOXES, CONTAINERS) is
+# unrecognised, so comparisons with it are Unknown. Nothing is converted.
+# BNCS CFG-12: countries are ISO 3166-1 alpha-2 codes. A legacy free-text value
+# ("India") is flagged for correction and never silently mapped.
+# Categories: configuration v1.3 confirmed Agriculture & Food (AGRICULTURE_FOOD,
+# from the "Field Dictionary v1.4" list used by apps.demand) as the only active
+# MVP category (constants.ACTIVE_CATEGORY_CODES). The other v1.4 codes and the
+# v2.2 §5.1 codes stay recognised so they can be identified as Phase 2; codes from
+# different lists are never mapped onto each other (D-23, D-27).
 """
 
 from __future__ import annotations
@@ -42,6 +47,7 @@ from decimal import Decimal
 from ai_matching.core.constants import (
     EMBEDDING_TEXT_TEMPLATE_VERSION,
     EvidenceCondition,
+    EvidenceVerification,
     QualityFlag,
 )
 from ai_matching.schemas.buyer import BuyerRequirementInput
@@ -51,27 +57,31 @@ from ai_matching.schemas.supplier import SupplierCandidateInput
 # Alias tables. Keys are normalised lookup tokens (see _token()).
 # ---------------------------------------------------------------------------
 
-# Canonical codes = registry QuantityUnit, plus the v2.2 §5.1 units LITRE and CARTON.
-# The v2.2 codes PIECE, KILOGRAM and METRIC_TONNE are aliases of the registry codes
-# (same unit, different spelling). A BOX is not assumed to be a CARTON.
+# CFG-03 (approved): canonical codes PIECE, KILOGRAM, METRIC_TONNE, LITRE, CARTON.
+# Keys are spelling aliases of the same unit, including the registry codes PIECES,
+# KG and MT. BOXES and CONTAINERS are not canonical and a BOX is not a CARTON, so
+# they stay unrecognised. Every value must be in CANONICAL_QUANTITY_UNITS.
 QUANTITY_UNIT_ALIASES: dict[str, str] = {
-    "MT": "MT", "TONNE": "MT", "TONNES": "MT", "METRIC_TONNE": "MT", "METRIC_TONNES": "MT",
-    "KG": "KG", "KGS": "KG", "KILOGRAM": "KG", "KILOGRAMS": "KG",
-    "PIECES": "PIECES", "PIECE": "PIECES", "PCS": "PIECES", "PC": "PIECES",
-    "BOXES": "BOXES", "BOX": "BOXES",
-    "CONTAINERS": "CONTAINERS", "CONTAINER": "CONTAINERS",
-    "LITRE": "LITRE", "LITRES": "LITRE", "LITER": "LITRE", "LITERS": "LITRE", "L": "LITRE",
+    "PIECE": "PIECE", "PIECES": "PIECE", "PCS": "PIECE", "PC": "PIECE",
+    "KILOGRAM": "KILOGRAM", "KILOGRAMS": "KILOGRAM", "KILOGRAMME": "KILOGRAM", "KILOGRAMMES": "KILOGRAM",
+    "KG": "KILOGRAM", "KGS": "KILOGRAM",
+    "METRIC_TONNE": "METRIC_TONNE", "METRIC_TONNES": "METRIC_TONNE", "METRIC_TON": "METRIC_TONNE",
+    "METRIC_TONS": "METRIC_TONNE", "TONNE": "METRIC_TONNE", "TONNES": "METRIC_TONNE", "MT": "METRIC_TONNE",
+    "LITRE": "LITRE", "LITRES": "LITRE", "LITER": "LITRE", "LITERS": "LITRE",
     "CARTON": "CARTON", "CARTONS": "CARTON", "CTN": "CARTON", "CTNS": "CARTON",
 }
 
-# Canonical codes = registry LeadTimeUnit. The demand seed stores "days".
+# Recognised lead-time units (registry LeadTimeUnit; the demand seed stores "days").
+# Only DAYS is comparable (CFG-09): WEEKS and MONTHS are recognised so the user can
+# be told to correct them, and are never converted.
 LEAD_TIME_UNIT_ALIASES: dict[str, str] = {
     "DAYS": "DAYS", "DAY": "DAYS", "D": "DAYS",
     "WEEKS": "WEEKS", "WEEK": "WEEKS", "WK": "WEEKS", "WKS": "WEEKS",
     "MONTHS": "MONTHS", "MONTH": "MONTHS",
 }
 
-# Canonical codes = registry CapacityPeriod, plus WEEK (v2.2 PRD-011).
+# Recognised periods (registry CapacityPeriod, plus WEEK from v2.2 PRD-011). Only
+# MONTH is comparable (CFG-08); the others are never converted.
 CAPACITY_PERIOD_ALIASES: dict[str, str] = {
     "WEEK": "WEEK", "WEEKLY": "WEEK", "PER_WEEK": "WEEK",
     "MONTH": "MONTH", "MONTHLY": "MONTH", "PER_MONTH": "MONTH",
@@ -79,20 +89,21 @@ CAPACITY_PERIOD_ALIASES: dict[str, str] = {
     "YEAR": "YEAR", "YEARLY": "YEAR", "ANNUAL": "YEAR", "PER_YEAR": "YEAR",
 }
 
-# ISO 3166-1 alpha-2 for the markets present in repository reference data
-# (registry serializer maps India/China; demand seed markets IN, CN, AE).
-COUNTRY_ALIASES: dict[str, str] = {
-    "IN": "IN", "IND": "IN", "INDIA": "IN",
-    "CN": "CN", "CHN": "CN", "CHINA": "CN",
-    "AE": "AE", "ARE": "AE", "UAE": "AE", "UNITED_ARAB_EMIRATES": "AE",
-}
+# CFG-12: ISO 3166-1 alpha-2 shape only (IN = pilot supplier origin, CN = buyer
+# destination). Names and alpha-3 codes are legacy free text: flagged, never mapped.
+_COUNTRY_PATTERN = re.compile(r"^[A-Z]{2}$")
 
 # Two category reference lists exist (D-23 open). Each canonical code belongs to one list.
 # v2.2 §5.1 category_code values:
 V22_CATEGORY_CODES = frozenset({"ENG_COMPONENT", "INDUSTRIAL_INPUT", "SHELF_STABLE_FOOD"})
-# PROVISIONAL "Field Dictionary v1.4" categories used by apps.demand today:
+# "Field Dictionary v1.4" categories used by apps.demand, plus PETROLEUM_PRODUCTS, the one
+# D-02 shortlist category (BNCS, 19 Nov) that v1.4 does not list. The five D-02 categories
+# are AGRICULTURE_FOOD, MINERALS, MARINE, CHEMICALS and PETROLEUM_PRODUCTS. AGRICULTURE_FOOD
+# is the BNCS code confirmed in configuration v1.3 and the only active one; every other
+# code is Phase 2 for the MVP, so it must be recognised to be excluded with a reason (v1.3-C4).
 V14_CATEGORY_CODES = frozenset({
-    "AGRI_FOOD", "TEXTILES", "ENGINEERING", "ELECTRONICS", "CHEMICALS", "MINERALS", "MARINE",
+    "AGRICULTURE_FOOD", "TEXTILES", "ENGINEERING", "ELECTRONICS", "CHEMICALS", "MINERALS", "MARINE",
+    "PETROLEUM_PRODUCTS",
 })
 
 CATEGORY_ALIASES: dict[str, str] = {
@@ -102,7 +113,10 @@ CATEGORY_ALIASES: dict[str, str] = {
     "INDUSTRIAL_INPUT": "INDUSTRIAL_INPUT", "INDUSTRIAL_INPUTS": "INDUSTRIAL_INPUT",
     "SHELF_STABLE_FOOD": "SHELF_STABLE_FOOD", "SHELF_STABLE_FOODS": "SHELF_STABLE_FOOD",
     # Field Dictionary v1.4 (apps.demand ProductCategory)
-    "AGRI_FOOD": "AGRI_FOOD", "AGRICULTURE_AND_FOOD": "AGRI_FOOD",
+    # "Agriculture & Food" tokenises to AGRICULTURE_FOOD; the demand display value is
+    # "Agriculture and Food".
+    "AGRICULTURE_FOOD": "AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD": "AGRICULTURE_FOOD",
+    "AGRI_FOOD": "AGRICULTURE_FOOD",
     "TEXTILES": "TEXTILES",
     "ENGINEERING": "ENGINEERING", "ENGINEERING_GOODS": "ENGINEERING",
     "ELECTRONICS": "ELECTRONICS", "ELECTRONIC_GOODS": "ELECTRONICS",
@@ -110,6 +124,9 @@ CATEGORY_ALIASES: dict[str, str] = {
     # Seed display name is "Minerals and Metals"; frontend type uses "Minerals & Metals".
     "MINERALS": "MINERALS", "MINERALS_AND_METALS": "MINERALS", "MINERALS_METALS": "MINERALS",
     "MARINE": "MARINE", "MARINE_PRODUCTS": "MARINE",
+    # D-02 shortlist category not in the v1.4 dictionary (Phase 2 for the MVP)
+    "PETROLEUM_PRODUCTS": "PETROLEUM_PRODUCTS", "PETROLEUM_PRODUCT": "PETROLEUM_PRODUCTS",
+    "PETROLEUM": "PETROLEUM_PRODUCTS",
 }
 
 # v2.2 §7 evidence conditions, accepted in any case or separator style
@@ -137,11 +154,28 @@ class QualityIssue:
 
 @dataclass(frozen=True)
 class PreparedEvidence:
-    """One evidence record after normalisation. condition is None when unrecognised."""
+    """
+    One evidence record after normalisation. condition is None when unrecognised.
+    confirmed_failure is the Reviewer's reason and audit event ID, when one was recorded (CFG-01).
+    """
 
     evidence_type: str
     condition: EvidenceCondition | None
     expiry_date: date | None
+    confirmed_failure: tuple[str, str] | None = None
+
+
+@dataclass(frozen=True)
+class EvidenceRequirement:
+    """
+    One evidence type a requirement asks for, and what satisfies it (CFG-01).
+    verification is None when the criterion does not define its accepted assurance
+    level: configuration v1.3 makes that criterion incomplete, and its finding Unknown.
+    """
+
+    evidence_type: str
+    verification: EvidenceVerification | None = None
+    declaration_permitted: bool = False
 
 
 @dataclass(frozen=True)
@@ -231,7 +265,12 @@ def normalise_capacity_period(value: str | None) -> NormalisedCode:
 
 
 def normalise_country(value: str | None) -> NormalisedCode:
-    return _normalise_with_aliases(value, COUNTRY_ALIASES)
+    """An ISO 3166-1 alpha-2 code in any case (CFG-12). Anything else is unrecognised, never mapped."""
+    raw = normalise_text(value)
+    if not raw:
+        return NormalisedCode(code=None, raw="")
+    token = raw.upper()
+    return NormalisedCode(code=token if _COUNTRY_PATTERN.match(token) else None, raw=raw)
 
 
 def normalise_category(value: str | None) -> NormalisedCode:
@@ -296,6 +335,17 @@ def _coded_field(
     elif required_for_quality:
         collector.add(QualityFlag.MISSING_VALUE, field_name, f"'{field_name}' is not provided.")
     return None
+
+
+def _country_field(collector: _IssueCollector, field_name: str, value: str | None) -> str | None:
+    """CFG-12: an alpha-2 code, or None with a correction flag for legacy free text. Never mapped."""
+    result = normalise_country(value)
+    if result.code is None and result.raw:
+        collector.add(
+            QualityFlag.LEGACY_FREE_TEXT_VALUE, field_name,
+            f"'{field_name}' is not an ISO 3166-1 alpha-2 code; correct it (e.g. IN, CN). It is not mapped.",
+        )
+    return result.code
 
 
 def _measured_field(
@@ -374,13 +424,8 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
             collector, "product_category", normalise_category(candidate.product_category),
             QualityFlag.UNRECOGNISED_CATEGORY,
         ),
-        "origin_country": _coded_field(
-            collector, "origin", normalise_country(candidate.origin), QualityFlag.UNRECOGNISED_COUNTRY
-        ),
-        "supplier_country": _coded_field(
-            collector, "supplier_country", normalise_country(candidate.supplier_country),
-            QualityFlag.UNRECOGNISED_COUNTRY,
-        ),
+        "origin_country": _country_field(collector, "origin", candidate.origin),
+        "supplier_country": _country_field(collector, "supplier_country", candidate.supplier_country),
     }
 
     values["moq_value"], values["moq_unit"] = _measured_field(
@@ -412,6 +457,7 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
         else normalise_currency(candidate.currency).code
     )
     values["price_basis"] = normalise_price_basis(candidate.price_basis)
+    values["price_unit"] = normalise_quantity_unit(candidate.price_unit).code
 
     evidence = []
     for index, item in enumerate(candidate.evidence):
@@ -421,7 +467,11 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
                 QualityFlag.UNRECOGNISED_EVIDENCE_CONDITION, f"evidence[{index}].condition",
                 "Evidence condition is missing or not a v2.2 condition code; it cannot satisfy a criterion.",
             )
-        evidence.append(PreparedEvidence(normalise_evidence_type(item.evidence_type), condition, item.expiry_date))
+        failure = item.reviewer_confirmed_failure
+        evidence.append(PreparedEvidence(
+            normalise_evidence_type(item.evidence_type), condition, item.expiry_date,
+            (normalise_text(failure.reason), failure.audit_event_id) if failure else None,
+        ))
     values["evidence"] = tuple(evidence)
     # Declared attributes are compared as given; keys are already bounded identifiers.
     values["declared_attributes"] = dict(candidate.declared_attributes)
@@ -441,6 +491,41 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
     )
 
 
+def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
+    """
+    One EvidenceRequirement per evidence type, sorted by type. When a type is listed
+    twice, the stricter reading wins: a source check if either asks for one; otherwise
+    an undefined assurance level if either leaves it undefined (v1.3: incomplete);
+    and a declaration only if every entry permits it (CFG-01).
+    """
+    merged: dict[str, EvidenceRequirement] = {}
+    for item in criteria:
+        evidence_type = normalise_evidence_type(item.evidence_type)
+        # v1.3-C3 lists three accepted assurance levels: declaration permitted, presence only,
+        # or source check. A criterion that permits a declaration has therefore defined its
+        # level, and anything a declaration satisfies, a received document satisfies too.
+        verification = item.verification
+        if verification is None and item.declaration_permitted:
+            verification = EvidenceVerification.PRESENCE
+        current = EvidenceRequirement(evidence_type, verification, item.declaration_permitted)
+        previous = merged.get(evidence_type)
+        if previous is not None:
+            levels = (previous.verification, current.verification)
+            if EvidenceVerification.SOURCE_CHECK in levels:
+                verification = EvidenceVerification.SOURCE_CHECK
+            elif None in levels:
+                verification = None
+            else:
+                verification = EvidenceVerification.PRESENCE
+            current = EvidenceRequirement(
+                evidence_type, verification,
+                previous.declaration_permitted and current.declaration_permitted
+                and verification != EvidenceVerification.SOURCE_CHECK,
+            )
+        merged[evidence_type] = current
+    return tuple(merged[key] for key in sorted(merged))
+
+
 def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequirement:
     collector = _IssueCollector()
 
@@ -452,10 +537,7 @@ def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequireme
             collector, "product_category", normalise_category(requirement.product_category),
             QualityFlag.UNRECOGNISED_CATEGORY,
         ),
-        "target_market": _coded_field(
-            collector, "target_market", normalise_country(requirement.target_market),
-            QualityFlag.UNRECOGNISED_COUNTRY, required_for_quality=False,
-        ),
+        "target_market": _country_field(collector, "target_market", requirement.target_market),
     }
     values["quantity_value"], values["quantity_unit"] = _measured_field(
         collector, "quantity_value", requirement.quantity_value,
@@ -473,22 +555,18 @@ def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequireme
     values["target_price_max"] = requirement.target_price_max
     values["currency_code"] = normalise_currency(requirement.currency_code).code
     values["price_basis"] = normalise_price_basis(requirement.price_basis)
-    mandatory = {
-        normalise_evidence_type(item.evidence_type)
-        for item in requirement.evidence_criteria
-        if item.classification.strip().lower() == "mandatory"
-    }
-    values["mandatory_evidence"] = tuple(sorted(mandatory))
+    values["price_unit"] = normalise_quantity_unit(requirement.price_unit).code
+    values["delivery_window_start"] = requirement.delivery_window_start
+    values["delivery_window_end"] = requirement.delivery_window_end
+    mandatory = _evidence_requirements(item for item in requirement.evidence_criteria
+                                       if item.classification.strip().lower() == "mandatory")
+    values["mandatory_evidence"] = mandatory
     # An evidence type listed as both mandatory and preferred is treated as mandatory only.
+    mandatory_types = {e.evidence_type for e in mandatory}
     values["preferred_evidence"] = tuple(
-        sorted(
-            {
-                normalise_evidence_type(item.evidence_type)
-                for item in requirement.evidence_criteria
-                if item.classification.strip().lower() != "mandatory"
-            }
-            - mandatory
-        )
+        e for e in _evidence_requirements(item for item in requirement.evidence_criteria
+                                          if item.classification.strip().lower() != "mandatory")
+        if e.evidence_type not in mandatory_types
     )
 
     if not (normalise_text(requirement.title) or normalise_text(requirement.specification_text)):

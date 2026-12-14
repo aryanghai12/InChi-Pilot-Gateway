@@ -12,7 +12,7 @@ package up. No model path, secret or payload value is reported.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 """
 
 from typing import Annotated
