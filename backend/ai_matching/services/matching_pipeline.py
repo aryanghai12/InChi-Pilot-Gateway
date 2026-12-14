@@ -3,7 +3,9 @@ Matching Pipeline Orchestrator — Baseline v2.2 deterministic rules engine (D-2
 
     1. Requirement gate ............ stop unless the requirement is Ready for Matching (§9.2 rule 1, AC-12)
     2. Preparation and normalisation  services/preprocessing.py
-    3. Requirement validation ...... §9.1 minimum and configured criteria (services/eligibility.build_rule_plan)
+    3. Requirement validation ...... active category (v1.3), §9.1 minimum and configured criteria
+    3b. Candidate inclusion ......... a candidate in a Phase 2 category is reported in `not_included`
+                                      with a reason; it gets no result and no Category Fail (v1.3)
     4. Mandatory rules 2–9 ......... services/eligibility.evaluate_candidate (Pass / Unknown / Fail)
     5. Result logic ................ §9.3 (schemas/result.result_for)
     6. Preferences ................. §9.2 rule 10, ELIGIBLE only (services/preferences.py)
@@ -28,7 +30,9 @@ Status: Implemented for D-21 / D-26 (30 Nov 2026).
 from __future__ import annotations
 
 from ai_matching.core.constants import (
+    ACTIVE_CATEGORY_CODES,
     CONTRACT_VERSION,
+    NOT_INCLUDED_CATEGORY_NOT_ACTIVE,
     READY_FOR_MATCHING,
     RULES_VERSION,
     EligibilityResult,
@@ -37,6 +41,7 @@ from ai_matching.core.constants import (
     RunStatus,
 )
 from ai_matching.core.exceptions import (
+    CategoryNotActiveError,
     MatchingEngineException,
     RequirementNotReadyError,
     RuleEvaluationError,
@@ -48,6 +53,7 @@ from ai_matching.schemas.result import (
     MandatoryFinding,
     MatchResponse,
     MatchWarning,
+    NotIncludedCandidate,
     PreferenceFinding,
     RunMetrics,
     result_for,
@@ -143,9 +149,21 @@ def _evaluate(
     )
 
 
-def run_pipeline(request: MatchRequest) -> MatchResponse:
-    """Run the deterministic rules engine. Returns a complete response or raises (no partial results)."""
+def _not_active(code: object, active_categories: frozenset[str]) -> bool:
+    """A recognised category code that is not active for the MVP. Unrecognised (None) is not 'inactive'."""
+    return code is not None and code not in active_categories
+
+
+def run_pipeline(request: MatchRequest, active_categories: frozenset[str] | None = None) -> MatchResponse:
+    """
+    Run the deterministic rules engine. Returns a complete response or raises (no partial results).
+
+    active_categories defaults to the configuration v1.3 set (ACTIVE_CATEGORY_CODES). Tests of the
+    Baseline v2.2 §11 worked examples pass their own categories, because those examples illustrate
+    the rule logic in categories that are Phase 2 for the MVP.
+    """
     cid = request.correlation_id
+    active = ACTIVE_CATEGORY_CODES if active_categories is None else active_categories
 
     # 1 — requirement gate (v2.2 §9.2 rule 1, AC-12). Nothing is evaluated for a non-ready requirement.
     if normalise_status(request.requirement.requirement_status) != READY_FOR_MATCHING:
@@ -153,15 +171,26 @@ def run_pipeline(request: MatchRequest) -> MatchResponse:
 
     # 2–3 — preparation and requirement validation (invalid configuration fails the run explicitly).
     requirement = prepare_requirement(request.requirement)
+    if _not_active(requirement.values.get("product_category"), active):
+        raise CategoryNotActiveError()  # v1.3: blocked, never a Category Fail
     plan = build_rule_plan(requirement, request.requirement.mandatory_criteria)
     preferences = parse_preferences(request.requirement.preference_criteria, requirement.values["preferred_evidence"])
 
     # 4–7 — every candidate, or none (D-26). Any unexpected error is a rule-evaluation failure.
+    results: list[CandidateResult] = []
+    not_included: list[NotIncludedCandidate] = []
     try:
-        results = [
-            _evaluate(request, source, prepare_candidate(source), plan, preferences)
-            for source in request.candidates
-        ]
+        for source in request.candidates:
+            candidate = prepare_candidate(source)
+            category = candidate.values.get("product_category")
+            if _not_active(category, active):
+                not_included.append(NotIncludedCandidate(
+                    candidate_id=source.candidate_id, supplier_id=source.supplier_id,
+                    reason_code=NOT_INCLUDED_CATEGORY_NOT_ACTIVE,
+                    detail=f"Product category {category} is not active for the MVP (Phase 2); not evaluated.",
+                ))
+                continue
+            results.append(_evaluate(request, source, candidate, plan, preferences))
     except MatchingEngineException:
         raise
     except Exception as exc:
@@ -181,11 +210,13 @@ def run_pipeline(request: MatchRequest) -> MatchResponse:
         requirement_id=request.requirement.requirement_id,
         requirement_version=request.requirement.requirement_version,
         results=results,
+        not_included=sorted(not_included, key=lambda n: (n.supplier_id, n.candidate_id)),
         run_warnings=[] if counts[EligibilityResult.ELIGIBLE] else [NO_ELIGIBLE_WARNING],
         metrics=RunMetrics(
             candidates_received=len(request.candidates),
             eligible=counts[EligibilityResult.ELIGIBLE],
             information_required=counts[EligibilityResult.INFORMATION_REQUIRED],
             not_eligible=counts[EligibilityResult.NOT_ELIGIBLE],
+            not_included=len(not_included),
         ),
     )

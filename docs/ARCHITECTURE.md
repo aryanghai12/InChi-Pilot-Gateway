@@ -319,8 +319,10 @@ The matching system has two components in `backend/`, both owned by Alok (C7). D
 
 1. **Component A: Django integration layer (`backend/apps/matching/`)**
    - **`services/matching_service.py`:** `run_matching()`.
-     - Applies the requirement gate. A requirement that isn't Ready for Matching, or that has blockers, creates no run (v2.2 AC-12).
-     - Builds the request, calls the engine, and returns a completed or failed outcome.
+     - Applies the requirement gate. A requirement that isn't Ready for Matching, or that has blockers, creates no run (v2.2 AC-12): a blocked precondition, never a failed eligibility result.
+     - Blocks a requirement in a Phase 2 category before any run (Configuration v1.3: only Agriculture & Food, `AGRICULTURE_FOOD`, is active).
+     - Applies the CFG-05 prefilter: only an Active supplier (Complete counts as Active for the MVP through a versioned mapping), a non-archived product, and a product whose own latest Review Complete assessment is `READY_FOR_MATCHING` enter the run. The others, and candidates the engine reports in a Phase 2 category, are recorded as not included on the run and in its audit event, and get no eligibility result.
+     - Builds the request, calls the engine, checks the response answers the request it sent, and returns a completed or failed outcome.
      - Every engine-side failure becomes a failed outcome (D-26): no results, input and rules versions preserved, an error reference, and a safe failure message.
    - **`services/request_builder.py`:** maps `BuyerRequirement` read-only to the contract. Free-text criteria become `manual_review`, which is always Unknown.
    - **`services/supplier_selector.py`:** maps registry products and suppliers to candidates, with their input versions and v2.2 §7 evidence conditions. It defines no query; candidate queries are Vishal's.
@@ -338,12 +340,14 @@ The matching system has two components in `backend/`, both owned by Alok (C7). D
 
 ---
 
-### 6.2 Matching sequence (Baseline v2.2 §9.2–§9.4, rules `v2.2-rules-r1`)
+### 6.2 Matching sequence (Baseline v2.2 §9.2–§9.4 with the BNCS CFG directions, rules `v2.2-rules-r2-proposed`)
 
 ```mermaid
 flowchart TD
     A["Django: requirement Ready for Matching, no blockers?"] -->|No| X["No match run is created (AC-12)"]
-    A -->|Yes| B["POST /match with requirement version, candidates + input versions, rules version, evaluation date"]
+    A -->|Yes| Q["Category active (v1.3)? then CFG-05 prefilter: Active supplier, product not archived, product's latest Review Complete READY_FOR_MATCHING"]
+    Q -->|"Not admitted"| N["Reported as not included; no eligibility result"]
+    Q --> B["POST /match with requirement version, admitted candidates + input versions, rules version, evaluation date"]
     B --> C["Rule 1 gate + requirement validation (§9.1)"]
     C -->|"Not ready / incomplete / invalid"| F["Error envelope + error_reference; no results"]
     C --> D["Rules 2–9 per candidate → PASS / UNKNOWN / FAIL"]
@@ -362,24 +366,24 @@ flowchart TD
 | 1 | Requirement gate | Always | Not Ready for Matching: no run (AC-12) |
 | 2 | Category fit | **Always** | Same code: Pass. Different code: Fail. Unknown, or a code from another reference list: Unknown (no mapping, D-23). |
 | 3 | Technical specification | Configured `spec.*` attributes | Compared with declared attributes. Free text only: Unknown. |
-| 4 | Quantity and capacity | Always | Capacity ≥ requested quantity in the same unit. A different unit is Unknown (AC-16). |
-| 5 | MOQ | Always | Requested quantity ≥ MOQ in the same unit |
-| 6 | Lead time and delivery | When a maximum lead time is set | Declared ≤ maximum in the same unit |
-| 7 | Required evidence | Each mandatory evidence type | A usable condition that isn't past its expiry date: Pass. Missing, `NOT_PROVIDED`, `EXPIRED`, `DISCREPANCY` or `NOT_APPLICABLE`: Unknown. |
-| 8 | Commercial fit | When a maximum target price is set | Compared only with the same currency **and** basis, otherwise Unknown (AC-17) |
-| 9 | Export and language | Only when configured | Configured criteria |
+| 4 | Quantity and capacity | Always | **Monthly** capacity ≥ the one-month quantity in the same unit (CFG-08). A different unit, a period other than `MONTH`, or a delivery window shorter than a month is Unknown (AC-16). |
+| 5 | MOQ | Always | Requested quantity ≥ MOQ in the same unit (CFG-03 canonical units) |
+| 6 | Lead time and delivery | When a maximum lead time is set | Declared ≤ maximum, both in whole calendar days (CFG-09); weeks or months are Unknown, never converted |
+| 7 | Required evidence | Each mandatory evidence type | CFG-01: a source-checked item, an unverified document for a presence-only criterion, or a permitted self-declaration (not past expiry): Pass. Otherwise Unknown. Fail only from a Reviewer-confirmed failure with a reason and audit event. |
+| 8 | Commercial fit | When a maximum target price is set | CFG-07: supplier minimum above the maximum: Fail; supplier maximum within it: Pass; overlap: Unknown. Currency, price unit **and** basis must be identical (AC-17). |
+| 9 | Export and language | **Never mandatory in the MVP (CFG-10)** | A mandatory export or language criterion is refused; they may be preferences |
 | 10 | Preferences | ELIGIBLE results only | Met / Not Met / Unknown. They never change the result (AC-13, AC-15). |
 
 **Safeguards:**
 - No preference can override a mandatory failure.
-- Unknown is never a pass.
-- Nothing is converted: units, currencies, price bases and category lists stay as they are.
+- Unknown is never a pass. Only a structured, comparable contradiction gives Fail (CFG-02).
+- Nothing is converted: units, currencies, price bases, capacity periods, lead-time units, country names and category lists stay as they are.
 - There are no hidden weights, scores, ranks or confidence percentages (§9.4).
 - Results are listed by result group, then by supplier and product ID. The order has no ranking meaning.
 - No LLM is used (D-20).
 - Humans make every disposition.
 
-The full contract, the rule table and the rule interpretations awaiting confirmation are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATCHING_CONTRACT.md). Failure behaviour and evaluation are in [`docs/ai/EVALUATION_AND_FALLBACK_DESIGN.md`](ai/EVALUATION_AND_FALLBACK_DESIGN.md).
+The full contract and rule table are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATCHING_CONTRACT.md). The BNCS configuration directions, verbatim, with their implementation status, are in [`docs/ai/BNCS_CFG_DIRECTIONS.md`](ai/BNCS_CFG_DIRECTIONS.md). Failure behaviour and evaluation are in [`docs/ai/EVALUATION_AND_FALLBACK_DESIGN.md`](ai/EVALUATION_AND_FALLBACK_DESIGN.md).
 
 ---
 
@@ -391,11 +395,22 @@ The full contract, the rule table and the rule interpretations awaiting confirma
 - **Embedding model (D-11) and vector storage (TD-01):** not needed for the MVP and not recorded. Committed defaults no longer name a model (AUD-07, ISSUE-048). Pilot data never leaves the environment. Any future vector column would be Vishal's (models and migrations).
 - **Runtime (TD-11):** a separate `matching` Compose service on the internal network (`http://matching:8001`, `expose` only). Approved with the stack (D-01, BNCS, 30 Nov 2026). Contracts are in `docs/ai/`.
 - **Service authentication (ISSUE-048):** the engine currently accepts any caller on the internal network. A shared-secret header is proposed in `docs/ai/MATCHING_CONTRACT.md` O-3. **Ajendra and Abhishek decide; Aryan records it in §9.**
-- **Contract:** `0.3.0-proposed`, rules `v2.2-rules-r1`. The contract needs Abhishek's and Vishal's agreement. It changes for NEW-30 and NEW-28. The approved version replaces `-proposed` once BNCS confirms v1.3 of the configuration document. **BNCS confirmed v1.3 with comments on 14 Dec 2026.** Under condition v1.3-C8, the versions are finalised only after PR #130 (rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`) merges with the 14 Dec changes and the post-merge regression for PASS, FAIL, UNKNOWN and D-26 is accepted. Under v1.3-C1, C4 and C5, the Django prefilter takes readiness from the assessment linked to the candidate product, excludes inactive categories with a reason, and cites a versioned Complete→Active mapping.
+- **BNCS configuration directions:** CFG-01 to CFG-12 confirmed with comments in Configuration Request v1.3 on 14 Dec 2026 (approver of record Mohan Das, D-25; [record](governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). They are implemented with the v1.3 conditions:
+  - Agriculture & Food (`AGRICULTURE_FOOD`) is the only active category. Phase 2 requirements are blocked; Phase 2 candidates are "not included" (C4).
+  - Readiness comes from the assessment linked to the exact product (C1).
+  - An evidence criterion without an accepted assurance level gives Unknown (C3).
+  - Complete = Active through a versioned mapping cited in each run record (C5).
+
+  The CFG-06/CFG-11 dictionary for cumin seeds and black pepper is a proposal, submitted separately (C6). See [`docs/ai/BNCS_CFG_DIRECTIONS.md`](ai/BNCS_CFG_DIRECTIONS.md).
+- **Contract:** `0.4.0-proposed`, rules `v2.2-rules-r2-proposed` (NEW-30, NEW-31, the engine side of NEW-28). Under v1.3-C8 they are finalised only after PR #130 merges and the post-merge regression for PASS, FAIL, UNKNOWN and D-26 is accepted. The pre-merge evidence is [`docs/ai/TEST_REPORT_v1.3.md`](ai/TEST_REPORT_v1.3.md). The contract needs Abhishek's and Vishal's agreement.
 - **Dependencies:**
   - `MatchRun` / `MatchResult` models and the persister (Vishal);
-  - the matching DRF endpoint (Abhishek);
-  - structured criteria and declared attributes at the source, plus v2.2 controlled values (D-23: Adrika, Vishal, Priyanka).
+  - the matching DRF endpoint and authorised retry (Abhishek);
+  - structured criteria and declared attributes at the source, plus v2.2 controlled values (D-23: Adrika, Vishal, Priyanka);
+  - CFG and v1.3 data:
+    - Vishal: a price unit on `Product` and `BuyerRequirement` (CFG-07), a product archive state (CFG-05), and a recorded Reviewer-confirmed evidence failure (CFG-01, NEW-28);
+    - Abhishek, with Vishal: the demand Ready gate for evidence assurance levels (v1.3-C3);
+    - Priyanka: assurance-level inputs on the demand form.
 
 ---
 

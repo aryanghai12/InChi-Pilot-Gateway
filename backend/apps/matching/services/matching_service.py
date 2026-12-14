@@ -6,6 +6,9 @@ deterministic rules engine (D-21) and result handling:
 
     requirement (Ready for Matching) + candidate products
       -> request_builder (requirement adapter + versioned request)
+      -> supplier_selector.prefilter_candidates (CFG-05: Active supplier, product not
+         archived, latest Review Complete assessment READY_FOR_MATCHING; the rest are
+         reported as not included and never evaluated)
       -> supplier_selector (candidate payloads with input versions)
       -> AIEngineClient.match()  (FastAPI rules engine)
       -> MatchRunOutcome (completed with a validated response, or failed with no results)
@@ -24,11 +27,12 @@ An authorised retry is simply a new call to run_matching(); nothing here blocks 
 
 It DOES raise InvalidMatchingPayloadError for caller errors, which are not runs:
 a requirement that is not Ready for Matching (v2.2 AC-12: "no match run is
-created") or that has readiness blockers.
+created") or that has readiness blockers. BNCS confirmed this: Requirement Not
+Ready is a blocked precondition with no match run, never a failed eligibility result.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.3.0-proposed.
+Status: Contract 0.4.0-proposed.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # Candidates come from the caller (Vishal's candidate query, C6). The DRF view that
@@ -39,6 +43,7 @@ NOTE ON ARCHITECTURE & DECISIONS:
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -53,6 +58,7 @@ from apps.matching.exceptions.matching_exceptions import (
 )
 from apps.matching.integrations.ai_engine_client import AIEngineClient
 from apps.matching.schemas.matching_request import (
+    ACTIVE_CATEGORY_TOKENS,
     RULES_VERSION,
     SupplierCandidatePayload,
 )
@@ -63,13 +69,17 @@ from apps.matching.services.request_builder import (
     requirement_payload_from_model,
 )
 from apps.matching.services.supplier_selector import (
+    SUPPLIER_STATUS_MAPPING_VERSION,
     CandidateAssessment,
+    ExcludedCandidate,
     build_candidate_payloads,
+    prefilter_candidates,
 )
 
 logger = logging.getLogger(__name__)
 
 READY_FOR_MATCHING = "ready_for_matching"
+_CATEGORY_SEPARATORS = re.compile(r"[\s\-/&]+")
 
 SAFE_FAILURE_MESSAGE = (
     "Matching could not be completed, so no results were produced. Nothing has been decided. "
@@ -109,6 +119,8 @@ class MatchRunOutcome:
     error_message: str = ""
     engine_error_code: str = ""
     error_reference: str = ""
+    excluded_candidates: tuple[ExcludedCandidate, ...] = ()  # CFG-05 prefilter report
+    supplier_status_mapping_version: str = SUPPLIER_STATUS_MAPPING_VERSION  # v1.3: Complete = Active
 
     @property
     def succeeded(self) -> bool:
@@ -120,12 +132,30 @@ def new_error_reference() -> str:
     return f"MRD-{uuid.uuid4().hex[:20].upper()}"
 
 
+def category_is_active(category: str | None) -> bool:
+    """Configuration v1.3: is this requirement category the active MVP category (any spelling)?"""
+    token = _CATEGORY_SEPARATORS.sub("_", (category or "").strip().upper()).strip("_")
+    return token in ACTIVE_CATEGORY_TOKENS
+
+
 def _check_ready(requirement) -> None:
+    """
+    Blocked preconditions: no match run is created, and nothing is recorded as an eligibility result.
+    * v2.2 AC-12 and configuration v1.3: any status other than READY_FOR_MATCHING is blocked
+      (there is no separate "Not Ready" status);
+    * the demand app's own readiness blockers;
+    * configuration v1.3: a requirement in a Phase 2 (inactive) category is blocked with its reason.
+    """
     if requirement.requirement_status != READY_FOR_MATCHING:
         raise InvalidMatchingPayloadError("The requirement is not Ready for Matching; no match run is created.")
     is_ready, reasons = requirement.evaluate_readiness()
     if not is_ready:
         raise InvalidMatchingPayloadError("The requirement has unresolved matching blockers: " + " ".join(reasons))
+    if not category_is_active(requirement.product_category):
+        raise InvalidMatchingPayloadError(
+            f"The requirement category '{requirement.product_category}' is not active for the MVP (Phase 2); "
+            "no match run is created."
+        )
 
 
 def _input_versions(candidates: Iterable[SupplierCandidatePayload]) -> tuple[CandidateInputVersions, ...]:
@@ -143,16 +173,25 @@ def run_matching(
     actor=None,
     correlation_id: str = "",
     client: AIEngineClient | None = None,
-    assessments_by_supplier: Mapping[str, CandidateAssessment] | None = None,
+    assessments_by_product: Mapping[str, CandidateAssessment] | None = None,
     persister: result_handler.MatchRunPersister | None = None,
     evaluation_date: date | None = None,
     rules_version: str = RULES_VERSION,
 ) -> MatchRunOutcome:
-    """Run the v2.2 rules engine for one Ready-for-Matching requirement against the supplied products."""
+    """
+    Run the v2.2 rules engine for one Ready-for-Matching requirement against the supplied products.
+
+    assessments_by_product maps product ID -> the latest Review Complete assessment linked to that
+    exact product (configuration v1.3; see supplier_selector.latest_review_complete_assessment).
+    Products that may not enter the run under CFG-05 are reported in `excluded_candidates` and are
+    never sent to the engine; products in a Phase 2 category come back in the engine's
+    `not_included` list. Neither receives an eligibility result.
+    """
     _check_ready(requirement)
 
     requirement_payload = requirement_payload_from_model(requirement)
-    candidates = build_candidate_payloads(products, assessments_by_supplier)
+    included, excluded = prefilter_candidates(products, assessments_by_product)
+    candidates = build_candidate_payloads(included, assessments_by_product)
     on_date = evaluation_date or timezone.localdate()
     request = build_matching_request(requirement_payload, candidates, on_date, correlation_id, rules_version)
 
@@ -167,6 +206,7 @@ def run_matching(
         "started_at": started,
         "candidates_submitted": len(candidates),
         "input_versions": _input_versions(candidates),
+        "excluded_candidates": excluded,
     }
     try:
         engine = client or AIEngineClient.from_environment()

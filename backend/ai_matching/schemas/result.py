@@ -12,9 +12,13 @@ Unknown ("Met X of Y"). There are no scores, weights, ranks or percentages.
 Failures never use this model: they return the error envelope with an error
 reference instead, so no partial result can be stored (D-26).
 
+`not_included` lists candidates the engine did not evaluate because their
+category is a Phase 2 category (configuration v1.3). Every submitted candidate
+is in exactly one of `results` and `not_included`.
+
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.3.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from datetime import date
@@ -107,6 +111,18 @@ class CandidateResult(ContractModel):
         return self
 
 
+class NotIncludedCandidate(ContractModel):
+    """
+    A candidate the engine did not evaluate (configuration v1.3: its category is a Phase 2
+    category). It has no eligibility result and no Category Fail; only a recorded reason.
+    """
+
+    candidate_id: Identifier
+    supplier_id: Identifier
+    reason_code: Code
+    detail: ShortText
+
+
 class RunMetrics(ContractModel):
     """Counts only — no payload content."""
 
@@ -114,6 +130,7 @@ class RunMetrics(ContractModel):
     eligible: int = Field(ge=0)
     information_required: int = Field(ge=0)
     not_eligible: int = Field(ge=0)
+    not_included: int = Field(default=0, ge=0)
 
 
 class MatchResponse(ContractModel):
@@ -127,5 +144,13 @@ class MatchResponse(ContractModel):
     requirement_id: Identifier
     requirement_version: int = Field(ge=1)
     results: list[CandidateResult] = Field(default_factory=list)
+    not_included: list[NotIncludedCandidate] = Field(default_factory=list)
     run_warnings: list[ShortText] = Field(default_factory=list)
     metrics: RunMetrics
+
+    @model_validator(mode="after")
+    def _each_candidate_once(self) -> "MatchResponse":
+        ids = [r.candidate_id for r in self.results] + [n.candidate_id for n in self.not_included]
+        if len(ids) != len(set(ids)):
+            raise ValueError("A candidate appears more than once across results and not_included.")
+        return self
