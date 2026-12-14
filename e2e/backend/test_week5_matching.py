@@ -1,4 +1,4 @@
-"""Week 5 matching QA against Baseline v2.2 and contract 0.3.0-proposed.
+"""Week 5 matching QA against Baseline v2.2 and contract 0.4.0-proposed.
 
 The engine cases exercise real rules and HTTP validation. Django cases validate
 versioned requests, failed-run handoffs and audit events. RecordingPersister
@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from rest_framework.test import APIClient
 
 from ai_matching.core.constants import RULES_VERSION
-from ai_matching.core.exceptions import InvalidRequestError
+from ai_matching.core.exceptions import CategoryNotActiveError, InvalidRequestError
 from ai_matching.main import app as engine_app
 from ai_matching.schemas.matching import MatchRequest
 from ai_matching.services import matching_pipeline
@@ -40,6 +40,7 @@ from apps.matching.exceptions.matching_exceptions import InvalidMatchingPayloadE
 from apps.matching.integrations.ai_engine_client import AIEngineClient
 from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services.matching_service import run_matching
+from apps.matching.services.supplier_selector import CandidateAssessment
 from apps.matching.tests.helpers import engine_success_response
 from apps.registry.models import Product, Supplier
 
@@ -99,16 +100,18 @@ def test_w5_false_mandatory_failure_cannot_be_overridden_by_text_or_preferences(
     assert eligible.preferences_evaluated
 
 
-@pytest.mark.parametrize(
-    ("category", "expected"),
-    [("Chemicals", "NOT_ELIGIBLE"), ("ENG_COMPONENT", "INFORMATION_REQUIRED")],
-)
-def test_w5_false_category_mismatch_without_explicit_rule(category, expected):
-    result = run(
-        [candidate_payload(1, product_category="Electronic Goods")],
-        product_category=category,
-    ).results[0]
-    assert result.eligibility_result == expected
+def test_w5_phase2_candidate_is_reported_without_eligibility_result():
+    candidate = candidate_payload(1, product_category="Electronic Goods")
+    response = run([candidate])
+    assert response.results == []
+    assert len(response.not_included) == 1
+    assert response.not_included[0].candidate_id == candidate["candidate_id"]
+    assert response.not_included[0].reason_code == "category_not_active"
+
+
+def test_w5_inactive_buyer_requirement_category_blocks_the_run():
+    with pytest.raises(CategoryNotActiveError):
+        run([candidate_payload(1)], product_category="ENG_COMPONENT")
 
 
 @pytest.mark.parametrize(
@@ -120,7 +123,7 @@ def test_w5_false_category_mismatch_without_explicit_rule(category, expected):
             "EUR",
             "price_max",
             "lte",
-            {"value": 25, "currency": "USD", "basis": "FOB"},
+            {"value": 25, "currency": "USD", "basis": "FOB", "price_unit": "PIECE"},
         ),
         (
             "capacity_period",
@@ -155,35 +158,40 @@ def test_w5_false_numeric_boundary_is_exact(moq, expected):
 
 
 @pytest.mark.parametrize("category", [choice.value for choice in ProductCategory])
-def test_w5_missed_every_stored_category_is_recognised(category):
-    response = run(
-        [candidate_payload(1, product_category=category)], product_category=category
-    )
-    assert response.results[0].eligibility_result == "ELIGIBLE"
+def test_w5_only_active_stored_category_can_start_matching(category):
+    candidate = candidate_payload(1, product_category=category)
+    if category == ProductCategory.AGRICULTURE_AND_FOOD:
+        response = run([candidate], product_category=category)
+        assert response.results[0].eligibility_result == "ELIGIBLE"
+        assert response.not_included == []
+    else:
+        with pytest.raises(CategoryNotActiveError):
+            run([candidate], product_category=category)
 
 
-@pytest.mark.parametrize(
-    "overrides",
-    [
-        {"moq_unit": "pcs"},
-        {"moq_unit": "Piece"},
-        {"origin": "IND"},
-        {"origin": " india "},
-    ],
-)
-def test_w5_missed_alias_spellings_do_not_drop_a_candidate(overrides):
+@pytest.mark.parametrize("alias", ["pcs", "Piece"])
+def test_w5_missed_unit_alias_spellings_do_not_drop_a_candidate(alias):
+    result = run([candidate_payload(1, moq_unit=alias)]).results[0]
+    assert result.eligibility_result == "ELIGIBLE"
+    assert finding(result, "requested_quantity_vs_moq").outcome == "PASS"
+
+
+@pytest.mark.parametrize("origin", ["IN", "IND", " india "])
+def test_w5_country_preference_uses_iso_codes_without_mapping_legacy_text(origin):
     response = run(
-        [candidate_payload(1, **overrides)],
-        mandatory_criteria=[
-            *requirement_payload()["mandatory_criteria"],
+        [candidate_payload(1, origin=origin)],
+        preference_criteria=[
             {
-                "criterion_key": "origin_country",
-                "operator": "equals",
-                "value": {"value": "IN"},
-            },
+                "preference_key": "origin_country",
+                "value": {"operator": "equals", "value": "IN"},
+            }
         ],
     )
-    assert response.results[0].eligibility_result == "ELIGIBLE"
+    result = response.results[0]
+    assert result.eligibility_result == "ELIGIBLE"
+    assert result.preference_findings[0].outcome == (
+        "MET" if origin == "IN" else "UNKNOWN"
+    )
 
 
 def test_w5_missed_every_input_is_reported_deterministically():
@@ -502,17 +510,21 @@ def market(db):
         is_verified=True,
     )
     supplier = Supplier.objects.create(
-        legal_name="Synthetic W5 Supplier", country_of_registration="IN"
+        legal_name="Synthetic W5 Supplier",
+        country_of_registration="IN",
+        record_status="complete",
     )
     other = Supplier.objects.create(
-        legal_name="Synthetic W5 Overseas Supplier", country_of_registration="CN"
+        legal_name="Synthetic W5 Overseas Supplier",
+        country_of_registration="CN",
+        record_status="complete",
     )
     good = Product.objects.create(
         supplier=supplier,
-        product_name="Synthetic electronic component",
-        product_category="Electronic Goods",
-        description="Synthetic circuit board component",
-        origin="India",
+        product_name="Synthetic food ingredient",
+        product_category=ProductCategory.AGRICULTURE_AND_FOOD,
+        description="Synthetic food ingredient description",
+        origin="IN",
         moq_value=Decimal(100),
         moq_unit="PIECES",
         lead_time_value=30,
@@ -520,33 +532,28 @@ def market(db):
     )
     unknown_moq = Product.objects.create(
         supplier=supplier,
-        product_name="Synthetic electronic part with no MOQ",
-        product_category="Electronic Goods",
-        origin="India",
+        product_name="Synthetic ingredient with no MOQ",
+        product_category=ProductCategory.AGRICULTURE_AND_FOOD,
+        origin="IN",
     )
     foreign = Product.objects.create(
         supplier=other,
-        product_name="Synthetic electronic component overseas",
-        product_category="Electronic Goods",
-        origin="China",
-        moq_value=Decimal(50),
+        product_name="Synthetic overseas ingredient",
+        product_category=ProductCategory.AGRICULTURE_AND_FOOD,
+        origin="CN",
+        moq_value=Decimal(1001),
         moq_unit="PIECES",
     )
     requirement = BuyerRequirement.objects.create(
         buyer_organisation_name="Synthetic W5 Buyer",
-        requirement_title="Synthetic electronic components",
-        product_category=ProductCategory.ELECTRONIC_GOODS,
-        product_specifications="Synthetic electronic component circuit board",
+        requirement_title="Synthetic food ingredients",
+        product_category=ProductCategory.AGRICULTURE_AND_FOOD,
+        product_specifications="Synthetic food ingredient specification",
         target_market="CN",
         quantity_value=Decimal(1000),
         quantity_unit="PIECES",
         delivery_location="Shanghai, China",
         mandatory_criteria=[
-            {
-                "criterion_key": "origin_country",
-                "operator": "equals",
-                "value": {"value": "IN"},
-            },
             {
                 "criterion_key": "moq",
                 "operator": "lte",
@@ -566,6 +573,12 @@ def market(db):
         good=good,
         unknown_moq=unknown_moq,
         foreign=foreign,
+        assessments_by_product={
+            str(product.id): CandidateAssessment(
+                str(uuid.uuid4()), 1, "ready_for_matching", "review_complete"
+            )
+            for product in (good, unknown_moq, foreign)
+        },
     )
 
 
@@ -579,6 +592,7 @@ def _match(market, client, persister=None, **kw):
         evaluation_date=EVALUATION_DATE,
         correlation_id=kw.pop("correlation_id", "qa-w5-run"),
         client=client,
+        assessments_by_product=market.assessments_by_product,
         persister=persister,
         **kw,
     )
@@ -601,11 +615,10 @@ def test_w5_integration_db_records_through_real_engine(market, engine_api):
     good = results[str(market.good.pk)]
     assert good.eligibility_result == "INFORMATION_REQUIRED"
     assert finding(good, "specification_text").outcome == "UNKNOWN"
-    assert finding(good, "origin_country").outcome == "PASS"
     assert finding(good, "moq").outcome == "PASS"
     foreign = results[str(market.foreign.pk)]
     assert foreign.eligibility_result == "NOT_ELIGIBLE"
-    assert finding(foreign, "origin_country").outcome == "FAIL"
+    assert finding(foreign, "requested_quantity_vs_moq").outcome == "FAIL"
     unknown = results[str(market.unknown_moq.pk)]
     assert unknown.eligibility_result == "INFORMATION_REQUIRED"
     assert finding(unknown, "requested_quantity_vs_moq").outcome == "UNKNOWN"

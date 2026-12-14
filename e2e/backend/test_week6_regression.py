@@ -160,10 +160,10 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
         f"{API}/products/",
         {
             "supplier": supplier_id,
-            "product_name": "Synthetic electronic component",
-            "product_category": "Electronic Goods",
-            "description": "Synthetic circuit board component",
-            "origin": "India",
+            "product_name": "Synthetic food ingredient",
+            "product_category": "Agriculture and Food",
+            "description": "Synthetic food ingredient description",
+            "origin": "IN",
             "moq_value": "100.00",
             "moq_unit": "PIECES",
             "capacity_quantity": "2000",
@@ -220,19 +220,14 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
         f"{API}/requirements/",
         {
             "buyer_organisation_name": "Synthetic Journey Buyer",
-            "requirement_title": "Synthetic electronic components",
+            "requirement_title": "Synthetic food ingredients",
             "target_market": "CN",
-            "product_category": "Electronic Goods",
-            "product_specifications": "Synthetic electronic component circuit board",
+            "product_category": "Agriculture and Food",
+            "product_specifications": "Synthetic food ingredient specification",
             "quantity_value": "1000",
             "quantity_unit": "PIECES",
             "delivery_location": "Shanghai, China",
             "mandatory_criteria": [
-                {
-                    "criterion_key": "origin_country",
-                    "operator": "equals",
-                    "value": {"value": "IN"},
-                },
                 {
                     "criterion_key": "moq",
                     "operator": "lte",
@@ -259,11 +254,12 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
         Product.objects.filter(pk=product_id),
         actor=people["analyst"],
         evaluation_date=date(2026, 12, 3),
-        assessments_by_supplier={
-            supplier_id: CandidateAssessment(
+        assessments_by_product={
+            product_id: CandidateAssessment(
                 assessment_id,
                 assessment_record.version,
                 assessment_record.readiness_outcome,
+                assessment_record.workflow_state,
             )
         },
         correlation_id="qa-w6-journey",
@@ -277,7 +273,7 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
     findings = {item.criterion_key: item.outcome for item in result.mandatory_findings}
     assert findings["specification_text"] == "UNKNOWN"
     assert findings["requested_quantity_vs_capacity"] == "PASS"
-    assert findings["moq"] == findings["origin_country"] == "PASS"
+    assert findings["moq"] == "PASS"
     assert result.assessment_id == assessment_id
     assert result.assessment_version == assessment_record.version
     assert result.readiness_outcome == "ready_for_matching"
