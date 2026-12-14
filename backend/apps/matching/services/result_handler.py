@@ -14,9 +14,13 @@ deterministic rules engine:
   raise_on_error=True: if the audit event cannot be written, the run is not
   stored either (v2.2 AC-23, D-26 "an audit event with an error reference").
 
-* Candidates the CFG-05 prefilter did not admit are carried on the run record as
-  `excluded_candidates` (candidate, supplier, reason) and counted in the audit
-  event: the prefilter report. They have no result record and no eligibility result.
+* Candidates the CFG-05 prefilter did not admit, and candidates the engine did not
+  evaluate because their category is Phase 2 (configuration v1.3), are carried on
+  the run record as `excluded_candidates` (candidate, supplier, reason) and counted
+  in the audit event: the prefilter / batch report. They have no result record and
+  no eligibility result.
+* The run record and audit event carry the supplier status mapping version (v1.3:
+  Complete is treated as Active for the MVP only).
 
 Nothing here records a disposition. Dispositions are human decisions (M7).
 
@@ -90,7 +94,8 @@ class MatchRunRecord:
     error_reference: str = ""
     run_warnings: tuple[str, ...] = ()
     results: tuple[MatchResultRecord, ...] = field(default_factory=tuple)
-    excluded_candidates: tuple[dict[str, str], ...] = ()  # CFG-05 prefilter report; never evaluated
+    excluded_candidates: tuple[dict[str, str], ...] = ()  # not-included report; never evaluated
+    supplier_status_mapping_version: str = ""
 
 
 class MatchRunPersister(Protocol):
@@ -126,6 +131,14 @@ def _result(item) -> MatchResultRecord:
     )
 
 
+def _not_included(outcome) -> tuple[dict[str, str], ...]:
+    """Django's CFG-05 prefilter exclusions, then the engine's Phase 2 category exclusions (v1.3)."""
+    prefiltered = tuple(asdict(e) for e in getattr(outcome, "excluded_candidates", ()))
+    response = outcome.response
+    by_engine = tuple(asdict(n) for n in getattr(response, "not_included", ())) if response is not None else ()
+    return prefiltered + by_engine
+
+
 def build_run_record(outcome) -> MatchRunRecord:
     """Persistence-ready record for a MatchRunOutcome. Failed runs have no results (D-26)."""
     response = outcome.response
@@ -139,7 +152,8 @@ def build_run_record(outcome) -> MatchRunRecord:
         "finished_at": outcome.finished_at,
         "candidates_submitted": outcome.candidates_submitted,
         "input_versions": tuple(asdict(v) for v in outcome.input_versions),
-        "excluded_candidates": tuple(asdict(e) for e in getattr(outcome, "excluded_candidates", ())),
+        "excluded_candidates": _not_included(outcome),
+        "supplier_status_mapping_version": getattr(outcome, "supplier_status_mapping_version", ""),
     }
     if response is None:
         return MatchRunRecord(
@@ -198,6 +212,7 @@ def persist_outcome(outcome, persister: MatchRunPersister, actor=None) -> Any:
                 "candidates_not_eligible": record.candidates_not_eligible,
                 "candidates_not_included": len(record.excluded_candidates),
                 "not_included_reasons": _reason_counts(record.excluded_candidates),
+                "supplier_status_mapping_version": record.supplier_status_mapping_version,
                 "error_reference": record.error_reference,
             },
             correlation_id=record.correlation_id,

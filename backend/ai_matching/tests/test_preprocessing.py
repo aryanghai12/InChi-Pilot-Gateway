@@ -82,6 +82,13 @@ class CodeNormalisationTests(unittest.TestCase):
         self.assertEqual(pp.normalise_category("Minerals & Metals").code, "MINERALS")
         self.assertIsNone(pp.normalise_category("Spaceships").code)
 
+    def test_active_mvp_category_code_and_spellings(self):
+        """Configuration v1.3: Agriculture & Food is AGRICULTURE_FOOD, in the v1.4 list."""
+        for raw in ("AGRICULTURE_FOOD", "Agriculture & Food", "Agriculture and Food", "AGRI_FOOD"):
+            with self.subTest(raw=raw):
+                self.assertEqual(pp.normalise_category(raw).code, "AGRICULTURE_FOOD")
+        self.assertEqual(pp.category_list("AGRICULTURE_FOOD"), "v1.4")
+
     def test_v22_category_codes_and_their_reference_list(self):
         self.assertEqual(pp.normalise_category("Shelf-stable food").code, "SHELF_STABLE_FOOD")
         self.assertEqual(pp.category_list("ENG_COMPONENT"), "v2.2")
@@ -117,7 +124,7 @@ class PrepareCandidateTests(unittest.TestCase):
     def test_complete_candidate_is_normalised_without_issues(self):
         prepared = pp.prepare_candidate(SupplierCandidateInput(**candidate_payload()))
         self.assertEqual(prepared.quality_issues, ())
-        self.assertEqual(prepared.values["product_category"], "ENG_COMPONENT")
+        self.assertEqual(prepared.values["product_category"], "AGRICULTURE_FOOD")
         self.assertEqual(prepared.values["origin_country"], "IN")
         self.assertEqual(prepared.values["moq_unit"], "PIECE")
         self.assertEqual(prepared.values["price_unit"], "PIECE")
@@ -184,10 +191,10 @@ class PrepareRequirementTests(unittest.TestCase):
     def test_requirement_normalisation_and_evidence_split(self):
         prepared = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload()))
         self.assertEqual(prepared.values["requirement_status"], "READY_FOR_MATCHING")
-        self.assertEqual(prepared.values["product_category"], "ENG_COMPONENT")
+        self.assertEqual(prepared.values["product_category"], "AGRICULTURE_FOOD")
         self.assertEqual(prepared.values["quantity_unit"], "PIECE")
         self.assertEqual(prepared.values["required_lead_time_unit"], "DAYS")
-        self.assertEqual(prepared.values["mandatory_evidence"], (pp.EvidenceRequirement("TEST_REPORT"),))
+        self.assertEqual(prepared.values["mandatory_evidence"], (pp.EvidenceRequirement("TEST_REPORT", EvidenceVerification.PRESENCE),))
         self.assertEqual(prepared.values["preferred_evidence"], ())
         self.assertEqual(prepared.quality_issues, ())
 
@@ -250,7 +257,7 @@ class EmbeddingRecordTests(unittest.TestCase):
 
     def test_text_excludes_numeric_commercial_fields(self):
         record = pp.build_candidate_embedding_record(SupplierCandidateInput(**candidate_payload()))
-        self.assertIn("Category: ENG_COMPONENT", record.text)
+        self.assertIn("Category: AGRICULTURE_FOOD", record.text)
         self.assertNotIn("USD", record.text)
         self.assertNotIn("1000", record.text)
 

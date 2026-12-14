@@ -5,9 +5,13 @@ All values are synthetic and clearly fake. The baseline requirement and
 candidate are built so that the candidate is ELIGIBLE under the v2.2 rules;
 tests override one field at a time to exercise each rule.
 
-The worked_example_* builders encode Baseline v2.2 §11 Examples A, B and C as
-synthetic payloads. Supplier and product names are the baseline's illustrative
-names; every identifier and number not stated in §11 is synthetic.
+The baseline requirement and candidate use the only active MVP category,
+AGRICULTURE_FOOD (configuration v1.3). The worked_example_* builders encode
+Baseline v2.2 §11 Examples A, B and C as synthetic payloads in their own v2.2
+categories, which are Phase 2 for the MVP: run them with
+active_categories=WORKED_EXAMPLE_CATEGORIES. Supplier and product names are the
+baseline's illustrative names; every identifier and number not stated in §11 is
+synthetic.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 """
@@ -20,12 +24,15 @@ from ai_matching.core.constants import CONTRACT_VERSION, RULES_VERSION
 
 EVALUATION_DATE = "2026-12-01"
 
+# Categories of the v2.2 §11 worked examples (Phase 2 for the MVP).
+WORKED_EXAMPLE_CATEGORIES = frozenset({"ENG_COMPONENT", "SHELF_STABLE_FOOD", "INDUSTRIAL_INPUT"})
+
 _REQUIREMENT = {
     "requirement_id": "00000000-0000-4000-8000-000000000004",
     "requirement_version": 1,
     "requirement_status": "ready_for_matching",
     "title": "Synthetic valve bodies",
-    "product_category": "ENG_COMPONENT",
+    "product_category": "AGRICULTURE_FOOD",
     "specification_text": "Synthetic stainless steel valve body, grade and bore as configured.",
     "target_market": "CN",
     "quantity_value": "8000",
@@ -41,7 +48,7 @@ _REQUIREMENT = {
         {"criterion_key": "spec.material_grade", "operator": "equals", "value": {"value": "SS316"}},
     ],
     "preference_criteria": [],
-    "evidence_criteria": [{"evidence_type": "TEST_REPORT", "classification": "mandatory"}],
+    "evidence_criteria": [{"evidence_type": "TEST_REPORT", "classification": "mandatory", "verification": "presence"}],
 }
 
 _CANDIDATE = {
@@ -56,7 +63,7 @@ _CANDIDATE = {
     "supplier_country": "IN",
     "supplier_industry_description": "Synthetic precision machining.",
     "product_name": "Synthetic valve body",
-    "product_category": "Engineering Component",
+    "product_category": "Agriculture & Food",
     "description": "Synthetic stainless steel valve body.",
     "specifications": "Synthetic grade SS316.",
     "origin": "IN",
@@ -124,8 +131,10 @@ def worked_example_a() -> dict:
             {"criterion_key": "spec.bore_diameter", "operator": "equals", "value": {"value": 40, "unit": "MM"}},
         ],
         evidence_criteria=[
-            {"evidence_type": "DIMENSIONAL_TEST_REPORT", "classification": "mandatory"},  # test report mandatory
-            {"evidence_type": "ISO_CERTIFICATE", "classification": "preferred"},  # ISO preferred
+            {"evidence_type": "DIMENSIONAL_TEST_REPORT", "classification": "mandatory",
+             "verification": "presence"},  # test report mandatory
+            {"evidence_type": "ISO_CERTIFICATE", "classification": "preferred",
+             "verification": "presence"},  # ISO preferred
         ],
     )
     candidate = candidate_payload(
@@ -161,7 +170,8 @@ def worked_example_b() -> dict:
         preference_criteria=[
             {"preference_key": "language.mandarin_ready_label", "value": {"operator": "equals", "value": True}},
         ],
-        evidence_criteria=[{"evidence_type": "PRODUCT_TEST_REPORT", "classification": "mandatory"}],
+        evidence_criteria=[{"evidence_type": "PRODUCT_TEST_REPORT", "classification": "mandatory",
+                            "verification": "presence"}],
     )
     candidate = candidate_payload(
         1,

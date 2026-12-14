@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **What this is** | The BNCS response to the BNCS Configuration Request (prepared by Adrika), kept **verbatim** in §1, and how the C7 matching code implements it (§2). |
-| **Recorded in this file** | 11 December 2026, by Alok Tiwari (C7), from the text forwarded to the team. The date BNCS sent the message is not recorded here; Aryan records it with the approver in the [decision register](../governance/REGISTERS.md). |
-| **Approval status** | **Approved:** CFG-03 (canonical units) and CFG-09 (lead time in whole calendar days). **D-25:** Mohan Das (Venture Build Director and CPO) is the BNCS Product Authority and approver of record. **Every other CFG item is an immediate implementation direction, pending BNCS confirmation of configuration v1.3.** CFG-06/CFG-11 need a proposal from Adrika and Alok and then BNCS approval. CFG-04 needs the approved D-02/CRQ-001 record. |
-| **Versions** | Implemented as rules `v2.2-rules-r2-proposed` and contract `0.4.0-proposed`. The approved contract and rules versions are set only after BNCS closes the configuration; they are not chosen here. |
+| **What this is** | The BNCS response to the BNCS Configuration Request (prepared by Adrika), kept **verbatim** in §1; the BNCS decision on Configuration Request v1.3, kept **verbatim** in §1A; and how the C7 matching code implements both (§2, §2A). |
+| **Recorded in this file** | §1 on 11 December 2026 and §1A on 14 December 2026, by Alok Tiwari (C7), from the text forwarded to the team. The dates BNCS sent the messages and the v1.3 approval reference are not recorded here; Aryan records them with the approver in the [decision register](../governance/REGISTERS.md). |
+| **Approval status** | **Configuration Request v1.3: Confirmed with comments** (§1A), approver of record Mohan Das, Venture Build Director and CPO (D-25). The CFG directions are confirmed subject to the v1.3 conditions. **Still open:** the CFG-06/CFG-11 attribute dictionary for cumin seeds and black pepper (separate BNCS approval before any attribute is implemented), and the closure package (D-02/CRQ-001 source, test report, fixed technical documents). |
+| **Versions** | Implemented as rules `v2.2-rules-r2-proposed` and contract `0.4.0-proposed`. v1.3 makes final acceptance subject to PR #130 being merged, these versions being finalised, and post-merge regression evidence; the final version strings are not chosen here. |
 | **Owner of this file** | Alok Tiwari (C7). The governance record of the decisions belongs to Aryan; configuration v1.3 belongs to Adrika. |
 
 ## 1. BNCS communication (verbatim)
@@ -57,7 +57,68 @@ The team may continue immediately with the already confirmed D-21 and D-26 work,
 Please issue v1.3 incorporating these decisions for final confirmation. This should be a correction and consolidation exercise, not another broad round of open questions.
 ```
 
+## 1A. BNCS decision on Configuration Request v1.3 (verbatim)
+
+Reproduced exactly as received, in a code block for the same reason as §1.
+
+```text
+Good news.
+
+I have completed the review of Configuration Request v1.3.
+
+Final decision: Confirmed with comments. The document is approved to unblock the team and proceed with the remaining configuration and implementation work.
+
+The following selections are confirmed:
+
+- Active MVP demonstration category: Agriculture & Food.
+- Category code: AGRICULTURE_FOOD.
+- Product types: Cumin seeds and black pepper.
+- Product codes: CUMIN_SEEDS and BLACK_PEPPER.
+- Second demonstration category: Not applicable for the MVP and deferred to Phase 2.
+- Section 5 interpretations: Confirmed subject to the amendments below.
+- Approver of record: Mohan Das, Venture Build Director and Chief Product Officer.
+
+Please incorporate the following final conditions:
+
+- Candidate readiness must be based on the latest Review Complete assessment linked to the exact candidate product, not merely the supplier’s latest assessment.
+
+- Do not introduce a separate “Not Ready” requirement status. Any requirement whose status is not READY_FOR_MATCHING must be blocked before a match run is created.
+
+- A mandatory evidence criterion that does not define its accepted assurance level is incomplete and must prevent the buyer requirement from becoming Ready for Matching. If legacy data nevertheless reaches evaluation, the finding remains Unknown.
+
+- Candidates and buyer requirements belonging to inactive Phase 2 categories must be blocked or excluded with a recorded reason. They must not receive a Category Fail solely because the category is inactive.
+
+- The current Complete supplier status may be treated as Active for this MVP only. This must be recorded as an explicit versioned mapping.
+
+- The CFG-06/CFG-11 dictionary must use stable identifiers and must cover cumin seeds and black pepper. It must be submitted separately for BNCS approval before those attributes are implemented.
+
+- The original D-02/CRQ-001 approval source, the referenced test report and the fixed technical documents must accompany the closure package.
+
+- Final implementation acceptance remains subject to PR #130 being merged, the proposed rules and contract versions being finalised, and post-merge regression evidence confirming PASS, FAIL, UNKNOWN and D-26 failure-handling behaviour.
+
+No further broad configuration questionnaire is required. The team may proceed immediately on the basis of these decisions.
+
+Please issue the final controlled copy incorporating these comments and record the approval date and reference.
+```
+
+## 2A. How the matching code implements the v1.3 conditions
+
+| v1.3 condition | Status | What the code does | Code and tests | Still needed from others |
+|---|---|---|---|---|
+| Active category Agriculture & Food (`AGRICULTURE_FOOD`); second category Phase 2 | Implemented | `ACTIVE_CATEGORY_CODES = {AGRICULTURE_FOOD}` in the engine, mirrored by Django's requirement gate (contract test checks they agree). "Agriculture & Food", "Agriculture and Food" and `AGRI_FOOD` normalise to it. | `core/constants.py`, `services/preprocessing.py`, `matching_request.ACTIVE_CATEGORY_*`; `ActiveCategoryTests`, `test_active_category_agrees_with_the_engine` | `apps.demand` still stores the display value "Agriculture and Food"; registry `product_category` is free text (Vishal, D-27) |
+| Product types `CUMIN_SEEDS`, `BLACK_PEPPER` | Recorded | Used in the dictionary proposal only. No product-type rule or attribute is implemented until BNCS approves the dictionary. | [ATTRIBUTE_DICTIONARY_PROPOSAL.md](ATTRIBUTE_DICTIONARY_PROPOSAL.md) | Adrika and Alok submit the dictionary; BNCS approves |
+| Readiness from the latest Review Complete assessment linked to the exact product | Implemented | `latest_review_complete_assessment(assessments, product_id)` uses `ReadinessAssessment.linked_products`; `run_matching(assessments_by_product=…)` cites one assessment per product. A newer assessment for another product of the same supplier is ignored. | `supplier_selector.py`; `LatestAssessmentTests` (including the real model), `test_assessment_cited_for_another_product_does_not_count` | Abhishek's endpoint loads assessments with `linked_products` |
+| No separate "Not Ready" status; any status other than `READY_FOR_MATCHING` blocked before a run | Implemented (unchanged) | `run_matching()` raises before any run or audit event exists; the engine also answers 409. | `test_not_ready_requirement_creates_no_run`, `test_ac12_*` | None |
+| Mandatory evidence without an accepted assurance level is incomplete; legacy data → Unknown | Engine part implemented | An evidence criterion without `verification` (`presence` / `source_check`) gives `UNKNOWN` with "assurance level not defined", whatever evidence is recorded. | `eligibility.assess_evidence`; `EvidenceAssuranceLevelTests`, `test_undefined_evidence_assurance_level_is_unknown_through_the_engine` | **Blocking the requirement from becoming Ready for Matching** is the demand readiness gate (`BuyerRequirement.evaluate_readiness`, `demand/views.py` mark-ready): Abhishek/Vishal. The demand form needs the assurance-level input: Priyanka. |
+| Phase 2 requirements and candidates blocked or excluded with a reason, never a Category Fail | Implemented | Requirement: Django blocks it before a run (no run, no audit event); the engine answers 409 `category_not_active` if one ever arrives. Candidate: the engine reports it in `not_included` (`category_not_active`) with no result; Django stores it in the run's not-included report and audit counts. An unrecognised category is not "Phase 2" and stays `UNKNOWN` (CFG-02). | `matching_service._check_ready`, `matching_pipeline.run_pipeline`; `ActiveCategoryTests`, `test_requirement_in_phase2_category_creates_no_run`, `test_engine_not_included_candidate_is_recorded_without_a_result` | None |
+| Complete = Active for the MVP only, as an explicit versioned mapping | Implemented | `SUPPLIER_STATUS_MAPPING` (`COMPLETE → ACTIVE`, `ACTIVE → ACTIVE`), version `mvp-supplier-status-v1`, stored on every run record and audit event. | `supplier_selector.py`; `test_supplier_status_mapping_version_is_recorded` | None |
+| CFG-06/CFG-11 dictionary with stable IDs for cumin seeds and black pepper, submitted separately | Proposal drafted | Stable-ID skeleton for both product types; nothing implemented. | [ATTRIBUTE_DICTIONARY_PROPOSAL.md](ATTRIBUTE_DICTIONARY_PROPOSAL.md) | Adrika completes field meanings and values; joint submission to BNCS |
+| Closure package: D-02/CRQ-001 source, test report, fixed technical documents | Test report provided | C7 test report: [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md). Fixed technical documents: this file, [MATCHING_CONTRACT.md](MATCHING_CONTRACT.md). | n/a | Adrika/Aryan assemble the package and attach the D-02/CRQ-001 source; Aryan records the approval date and reference |
+| Final acceptance: PR #130 merged, versions finalised, post-merge regression | Pending | Pre-merge evidence is in the test report. | n/a | Reviewers merge PR #130; then the versions are finalised and the regression is re-run on `main` |
+
 ## 2. How the matching code implements each item
+
+The table below was written on 11 December; §2A takes precedence where they differ (categories, readiness per product, evidence assurance level, the supplier status mapping).
 
 "Implemented" means done in Alok's code (`backend/ai_matching/`, `backend/apps/matching/`) and covered by tests. Status words: **Approved** (BNCS approved), **Direction** (immediate direction, final confirmation in v1.3), **Proposal** (needs a proposal and BNCS approval).
 
@@ -66,7 +127,7 @@ Please issue v1.3 incorporating these decisions for final confirmation. This sho
 | CFG-01 Evidence | Direction | Each evidence criterion carries `verification` (`presence` by default, or `source_check`) and `declaration_permitted` (default false). Source-checked items satisfy any criterion; received-unverified items satisfy presence only; `SELF_DECLARED` only where a declaration is permitted. Missing, expired, discrepant or not-applicable evidence is `UNKNOWN`. `FAIL` only when Django sends a `reviewer_confirmed_failure` (reason + audit event ID). | `eligibility.assess_evidence`, `satisfies`; `test_eligibility.RequiredEvidenceTests` | The demand form has no `verification`/`declaration_permitted` input (Priyanka, Abhishek). No model or Reviewer action records a confirmed evidence failure yet, so Django never sends one (Vishal, Abhishek; v2.2 permissions). |
 | CFG-02 Contradictions | Direction | `FAIL` only from a structured, comparable contradiction. Missing data, free text, different units or periods, non-numeric values and unrecognised codes give `UNKNOWN`; the engine never produces a Reviewer-confirmed failure. | `eligibility` module docstring and every rule; `test_engine_never_invents_a_confirmed_failure` | None |
 | CFG-03 Units | **Approved** | Canonical codes `PIECE`, `KILOGRAM`, `METRIC_TONNE`, `LITRE`, `CARTON`. Spelling aliases (incl. registry `PIECES`, `KG`, `MT`) normalise to them. `BOXES`, `CONTAINERS` and anything else are unrecognised, so comparisons are `UNKNOWN`. No conversion. | `preprocessing.QUANTITY_UNIT_ALIASES`, `CANONICAL_QUANTITY_UNITS`; `test_only_cfg03_canonical_units_exist`, `test_kilogram_and_tonne_are_not_converted` | Registry `QuantityUnit` still offers `BOXES` and `CONTAINERS` (Vishal) |
-| CFG-04 Categories | Direction | Unchanged: the v2.2 baseline list and the v1.4 dictionary list are both recognised and never mapped onto each other (D-23, D-27); no five-category list is used. | `preprocessing.CATEGORY_ALIASES` | Which one or two categories are active for the demo is not decided; the D-02/CRQ-001 record must be attached (Adrika, Aryan). `apps.demand` still stores v1.4 categories (D-27). |
+| CFG-04 Categories | **Settled by v1.3** | Agriculture & Food (`AGRICULTURE_FOOD`) is the only active category; all others are Phase 2 (see §2A). Both reference lists stay recognised, never mapped onto each other (D-23, D-27). | `preprocessing.CATEGORY_ALIASES`, `constants.ACTIVE_CATEGORY_CODES` | The D-02/CRQ-001 source goes in the closure package (Adrika, Aryan) |
 | CFG-05 Inclusion | Direction | `prefilter_candidates()` admits only an Active supplier, a non-archived product and a supplier whose latest Review Complete assessment is `READY_FOR_MATCHING`. Others are reported as `excluded_candidates` (reason code) on the run record and counted in the audit event; they are never sent to the engine. The engine refuses (422) any candidate without a `READY_FOR_MATCHING` assessment. | `supplier_selector.prefilter_candidates`, `latest_review_complete_assessment`; `test_views.MatchingServiceTests`, `LatestAssessmentTests`, `test_cfg05_*` | **UNAPPROVED interpretation:** the registry has no "Active" supplier state, so `complete` is treated as Active, and products have no archive state (Vishal, Adrika). The DRF endpoint must load each supplier's assessments (Abhishek). |
 | CFG-06 + CFG-11 Attribute dictionary | Proposal | No attribute is hard-coded. The engine compares only `spec.*` attributes a requirement configures. A draft for two demonstration product types is in [ATTRIBUTE_DICTIONARY_PROPOSAL.md](ATTRIBUTE_DICTIONARY_PROPOSAL.md), marked Proposed. | `eligibility.ATTRIBUTE_PREFIXES` | Adrika and Alok finalise the proposal; BNCS approves; Vishal adds attribute storage (D-23) |
 | CFG-07 Price | Direction | Supplier minimum > buyer maximum → `FAIL`; supplier maximum ≤ buyer maximum → `PASS`; otherwise (overlap, or the deciding bound unknown) → `UNKNOWN`. Currency, price unit and price basis must match exactly. | `eligibility._commercial_fit`; `test_cfg07_price_range_against_buyer_maximum`, `test_ac17_*` | Neither `Product` nor `BuyerRequirement` has a price-unit field, so Django sends it empty and a target price is `UNKNOWN` until one is added (Vishal, Abhishek) |

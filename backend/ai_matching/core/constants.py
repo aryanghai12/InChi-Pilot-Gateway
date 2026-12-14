@@ -14,9 +14,9 @@ NOTE ON ARCHITECTURE & DECISIONS:
 #   engine (§9.2–§9.4). There are no weights, scores or percentages (D-05).
 # D-26: if deterministic rule evaluation cannot complete, the run fails with an
 #   error reference and no results; no alternative engine is ever invoked.
-# BNCS configuration directions CFG-01 to CFG-12 (docs/ai/BNCS_CFG_DIRECTIONS.md):
-#   CFG-03 (units) and CFG-09 (lead time in days) are approved; the others are
-#   immediate directions pending BNCS confirmation of configuration v1.3.
+# BNCS configuration directions CFG-01 to CFG-12 (docs/ai/BNCS_CFG_DIRECTIONS.md),
+#   confirmed with comments in Configuration Request v1.3 (approver of record
+#   Mohan Das, D-25). The v1.3 conditions are implemented here and in apps.matching.
 # The vocabularies below are the v2.2 codes (§5.1, §7, §9.2, §9.3). The payload
 # bounds are technical limits (THREAT_MODEL T-DS-01), not commercial policy.
 """
@@ -175,6 +175,15 @@ LEAD_TIME_UNIT_DAYS = "DAYS"
 # CFG-08: capacity is compared only as monthly capacity, against a buyer quantity
 # that represents one month of fulfilment.
 MONTHLY_CAPACITY_PERIOD = "MONTH"
+
+# Configuration Request v1.3 (BNCS, confirmed with comments): the only active MVP
+# demonstration category. Every other recognised category is Phase 2: a requirement
+# in one is refused before evaluation, and a candidate in one is reported as not
+# included. Neither ever receives a Category Fail because the category is inactive.
+ACTIVE_CATEGORY_CODES = frozenset({"AGRICULTURE_FOOD"})
+
+# Reason code for a candidate the engine did not evaluate (v1.3 inactive category).
+NOT_INCLUDED_CATEGORY_NOT_ACTIVE = "category_not_active"
 
 
 # Operator emitted by Django for criteria recorded as free text. No rule can

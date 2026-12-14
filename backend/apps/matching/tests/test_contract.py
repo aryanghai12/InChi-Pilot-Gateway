@@ -79,6 +79,15 @@ class DjangoEngineContractTests(SimpleTestCase):
         self.assertEqual(request_builder.MAX_LONG_TEXT_LENGTH, engine_constants.MAX_LONG_TEXT_LENGTH)
         self.assertEqual(request_builder.MANUAL_REVIEW_OPERATOR, engine_constants.MANUAL_REVIEW_OPERATOR)
 
+    def test_active_category_agrees_with_the_engine(self):
+        """v1.3: Django's requirement gate and the engine agree on the one active category."""
+        from ai_matching.services.preprocessing import normalise_category
+
+        self.assertEqual({matching_request.ACTIVE_CATEGORY_CODE}, set(engine_constants.ACTIVE_CATEGORY_CODES))
+        for token in matching_request.ACTIVE_CATEGORY_TOKENS:
+            with self.subTest(token=token):
+                self.assertEqual(normalise_category(token).code, matching_request.ACTIVE_CATEGORY_CODE)
+
     def test_django_request_validates_against_engine_schema(self):
         validated = MatchRequest.model_validate(self._request_body())
         self.assertEqual(len(validated.candidates), 2)
@@ -87,8 +96,9 @@ class DjangoEngineContractTests(SimpleTestCase):
 
     def test_full_round_trip_through_real_rules_engine(self):
         """Django request -> real v2.2 rules engine (no model, no weights) -> Django parse."""
-        body = self._request_body([candidate(1), candidate(2, product_category="SHELF_STABLE_FOOD"),
-                                   candidate(3, lead_time_value=None)])
+        body = self._request_body([candidate(1), candidate(2, moq_value=Decimal(9000)),
+                                   candidate(3, lead_time_value=None),
+                                   candidate(4, product_category="SHELF_STABLE_FOOD")])
         response = TestClient(engine_app).post("/match", json=body)
         self.assertEqual(response.status_code, 200, response.text)
         parsed = MatchingResponsePayload.from_dict(response.json())
@@ -98,7 +108,28 @@ class DjangoEngineContractTests(SimpleTestCase):
             candidate(2).candidate_id: "NOT_ELIGIBLE",
             candidate(3).candidate_id: "INFORMATION_REQUIRED",
         })
+        # v1.3: a Phase 2 category candidate is not included, with a reason, and gets no result.
+        self.assertEqual([(n.candidate_id, n.reason_code) for n in parsed.not_included],
+                         [(candidate(4).candidate_id, "category_not_active")])
         self.assertEqual((parsed.engine, parsed.rules_version), ("deterministic_rules", matching_request.RULES_VERSION))
+
+    def test_requirement_in_phase2_category_is_refused_by_the_engine(self):
+        """v1.3 defence in depth: Django blocks it first; the engine answers 409, never a Category Fail."""
+        body = build_matching_request(requirement(product_category="ENG_COMPONENT"), [candidate(1)],
+                                      EVALUATION_DATE, "corr-1").to_dict()
+        response = TestClient(engine_app).post("/match", json=body)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "category_not_active")
+
+    def test_undefined_evidence_assurance_level_is_unknown_through_the_engine(self):
+        """v1.3: legacy evidence criteria without an assurance level reach evaluation as Unknown."""
+        req = requirement(evidence_criteria=(matching_request.EvidenceCriterionPayload("TEST_REPORT", "mandatory"),))
+        request = build_matching_request(req, [candidate(1)], EVALUATION_DATE, "corr-1")
+        response = TestClient(engine_app).post("/match", json=request.to_dict())
+        self.assertEqual(response.status_code, 200, response.text)
+        findings = {f.rule: f.outcome for f in MatchingResponsePayload.from_dict(response.json()).results[0]
+                    .mandatory_findings}
+        self.assertEqual(findings["REQUIRED_EVIDENCE"], "UNKNOWN")
 
     def test_cfg_fields_round_trip_through_the_real_engine(self):
         """0.4.0: evidence verification (CFG-01), price unit (CFG-07) and delivery window (CFG-08) are honoured."""
@@ -219,8 +250,26 @@ class ResponseValidationTests(SimpleTestCase):
         self.assertEqual((parsed.run_warnings, parsed.results[0].warnings), ((), ()))
 
 
+def _not_included(**overrides) -> dict:
+    item = {"candidate_id": "11111111-1111-4111-8111-000000000001",
+            "supplier_id": "22222222-2222-4222-8222-000000000001",
+            "reason_code": "category_not_active", "detail": "Phase 2 category."}
+    item.update(overrides)
+    return item
+
+
 class ResponseMatchesRequestTests(SimpleTestCase):
     """#119: a response must answer the exact request that was sent."""
+
+    def test_candidate_reported_as_not_included_is_accounted_for(self):
+        """v1.3: a candidate may be answered by a not-included entry instead of a result."""
+        body = engine_success_response(results=[], not_included=[_not_included()])
+        MatchingResponsePayload.from_dict(body).check_matches_request(self.request)
+
+    def test_malformed_not_included_rejected(self):
+        for bad in (None, 5, [None], [{"candidate_id": "x"}]):
+            with self.subTest(not_included=bad), self.assertRaises(InvalidMatchingPayloadError):
+                MatchingResponsePayload.from_dict(engine_success_response(not_included=bad))
 
     def setUp(self):
         self.request = build_matching_request(requirement(), [candidate(1)], EVALUATION_DATE, "corr-1")
@@ -243,6 +292,10 @@ class ResponseMatchesRequestTests(SimpleTestCase):
             "product version": engine_success_response(results=[eligible_result(product_version=2)]),
             "assessment": engine_success_response(results=[eligible_result(assessment_id="a-1")]),
             "readiness outcome": engine_success_response(results=[eligible_result(readiness_outcome="READY")]),
+            "both result and not included": engine_success_response(not_included=[_not_included()]),
+            "not included with another supplier": engine_success_response(
+                results=[], not_included=[_not_included(supplier_id="someone-else")]),
+            "unknown not-included candidate": engine_success_response(not_included=[_not_included(candidate_id="x")]),
         }
         for name, body in cases.items():
             with self.subTest(name), self.assertRaises(InvalidMatchingPayloadError):

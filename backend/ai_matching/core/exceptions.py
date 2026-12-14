@@ -46,6 +46,14 @@ class RequirementNotReadyError(MatchingEngineException):
     default_message = "The buyer requirement is not Ready for Matching; no match run can be created."
 
 
+class CategoryNotActiveError(MatchingEngineException):
+    """Configuration v1.3: the requirement's category is a Phase 2 category, so it cannot be matched."""
+
+    code = "category_not_active"
+    http_status = 409
+    default_message = "The buyer requirement's category is not active for the MVP; no match run can be created."
+
+
 class RequirementIncompleteError(MatchingEngineException):
     """The requirement lacks a value every candidate needs (v2.2 §9.1 minimum buyer requirement)."""
 

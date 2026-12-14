@@ -28,9 +28,10 @@ NOTE ON ARCHITECTURE & DECISIONS:
 # unrecognised, so comparisons with it are Unknown. Nothing is converted.
 # BNCS CFG-12: countries are ISO 3166-1 alpha-2 codes. A legacy free-text value
 # ("India") is flagged for correction and never silently mapped.
-# BNCS CFG-04: category codes include BOTH the v2.2 §5.1 baseline list and the
-# "Field Dictionary v1.4" list used by apps.demand today. The baseline list
-# governs until the approved D-02/CRQ-001 record is attached; codes from
+# Categories: configuration v1.3 confirmed Agriculture & Food (AGRICULTURE_FOOD,
+# from the "Field Dictionary v1.4" list used by apps.demand) as the only active
+# MVP category (constants.ACTIVE_CATEGORY_CODES). The other v1.4 codes and the
+# v2.2 §5.1 codes stay recognised so they can be identified as Phase 2; codes from
 # different lists are never mapped onto each other (D-23, D-27).
 """
 
@@ -95,9 +96,10 @@ _COUNTRY_PATTERN = re.compile(r"^[A-Z]{2}$")
 # Two category reference lists exist (D-23 open). Each canonical code belongs to one list.
 # v2.2 §5.1 category_code values:
 V22_CATEGORY_CODES = frozenset({"ENG_COMPONENT", "INDUSTRIAL_INPUT", "SHELF_STABLE_FOOD"})
-# PROVISIONAL "Field Dictionary v1.4" categories used by apps.demand today:
+# "Field Dictionary v1.4" categories used by apps.demand. AGRICULTURE_FOOD is the BNCS
+# code confirmed in configuration v1.3; the others are Phase 2 for the MVP.
 V14_CATEGORY_CODES = frozenset({
-    "AGRI_FOOD", "TEXTILES", "ENGINEERING", "ELECTRONICS", "CHEMICALS", "MINERALS", "MARINE",
+    "AGRICULTURE_FOOD", "TEXTILES", "ENGINEERING", "ELECTRONICS", "CHEMICALS", "MINERALS", "MARINE",
 })
 
 CATEGORY_ALIASES: dict[str, str] = {
@@ -107,7 +109,10 @@ CATEGORY_ALIASES: dict[str, str] = {
     "INDUSTRIAL_INPUT": "INDUSTRIAL_INPUT", "INDUSTRIAL_INPUTS": "INDUSTRIAL_INPUT",
     "SHELF_STABLE_FOOD": "SHELF_STABLE_FOOD", "SHELF_STABLE_FOODS": "SHELF_STABLE_FOOD",
     # Field Dictionary v1.4 (apps.demand ProductCategory)
-    "AGRI_FOOD": "AGRI_FOOD", "AGRICULTURE_AND_FOOD": "AGRI_FOOD",
+    # "Agriculture & Food" tokenises to AGRICULTURE_FOOD; the demand display value is
+    # "Agriculture and Food".
+    "AGRICULTURE_FOOD": "AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD": "AGRICULTURE_FOOD",
+    "AGRI_FOOD": "AGRICULTURE_FOOD",
     "TEXTILES": "TEXTILES",
     "ENGINEERING": "ENGINEERING", "ENGINEERING_GOODS": "ENGINEERING",
     "ELECTRONICS": "ELECTRONICS", "ELECTRONIC_GOODS": "ELECTRONICS",
@@ -155,10 +160,14 @@ class PreparedEvidence:
 
 @dataclass(frozen=True)
 class EvidenceRequirement:
-    """One evidence type a requirement asks for, and what satisfies it (CFG-01)."""
+    """
+    One evidence type a requirement asks for, and what satisfies it (CFG-01).
+    verification is None when the criterion does not define its accepted assurance
+    level: configuration v1.3 makes that criterion incomplete, and its finding Unknown.
+    """
 
     evidence_type: str
-    verification: EvidenceVerification = EvidenceVerification.PRESENCE
+    verification: EvidenceVerification | None = None
     declaration_permitted: bool = False
 
 
@@ -478,8 +487,9 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
 def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
     """
     One EvidenceRequirement per evidence type, sorted by type. When a type is listed
-    twice, the stricter reading wins: a source check if either asks for one, and a
-    declaration only if every entry permits it (CFG-01).
+    twice, the stricter reading wins: a source check if either asks for one; otherwise
+    an undefined assurance level if either leaves it undefined (v1.3: incomplete);
+    and a declaration only if every entry permits it (CFG-01).
     """
     merged: dict[str, EvidenceRequirement] = {}
     for item in criteria:
@@ -487,11 +497,17 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
         current = EvidenceRequirement(evidence_type, item.verification, item.declaration_permitted)
         previous = merged.get(evidence_type)
         if previous is not None:
-            source_check = EvidenceVerification.SOURCE_CHECK in (previous.verification, current.verification)
+            levels = (previous.verification, current.verification)
+            if EvidenceVerification.SOURCE_CHECK in levels:
+                verification = EvidenceVerification.SOURCE_CHECK
+            elif None in levels:
+                verification = None
+            else:
+                verification = EvidenceVerification.PRESENCE
             current = EvidenceRequirement(
-                evidence_type,
-                EvidenceVerification.SOURCE_CHECK if source_check else EvidenceVerification.PRESENCE,
-                previous.declaration_permitted and current.declaration_permitted and not source_check,
+                evidence_type, verification,
+                previous.declaration_permitted and current.declaration_permitted
+                and verification != EvidenceVerification.SOURCE_CHECK,
             )
         merged[evidence_type] = current
     return tuple(merged[key] for key in sorted(merged))

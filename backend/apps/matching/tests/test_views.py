@@ -32,12 +32,17 @@ from apps.matching.exceptions.matching_exceptions import (
 from apps.matching.schemas.matching_request import RULES_VERSION
 from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services import result_handler, weekly_summary
-from apps.matching.services.matching_service import SAFE_FAILURE_MESSAGE, run_matching
+from apps.matching.services.matching_service import (
+    SAFE_FAILURE_MESSAGE,
+    category_is_active,
+    run_matching,
+)
 from apps.matching.services.request_builder import requirement_payload_from_model
 from apps.matching.services.supplier_selector import (
     ASSESSMENT_NOT_READY_FOR_MATCHING,
     NO_REVIEW_COMPLETE_ASSESSMENT,
     SUPPLIER_NOT_ACTIVE,
+    SUPPLIER_STATUS_MAPPING_VERSION,
     CandidateAssessment,
     latest_review_complete_assessment,
 )
@@ -46,6 +51,7 @@ from apps.matching.tests.helpers import (
     eligible_result,
     engine_success_response,
 )
+from apps.readiness.models import ReadinessAssessment
 from apps.registry.models import Product, Supplier, SupplierStatus
 
 
@@ -74,7 +80,7 @@ def _ready_requirement(**overrides) -> BuyerRequirement:
         "buyer_organisation_name": "Synthetic Buyer Ltd",
         "requirement_title": "Synthetic circuit boards",
         "target_market": "CN",
-        "product_category": "Electronic Goods",
+        "product_category": "Agriculture and Food",
         "product_specifications": "Synthetic two-layer boards.",
         "quantity_value": Decimal(500),
         "quantity_unit": "PIECES",
@@ -131,7 +137,8 @@ class RequirementAdapterTests(TestCase):
         self.assertEqual(len(requirement_payload_from_model(req).mandatory_criteria[0].value["text"]), 500)
 
     def test_evidence_verification_and_declaration_are_carried(self):
-        """CFG-01: presence by default, no declaration unless explicitly permitted, never with a source check."""
+        """CFG-01 and v1.3: an unstated assurance level stays undefined (None, so the finding is Unknown);
+        no declaration unless explicitly permitted, never with a source check."""
         req = _ready_requirement(required_evidence=[
             {"document_name": "TEST_REPORT", "is_mandatory": True},
             {"document_name": "ISO", "is_mandatory": True, "verification": "Source Check"},
@@ -141,8 +148,13 @@ class RequirementAdapterTests(TestCase):
         ])
         got = [(e.evidence_type, e.verification, e.declaration_permitted)
                for e in requirement_payload_from_model(req).evidence_criteria]
-        self.assertEqual(got, [("TEST_REPORT", "presence", False), ("ISO", "source_check", False),
-                               ("LABEL", "presence", True), ("MSDS", "source_check", False)])
+        self.assertEqual(got, [("TEST_REPORT", None, False), ("ISO", "source_check", False),
+                               ("LABEL", None, True), ("MSDS", "source_check", False)])
+
+    def test_unrecognised_assurance_level_is_undefined_not_presence(self):
+        req = _ready_requirement(required_evidence=[
+            {"document_name": "TEST_REPORT", "is_mandatory": True, "verification": "checked somehow"}])
+        self.assertIsNone(requirement_payload_from_model(req).evidence_criteria[0].verification)
 
     def test_delivery_window_and_price_unit(self):
         """CFG-08 window is carried; CFG-07 price unit has no source field yet, so it is empty."""
@@ -164,15 +176,15 @@ class MatchingServiceTests(TestCase):
         self.supplier = Supplier.objects.create(legal_name="Synthetic Supplier", country_of_registration="IN",
                                                 supplier_type="manufacturer", record_status=SupplierStatus.COMPLETE)
         self.product = Product.objects.create(supplier=self.supplier, product_name="Synthetic Board",
-                                              product_category="Electronic Goods", origin="IN")
+                                              product_category="Agriculture and Food", origin="IN")
         self.requirement = _ready_requirement()
         self.assessment = _ready_assessment()
 
     def _run(self, client, assessment="default", **kw):
         assessment = self.assessment if assessment == "default" else assessment
-        assessments = {str(self.supplier.id): assessment} if assessment is not None else {}
+        assessments = {str(self.product.id): assessment} if assessment is not None else {}
         return run_matching(self.requirement, [self.product], evaluation_date=EVALUATION_DATE, client=client,
-                            assessments_by_supplier=assessments, **kw)
+                            assessments_by_product=assessments, **kw)
 
     def _body(self, **result_overrides) -> dict:
         """An engine body that answers this run: its requirement and its one candidate."""
@@ -363,25 +375,98 @@ class MatchingServiceTests(TestCase):
                          (self.assessment.assessment_id, 2, "ready_for_matching"))
         self.assertEqual(outcome.excluded_candidates, ())
 
+    # Configuration v1.3 conditions.
+    def test_assessment_cited_for_another_product_does_not_count(self):
+        """v1.3: readiness is per exact product, not the supplier's latest assessment."""
+        other = Product.objects.create(supplier=self.supplier, product_name="Other", product_category="Textiles")
+        client = _FakeClient(MatchingResponsePayload.from_dict(engine_success_response(
+            requirement_id=str(self.requirement.id), requirement_version=self.requirement.version, results=[])))
+        outcome = run_matching(self.requirement, [self.product], evaluation_date=EVALUATION_DATE, client=client,
+                               assessments_by_product={str(other.id): self.assessment})
+        self.assertEqual([e.reason_code for e in outcome.excluded_candidates], [NO_REVIEW_COMPLETE_ASSESSMENT])
+
+    def test_requirement_in_phase2_category_creates_no_run(self):
+        """v1.3: blocked before a run is created, never a Category Fail."""
+        for category in ("Textiles", "Marine Products", "Electronic Goods"):
+            with self.subTest(category=category):
+                requirement = _ready_requirement(product_category=category)
+                client, persister = _FakeClient(), _FakePersister()
+                with self.assertRaises(InvalidMatchingPayloadError):
+                    run_matching(requirement, [self.product], client=client, persister=persister)
+                self.assertEqual((client.requests, persister.saved), ([], []))
+        self.assertFalse(AuditEvent.objects.filter(action="match_run").exists())
+
+    def test_active_category_spellings_are_accepted(self):
+        for category in ("Agriculture and Food", "Agriculture & Food", "AGRICULTURE_FOOD"):
+            with self.subTest(category=category):
+                self.assertTrue(category_is_active(category))
+        self.assertFalse(category_is_active(""))
+
+    def test_engine_not_included_candidate_is_recorded_without_a_result(self):
+        """v1.3: a Phase 2 category candidate is excluded with a reason, never given a Category Fail."""
+        body = engine_success_response(
+            requirement_id=str(self.requirement.id), requirement_version=self.requirement.version, results=[],
+            not_included=[{"candidate_id": str(self.product.id), "supplier_id": str(self.product.supplier_id),
+                           "reason_code": "category_not_active", "detail": "Phase 2 category."}],
+        )
+        persister = _FakePersister()
+        outcome = self._run(_FakeClient(MatchingResponsePayload.from_dict(body)), persister=persister)
+        self.assertEqual(outcome.status, "completed")
+        record = persister.saved[0]
+        self.assertEqual(record.results, ())
+        self.assertEqual([e["reason_code"] for e in record.excluded_candidates], ["category_not_active"])
+        event = AuditEvent.objects.get(action="match_run")
+        self.assertEqual(event.changes["not_included_reasons"], {"category_not_active": 1})
+
+    def test_supplier_status_mapping_version_is_recorded(self):
+        """v1.3: Complete = Active for the MVP only, as an explicit versioned mapping."""
+        persister = _FakePersister()
+        self._run(_FakeClient(self._response()), persister=persister)
+        self.assertEqual(persister.saved[0].supplier_status_mapping_version, SUPPLIER_STATUS_MAPPING_VERSION)
+        event = AuditEvent.objects.get(action="match_run")
+        self.assertEqual(event.changes["supplier_status_mapping_version"], SUPPLIER_STATUS_MAPPING_VERSION)
+
 
 class LatestAssessmentTests(TestCase):
-    """CFG-05: the latest Review Complete assessment decides; later drafts do not."""
+    """CFG-05 and v1.3: the latest Review Complete assessment linked to the exact product decides."""
 
-    def _a(self, id_, state, outcome, day, version=1):
+    def _a(self, id_, state, outcome, day, version=1, products=("p1",)):
         return SimpleNamespace(id=id_, workflow_state=state, readiness_outcome=outcome, version=version,
-                               created_at=datetime(2026, 12, day, tzinfo=UTC))
+                               created_at=datetime(2026, 12, day, tzinfo=UTC), linked_product_ids=list(products))
 
     def test_latest_review_complete_is_chosen_and_newer_drafts_are_ignored(self):
         chosen = latest_review_complete_assessment([
             self._a("old", "review_complete", "ready_for_matching", 1),
             self._a("new", "review_complete", "information_required", 5),
             self._a("draft", "draft", "", 9),
-        ])
+        ], "p1")
         self.assertEqual((chosen.assessment_id, chosen.readiness_outcome), ("new", "information_required"))
 
+    def test_only_assessments_linked_to_the_product_count(self):
+        """A newer assessment of the same supplier for another product is ignored."""
+        chosen = latest_review_complete_assessment([
+            self._a("mine", "review_complete", "ready_for_matching", 1, products=("p1", "p2")),
+            self._a("other-product", "review_complete", "not_currently_eligible", 9, products=("p3",)),
+        ], "p1")
+        self.assertEqual(chosen.assessment_id, "mine")
+        self.assertIsNone(latest_review_complete_assessment([self._a("x", "review_complete", "", 1)], "p9"))
+
     def test_none_when_no_assessment_is_review_complete(self):
-        self.assertIsNone(latest_review_complete_assessment([self._a("d", "submitted", "", 1)]))
-        self.assertIsNone(latest_review_complete_assessment([]))
+        self.assertIsNone(latest_review_complete_assessment([self._a("d", "submitted", "", 1)], "p1"))
+        self.assertIsNone(latest_review_complete_assessment([], "p1"))
+
+    def test_reads_linked_products_from_the_real_model(self):
+        supplier = Supplier.objects.create(legal_name="S", record_status=SupplierStatus.COMPLETE)
+        product = Product.objects.create(supplier=supplier, product_name="Cumin", product_category="Agriculture and Food")
+        other = Product.objects.create(supplier=supplier, product_name="Pepper", product_category="Agriculture and Food")
+        linked = ReadinessAssessment.objects.create(supplier=supplier, workflow_state="review_complete",
+                                                    readiness_outcome="ready_for_matching")
+        linked.linked_products.add(product)
+        unlinked = ReadinessAssessment.objects.create(supplier=supplier, workflow_state="review_complete",
+                                                      readiness_outcome="ready_for_matching")
+        unlinked.linked_products.add(other)
+        assessments = ReadinessAssessment.objects.filter(supplier=supplier).prefetch_related("linked_products")
+        self.assertEqual(latest_review_complete_assessment(assessments, product.id).assessment_id, str(linked.id))
 
 
 class ResultRecordTests(TestCase):

@@ -34,7 +34,7 @@ def requirement(**overrides) -> BuyerRequirementPayload:
         "requirement_version": 1,
         "requirement_status": "ready_for_matching",
         "title": "Synthetic valve bodies",
-        "product_category": "ENG_COMPONENT",
+        "product_category": "AGRICULTURE_FOOD",
         "specification_text": "Synthetic stainless steel valve body.",
         "target_market": "CN",
         "quantity_value": Decimal(8000),
@@ -44,7 +44,7 @@ def requirement(**overrides) -> BuyerRequirementPayload:
         "required_lead_time_unit": "days",
         "mandatory_criteria": (MandatoryCriteriaPayload("spec.material_grade", "equals", {"value": "SS316"}),),
         "preference_criteria": (PreferenceCriteriaPayload("free_text_1", {"text": "Fast delivery"}),),
-        "evidence_criteria": (EvidenceCriterionPayload("TEST_REPORT", "mandatory"),),
+        "evidence_criteria": (EvidenceCriterionPayload("TEST_REPORT", "mandatory", "presence"),),
     }
     fields.update(overrides)
     return BuyerRequirementPayload(**fields)
@@ -62,7 +62,7 @@ def candidate(index: int = 1, **overrides) -> SupplierCandidatePayload:
         "product_name": "Synthetic valve body",
         "supplier_name": "Synthetic Supplier",
         "supplier_country": "IN",
-        "product_category": "Engineering Component",
+        "product_category": "Agriculture & Food",
         "description": "Synthetic stainless steel valve body.",
         "origin": "IN",
         "moq_value": Decimal("1000.00"),

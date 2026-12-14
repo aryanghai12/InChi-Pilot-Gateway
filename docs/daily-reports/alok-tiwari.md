@@ -12,17 +12,58 @@ Only Alok Tiwari writes in this file. Newest entry first.
 
 <!-- Add new entries directly below this line. -->
 
-## Week 7 - 7-11 December 2026
+## Week 8 - 14-18 December 2026
 
-_Drafted with an AI coding agent on 2026-12-11 from the working tree of branch `fix/alok-week-7-bncs-alignment`; to be checked after the Friday sprint review._
+_In-progress draft, started with an AI coding agent on 2026-12-14 from the working tree of branch `fix/alok-week-7-bncs-alignment` (PR #130); to be completed after the final review._
 
 **Completed**
-- Matching rules updated to the BNCS configuration directions: evidence per CFG-01, canonical units per CFG-03, price range per CFG-07, monthly capacity and delivery window per CFG-08, lead time in days per CFG-09, no mandatory export/language criterion per CFG-10, ISO alpha-2 countries per CFG-12; rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed` - drafted (uncommitted, PR not raised) - [eligibility.py](../../backend/ai_matching/services/eligibility.py), [preprocessing.py](../../backend/ai_matching/services/preprocessing.py)
-- CFG-05 candidate prefilter: only Active suppliers, non-archived products and a latest Review Complete `READY_FOR_MATCHING` assessment enter a run; the rest are reported on the run record and audit event as not included; the engine refuses any other candidate - drafted - [supplier_selector.py](../../backend/apps/matching/services/supplier_selector.py), [result_handler.py](../../backend/apps/matching/services/result_handler.py)
-- BNCS response recorded verbatim with per-item implementation status; CFG-06/CFG-11 attribute dictionary proposal drafted for Adrika (marked Proposed); `docs/ai/`, ARCHITECTURE §6.1–§6.3 and my ISSUES.md section updated - drafted - [BNCS_CFG_DIRECTIONS.md](../ai/BNCS_CFG_DIRECTIONS.md), [ATTRIBUTE_DICTIONARY_PROPOSAL.md](../ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md), [MATCHING_CONTRACT.md](../ai/MATCHING_CONTRACT.md)
+- BNCS Configuration Request v1.3 conditions implemented. In review, PR #130 (uncommitted on 2026-12-14). See [BNCS_CFG_DIRECTIONS.md](../ai/BNCS_CFG_DIRECTIONS.md) §2A.
+  - Agriculture & Food (`AGRICULTURE_FOOD`) is the only active category. Phase 2 requirements are blocked before a run; Phase 2 candidates are reported as not included, never a Category Fail.
+  - Readiness comes from the latest Review Complete assessment linked to the exact product.
+  - An evidence criterion with no assurance level gives Unknown.
+  - Complete = Active through the versioned mapping `mvp-supplier-status-v1`.
+- BNCS v1.3 decision recorded verbatim; contract, README, PREPROCESSING, ARCHITECTURE §6 and my ISSUES.md section updated. Drafted. See [MATCHING_CONTRACT.md](../ai/MATCHING_CONTRACT.md).
+- CFG-06/CFG-11 dictionary skeleton with stable IDs for cumin seeds and black pepper, for Adrika to complete. Drafted. See [ATTRIBUTE_DICTIONARY_PROPOSAL.md](../ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md).
+- Pre-merge test report for the v1.3 closure package. Drafted. See [TEST_REPORT_v1.3.md](../ai/TEST_REPORT_v1.3.md).
 
 **Meetings, reviews and coordination**
-- None recorded.
+- None recorded yet.
+
+**In progress**
+- Attribute dictionary for cumin seeds and black pepper with Adrika, for separate BNCS approval (CFG-06/CFG-11)
+- Final acceptance per v1.3: PR #130 merge, version finalisation, post-merge regression; then the NEW-19 formatting PR
+
+**Tests and validation**
+- `pytest ai_matching/tests` -> 195 passed, 2 skipped
+- `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` (SQLite) -> 114 passed
+- `pytest --ds=config.settings apps` (SQLite) -> 289 passed
+- `ruff check ai_matching apps/matching` -> All checks passed
+- Not run: PostgreSQL, Docker Compose, Playwright
+
+**Blocked, dependencies and decisions needed**
+- Demand readiness gate for the evidence assurance level (v1.3). Waiting on Abhishek and Vishal, since 2026-12-14. See [ISSUES.md](../../ISSUES.md#alok-tiwari).
+- Matching endpoint (per-product assessments), authorised retry. Waiting on Abhishek, since 2026-12-11. See ISSUES.md.
+- Price-unit field, product archive state, `MatchRun` storage. Waiting on Vishal; DEP-04 since 2026-11-16. See ISSUES.md.
+- Service authentication decision (ISSUE-048). Waiting on Ajendra and Abhishek, since 2026-12-03.
+
+**Next week**
+- None. The programme ends on 18 December; remaining items go into the handover pack.
+
+## Week 7 - 7-11 December 2026
+
+_Drafted with an AI coding agent on 2026-12-11 from the working tree of branch `fix/alok-week-7-bncs-alignment`; to be checked after the Friday sprint review. Updated 2026-12-14 (not yet merged): the CFG work is in review as PR #130, and the NEW-32 review is added._
+
+**Completed**
+- Matching rules updated to the BNCS configuration directions. In review, PR #130. See [eligibility.py](../../backend/ai_matching/services/eligibility.py) and [preprocessing.py](../../backend/ai_matching/services/preprocessing.py).
+  - Evidence per CFG-01; canonical units per CFG-03; price range per CFG-07.
+  - Monthly capacity and delivery window per CFG-08; lead time in days per CFG-09.
+  - No mandatory export or language criterion per CFG-10; ISO alpha-2 countries per CFG-12.
+  - Rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`.
+- CFG-05 candidate prefilter: only Active suppliers, non-archived products and a latest Review Complete `READY_FOR_MATCHING` assessment enter a run. The rest are reported on the run record and audit event as not included, and the engine refuses any other candidate. In review, PR #130. See [supplier_selector.py](../../backend/apps/matching/services/supplier_selector.py) and [result_handler.py](../../backend/apps/matching/services/result_handler.py).
+- BNCS response recorded verbatim with per-item implementation status; attribute dictionary proposal drafted for Adrika (CFG-06/CFG-11, marked Proposed); `docs/ai/`, ARCHITECTURE §6.1–§6.3 and my ISSUES.md section updated. In review, PR #130. See [BNCS_CFG_DIRECTIONS.md](../ai/BNCS_CFG_DIRECTIONS.md).
+
+**Meetings, reviews and coordination**
+- Reviewed Adrika's NEW-32 Frozen Shrimp attribute dictionary draft against the engine contract and sent technical feedback (category scope, `spec.*` keys, built-in fields, units, count grade, evidence assurance level), 2026-12-11.
 
 **In progress**
 - CFG-06/CFG-11 attribute dictionary with Adrika for BNCS approval - [proposal](../ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md)

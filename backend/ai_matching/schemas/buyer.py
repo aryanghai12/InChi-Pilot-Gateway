@@ -62,9 +62,13 @@ class EvidenceCriterionInput(ContractModel):
 
     evidence_type: Identifier
     classification: Code = Field(description="'mandatory' or 'preferred'.")
-    verification: EvidenceVerification = Field(
-        default=EvidenceVerification.PRESENCE,
-        description="CFG-01: 'presence' (an unverified document is enough) or 'source_check'.",
+    verification: EvidenceVerification | None = Field(
+        default=None,
+        description=(
+            "CFG-01 accepted assurance level: 'presence' (an unverified document is enough) or "
+            "'source_check'. Missing means undefined: the criterion is incomplete and its finding "
+            "is Unknown (configuration v1.3)."
+        ),
     )
     declaration_permitted: bool = Field(
         default=False, description="CFG-01: a SELF_DECLARED item may satisfy this criterion only when true."

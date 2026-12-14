@@ -536,6 +536,8 @@ def effective_condition(item: PreparedEvidence, evaluation_date: date) -> Eviden
 
 def satisfies(condition: EvidenceCondition | None, requirement: EvidenceRequirement) -> bool:
     """CFG-01: can an item in this condition satisfy this evidence criterion?"""
+    if requirement.verification is None:  # no accepted assurance level: nothing can satisfy it (v1.3)
+        return False
     if condition in SOURCE_CHECKED_EVIDENCE_CONDITIONS:
         return True
     if condition in RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS:
@@ -550,6 +552,8 @@ def assess_evidence(
 ) -> EvidenceAssessment:
     """
     CFG-01 for one evidence criterion:
+    * UNKNOWN when the criterion does not define its accepted assurance level: the
+      requirement is incomplete (configuration v1.3), whatever evidence is recorded;
     * PASS when an item satisfies it (the condition is always shown: receipt is not verification);
     * otherwise FAIL only when an authorised Reviewer recorded an objective confirmed failure,
       with a reason and an audit event;
@@ -559,6 +563,14 @@ def assess_evidence(
     matching = [item for item in items if item.evidence_type == evidence_type]
     conditions = [(item, effective_condition(item, evaluation_date)) for item in matching]
     notes = tuple(EvidenceNote(evidence_type, c.value if c else "UNRECOGNISED") for _, c in conditions)
+
+    if requirement.verification is None:
+        return EvidenceAssessment(
+            CriterionOutcome.UNKNOWN,
+            f"The {evidence_type} criterion does not define its accepted assurance level (presence or source "
+            "check), so the requirement is incomplete and this cannot be evaluated.",
+            notes,
+        )
 
     accepted = [(item, c) for item, c in conditions if satisfies(c, requirement)]
     if accepted:

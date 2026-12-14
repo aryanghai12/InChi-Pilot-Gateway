@@ -320,7 +320,8 @@ The matching system has two components in `backend/`, both owned by Alok (C7). D
 1. **Component A: Django integration layer (`backend/apps/matching/`)**
    - **`services/matching_service.py`:** `run_matching()`.
      - Applies the requirement gate. A requirement that isn't Ready for Matching, or that has blockers, creates no run (v2.2 AC-12): a blocked precondition, never a failed eligibility result.
-     - Applies the CFG-05 prefilter: only an Active supplier, a non-archived product and a supplier whose latest Review Complete assessment is `READY_FOR_MATCHING` enter the run. The others are reported as not included on the run and in its audit event, and get no eligibility result.
+     - Blocks a requirement in a Phase 2 category before any run (Configuration v1.3: only Agriculture & Food, `AGRICULTURE_FOOD`, is active).
+     - Applies the CFG-05 prefilter: only an Active supplier (Complete counts as Active for the MVP through a versioned mapping), a non-archived product, and a product whose own latest Review Complete assessment is `READY_FOR_MATCHING` enter the run. The others, and candidates the engine reports in a Phase 2 category, are recorded as not included on the run and in its audit event, and get no eligibility result.
      - Builds the request, calls the engine, checks the response answers the request it sent, and returns a completed or failed outcome.
      - Every engine-side failure becomes a failed outcome (D-26): no results, input and rules versions preserved, an error reference, and a safe failure message.
    - **`services/request_builder.py`:** maps `BuyerRequirement` read-only to the contract. Free-text criteria become `manual_review`, which is always Unknown.
@@ -344,7 +345,7 @@ The matching system has two components in `backend/`, both owned by Alok (C7). D
 ```mermaid
 flowchart TD
     A["Django: requirement Ready for Matching, no blockers?"] -->|No| X["No match run is created (AC-12)"]
-    A -->|Yes| Q["CFG-05 prefilter: Active supplier, product not archived, latest Review Complete READY_FOR_MATCHING"]
+    A -->|Yes| Q["Category active (v1.3)? then CFG-05 prefilter: Active supplier, product not archived, product's latest Review Complete READY_FOR_MATCHING"]
     Q -->|"Not admitted"| N["Reported as not included; no eligibility result"]
     Q --> B["POST /match with requirement version, admitted candidates + input versions, rules version, evaluation date"]
     B --> C["Rule 1 gate + requirement validation (§9.1)"]
@@ -394,8 +395,8 @@ The full contract and rule table are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATC
 - **Embedding model (D-11) and vector storage (TD-01):** not needed for the MVP and not recorded. Committed defaults no longer name a model (AUD-07, ISSUE-048). Pilot data never leaves the environment. Any future vector column would be Vishal's (models and migrations).
 - **Runtime (TD-11):** a separate `matching` Compose service on the internal network (`http://matching:8001`, `expose` only). Approved with the stack (D-01, BNCS, 30 Nov 2026). Contracts are in `docs/ai/`.
 - **Service authentication (ISSUE-048):** the engine currently accepts any caller on the internal network. A shared-secret header is proposed in `docs/ai/MATCHING_CONTRACT.md` O-3. **Ajendra and Abhishek decide; Aryan records it in §9.**
-- **BNCS configuration directions:** CFG-03 (units) and CFG-09 (lead time in days) are approved; CFG-01, 02, 05, 07, 08, 10 and 12 are immediate directions, implemented and awaiting final confirmation in configuration v1.3; CFG-04 (active categories) and CFG-06/CFG-11 (attribute dictionary) are open. D-25: Mohan Das is the approver of record. See [`docs/ai/BNCS_CFG_DIRECTIONS.md`](ai/BNCS_CFG_DIRECTIONS.md).
-- **Contract:** `0.4.0-proposed`, rules `v2.2-rules-r2-proposed`. The approved versions are set only after BNCS closes the configuration. The contract needs Abhishek's and Vishal's agreement.
+- **BNCS configuration directions:** CFG-01 to CFG-12 confirmed with comments in Configuration Request v1.3 (approver of record Mohan Das, D-25) and implemented with the v1.3 conditions: Agriculture & Food the only active category, readiness per exact product, an evidence criterion without an assurance level is Unknown, Complete = Active through a versioned mapping. The CFG-06/CFG-11 dictionary for cumin seeds and black pepper is a proposal, submitted separately. See [`docs/ai/BNCS_CFG_DIRECTIONS.md`](ai/BNCS_CFG_DIRECTIONS.md).
+- **Contract:** `0.4.0-proposed`, rules `v2.2-rules-r2-proposed`. v1.3 makes final acceptance subject to PR #130 being merged, these versions being finalised and post-merge regression evidence (pre-merge: [`docs/ai/TEST_REPORT_v1.3.md`](ai/TEST_REPORT_v1.3.md)). The contract needs Abhishek's and Vishal's agreement.
 - **Dependencies:**
   - `MatchRun` / `MatchResult` models and the persister (Vishal);
   - the matching DRF endpoint and authorised retry (Abhishek);

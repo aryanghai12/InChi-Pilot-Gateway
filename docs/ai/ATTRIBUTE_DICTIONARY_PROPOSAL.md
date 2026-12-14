@@ -2,47 +2,69 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed — not approved.** BNCS merged CFG-06 and CFG-11 into one item and asked Adrika and Alok to propose the dictionary for one or two demonstration product types; BNCS approves it. Nothing here may be treated as approved, and no attribute below is hard-coded in the engine. |
-| **Authors** | Alok Tiwari (C7): the comparison vocabulary (§2) and the draft rows (§3), taken only from the Baseline v2.2 §11 worked examples. **Adrika T Kumar** owns the field meanings and completes or corrects §3 from the BNCS-approved field dictionaries before it goes to BNCS. |
-| **Source** | [BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) (CFG-06, CFG-11, CFG-03, CFG-10); Baseline v2.2 §11.1 Example A and §11.2 Example B |
-| **Date** | Drafted 11 December 2026 |
+| **Status** | **Proposed — not approved.** Configuration Request v1.3 (BNCS, confirmed with comments) requires this dictionary to use stable identifiers, to cover **cumin seeds and black pepper**, and to be **submitted separately for BNCS approval before those attributes are implemented**. Nothing here is implemented in the engine or treated as approved. |
+| **Scope** | Active MVP category Agriculture & Food (`AGRICULTURE_FOOD`); product types `CUMIN_SEEDS` and `BLACK_PEPPER` (both confirmed by BNCS in v1.3). Every other category is Phase 2. |
+| **Authors** | **Adrika T Kumar:** business definitions, allowed values, limits, Mandatory/Preferred use and evidence expectations (NEW-32). **Alok Tiwari (C7):** stable IDs, `criterion_key` spellings, value types, operators and compatibility with [MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §6 (this skeleton). |
+| **Source** | [BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) §1 (CFG-01 to CFG-12) and §1A (v1.3 decision); Alok's technical review of Adrika's NEW-32 Frozen Shrimp draft (11 Dec 2026), whose structural points are applied here |
+| **Date** | Skeleton revised 14 December 2026 for the v1.3 product types |
 
-## 1. How the engine uses a dictionary
+## 1. Rules for this dictionary
 
-- A buyer requirement configures mandatory criteria and preferences by `criterion_key`. A supplier product declares values in `declared_attributes` under the same key.
-- The engine compares a configured `spec.<name>` key only. It has no list of attribute names, so **an attribute that BNCS has not approved is never evaluated unless someone configures it**. The approved dictionary will be enforced where criteria are entered (demand form and API, Priyanka and Abhishek) and where attributes are stored (Vishal, D-23).
-- Export-market and language attributes are **not** in this dictionary: CFG-10 makes none of them mandatory in the MVP.
+1. **Stable IDs.** Each attribute has an ID `AGF-A-###` and each buyer criterion that uses it an ID `AGF-C-###`. IDs are never reused or renumbered; a withdrawn row is marked Withdrawn, not deleted.
+2. **One engine key per attribute.** The engine compares product attributes only as `spec.<name>` keys in `declared_attributes`. The key is part of the approved row and must not change after approval.
+3. **No duplicates of built-in fields.** These are already standard fields with their own v2.2 rules and are **not** dictionary attributes:
+   - category (rule 2);
+   - quantity and unit (CFG-03);
+   - monthly capacity (CFG-08);
+   - MOQ;
+   - lead time in days (CFG-09);
+   - price range with currency, price unit and basis (CFG-07);
+   - country of origin (CFG-12);
+   - evidence with its assurance level (CFG-01).
+4. **One unit per attribute.** No conversion is performed, so a buyer and a supplier using different units always give Unknown. Percent and other non-quantity units are outside CFG-03; each one needs a single agreed unit token (Q3).
+5. **Controlled values are single codes**, e.g. `WHOLE`, `GROUND`. A range or band of grades is a list of codes, not a numeric range.
+6. **Mandatory or Preferred is set per buyer requirement**, not on the attribute. Export-market and language attributes are excluded (CFG-10).
+7. **Not implemented before approval.** After BNCS approval, the approved keys and values are enforced where criteria are entered (demand form and API: Priyanka, Abhishek) and where attributes are stored (Vishal, D-23). The engine needs no change to compare them.
 
 ## 2. Comparison vocabulary (implemented, contract `0.4.0-proposed`)
 
 This says how a configured attribute is compared. It is technical, not business policy.
 
-| Value type | Operators | Requirement `value` | Supplier `declared_attributes` value | Outcome rules (CFG-02) |
+| Value type | Operators | Requirement `value` | Supplier `declared_attributes` value | Outcome (CFG-02) |
 |---|---|---|---|---|
-| Text code | `equals`, `not_equals`, `in` | `{"value": "SS316"}` or `{"value": ["SS304", "SS316"]}` | `"SS316"` | Case- and separator-insensitive. Different code → `FAIL`. Missing → `UNKNOWN`. |
-| Number with unit | `equals`, `lte`, `gte` | `{"value": 40, "unit": "MM"}` | `{"value": 40, "unit": "MM"}` | Units must be identical; no conversion. Different or missing unit → `UNKNOWN`. |
-| Number range | `between` | `{"value": [14, 16]}` (optionally `"unit"`) | `15` | Non-numeric → `UNKNOWN`. |
+| Controlled code | `equals`, `not_equals`, `in` | `{"value": "WHOLE"}` or `{"value": ["WHOLE", "GROUND"]}` | `"WHOLE"` | Case- and separator-insensitive. Different code → `FAIL`. Missing → `UNKNOWN`. |
+| Number with unit | `equals`, `lte`, `gte` | `{"value": 12, "unit": "PERCENT"}` | `{"value": 10, "unit": "PERCENT"}` | Units must be identical; no conversion. Different or missing unit → `UNKNOWN`. |
+| Number range | `between` | `{"value": [lo, hi], "unit": "…"}` | `{"value": n, "unit": "…"}` | Non-numeric → `UNKNOWN`. |
 | Boolean | `equals` | `{"value": true}` | `true` | Missing → `UNKNOWN`. |
 
-## 3. Draft rows for two demonstration product types
+## 3. Attribute skeleton for cumin seeds and black pepper
 
-Only attributes that appear in the Baseline v2.2 worked examples are listed. Adrika adds or removes rows from the approved field dictionaries. **Every row is Proposed.**
+**Every row is Proposed.**
+- The product-type codes are BNCS-confirmed (v1.3).
+- The other rows are **candidate attributes**, offered only to show the structure. Adrika confirms, renames or removes each one from the BNCS-approved field dictionaries. **Allowed values and limits are deliberately not set.**
 
-| Product type (category) | `criterion_key` | Meaning | Value type | Unit | Typical use | Source | Status |
+| ID | `criterion_key` | Attribute | Applies to | Value type | Unit | Allowed values / limits | Status |
 |---|---|---|---|---|---|---|---|
-| Stainless steel valve body (`ENG_COMPONENT`) | `spec.material_grade` | Material grade of the body | Text code | — | Mandatory | v2.2 §11.1 Example A ("required material grade") | Proposed |
-| Stainless steel valve body (`ENG_COMPONENT`) | `spec.bore_diameter` | Nominal bore diameter | Number with unit | `MM` (synthetic) | Mandatory | v2.2 §11.1 Example A ("dimensions"); the attribute and unit are a synthetic illustration | Proposed |
-| Shelf-stable mango pulp (`SHELF_STABLE_FOOD`) | `spec.brix` | Soluble solids (degrees Brix) | Number range | — | Mandatory | v2.2 §11.2 Example B ("specified Brix range") | Proposed |
+| AGF-A-001 | `spec.product_type` | Product type | Both | Controlled code | — | `CUMIN_SEEDS`, `BLACK_PEPPER` (**BNCS-confirmed codes, v1.3**) | Proposed as an attribute |
+| AGF-A-002 | `spec.product_form` | Form supplied | Both | Controlled code | — | To be set by Adrika | Proposed — candidate |
+| AGF-A-003 | `spec.grade` | Trade or quality grade | Both | Controlled code | — | Approved grade vocabulary required; no bands invented | Proposed — candidate |
+| AGF-A-004 | `spec.moisture` | Moisture content | Both | Number with unit | One token, to agree (Q3) | Limit to be set by Adrika | Proposed — candidate |
+| AGF-A-005 | `spec.extraneous_matter` | Extraneous matter | Both | Number with unit | One token, to agree (Q3) | Limit to be set by Adrika | Proposed — candidate |
+| AGF-A-006 | `spec.packaging_type` | Packaging type | Both | Controlled code | — | Vocabulary to be set by Adrika | Proposed — candidate |
 
-The `criterion_key` names are proposed spellings used in the engine's synthetic tests; they are not taken from a BNCS document.
+Buyer criteria reference these rows. An example of the shape:
 
-Built-in fields that every product type already uses (not part of this dictionary, because the v2.2 rules read them directly): category, quantity and unit (CFG-03), monthly capacity (CFG-08), MOQ, lead time in days (CFG-09), price range with currency, price unit and basis (CFG-07), and evidence with its verification level (CFG-01).
+| ID | Attribute | Operator | Example requirement `value` | Mandatory / Preferred |
+|---|---|---|---|---|
+| AGF-C-001 | AGF-A-001 | `equals` | `{"value": "CUMIN_SEEDS"}` | Set per requirement |
 
-## 4. Questions to settle before this goes to BNCS
+## 4. Questions to settle before submission to BNCS
 
 | # | Question | Owner |
 |---|---|---|
-| Q1 | Are these the one or two demonstration product types, and do they sit in the categories BNCS activates under CFG-04? | Adrika, with Aryan (D-02/CRQ-001) |
-| Q2 | What allowed values does `spec.material_grade` take, and in which unit list does `MM` sit (CFG-03 covers quantity units only)? | Adrika |
-| Q3 | Which evidence types apply to each product type, and is each one presence-only or source-check, with or without a permitted declaration (CFG-01)? | Adrika |
-| Q4 | Where are declared attributes stored and entered? | Vishal (storage, D-23); Priyanka and Abhishek (entry) |
+| Q1 | Which candidate attributes (AGF-A-002 to AGF-A-006) stay, and what does each mean for cumin seeds and for black pepper? | Adrika |
+| Q2 | Allowed values for each code attribute (form, grade, packaging) and limits for each numeric attribute | Adrika, BNCS approval |
+| Q3 | Unit tokens for non-quantity measures (e.g. percent): CFG-03 lists quantity units only | Adrika, BNCS approval |
+| Q4 | Evidence types per product type, each with its assurance level (presence or source check) and whether a self-declaration is allowed (CFG-01; v1.3 makes an undefined level incomplete) | Adrika |
+| Q5 | Is the product type a dictionary attribute (AGF-A-001) or a registry field? | Adrika, Vishal |
+| Q6 | Where are declared attributes stored and entered? | Vishal (storage, D-23); Priyanka and Abhishek (entry) |

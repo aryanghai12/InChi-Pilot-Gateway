@@ -28,7 +28,7 @@ Matching is case- and separator-insensitive (`"metric tonnes"`, `"Metric-Tonnes"
 | Capacity period | `WEEK`, `MONTH`, `QUARTER`, `YEAR` recognised; **only `MONTH` is compared** | `registry.CapacityPeriod`, plus `WEEK` (v2.2 PRD-011). CFG-08: no period conversion. |
 | Country (origin, supplier, market) | Any ISO 3166-1 alpha-2 code (`IN` pilot supplier origin, `CN` buyer destination) | **CFG-12.** Names ("India") and alpha-3 codes are flagged `legacy_free_text_value` for correction and **never mapped**. |
 | Category: v2.2 list | `ENG_COMPONENT`, `INDUSTRIAL_INPUT`, `SHELF_STABLE_FOOD` | v2.2 §5.1 |
-| Category: v1.4 list | `AGRI_FOOD`, `TEXTILES`, `ENGINEERING`, `ELECTRONICS`, `CHEMICALS`, `MINERALS`, `MARINE` | **Provisional.** The `apps.demand` "Field Dictionary v1.4" categories. Which list is authoritative is **D-23**. A code from one list is never treated as equal to a code from the other: category fit is then Unknown. |
+| Category: v1.4 list | `AGRICULTURE_FOOD`, `TEXTILES`, `ENGINEERING`, `ELECTRONICS`, `CHEMICALS`, `MINERALS`, `MARINE` | The `apps.demand` "Field Dictionary v1.4" categories. **Configuration v1.3: `AGRICULTURE_FOOD` (also spelt "Agriculture & Food", "Agriculture and Food", `AGRI_FOOD`) is the only active MVP category.** Every other recognised code, in either list, is Phase 2: such a requirement is blocked and such a candidate is reported as not included. A code from one list is never treated as equal to a code from the other. |
 | Currency | Any three-letter alphabetic code | ISO 4217 shape only |
 | Price basis | Upper-case token, e.g. `FOB`, `CIF` | Compared exactly; `FOB` and `FOB_MUMBAI` are different |
 | Evidence type | Upper-case token, e.g. `TEST_REPORT` | Requirement `evidence_type` / registry `document_type` |

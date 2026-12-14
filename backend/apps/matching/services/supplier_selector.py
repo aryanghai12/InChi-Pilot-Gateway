@@ -10,16 +10,22 @@ Each candidate carries the exact input versions it was built from: the
 supplier and product `version` columns and the readiness assessment (ID,
 version, outcome) — v2.2 §9.4, AC-18.
 
-Candidate inclusion (BNCS CFG-05). prefilter_candidates() admits a product only when:
-* its supplier is Active (the registry has no "active" state yet; its "complete"
-  state is treated as Active, an UNAPPROVED interpretation — see INCLUDED_SUPPLIER_STATUSES);
+Candidate inclusion (BNCS CFG-05, confirmed in configuration v1.3).
+prefilter_candidates() admits a product only when:
+* its supplier is Active. The registry has no "active" state; configuration v1.3
+  allows its "complete" state to be treated as Active for the MVP only, through the
+  explicit, versioned SUPPLIER_STATUS_MAPPING (version SUPPLIER_STATUS_MAPPING_VERSION,
+  stored on every run record);
 * the product is not archived (the registry has no product archive state yet, so
   every product currently passes this check);
-* the supplier's latest Review Complete readiness assessment has the outcome
-  READY_FOR_MATCHING (latest_review_complete_assessment()).
+* the latest Review Complete readiness assessment LINKED TO THAT PRODUCT has the
+  outcome READY_FOR_MATCHING (v1.3: not merely the supplier's latest assessment;
+  latest_review_complete_assessment(assessments, product_id)).
 Every other product is returned as an ExcludedCandidate with a reason code, so
 the run can report it as not included. Excluded products are never sent to the
-engine and never receive an eligibility result.
+engine and never receive an eligibility result. (Products in a Phase 2 category
+are identified by the engine, which owns category normalisation, and reported in
+its `not_included` list.)
 
 Evidence condition mapping (registry EvidenceItem -> v2.2 §7 code):
 * presence_status "not_provided" / "missing" / "absent"  -> NOT_PROVIDED
@@ -38,9 +44,9 @@ STRICT OWNERSHIP BOUNDARY:
   models, migrations, PostgreSQL schemas and database-level candidate query design.
 - This module defines NO candidate query and NO readiness query. Callers pass products
   obtained from Vishal's candidate query (select_related("supplier") and
-  prefetch_related("evidence_items", "supplier__evidence_items")) and the readiness
-  assessment chosen for each supplier (latest_review_complete_assessment() picks it
-  from the assessments the caller loaded).
+  prefetch_related("evidence_items", "supplier__evidence_items")) and, per product,
+  the readiness assessment to cite (latest_review_complete_assessment() picks it from
+  the assessments the caller loaded, e.g. prefetch_related("readiness_assessments")).
 - No eligibility filtering happens here: the v2.2 rules are evaluated by the engine.
   The CFG-05 prefilter only decides which candidates may enter the run at all.
 - The registry has no structured attribute store for v2.2 specification attributes
@@ -68,10 +74,15 @@ V22_EVIDENCE_CONDITIONS = frozenset({
 _NOT_PROVIDED_PRESENCE = frozenset({"NOT_PROVIDED", "MISSING", "ABSENT"})
 DEFAULT_RECORDED_CONDITION = "DOCUMENT_RECEIVED_UNVERIFIED"
 
-# CFG-05. UNAPPROVED interpretation: apps.registry has no "active" supplier state; its
-# "complete" state (not draft, not archived) is treated as Active until Vishal/BNCS
-# add one. "active" is accepted already so nothing changes when it is added.
-INCLUDED_SUPPLIER_STATUSES = frozenset({"ACTIVE", "COMPLETE"})
+# CFG-05 supplier status mapping. Configuration v1.3 (BNCS): the registry "complete"
+# state may be treated as Active for this MVP only, recorded as an explicit,
+# versioned mapping. Any status not listed is not Active. Bump the version whenever
+# the mapping changes; it is stored on every run record and audit event.
+SUPPLIER_STATUS_MAPPING_VERSION = "mvp-supplier-status-v1"
+SUPPLIER_STATUS_MAPPING: Mapping[str, str] = {
+    "ACTIVE": "ACTIVE",
+    "COMPLETE": "ACTIVE",  # MVP only (configuration v1.3)
+}
 REVIEW_COMPLETE = "REVIEW_COMPLETE"
 READY_FOR_MATCHING = "READY_FOR_MATCHING"
 
@@ -84,7 +95,7 @@ ASSESSMENT_NOT_READY_FOR_MATCHING = "assessment_not_ready_for_matching"
 
 @dataclass(frozen=True)
 class CandidateAssessment:
-    """The readiness assessment version a caller chose for a supplier (from apps.readiness)."""
+    """The readiness assessment version cited for one candidate product (from apps.readiness)."""
 
     assessment_id: str
     assessment_version: int | None
@@ -106,45 +117,70 @@ def _code(value: str | None) -> str:
     return (value or "").strip().upper().replace("-", "_").replace(" ", "_")
 
 
-def latest_review_complete_assessment(assessments: Iterable) -> CandidateAssessment | None:
-    """
-    The supplier's latest Review Complete readiness assessment (CFG-05), or None.
+def _linked_product_ids(assessment) -> set[str]:
+    """IDs of the products an assessment is linked to (ReadinessAssessment.linked_products)."""
+    ids = getattr(assessment, "linked_product_ids", None)
+    if ids is None:
+        ids = [product.id for product in assessment.linked_products.all()]
+    return {str(product_id) for product_id in ids}
 
-    `assessments` are apps.readiness ReadinessAssessment rows for one supplier, loaded by
-    the caller. "Latest" is the newest created_at, then the highest version. Its outcome
-    is returned as recorded; prefilter_candidates() decides whether it is ready.
+
+def latest_review_complete_assessment(assessments: Iterable, product_id) -> CandidateAssessment | None:
     """
-    complete = [a for a in assessments if _code(a.workflow_state) == REVIEW_COMPLETE]
+    The latest Review Complete readiness assessment linked to the exact candidate product, or None.
+
+    Configuration v1.3: readiness is judged per product, not by the supplier's latest assessment.
+    `assessments` are apps.readiness ReadinessAssessment rows the caller loaded (for example the
+    product's `readiness_assessments`, or all of the supplier's). Only those whose
+    `linked_products` include `product_id` count. "Latest" is the newest created_at, then the
+    highest version. Its outcome is returned as recorded; prefilter_candidates() decides
+    whether it is ready.
+    """
+    wanted = str(product_id)
+    complete = [
+        a for a in assessments
+        if _code(a.workflow_state) == REVIEW_COMPLETE and wanted in _linked_product_ids(a)
+    ]
     if not complete:
         return None
     latest = max(complete, key=lambda a: (a.created_at, a.version or 0))
     return CandidateAssessment(str(latest.id), latest.version, latest.readiness_outcome, latest.workflow_state)
 
 
+def supplier_is_active(supplier) -> bool:
+    """CFG-05 through the versioned SUPPLIER_STATUS_MAPPING (v1.3: Complete = Active, MVP only)."""
+    return SUPPLIER_STATUS_MAPPING.get(_code(getattr(supplier, "record_status", ""))) == "ACTIVE"
+
+
 def _exclusion(product, assessment: CandidateAssessment | None) -> tuple[str, str] | None:
-    """(reason_code, detail) when a product may not enter a run (CFG-05); None when it may."""
-    status = _code(getattr(product.supplier, "record_status", ""))
-    if status not in INCLUDED_SUPPLIER_STATUSES:
-        return SUPPLIER_NOT_ACTIVE, f"Supplier status is '{status.lower() or 'unknown'}', not Active."
+    """(reason_code, detail) when a product may not enter a run (CFG-05, v1.3); None when it may."""
+    if not supplier_is_active(product.supplier):
+        status = _code(getattr(product.supplier, "record_status", "")).lower() or "unknown"
+        return (SUPPLIER_NOT_ACTIVE,
+                f"Supplier status is '{status}', not Active (mapping {SUPPLIER_STATUS_MAPPING_VERSION}).")
     if _code(getattr(product, "record_status", "")) == "ARCHIVED":
         return PRODUCT_ARCHIVED, "The product is archived."
     if assessment is None or _code(assessment.workflow_state) != REVIEW_COMPLETE:
-        return NO_REVIEW_COMPLETE_ASSESSMENT, "The supplier has no Review Complete readiness assessment."
+        return (NO_REVIEW_COMPLETE_ASSESSMENT,
+                "No Review Complete readiness assessment is linked to this product.")
     if _code(assessment.readiness_outcome) != READY_FOR_MATCHING:
         outcome = (assessment.readiness_outcome or "none").lower()
         return (ASSESSMENT_NOT_READY_FOR_MATCHING,
-                f"The latest Review Complete assessment outcome is '{outcome}', not Ready for Matching.")
+                f"The product's latest Review Complete assessment outcome is '{outcome}', not Ready for Matching.")
     return None
 
 
 def prefilter_candidates(
-    products: Iterable, assessments_by_supplier: Mapping[str, CandidateAssessment] | None = None
+    products: Iterable, assessments_by_product: Mapping[str, CandidateAssessment] | None = None
 ) -> tuple[list, tuple[ExcludedCandidate, ...]]:
-    """Split products into those that may enter the run and those reported as not included (CFG-05)."""
-    assessments = assessments_by_supplier or {}
+    """
+    Split products into those that may enter the run and those reported as not included (CFG-05).
+    assessments_by_product maps product ID -> that product's latest Review Complete assessment.
+    """
+    assessments = assessments_by_product or {}
     included, excluded = [], []
     for product in products:
-        reason = _exclusion(product, assessments.get(str(product.supplier_id)))
+        reason = _exclusion(product, assessments.get(str(product.id)))
         if reason is None:
             included.append(product)
         else:
@@ -207,8 +243,8 @@ def candidate_from_product(product, assessment: CandidateAssessment | None = Non
 
 
 def build_candidate_payloads(
-    products: Iterable, assessments_by_supplier: Mapping[str, CandidateAssessment] | None = None
+    products: Iterable, assessments_by_product: Mapping[str, CandidateAssessment] | None = None
 ) -> tuple[SupplierCandidatePayload, ...]:
-    """Map every product in order. assessments_by_supplier maps supplier ID -> the assessment to cite."""
-    assessments = assessments_by_supplier or {}
-    return tuple(candidate_from_product(p, assessments.get(str(p.supplier_id))) for p in products)
+    """Map every product in order. assessments_by_product maps product ID -> the assessment to cite (v1.3)."""
+    assessments = assessments_by_product or {}
+    return tuple(candidate_from_product(p, assessments.get(str(p.id))) for p in products)

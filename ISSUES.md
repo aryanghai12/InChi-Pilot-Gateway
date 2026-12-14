@@ -730,7 +730,22 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 **Evidence (2026-12-03, PR #116 tree, local SQLite):** `pytest ai_matching` (from `backend/`) → 164 passed, 2 skipped (opt-in real-model tests), including `test_pipeline.py` (worked examples A–C, AC-12 to AC-18, forced failure) and `test_api.py` (error envelope with `error_reference`). `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps` → 155 passed. Contract `0.3.0-proposed`, rules `v2.2-rules-r1`. Not run: PostgreSQL, Docker Compose.
 
-**Follow-up (2026-12-11, branch `fix/alok-week-7-bncs-alignment`, PR not yet raised):** the rules were updated to the BNCS CFG directions ([docs/ai/BNCS_CFG_DIRECTIONS.md](docs/ai/BNCS_CFG_DIRECTIONS.md)): rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Evidence per CFG-01, units per CFG-03, CFG-05 candidate prefilter with a not-included report, price range per CFG-07, monthly capacity per CFG-08, lead time in days per CFG-09, no mandatory export or language criterion per CFG-10, ISO alpha-2 countries per CFG-12. Worked examples A–C still reproduce. `pytest ai_matching/tests` → 188 passed, 2 skipped; `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` → 101 passed; `pytest --ds=config.settings apps` → 276 passed (SQLite). Not run: PostgreSQL, Docker Compose. The new data fields CFG needs belong to the co-owners (see "CFG dependencies" below).
+**Follow-up (2026-12-11, branch `fix/alok-week-7-bncs-alignment`, now PR #130):** the rules were updated to the BNCS CFG directions ([docs/ai/BNCS_CFG_DIRECTIONS.md](docs/ai/BNCS_CFG_DIRECTIONS.md)): rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Evidence per CFG-01, units per CFG-03, CFG-05 candidate prefilter with a not-included report, price range per CFG-07, monthly capacity per CFG-08, lead time in days per CFG-09, no mandatory export or language criterion per CFG-10, ISO alpha-2 countries per CFG-12. Worked examples A–C still reproduce. `pytest ai_matching/tests` → 188 passed, 2 skipped; `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` → 101 passed; `pytest --ds=config.settings apps` → 276 passed (SQLite). Not run: PostgreSQL, Docker Compose. The new data fields CFG needs belong to the co-owners (see "CFG dependencies" below).
+
+**v1.3 follow-up (2026-12-14, PR #130):** BNCS confirmed Configuration Request v1.3 with comments ([docs/ai/BNCS_CFG_DIRECTIONS.md](docs/ai/BNCS_CFG_DIRECTIONS.md) §1A, verbatim). The conditions in Alok's code are implemented:
+- Agriculture & Food (`AGRICULTURE_FOOD`) is the only active category. A Phase 2 requirement is blocked before a run; a Phase 2 candidate is reported as not included with a reason, never a Category Fail.
+- Readiness comes from the latest Review Complete assessment linked to the exact product.
+- A mandatory evidence criterion with no assurance level gives Unknown.
+- Complete = Active through the versioned `SUPPLIER_STATUS_MAPPING` (`mvp-supplier-status-v1`), stored on every run.
+- A pre-merge test report is in `docs/ai/TEST_REPORT_v1.3.md`.
+
+Checks (SQLite):
+- `pytest ai_matching/tests` → 195 passed, 2 skipped;
+- `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` → 114 passed;
+- `pytest --ds=config.settings apps` → 289 passed;
+- `ruff check ai_matching apps/matching` → All checks passed.
+
+Final acceptance per v1.3 still needs PR #130 merged, the versions finalised and the post-merge regression.
 
 ---
 
@@ -768,14 +783,26 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 **Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (7 Ruff errors in matching code).
 - ISSUE-046, Alok's part (2026-12-03, PR #116; updated 2026-12-11): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6 and now follows CFG-03, CFG-07, CFG-08, CFG-09, CFG-10 and CFG-12; the engine rejects unknown keys, operators, non-day lead times, non-monthly capacity, price criteria without basis or price unit, and mandatory export or language criteria with 422. The CFG-06/CFG-11 attribute dictionary is a proposal with Adrika (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, not approved). The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
-- NEW-19, Alok's part (re-checked 2026-12-11, Ruff 0.17.7): `ruff check ai_matching apps/matching` → All checks passed. `ruff format --check ai_matching apps/matching` → 42 files would be reformatted. **Open:** AGENTS §G requires a separate formatting-only PR, raised after the logic PR so the two do not conflict.
+- NEW-19, Alok's part (re-checked 2026-12-14, Ruff 0.17.7): `ruff check ai_matching apps/matching` → All checks passed. **Open:** `ruff format`. AGENTS §G requires a separate formatting-only PR, raised after PR #130 merges, so the two do not conflict.
 
-**CFG dependencies (2026-12-11), for the co-owners. Not Alok's code; listed so they are not lost:**
-- **Vishal:** a price-unit field on `Product` and `BuyerRequirement` (CFG-07; until then a target price is always Unknown); a supplier "Active" state and a product archive state (CFG-05; `complete` is used as Active, UNAPPROVED); canonical units and ISO country defaults at the source (CFG-03, CFG-12: `BOXES`, `CONTAINERS`, "India", "China"); storage for a Reviewer-confirmed evidence failure (CFG-01); `MatchRun`/`MatchResult` storage including `excluded_candidates` (DEP-04).
-- **Abhishek:** the matching endpoint that loads each supplier's assessments and calls `run_matching()`; the authorised retry; a Reviewer action that records a confirmed evidence failure with reason and audit event (CFG-01).
-- **Priyanka:** evidence `verification` and `declaration_permitted` inputs on the demand form (CFG-01).
-- **Adrika:** configuration v1.3 (Rule 9 wording, CFG-10/CFG-12 de-duplication, attachments); the CFG-06/CFG-11 dictionary with Alok; the active demonstration categories (CFG-04).
-- **Aryan:** record the BNCS directions and D-25 (Mohan Das, approver of record) with the date in the decision register.
+**CFG and v1.3 dependencies (updated 2026-12-14), for the co-owners. Not Alok's code; listed so they are not lost:**
+- **Vishal:**
+  - a price-unit field on `Product` and `BuyerRequirement` (CFG-07; until then a target price is always Unknown);
+  - a product archive state (CFG-05). A supplier "Active" state is no longer needed for the MVP: v1.3 confirmed Complete = Active as a versioned mapping;
+  - canonical units and ISO country defaults at the source (CFG-03, CFG-12: `BOXES`, `CONTAINERS`, "India", "China");
+  - storage for a Reviewer-confirmed evidence failure (CFG-01);
+  - `MatchRun`/`MatchResult` storage including `excluded_candidates` and `supplier_status_mapping_version` (DEP-04).
+- **Abhishek:**
+  - the matching endpoint that loads each product's assessments with `linked_products` (v1.3: readiness per exact product) and calls `run_matching(assessments_by_product=…)`;
+  - the authorised retry;
+  - the demand readiness gate (`BuyerRequirement.evaluate_readiness` / mark-ready) must refuse a mandatory evidence criterion without an assurance level (v1.3; with Vishal);
+  - a Reviewer action that records a confirmed evidence failure with reason and audit event (CFG-01).
+- **Priyanka:** evidence `verification` (assurance level) and `declaration_permitted` inputs on the demand form (CFG-01, v1.3).
+- **Adrika:**
+  - the final controlled copy of configuration v1.3;
+  - the CFG-06/CFG-11 dictionary for cumin seeds and black pepper with Alok (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, stable-ID skeleton ready), submitted separately to BNCS;
+  - the closure package with the D-02/CRQ-001 source.
+- **Aryan:** record the BNCS directions, D-25 and the v1.3 approval date and reference in the decision register.
 
 **GitHub issues #119 and #120 (raised by Harish, 2026-12-04):** both fixed on the PR #116 branch on 2026-12-04 (`run_matching()` checks the response against the request; malformed `warnings`/`run_warnings` raise `InvalidMatchingPayloadError`), and present in this branch's code. Tests: `test_views.py` (`test_response_*_fails_the_run`) and `test_contract.py` (`test_malformed_*`, `ResponseMatchesRequestTests`), passing on 2026-12-11. Close them on GitHub once PR #116 is merged.
 

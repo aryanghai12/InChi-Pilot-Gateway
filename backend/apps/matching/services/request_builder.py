@@ -18,8 +18,12 @@ lists; the adapter maps each entry without inventing rules:
 * Structured preferences ({"preference_key", "value": {"operator", ...}}) pass
   through; free-text preferences are carried and always reported as Unknown.
 * Evidence entries carry the CFG-01 reading: "verification" ("presence" or
-  "source_check") and "declaration_permitted", when the entry states them.
-  Otherwise presence is enough and no self-declaration is accepted.
+  "source_check") and "declaration_permitted", when the entry states them. An
+  entry that does not state a recognised assurance level is sent with
+  verification None: configuration v1.3 makes it incomplete, so its finding is
+  Unknown. (Blocking such a requirement from becoming Ready for Matching is the
+  demand app's readiness gate, owned by Abhishek/Vishal.) No self-declaration is
+  accepted unless the entry permits it explicitly.
 * price_unit (CFG-07) has no source field in BuyerRequirement yet, so it is sent
   empty and a target price cannot pass until Vishal/Abhishek add one.
 * delivery_window_start/end are the fulfilment window for CFG-08.
@@ -140,16 +144,16 @@ def _preferences(entries: Any) -> tuple[PreferenceCriteriaPayload, ...]:
     return tuple(result)
 
 
-def _verification(entry: dict) -> str:
-    """CFG-01 reading of an evidence entry. Anything but an explicit source check means presence."""
+def _verification(entry: dict) -> str | None:
+    """CFG-01 assurance level of an evidence entry; None when it is missing or not recognised (v1.3)."""
     value = str(entry.get("verification") or "").strip().lower().replace("-", "_").replace(" ", "_")
-    return EVIDENCE_SOURCE_CHECK if value == EVIDENCE_SOURCE_CHECK else EVIDENCE_PRESENCE
+    return value if value in (EVIDENCE_PRESENCE, EVIDENCE_SOURCE_CHECK) else None
 
 
 def _evidence(entries: Any) -> tuple[EvidenceCriterionPayload, ...]:
     result = []
     for entry in entries or []:
-        verification, declaration_permitted = EVIDENCE_PRESENCE, False
+        verification, declaration_permitted = None, False
         if isinstance(entry, dict):
             evidence_type = entry.get("evidence_type") or entry.get("document_type") or entry.get("document_name")
             if "classification" in entry:
@@ -158,7 +162,7 @@ def _evidence(entries: Any) -> tuple[EvidenceCriterionPayload, ...]:
                 classification = "preferred" if entry.get("is_mandatory") is False else "mandatory"
             verification = _verification(entry)
             # Only an explicit True permits a declaration, and never with a source check (CFG-01).
-            declaration_permitted = entry.get("declaration_permitted") is True and verification == EVIDENCE_PRESENCE
+            declaration_permitted = entry.get("declaration_permitted") is True and verification != EVIDENCE_SOURCE_CHECK
         else:
             evidence_type, classification = entry, "mandatory"
         if isinstance(evidence_type, str) and evidence_type.strip():

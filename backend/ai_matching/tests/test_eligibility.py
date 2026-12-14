@@ -57,19 +57,22 @@ def _outcome(rule: MatchingRule, requirement: dict | None = None, **candidate_ov
 
 
 class CategoryFitTests(unittest.TestCase):
+    """Rule 2 logic. Which categories may enter a run at all is decided earlier (pipeline, v1.3)."""
+
     def test_same_code_passes(self):
-        self.assertEqual(_outcome(MatchingRule.CATEGORY_FIT, product_category="ENG_COMPONENT"), CriterionOutcome.PASS)
+        self.assertEqual(_outcome(MatchingRule.CATEGORY_FIT, product_category="AGRICULTURE_FOOD"),
+                         CriterionOutcome.PASS)
 
     def test_display_name_alias_passes(self):
-        self.assertEqual(_outcome(MatchingRule.CATEGORY_FIT, product_category="engineering components"),
+        self.assertEqual(_outcome(MatchingRule.CATEGORY_FIT, product_category="Agriculture and Food"),
                          CriterionOutcome.PASS)
 
     def test_different_code_in_same_list_fails(self):
-        self.assertEqual(_outcome(MatchingRule.CATEGORY_FIT, product_category="INDUSTRIAL_INPUT"), CriterionOutcome.FAIL)
+        self.assertEqual(_outcome(MatchingRule.CATEGORY_FIT, product_category="TEXTILES"), CriterionOutcome.FAIL)
 
     def test_code_from_another_reference_list_is_unknown_not_mapped(self):
-        """D-23: v1.4 'Engineering Goods' is never mapped onto v2.2 ENG_COMPONENT."""
-        self.assertEqual(_outcome(MatchingRule.CATEGORY_FIT, product_category="Engineering Goods"),
+        """D-23: a v2.2 code is never mapped onto a v1.4 code."""
+        self.assertEqual(_outcome(MatchingRule.CATEGORY_FIT, product_category="SHELF_STABLE_FOOD"),
                          CriterionOutcome.UNKNOWN)
 
     def test_missing_or_unrecognised_category_is_unknown(self):
@@ -163,6 +166,7 @@ class LeadTimeTests(unittest.TestCase):
 
 
 def _evidence_outcome(condition: str, **criterion) -> CriterionOutcome:
+    criterion.setdefault("verification", "presence")
     requirement = requirement_payload(evidence_criteria=[
         {"evidence_type": "TEST_REPORT", "classification": "mandatory", **criterion}])
     return _outcome(MatchingRule.REQUIRED_EVIDENCE, requirement,

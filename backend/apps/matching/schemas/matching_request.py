@@ -36,6 +36,14 @@ RULES_VERSION = "v2.2-rules-r2-proposed"
 EVIDENCE_PRESENCE = "presence"
 EVIDENCE_SOURCE_CHECK = "source_check"
 
+# Configuration v1.3 (BNCS): the only active MVP demonstration category. Must match
+# ai_matching.core.constants.ACTIVE_CATEGORY_CODES (checked by test_contract.py).
+# A requirement in any other category is blocked before a run is created.
+ACTIVE_CATEGORY_CODE = "AGRICULTURE_FOOD"
+# Spellings of the active category, as tokens (upper case, separators and "&" as "_"):
+# the BNCS code, the apps.demand display value "Agriculture and Food" and "Agriculture & Food".
+ACTIVE_CATEGORY_TOKENS = frozenset({"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"})
+
 
 def _jsonable(value: Any) -> Any:
     """Decimals travel as strings so no precision is lost; None stays None (unknown)."""
@@ -65,7 +73,7 @@ class PreferenceCriteriaPayload:
 class EvidenceCriterionPayload:
     evidence_type: str
     classification: str
-    verification: str = EVIDENCE_PRESENCE
+    verification: str | None = None  # None: assurance level undefined -> finding Unknown (v1.3)
     declaration_permitted: bool = False
 
 

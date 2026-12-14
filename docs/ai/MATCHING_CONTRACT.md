@@ -5,7 +5,7 @@
 | **Contract version** | `0.4.0-proposed` (change log in §8). The approved version is set only after BNCS closes the configuration. |
 | **Rules version** | `v2.2-rules-r2-proposed`: the Baseline v2.2 deterministic rules (§6) with the BNCS CFG directions |
 | **Status** | **Proposed.** Abhishek (C5, orchestration and API) and Vishal (C6, data fields) need to review it before it is treated as agreed. Aryan records it in the interface register once agreed. |
-| **Decisions** | **D-21** (30 Nov 2026): the MVP engine **is** the v2.2 deterministic rules engine. **D-26**: if rule evaluation can't be completed, the run fails with an error reference and no results. **D-04 / D-05** were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md)): CFG-03 and CFG-09 approved; the other items are immediate directions pending BNCS confirmation of configuration v1.3. |
+| **Decisions** | **D-21** (30 Nov 2026): the MVP engine **is** the v2.2 deterministic rules engine. **D-26**: if rule evaluation can't be completed, the run fails with an error reference and no results. **D-04 / D-05** were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md)), **confirmed with comments in Configuration Request v1.3** (approver of record Mohan Das, D-25): only Agriculture & Food (`AGRICULTURE_FOOD`) is active; readiness per exact product; an evidence criterion without an assurance level is Unknown; Complete = Active through a versioned mapping. |
 | **Owner** | Alok Tiwari (C7) |
 | **Code** | Engine: [`backend/ai_matching/schemas/`](../../backend/ai_matching/schemas/). Django: [`backend/apps/matching/schemas/`](../../backend/apps/matching/schemas/). [`apps/matching/tests/test_contract.py`](../../backend/apps/matching/tests/test_contract.py) checks that they agree, including a round trip through the real engine. |
 | **Requirements** | Baseline v2.2 §9.1–§9.4, §11, AC-12 to AC-18, AC-23; MVP_FEATURES M6 |
@@ -62,7 +62,7 @@ Mapped from `apps.demand.models.BuyerRequirement` by `requirement_payload_from_m
 |---|---|---|
 | `requirement_id`, `requirement_version` | `id`, `version` | Traceability |
 | `requirement_status` | `requirement_status` | Rule 1 gate: must be `ready_for_matching` |
-| `product_category` | `product_category` | Rule 2. Required, and must be a recognised code. |
+| `product_category` | `product_category` | Rule 2. Required, and must be a recognised code. **v1.3:** must be the active category `AGRICULTURE_FOOD`. Django blocks any other category before a run is created; the engine answers 409 `category_not_active` if one arrives. |
 | `specification_text` | `product_specifications` (≤ 5000) | Rule 3, when no `spec.*` attributes are configured |
 | `quantity_value`, `quantity_unit` | same names | Rules 4 and 5. The quantity is required. |
 | `required_lead_time_value`, `required_lead_time_unit` | same names | Rule 6, applied only when a value is set. Compared only in `DAYS` (CFG-09). |
@@ -71,13 +71,18 @@ Mapped from `apps.demand.models.BuyerRequirement` by `requirement_payload_from_m
 | `title`, `target_market` | `requirement_title`, `target_market` | Display and normalisation only. `target_market` must be ISO 3166-1 alpha-2 (`CN`); free text is flagged (CFG-12). |
 | `mandatory_criteria[]` | `mandatory_criteria` | Structured entries `{criterion_key, operator, value}` pass through. Free-text entries become `manual_review`. Export and language keys are refused as mandatory (CFG-10). |
 | `preference_criteria[]` | `preferred_criteria` | Structured `{preference_key, value: {operator, …}}` entries pass through. Free text becomes `{text}`. |
-| `evidence_criteria[]` | `required_evidence` | `{evidence_type, classification, verification, declaration_permitted}`. `is_mandatory: false` becomes `preferred`. `verification` is `presence` (default) or `source_check`; `declaration_permitted` is true only when the entry says so explicitly, and never with `source_check` (CFG-01). |
+| `evidence_criteria[]` | `required_evidence` | `{evidence_type, classification, verification, declaration_permitted}`. `is_mandatory: false` becomes `preferred`. `verification` is `presence` or `source_check`. **v1.3:** if the entry states no recognised assurance level, `verification` is `null`; the criterion is incomplete and its finding is `UNKNOWN`. `declaration_permitted` is true only when the entry says so explicitly, and never with `source_check` (CFG-01). |
 
 ### `SupplierCandidateInput`
 
 One product with its supplier (v2.2 §2.2):
 
-- **Candidate inclusion (CFG-05).** Django sends only candidates that pass `prefilter_candidates()`: an Active supplier, a non-archived product, and a supplier whose latest Review Complete assessment is `READY_FOR_MATCHING`. The others are stored on the run as `excluded_candidates` `{candidate_id, supplier_id, reason_code, detail}` and counted in the audit event (`candidates_not_included`, `not_included_reasons`); they get no result. Reason codes: `supplier_not_active`, `product_archived`, `no_review_complete_assessment`, `assessment_not_ready_for_matching`. **UNAPPROVED interpretation:** the registry has no "Active" supplier state, so `complete` counts as Active, and products have no archive state yet (O-8).
+- **Candidate inclusion (CFG-05, v1.3).** Django sends only candidates that pass `prefilter_candidates()`:
+  - an Active supplier. Configuration v1.3 allows the registry's `complete` status to count as Active for the MVP only, through the versioned `SUPPLIER_STATUS_MAPPING` (`mvp-supplier-status-v1`, stored on every run record and audit event);
+  - a non-archived product (the registry has no archive state yet, O-8);
+  - the latest Review Complete assessment **linked to that exact product** (`linked_products`), with outcome `READY_FOR_MATCHING`.
+
+  The others are stored on the run as `excluded_candidates` `{candidate_id, supplier_id, reason_code, detail}` and counted in the audit event (`candidates_not_included`, `not_included_reasons`); they get no result. Reason codes: `supplier_not_active`, `product_archived`, `no_review_complete_assessment`, `assessment_not_ready_for_matching`, and `category_not_active` (from the engine's `not_included`, §4).
 - **Identity and input versions:** `candidate_id` (the product ID), `supplier_id`, `supplier_version`, `product_version`, and the **required** `assessment_id`, `assessment_version` and `readiness_outcome`. The engine refuses (422) a candidate whose `readiness_outcome` is not `READY_FOR_MATCHING`, so such a candidate can never receive an eligibility result.
 - **Product attributes:**
   - `supplier_name`, `supplier_country`, `supplier_industry_description`;
@@ -104,9 +109,10 @@ One product with its supplier (v2.2 §2.2):
 | `contract_version`, `status` | `status` is always `completed` on 200 |
 | `engine` | Always `deterministic_rules`. Django rejects anything else, so no alternative engine's output can be stored (D-26). |
 | `rules_version`, `evaluation_date`, `requirement_id`, `requirement_version` | Traceability (AC-18) |
-| `results[]` | One per candidate. Listed `ELIGIBLE`, then `INFORMATION_REQUIRED`, then `NOT_ELIGIBLE`, each group ordered by supplier ID and product ID. The order has **no ranking meaning**. |
+| `results[]` | One per evaluated candidate. Listed `ELIGIBLE`, then `INFORMATION_REQUIRED`, then `NOT_ELIGIBLE`, each group ordered by supplier ID and product ID. The order has **no ranking meaning**. |
+| `not_included[]` | **v1.3.** `{candidate_id, supplier_id, reason_code, detail}` for each candidate the engine did not evaluate because its category is Phase 2 (`category_not_active`). No result and no Category Fail. Every submitted candidate is in exactly one of `results` and `not_included`. An unrecognised category is not Phase 2: it is evaluated and gives `UNKNOWN`. |
 | `run_warnings[]` | For example "No ELIGIBLE candidates" |
-| `metrics` | `candidates_received`, `eligible`, `information_required`, `not_eligible` |
+| `metrics` | `candidates_received`, `eligible`, `information_required`, `not_eligible`, `not_included` |
 
 Each result has:
 - **Input versions:** `candidate_id`, `supplier_id`, `supplier_version`, `product_version`, `assessment_id`, `assessment_version` and `readiness_outcome`.
@@ -151,6 +157,7 @@ Every non-2xx response uses the envelope `{"code", "message", "field_errors", "c
 | HTTP | `code` | When |
 |---|---|---|
 | 409 | `requirement_not_ready` | Rule 1 gate: the requirement isn't Ready for Matching (AC-12). Django already refuses before calling. |
+| 409 | `category_not_active` | **v1.3:** the requirement's category is Phase 2. Django already refuses before calling, so no run is created. |
 | 422 | `requirement_incomplete` | Missing or unrecognised `product_category`, no `quantity_value`, or no specification text and no `spec.*` attribute (§9.1). `field_errors` names the fields. |
 | 422 | `validation_error` | A contract violation, wrong `rules_version`, or an invalid configured criterion or preference. Paths look like `requirement.mandatory_criteria.0`. Values are never echoed. |
 | 500 | `rule_evaluation_failed` | Rule evaluation couldn't be completed for any candidate. No result is produced for **any** candidate. |
@@ -172,7 +179,7 @@ A failed outcome:
 
 An authorised retry is a new, independent run. No fallback or alternative engine is ever called. The engine never records a disposition.
 
-**Caller errors never become a run:** a requirement that isn't ready, or that has readiness blockers. These raise `InvalidMatchingPayloadError` before any request is sent.
+**Caller errors never become a run:** a requirement whose status is not `READY_FOR_MATCHING` (there is no separate "Not Ready" status, v1.3), one that has readiness blockers, or one in a Phase 2 category (v1.3). These raise `InvalidMatchingPayloadError` before any request is sent.
 
 ## 6. Rules: Baseline v2.2 §9.2 and §9.3 with the BNCS CFG directions (`v2.2-rules-r2-proposed`)
 
@@ -181,12 +188,12 @@ CFG-02 applies to every row: only a structured, comparable contradiction gives `
 | # | Rule (`rule` code) | Applied | PASS | UNKNOWN | FAIL |
 |---|---|---|---|---|---|
 | 1 | Requirement gate | Always, before anything else | n/a | n/a | Error `requirement_not_ready`. **No run** (a blocked precondition, never a failed eligibility result). |
-| 2 | `CATEGORY_FIT` | **Always** | Same category code | Category missing or unrecognised, or the two codes come from different reference lists (v2.2 vs v1.4; no mapping is approved, D-23, CFG-04) | Different codes in the same list |
+| 2 | `CATEGORY_FIT` | **Always**, for candidates that entered evaluation. A Phase 2 category never reaches this rule (v1.3: blocked or `not_included`, never a Category Fail). | Same category code | Category missing or unrecognised, or the two codes come from different reference lists (v2.2 vs v1.4; no mapping is approved, D-23) | Different codes in the same list, both active |
 | 3 | `TECHNICAL_SPECIFICATION` | Each configured `spec.*` attribute. Otherwise one free-text finding. | Declared attribute satisfies the operator | Attribute not declared, unit differs, not comparable, or specification is free text only | Declared attribute does not satisfy the operator |
 | 4 | `QUANTITY_CAPACITY` | Always | **Monthly** capacity ≥ requested one-month quantity, same unit (CFG-08) | Capacity or unit unknown, units differ, capacity period not `MONTH` or missing, or a delivery window shorter than one calendar month | Monthly capacity < requested quantity |
 | 5 | `MOQ` | Always | Requested quantity ≥ MOQ, same unit | MOQ or unit unknown, or units differ | Requested quantity < MOQ |
 | 6 | `LEAD_TIME_DELIVERY` | When the buyer set a maximum lead time | Declared lead time ≤ maximum, both in `DAYS` (CFG-09) | Unknown, or either side not in `DAYS` (weeks or months are corrected by the user, never converted) | Declared lead time > maximum |
-| 7 | `REQUIRED_EVIDENCE` | Each mandatory evidence type | An item satisfies the criterion (CFG-01, see below) and is not past its `expiry_date`. The condition is shown: "recorded, not verified" where it applies. | None recorded (not proof of absence), or no item satisfies the criterion: `NOT_PROVIDED`, `EXPIRED` (or past expiry), `DISCREPANCY`, `NOT_APPLICABLE`, an unrecognised condition, an unverified document for a source-check criterion, or a self-declaration that is not permitted | Only when an authorised Reviewer recorded an objective confirmed failure (`reviewer_confirmed_failure` with a reason and audit event) and no item satisfies the criterion |
+| 7 | `REQUIRED_EVIDENCE` | Each mandatory evidence type | An item satisfies the criterion (CFG-01, see below) and is not past its `expiry_date`. The condition is shown: "recorded, not verified" where it applies. | The criterion defines no accepted assurance level (v1.3: incomplete); none recorded (not proof of absence); or no item satisfies the criterion: `NOT_PROVIDED`, `EXPIRED` (or past expiry), `DISCREPANCY`, `NOT_APPLICABLE`, an unrecognised condition, an unverified document for a source-check criterion, or a self-declaration that is not permitted | Only when an authorised Reviewer recorded an objective confirmed failure (`reviewer_confirmed_failure` with a reason and audit event) and no item satisfies the criterion |
 | 8 | `COMMERCIAL_FIT` | When the buyer set `target_price_max` | Supplier **maximum** price ≤ buyer maximum, with identical currency, price unit and basis (CFG-07) | Ranges overlap; only the minimum is known and it is within the maximum; only the maximum is known and it is above; price unknown; currency, price unit or basis differs or is missing | Supplier **minimum** price > buyer maximum |
 | 9 | `EXPORT_LANGUAGE` | **Never mandatory in the MVP (CFG-10).** A mandatory `export.*`, `language.*`, `origin_country` or `supplier_country` criterion is refused (422). They may be preferences. | n/a | n/a | n/a |
 | — | `UNSTRUCTURED_CRITERION` | Each free-text mandatory criterion (`manual_review`) | n/a | Always. A reviewer resolves it. | n/a |
@@ -242,7 +249,7 @@ The five interpretations listed in rules `v2.2-rules-r1` went to BNCS in the con
 | 4 | Maximum lead time only | CFG-09 (approved): whole calendar days only | Days only; weeks and months `UNKNOWN`, never converted |
 | 5 | Evidence never gives `FAIL` | **Changed by CFG-01:** `FAIL` only from a Reviewer-confirmed failure with reason and audit event | Implemented; nothing records one yet (O-7) |
 
-**Still open with BNCS:** the active demonstration categories and the D-02/CRQ-001 record (CFG-04), the attribute dictionary (CFG-06/CFG-11), and final confirmation of every Direction item in configuration v1.3. A supplier "Active" state and a product archive state do not exist in the registry (O-8).
+**Configuration Request v1.3** (BNCS, confirmed with comments) confirmed these interpretations, set Agriculture & Food as the only active category, and added the conditions in [BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) §2A. **Still open with BNCS:** the attribute dictionary for cumin seeds and black pepper (submitted separately) and the closure package. A product archive state does not exist in the registry (O-8).
 
 ## 7. Versions
 
@@ -258,7 +265,7 @@ The five interpretations listed in rules `v2.2-rules-r1` went to BNCS in the con
 | 0.2.0-proposed (19 Nov 2026) | Hybrid scoring fields (superseded) |
 | **0.3.0-proposed (1 Dec 2026)** | **Breaking.** The engine is the v2.2 deterministic rules engine (D-21). **Removed:** `criteria_version`, `configuration_status`, `mode`, embedding fields, `scores`, `rank`, weights and `weight_key`, `unknown_policy`, `supplier_record_status`, `delivery_country`, and the `ranked`/`excluded`/`insufficient_data` lists. **Added:** `rules_version`, `evaluation_date`, `requirement_status`, `engine`, a single `results[]` list with the v2.2 result codes, `mandatory_findings` with `rule`, `preference_findings` with Met X of Y, candidate input versions, `declared_attributes`, evidence `condition`, and `error_reference` in the error envelope (D-26). |
 
-| **0.4.0-proposed (11 Dec 2026)** | **Breaking.** BNCS CFG directions; rules `v2.2-rules-r2-proposed`. **Added:** requirement `price_unit`, `delivery_window_start`, `delivery_window_end`; evidence criterion `verification` and `declaration_permitted`; candidate `price_unit`; evidence `reviewer_confirmed_failure`; quality flag `legacy_free_text_value`; Django run record `excluded_candidates`. **Changed:** candidate `assessment_id`, `assessment_version` and `readiness_outcome` are required and the outcome must be `READY_FOR_MATCHING` (CFG-05); canonical quantity units are the CFG-03 codes; countries are ISO alpha-2 only (CFG-12); export and language criteria cannot be mandatory (CFG-10); lead time is compared in days only (CFG-09); capacity is monthly only (CFG-08); price is a range comparison (CFG-07); evidence follows CFG-01. |
+| **0.4.0-proposed (11 Dec 2026)** | **Breaking.** BNCS CFG directions; rules `v2.2-rules-r2-proposed`. **Added:** requirement `price_unit`, `delivery_window_start`, `delivery_window_end`; evidence criterion `verification` and `declaration_permitted`; candidate `price_unit`; evidence `reviewer_confirmed_failure`; quality flag `legacy_free_text_value`; Django run record `excluded_candidates`. **Changed:** candidate `assessment_id`, `assessment_version` and `readiness_outcome` are required and the outcome must be `READY_FOR_MATCHING` (CFG-05); canonical quantity units are the CFG-03 codes; countries are ISO alpha-2 only (CFG-12); export and language criteria cannot be mandatory (CFG-10); lead time is compared in days only (CFG-09); capacity is monthly only (CFG-08); price is a range comparison (CFG-07); evidence follows CFG-01. **Amended 14 Dec 2026 for Configuration Request v1.3 (same unreleased version, PR #130):** response `not_included[]` and `metrics.not_included`; error `category_not_active` (409); only `AGRICULTURE_FOOD` is active; evidence `verification` may be `null` (undefined → `UNKNOWN`); Django cites each candidate's assessment per exact product and records the supplier status mapping version. |
 
 Breaking changes bump `contract_version` on both sides in the same PR. Abhishek reviews them, and Vishal reviews any data-field change. `test_contract.py` must keep passing.
 
@@ -273,5 +280,6 @@ Breaking changes bump `contract_version` on both sides in the same PR. Abhishek 
 | O-5 | DRF endpoint that calls `run_matching()`: who may run (`match_run` policy), which assessment to cite per supplier, the candidate query, and showing `SAFE_FAILURE_MESSAGE` with the error reference | Abhishek, with Vishal (query) |
 | O-6 | Engine deployment as its own Compose service (TD-11) | Approved with the stack (D-01, 30 Nov 2026); nothing further from C7 |
 | O-7 | **Reviewer-confirmed evidence failure (CFG-01).** The contract carries `reviewer_confirmed_failure {reason, audit_event_id}`, but no model or Reviewer action records one, so Django always sends `null` and evidence can only be `PASS` or `UNKNOWN` in practice. | Vishal (storage), Abhishek (Reviewer action, permission and audit event) |
-| O-8 | **Candidate inclusion data (CFG-05).** `Supplier.record_status` has no "Active" value (`complete` is used, UNAPPROVED), `Product` has no archive state, and there is no `price_unit` on `Product` or `BuyerRequirement` (CFG-07). The demand form also has no `verification`/`declaration_permitted` input (CFG-01). | Vishal (fields), Abhishek (API), Priyanka (form), Adrika (field meaning) |
-| O-9 | Active demonstration categories and the D-02/CRQ-001 record (CFG-04); the attribute dictionary (CFG-06/CFG-11, [proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md)) | Adrika and Alok propose; BNCS approves; Aryan records |
+| O-8 | **Candidate inclusion and requirement data.** `Product` has no archive state, and there is no `price_unit` on `Product` or `BuyerRequirement` (CFG-07). The demand form has no `verification`/`declaration_permitted` input (CFG-01), and the demand readiness gate does not yet refuse a mandatory evidence criterion without an assurance level (v1.3). (`complete` = Active is now BNCS-confirmed for the MVP and versioned.) | Vishal (fields), Abhishek (readiness gate, API), Priyanka (form), Adrika (field meaning) |
+| O-9 | The attribute dictionary for cumin seeds and black pepper (CFG-06/CFG-11, [proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md)), submitted separately; the closure package with the D-02/CRQ-001 source. (Active category settled by v1.3.) | Adrika and Alok propose; BNCS approves; Aryan records |
+| O-10 | **Final acceptance (v1.3):** PR #130 merged, the rules and contract versions finalised, post-merge regression evidence ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) is the pre-merge run) | Reviewers merge; Alok re-runs on `main`; Abhishek agrees the contract |

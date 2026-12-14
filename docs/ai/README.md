@@ -6,7 +6,7 @@
 | **Modules** | M6 (explainable matching), feeding M7 (human review and disposition) |
 | **Governing source** | [Baseline v2.2](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §9 (matching rules), §11 (worked examples), §12 (AC-12 to AC-18), §14.2 (AI boundary) |
 | **Decisions** | **D-21** (30 Nov 2026): the MVP engine is the v2.2 deterministic rules engine. **D-26**: on failure, the run fails with an error reference and no results; there is no alternative engine. D-04 and D-05 were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md), verbatim): CFG-03 and CFG-09 approved; the other items are immediate directions pending configuration v1.3; D-25 names Mohan Das as approver of record. |
-| **Status** | Engine and Django integration implemented to contract `0.4.0-proposed` and rules `v2.2-rules-r2-proposed` (the CFG directions). Waiting on: match-run storage (Vishal), the DRF endpoint (Abhishek), structured criteria and attributes at the source, and the CFG data fields (price unit, supplier Active state, Reviewer-confirmed evidence failure) ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
+| **Status** | Engine and Django integration implemented to contract `0.4.0-proposed` and rules `v2.2-rules-r2-proposed`: the CFG directions as confirmed with comments in Configuration Request v1.3 (pre-merge test report: [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md)). Waiting on: PR #130 merge, version finalisation and post-merge regression; match-run storage (Vishal); the DRF endpoint (Abhishek); the demand readiness gate for evidence assurance levels (Abhishek/Vishal); structured criteria and attributes at the source; a price-unit field ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
 
 ## 1. Purpose and principles
 
@@ -18,7 +18,7 @@ The workstream matches one buyer requirement version against candidate supplier�
 **Principles:**
 - **Mandatory rules decide; preferences never do.** A confirmed mandatory failure gives `NOT_ELIGIBLE`, and preferences aren't even evaluated unless every mandatory criterion passes (AC-13, AC-15).
 - **Unknown is not a pass.** Missing values, different units, currencies, price units, bases or capacity periods, lead times not in days, and expired, missing or discrepant evidence all give Unknown and `INFORMATION_REQUIRED` (AC-14, AC-16, AC-17, CFG-02). Nothing is converted or guessed. Only a structured, comparable contradiction, or a Reviewer-confirmed evidence failure, gives Fail.
-- **Only eligible candidates enter a run (CFG-05).** Django prefilters out suppliers that are not Active, archived products and suppliers without a latest Review Complete `READY_FOR_MATCHING` assessment, and reports them as not included. They get no eligibility result.
+- **Only eligible candidates enter a run (CFG-05, v1.3).** Django prefilters out suppliers that are not Active (Complete counts as Active for the MVP, through a versioned mapping), archived products, and products whose own latest Review Complete assessment is not `READY_FOR_MATCHING`. The engine reports candidates in a Phase 2 category as not included. Both are recorded as not included and get no eligibility result. Only Agriculture & Food (`AGRICULTURE_FOOD`) is active; a requirement in any other category is blocked before a run.
 - **No hidden weights.** There are no scores, ranks, weights or confidence percentages anywhere (D-05, §9.4).
 - **Explicit failure (D-26).** If rule evaluation can't be completed, the run fails with an error reference, preserved input and rules versions, an audit event and a safe message. There is no partial result, no mandatory-rule bypass and no alternative or fallback engine. The engine never records a disposition.
 - **Humans decide.** A Reviewer records every disposition (v2.2 §8.3). No LLM is used (D-20).
@@ -63,7 +63,7 @@ The DRF endpoints, serializers and permissions are Abhishek's. Models and migrat
 ```mermaid
 flowchart TD
     A["Django: requirement Ready for Matching?"] -->|No| X["No run is created (AC-12): blocked precondition"]
-    A -->|Yes| Q["CFG-05 prefilter: Active supplier, product not archived, latest Review Complete READY_FOR_MATCHING"]
+    A -->|Yes| Q["Category active? (v1.3) then CFG-05 prefilter: Active supplier, product not archived, product's latest Review Complete READY_FOR_MATCHING"]
     Q -->|"Not admitted"| N["Reported as not included on the run and in the audit event; no eligibility result"]
     Q --> B["POST /match: requirement, admitted candidates with input versions, rules version, evaluation date"]
     B --> C["Rule 1 gate + requirement validation (§9.1)"]
@@ -110,10 +110,9 @@ See [EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md) and [PREPROCESS
 | D-21 | Matching approach | **Decided 30 Nov 2026:** v2.2 deterministic rules engine |
 | D-26 | Behaviour when rule evaluation fails | **Decided 30 Nov 2026:** failed run with error reference; no fallback or alternative engine |
 | D-04, D-05 | Mandatory rules, preferences, weights | **Decided by v2.2 §9** (16 Nov 2026): fixed sequence, no weights |
-| CFG-03, CFG-09 | Canonical units; lead time in days | **Approved by BNCS** and implemented |
-| CFG-01, 02, 05, 07, 08, 10, 12 | Evidence, contradictions, inclusion, price, capacity, export/language, country codes | **BNCS immediate directions**, implemented; final confirmation in configuration v1.3 |
-| CFG-04 | Categories | Baseline categories govern until the D-02/CRQ-001 record is attached; active demo categories not chosen |
-| CFG-06 + CFG-11 | Attribute dictionary | Proposal in progress (Adrika and Alok); BNCS approves |
+| CFG-01 to CFG-12 | Configuration directions | **Confirmed with comments in Configuration Request v1.3** (BNCS); implemented with the v1.3 conditions ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) §2A) |
+| CFG-04 | Categories | **v1.3:** Agriculture & Food (`AGRICULTURE_FOOD`) active; second category Phase 2. D-02/CRQ-001 source goes in the closure package. |
+| CFG-06 + CFG-11 | Attribute dictionary (cumin seeds, black pepper) | Proposal skeleton with stable IDs; Adrika completes; submitted separately to BNCS before implementation |
 | D-25 | Approver of record | **Decided:** Mohan Das, BNCS Product Authority |
 | D-23 | Controlled values (category, unit) | Open for categories. The engine accepts both category lists and maps neither onto the other. Units are settled by CFG-03. |
 | D-11 | Embedding model | Not recorded and not needed for the MVP |
