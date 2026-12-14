@@ -1,3 +1,6 @@
+import unittest
+from pathlib import Path
+
 from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -7,6 +10,16 @@ from apps.accounts.serializers import UserSerializer
 from apps.audit.models import AuditEvent
 from apps.registry.models import Supplier
 from apps.readiness.models import ReadinessAssessment, WorkflowState, ReadinessOutcome
+
+# Some security checks read repository files outside backend/ (CI config, Compose, frontend
+# source, database and AI docs). The backend image copies only backend/ (backend/Dockerfile),
+# so inside the container those files do not exist. Such tests run from a repository
+# checkout (CI, local) and are skipped inside the backend image (PR #133 review).
+REPO_ROOT = Path(__file__).resolve().parents[4]
+IN_REPO_CHECKOUT = (REPO_ROOT / "frontend").is_dir() and (REPO_ROOT / "docker-compose.yml").is_file()
+requires_repo_checkout = unittest.skipUnless(
+    IN_REPO_CHECKOUT, "reads files outside backend/; runs only from a full repository checkout"
+)
 
 
 class SecurityPostureTests(TestCase):
@@ -516,6 +529,7 @@ class SecurityPostureTests(TestCase):
             )
             self.assertEqual(fresh_bad_json.status_code, status.HTTP_400_BAD_REQUEST)
 
+    @requires_repo_checkout
     def test_sec_21_env_example_and_gitignore_configuration_lock(self):
         """Week 6 Configuration Lock (D-21, AUD-07, ISSUE-041): Root .env.example & .gitignore guardrails."""
         from pathlib import Path
@@ -533,6 +547,7 @@ class SecurityPostureTests(TestCase):
         for pattern in (".env", ".env.*", "*.pem", "*.key", "*.dump", "*.sql", "backups/"):
             self.assertIn(pattern, gitignore, f"Missing gitignore pattern: {pattern}")
 
+    @requires_repo_checkout
     def test_sec_22_docker_compose_network_and_secret_guardrails(self):
         """Week 6 Compose Reference Review (CIS 5.7, 5.13, TD-09): Internal services & loopback binds."""
         from pathlib import Path
@@ -719,6 +734,7 @@ class SecurityPostureTests(TestCase):
             status.HTTP_403_FORBIDDEN,
         )
 
+    @requires_repo_checkout
     def test_sec_27_frontend_no_dangerously_set_inner_html(self):
         """AI Proposal T-MCH-06 / XSS Guard: Ensure frontend renders text safely without dangerouslySetInnerHTML."""
         from pathlib import Path
@@ -891,6 +907,7 @@ class SecurityPostureTests(TestCase):
         self.assertEqual(self.client.patch(f"/api/v1/audit/events/{supplier_event.id}/", {}, format="json").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertEqual(self.client.delete(f"/api/v1/audit/events/{supplier_event.id}/").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
+    @requires_repo_checkout
     def test_sec_32_ci_dependency_manifest_and_secret_hygiene_gates(self):
         """Week 7 Secrets & Dependency Review (ISSUE-019, TD-12, AUD-01): Multi-manifest CI audit, gitleaks, & login page hygiene."""
         from pathlib import Path
@@ -920,6 +937,7 @@ class SecurityPostureTests(TestCase):
         for forbidden_secret in ("AdminPass123!", "AnalystPass123!", "AdminPassword123!", "ReviewerPassword123!"):
             self.assertNotIn(forbidden_secret, login_src)
 
+    @requires_repo_checkout
     def test_sec_33_compose_offline_telemetry_and_no_llm_guardrails(self):
         """Week 7 Supply Chain & AI Boundary (D-11, D-20): Compose telemetry suppression and safe model loader defaults."""
         from pathlib import Path
@@ -1434,6 +1452,7 @@ class Week7RetestAndHardeningTests(TestCase):
         self.assertEqual(del_resp.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertTrue(AssessmentEvidence.objects.filter(id=evidence.id).exists())
 
+    @requires_repo_checkout
     def test_sec_35_pr126_frontend_auth_headers_and_ui_closures(self):
         """SEC-TEST-34 (PR #113, #126, #132): CSP, demo removal, redirect, NEW-02/07."""
         from pathlib import Path
@@ -1502,6 +1521,7 @@ class Week7RetestAndHardeningTests(TestCase):
             src = (fe_root.joinpath(*rel_path)).read_text(encoding="utf-8")
             self.assertNotIn(forbidden_text, src)
 
+    @requires_repo_checkout
     def test_sec_36_database_restore_and_trigger_evidence_present(self):
         """SEC-TEST-35 (ISSUE-032, PR #123): DB backup & restore trigger proof."""
         from pathlib import Path
@@ -1517,9 +1537,7 @@ class Week7RetestAndHardeningTests(TestCase):
         self.assertIn("non-internal triggers", evidence_doc)
 
     def test_sec_37_audit_policy_and_matching_engine_boundaries(self):
-        """SEC-TEST-36 (PR #110, ISSUE-048): Audit role scoping & O-3 tracking."""
-        from pathlib import Path
-
+        """SEC-TEST-36 (PR #110): Audit history role scoping (AUDIT_FULL_VISIBILITY_ROLES)."""
         from apps.accounts.policy import (
             AUDIT_FULL_VISIBILITY_ROLES,
             sees_all_audit_events,
@@ -1567,9 +1585,9 @@ class Week7RetestAndHardeningTests(TestCase):
         self.assertIn(str(user_event.id), admin_ids)
         self.assertIn(str(denial_event.id), admin_ids)
 
-        # Confirm MATCHING_CONTRACT.md tracks O-3 / ISSUE-048 transparently
-        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
-        contract_path = repo_root / "docs" / "ai" / "MATCHING_CONTRACT.md"
-        contract = contract_path.read_text(encoding="utf-8")
+    @requires_repo_checkout
+    def test_sec_37b_matching_contract_tracks_engine_service_auth(self):
+        """SEC-TEST-36 (ISSUE-048): MATCHING_CONTRACT.md tracks O-3 engine service auth transparently."""
+        contract = (REPO_ROOT / "docs" / "ai" / "MATCHING_CONTRACT.md").read_text(encoding="utf-8")
         self.assertIn("O-3", contract)
         self.assertIn("X-Engine-Token", contract)

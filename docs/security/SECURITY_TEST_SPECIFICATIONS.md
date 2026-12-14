@@ -6,7 +6,7 @@
 | **Co-Author & Automation Lead** | Harish Pal (QA and Test Automation Engineer) |
 | **Enforcement & Implementation** | Abhishek Kumar (Backend), Vishal Chauhan (Database), Alok Tiwari (AI) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §12, §14.3; [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8 |
-| **Status** | Week 7 Final Verification Baseline (Updated 14 Dec 2026 — Covers `test_sec_01`–`test_sec_37`, `NEW-25`, PR #110/#113/#116/#118/#123/#126/#132) |
+| **Status** | Week 7 Final Verification Baseline (Updated 14 Dec 2026 — Covers `test_sec_01`–`test_sec_37b`, `NEW-25`, PR #110/#113/#116/#118/#123/#126/#132; re-run on `main` `92346b1` after the PR #133 review) |
 
 ---
 
@@ -121,6 +121,24 @@ apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_8
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_87_logins_and_diffs_are_audited PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_33 + test_sec_20b (34 tests) PASSED
 apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
-apps/accounts/tests/test_security_posture.py::Week7RetestAndHardeningTests::test_sec_34..test_sec_37 (4 tests) PASSED
-61 passed, 5 subtests passed (plus test_week6_fixes.py verified on upstream/main)
+apps/accounts/tests/test_security_posture.py::Week7RetestAndHardeningTests::test_sec_34..test_sec_37b (5 tests) PASSED
+62 passed, 5 subtests passed (repository checkout, SQLite; re-run 14 Dec 2026 on `main` `92346b1`)
 ```
+
+### 4.1 Checks that run only from a repository checkout
+
+The backend image is built from `backend/` only (`backend/Dockerfile`, `COPY . /app/`), so files outside `backend/` do not exist inside the container. Eight checks read such files and carry the `requires_repo_checkout` marker in `test_security_posture.py`: they run in CI and from any local checkout, and are **skipped** (not passed) inside the backend container, for example with `docker compose exec backend python -m pytest apps/accounts/tests` (`docs/qa/README.md`).
+
+| Test | Reads (outside `backend/`) |
+|---|---|
+| `test_sec_21` | `.env.example`, `.gitignore` |
+| `test_sec_22`, `test_sec_33` | `docker-compose.yml` |
+| `test_sec_27` | `frontend/src/` |
+| `test_sec_32` | `.github/workflows/security.yml`, `.gitleaks.toml`, `frontend/src/app/login/page.tsx` |
+| `test_sec_35` | `frontend/next.config.ts`, `frontend/src/` |
+| `test_sec_36` | `database/docs/` |
+| `test_sec_37b` | `docs/ai/MATCHING_CONTRACT.md` |
+
+The backend behaviour checks of `test_sec_37` (audit-history role scoping, PR #110) stay unmarked and run everywhere.
+
+**Evidence (14 Dec 2026).** Docker was not running, so the container was simulated by copying `backend/` alone into an empty directory (as the image does) and running `python -m pytest --ds=config.settings apps/accounts/tests` there: before the marker, 8 failed (`FileNotFoundError` / missing directories); after it, 67 passed, 8 skipped, 0 failed. Not run: the real `docker compose exec backend` command.
