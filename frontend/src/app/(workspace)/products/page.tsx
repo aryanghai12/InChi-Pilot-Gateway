@@ -3,7 +3,8 @@
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./products.module.css";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, fetchAllPages } from "@/lib/api/client";
+import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import {
   Product,
   ProductRequest,
@@ -11,9 +12,6 @@ import {
   TranslationStatus,
   MoqUnit,
   Supplier,
-  PaginatedProductList,
-  PaginatedSupplierList,
-  unwrapPaginated,
   ApiError,
 } from "@/lib/api/types";
 import { Button } from "@/components/forms/Button";
@@ -48,6 +46,9 @@ export default function ProductsPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<(Product & { supplier_name?: string }) | null>(null);
 
+  useEscapeKey(Boolean(selectedProduct), () => setSelectedProduct(null));
+  useEscapeKey(isAddModalOpen, () => setIsAddModalOpen(false));
+
   // Form Field Errors
   const [formErrors, setFormErrors] = useState<Record<string, string[]>>({});
 
@@ -63,8 +64,8 @@ export default function ProductsPage() {
     queryKey: ["suppliers"],
     queryFn: async () => {
       try {
-        const res = await apiFetch<Supplier[] | PaginatedSupplierList>("/api/v1/suppliers/");
-        return unwrapPaginated(res).map((s) => ({
+        const items = await fetchAllPages<Supplier>("/api/v1/suppliers/");
+        return items.map((s) => ({
           ...s,
           supplier_id: s.id || s.supplier_id || "",
         }));
@@ -141,8 +142,8 @@ export default function ProductsPage() {
     queryKey: ["all_products"],
     queryFn: async () => {
       try {
-        const res = await apiFetch<Product[] | PaginatedProductList>("/api/v1/products/");
-        return unwrapPaginated(res).map((p) => ({
+        const items = await fetchAllPages<Product>("/api/v1/products/");
+        return items.map((p) => ({
           ...p,
           product_id: p.id || p.product_id || "",
           supplier_id: p.supplier || p.supplier_id || "",
@@ -517,7 +518,13 @@ export default function ProductsPage() {
       {/* Modal: View Product Specs */}
       {selectedProduct && (
         <div className={styles.modalOverlay} onClick={() => setSelectedProduct(null)}>
-          <div className={styles.modalDialog} onClick={(e) => e.stopPropagation()}>
+          <div
+            className={styles.modalDialog}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedProduct.product_name}
+          >
             <div className={styles.modalHeader}>
               <div>
                 <h2 className={styles.modalTitle}>{selectedProduct.product_name}</h2>
@@ -602,7 +609,13 @@ export default function ProductsPage() {
       {/* Modal: Add New Product */}
       {isAddModalOpen && (
         <div className={styles.modalOverlay} onClick={() => setIsAddModalOpen(false)}>
-          <div className={styles.modalDialog} onClick={(e) => e.stopPropagation()}>
+          <div
+            className={styles.modalDialog}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add Product to Catalogue"
+          >
             <div className={styles.modalHeader}>
               <h2 className={styles.modalTitle}>Add Product to Catalogue</h2>
               <button
