@@ -96,10 +96,14 @@ _COUNTRY_PATTERN = re.compile(r"^[A-Z]{2}$")
 # Two category reference lists exist (D-23 open). Each canonical code belongs to one list.
 # v2.2 §5.1 category_code values:
 V22_CATEGORY_CODES = frozenset({"ENG_COMPONENT", "INDUSTRIAL_INPUT", "SHELF_STABLE_FOOD"})
-# "Field Dictionary v1.4" categories used by apps.demand. AGRICULTURE_FOOD is the BNCS
-# code confirmed in configuration v1.3; the others are Phase 2 for the MVP.
+# "Field Dictionary v1.4" categories used by apps.demand, plus PETROLEUM_PRODUCTS, the one
+# D-02 shortlist category (BNCS, 19 Nov) that v1.4 does not list. The five D-02 categories
+# are AGRICULTURE_FOOD, MINERALS, MARINE, CHEMICALS and PETROLEUM_PRODUCTS. AGRICULTURE_FOOD
+# is the BNCS code confirmed in configuration v1.3 and the only active one; every other
+# code is Phase 2 for the MVP, so it must be recognised to be excluded with a reason (v1.3-C4).
 V14_CATEGORY_CODES = frozenset({
     "AGRICULTURE_FOOD", "TEXTILES", "ENGINEERING", "ELECTRONICS", "CHEMICALS", "MINERALS", "MARINE",
+    "PETROLEUM_PRODUCTS",
 })
 
 CATEGORY_ALIASES: dict[str, str] = {
@@ -120,6 +124,9 @@ CATEGORY_ALIASES: dict[str, str] = {
     # Seed display name is "Minerals and Metals"; frontend type uses "Minerals & Metals".
     "MINERALS": "MINERALS", "MINERALS_AND_METALS": "MINERALS", "MINERALS_METALS": "MINERALS",
     "MARINE": "MARINE", "MARINE_PRODUCTS": "MARINE",
+    # D-02 shortlist category not in the v1.4 dictionary (Phase 2 for the MVP)
+    "PETROLEUM_PRODUCTS": "PETROLEUM_PRODUCTS", "PETROLEUM_PRODUCT": "PETROLEUM_PRODUCTS",
+    "PETROLEUM": "PETROLEUM_PRODUCTS",
 }
 
 # v2.2 §7 evidence conditions, accepted in any case or separator style
@@ -494,7 +501,13 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
     merged: dict[str, EvidenceRequirement] = {}
     for item in criteria:
         evidence_type = normalise_evidence_type(item.evidence_type)
-        current = EvidenceRequirement(evidence_type, item.verification, item.declaration_permitted)
+        # v1.3-C3 lists three accepted assurance levels: declaration permitted, presence only,
+        # or source check. A criterion that permits a declaration has therefore defined its
+        # level, and anything a declaration satisfies, a received document satisfies too.
+        verification = item.verification
+        if verification is None and item.declaration_permitted:
+            verification = EvidenceVerification.PRESENCE
+        current = EvidenceRequirement(evidence_type, verification, item.declaration_permitted)
         previous = merged.get(evidence_type)
         if previous is not None:
             levels = (previous.verification, current.verification)

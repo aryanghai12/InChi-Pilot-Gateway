@@ -41,10 +41,12 @@ from apps.matching.services.request_builder import requirement_payload_from_mode
 from apps.matching.services.supplier_selector import (
     ASSESSMENT_NOT_READY_FOR_MATCHING,
     NO_REVIEW_COMPLETE_ASSESSMENT,
+    PRODUCT_ARCHIVED,
     SUPPLIER_NOT_ACTIVE,
     SUPPLIER_STATUS_MAPPING_VERSION,
     CandidateAssessment,
     latest_review_complete_assessment,
+    prefilter_candidates,
 )
 from apps.matching.tests.helpers import (
     EVALUATION_DATE,
@@ -355,6 +357,13 @@ class MatchingServiceTests(TestCase):
         self.supplier.save()
         self.product.supplier.refresh_from_db()
         self._assert_not_included(SUPPLIER_NOT_ACTIVE)
+
+    def test_archived_product_is_not_included(self):
+        """CFG-05: the registry has no product archive state yet; the prefilter honours one when it exists."""
+        product = SimpleNamespace(id="p-arch", supplier_id=str(self.supplier.id), supplier=self.supplier,
+                                  record_status="archived")
+        included, excluded = prefilter_candidates([product], {"p-arch": self.assessment})
+        self.assertEqual((included, [e.reason_code for e in excluded]), ([], [PRODUCT_ARCHIVED]))
 
     def test_supplier_without_review_complete_assessment_is_not_included(self):
         self._assert_not_included(NO_REVIEW_COMPLETE_ASSESSMENT, assessment=None)

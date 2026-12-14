@@ -276,8 +276,17 @@ class ActiveCategoryTests(unittest.TestCase):
         self.assertFalse(any(f.outcome == CriterionOutcome.FAIL and f.rule == MatchingRule.CATEGORY_FIT
                              for r in response.results for f in r.mandatory_findings))
 
+    def test_every_inactive_d02_category_is_excluded_not_evaluated(self):
+        """v1.3-C4: Minerals & Metals, Marine Products, Chemicals and Petroleum Products are Phase 2."""
+        for index, category in enumerate(("Minerals & Metals", "Marine Products", "Chemicals",
+                                          "Petroleum Products"), start=2):
+            with self.subTest(category=category):
+                response = _run([candidate_payload(index, product_category=category)])
+                self.assertEqual((response.results, [n.reason_code for n in response.not_included]),
+                                 ([], ["category_not_active"]))
+
     def test_requirement_in_phase2_category_is_blocked_before_evaluation(self):
-        for category in ("ENG_COMPONENT", "Marine Products", "TEXTILES"):
+        for category in ("ENG_COMPONENT", "Marine Products", "TEXTILES", "Petroleum Products"):
             with self.subTest(category=category), self.assertRaises(CategoryNotActiveError):
                 _run([candidate_payload(1)], requirement_payload(product_category=category))
 
@@ -305,6 +314,15 @@ class EvidenceAssuranceLevelTests(unittest.TestCase):
         self.assertEqual(evidence.outcome, CriterionOutcome.UNKNOWN)
         self.assertIn("assurance level", evidence.detail)
         self.assertEqual(result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED)
+
+    def test_declaration_permitted_is_itself_a_defined_assurance_level(self):
+        """v1.3-C3 lists 'declaration permitted' as an accepted assurance level."""
+        requirement = requirement_payload(evidence_criteria=[{"evidence_type": "TEST_REPORT",
+                                                              "classification": "mandatory",
+                                                              "declaration_permitted": True}])
+        candidate = candidate_payload(1, evidence=[{"evidence_type": "TEST_REPORT", "condition": "SELF_DECLARED"}])
+        result = _only(_run([candidate], requirement))
+        self.assertEqual(_by_rule(result)[MatchingRule.REQUIRED_EVIDENCE], [CriterionOutcome.PASS])
 
     def test_findings_follow_the_v22_rule_order(self):
         requirement = requirement_payload(
