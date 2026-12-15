@@ -40,7 +40,7 @@ class DemandApiBase(TestCase):
         values = {
             "buyer_organisation_name": "Synthetic China Buyer",
             "target_market": "China",
-            "product_category": ProductCategory.ENGINEERING_GOODS,
+            "product_category": ProductCategory.AGRICULTURE_AND_FOOD,
             "product_specifications": "Valve; stainless steel; 40 mm",
             "quantity_value": Decimal("100.00"),
             "quantity_unit": "PIECES",
@@ -55,7 +55,7 @@ class DemandApiBase(TestCase):
     def create_payload(self):
         return {
             "buyer_organisation_name": "Synthetic buyer",
-            "product_category": "Engineering Goods",
+            "product_category": "Agriculture and Food",
             "product_specifications": "40 mm valve",
             "quantity_value": "100.00",
             "quantity_unit": "PIECES",
