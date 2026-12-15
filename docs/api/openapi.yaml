@@ -1534,8 +1534,16 @@ paths:
   /api/v1/requirements/{id}/mark-ready/:
     post:
       operationId: v1_requirements_mark_ready_create
-      description: Validates all mandatory eligibility criteria (BUY-032) and transitions
-        requirement to Ready for Matching.
+      description: 'Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when
+        the full gate passes: the BUY-032 completeness checks plus the BNCS configuration
+        v1.3 conditions (NEW-33). v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD)
+        is active; a requirement in any other category is blocked, and the block is
+        recorded as a denied audit event with its reason. v1.3-C3: every mandatory
+        required_evidence entry must state its accepted assurance level, ''verification''
+        (''presence'' or ''source_check'') or ''declaration_permitted'': true, and
+        a source check cannot also permit a declaration (CFG-01). No default level
+        is assumed. UNAPPROVED (DEP-13): assurance-level wording and the block reason
+        text.'
       summary: Mark Requirement Ready for Matching
       parameters:
       - in: path
@@ -1557,8 +1565,10 @@ paths:
                 $ref: '#/components/schemas/BuyerRequirement'
           description: ''
         '400':
-          description: 'validation_error: mandatory matching fields missing; invalid_transition:
-            requirement is not Draft.'
+          description: 'validation_error: field_errors.blocking_reasons lists every
+            reason, with v1.3 details under product_category (inactive category) and
+            required_evidence (assurance level); status and version are unchanged.
+            invalid_transition: requirement is not Draft.'
   /api/v1/suppliers/:
     get:
       operationId: v1_suppliers_list

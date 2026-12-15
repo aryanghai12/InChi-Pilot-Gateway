@@ -245,7 +245,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [High] NEW-33: Ready gate accepts evidence criteria without an assurance level and requirements in inactive categories
 
-**Status:** Open (raised 14 Dec 2026)
+**Status:** Partly resolved in this PR (branch `api/new-33-demand-ready-gate`, 2026-12-15). Both checks are enforced on every Ready path: `mark-ready/` and the serializer (create as Ready, PATCH of a Ready requirement) share `apps/demand/services.py` (`ready_gate_errors`, `check_ready_gate`). C4: a category other than Agriculture & Food (accepted spellings `AGRICULTURE_FOOD`, `Agriculture and Food`, `AGRI_FOOD`, the same tokens as `apps/matching`) gets 400 with the reason, and a `denied` `mark_ready` audit event is written after the rolled-back transition. C3: each mandatory `required_evidence` entry needs `verification` (`presence` / `source_check`) or `declaration_permitted: true`; plain strings, unknown levels and source check plus declaration get 400; no default is written. Drafts stay storable in any category. Remaining: Adrika confirms the assurance-level wording and the block reason text (DEP-13; both marked UNAPPROVED in `services.py`); Priyanka adds the assurance-level input (the current form sends `{document_name, is_mandatory}` only, so mandatory evidence from it is now blocked); Harish updates `e2e/backend/test_week4_workflows.py`, whose create-ready-close test uses Engineering Goods.
 **Labels:** `api` `validation` `M5` `v2.2` `severity:high` `owner:abhishek` · **Co-owners:** Adrika (wording and allowed values, DEP-13), Priyanka (form inputs), Vishal (stored field if needed), Alok (engine side of C3 in NEW-30), Harish (tests) · **Refs:** v1.3-C3, v1.3-C4, CFG-01, CFG-04, D-15, [record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)
 
 **Description.** BNCS set two conditions on 14 Dec that the requirement gate (`mark-ready/`) must enforce:
@@ -257,9 +257,9 @@ C2 is already met: there is no "Not Ready" status, and `matching_service.py` ref
 **Fix.** Add both checks to the Ready gate, returning 400 with field errors in the standard shape and no state change. Record the inactive-category reason in the error and in the audit event. Accept the assurance level only from the values Adrika fixes under DEP-13, and do not invent a default. Update the policy and serializer notes and regenerate OpenAPI. Allowed values are configuration marked UNAPPROVED until they match the BNCS-approved wording.
 
 **Acceptance**
-- [ ] `mark-ready/` returns 400 for a mandatory evidence criterion with no assurance level; test added.
-- [ ] `mark-ready/` returns 400 with a recorded reason for a requirement outside `AGRICULTURE_FOOD`; test added.
-- [ ] A Ready requirement in the active category with complete evidence criteria still passes; OpenAPI regenerated.
+- [x] `mark-ready/` returns 400 for a mandatory evidence criterion with no assurance level; test added. (`apps/demand/tests.py` `MarkReadyEvidenceAssuranceTests`, 2026-12-15.)
+- [x] `mark-ready/` returns 400 with a recorded reason for a requirement outside `AGRICULTURE_FOOD`; test added. (`MarkReadyInactiveCategoryTests`: Chemicals, Textiles, Engineering Goods; the denied audit event persists.)
+- [x] A Ready requirement in the active category with complete evidence criteria still passes; OpenAPI regenerated. (PostgreSQL backend per `docs/api/README.md`; only the `mark-ready/` description changed; a second run is identical.)
 
 ---
 
