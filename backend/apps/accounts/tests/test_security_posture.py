@@ -1,3 +1,6 @@
+import unittest
+from pathlib import Path
+
 from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -7,6 +10,16 @@ from apps.accounts.serializers import UserSerializer
 from apps.audit.models import AuditEvent
 from apps.registry.models import Supplier
 from apps.readiness.models import ReadinessAssessment, WorkflowState, ReadinessOutcome
+
+# Some security checks read repository files outside backend/ (CI config, Compose, frontend
+# source, database and AI docs). The backend image copies only backend/ (backend/Dockerfile),
+# so inside the container those files do not exist. Such tests run from a repository
+# checkout (CI, local) and are skipped inside the backend image (PR #133 review).
+REPO_ROOT = Path(__file__).resolve().parents[4]
+IN_REPO_CHECKOUT = (REPO_ROOT / "frontend").is_dir() and (REPO_ROOT / "docker-compose.yml").is_file()
+requires_repo_checkout = unittest.skipUnless(
+    IN_REPO_CHECKOUT, "reads files outside backend/; runs only from a full repository checkout"
+)
 
 
 class SecurityPostureTests(TestCase):
@@ -516,6 +529,7 @@ class SecurityPostureTests(TestCase):
             )
             self.assertEqual(fresh_bad_json.status_code, status.HTTP_400_BAD_REQUEST)
 
+    @requires_repo_checkout
     def test_sec_21_env_example_and_gitignore_configuration_lock(self):
         """Week 6 Configuration Lock (D-21, AUD-07, ISSUE-041): Root .env.example & .gitignore guardrails."""
         from pathlib import Path
@@ -533,6 +547,7 @@ class SecurityPostureTests(TestCase):
         for pattern in (".env", ".env.*", "*.pem", "*.key", "*.dump", "*.sql", "backups/"):
             self.assertIn(pattern, gitignore, f"Missing gitignore pattern: {pattern}")
 
+    @requires_repo_checkout
     def test_sec_22_docker_compose_network_and_secret_guardrails(self):
         """Week 6 Compose Reference Review (CIS 5.7, 5.13, TD-09): Internal services & loopback binds."""
         from pathlib import Path
@@ -719,6 +734,7 @@ class SecurityPostureTests(TestCase):
             status.HTTP_403_FORBIDDEN,
         )
 
+    @requires_repo_checkout
     def test_sec_27_frontend_no_dangerously_set_inner_html(self):
         """AI Proposal T-MCH-06 / XSS Guard: Ensure frontend renders text safely without dangerouslySetInnerHTML."""
         from pathlib import Path
@@ -891,6 +907,7 @@ class SecurityPostureTests(TestCase):
         self.assertEqual(self.client.patch(f"/api/v1/audit/events/{supplier_event.id}/", {}, format="json").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertEqual(self.client.delete(f"/api/v1/audit/events/{supplier_event.id}/").status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
+    @requires_repo_checkout
     def test_sec_32_ci_dependency_manifest_and_secret_hygiene_gates(self):
         """Week 7 Secrets & Dependency Review (ISSUE-019, TD-12, AUD-01): Multi-manifest CI audit, gitleaks, & login page hygiene."""
         from pathlib import Path
@@ -920,6 +937,7 @@ class SecurityPostureTests(TestCase):
         for forbidden_secret in ("AdminPass123!", "AnalystPass123!", "AdminPassword123!", "ReviewerPassword123!"):
             self.assertNotIn(forbidden_secret, login_src)
 
+    @requires_repo_checkout
     def test_sec_33_compose_offline_telemetry_and_no_llm_guardrails(self):
         """Week 7 Supply Chain & AI Boundary (D-11, D-20): Compose telemetry suppression and safe model loader defaults."""
         from pathlib import Path
@@ -1325,3 +1343,251 @@ class PR109ReviewFollowUpTests(TestCase):
         self.assertEqual(response.json()["code"], "method_not_allowed")
         self.assertNotIn("DELETE", response["Allow"])
         self.assertTrue(User.objects.filter(pk=self.analyst.pk).exists())
+
+
+class Week7RetestAndHardeningTests(TestCase):
+    """
+    Week 7 formal retests for merged PRs #110, #113, #116, #118, #123, #126, #132.
+    All fixtures are synthetic. Uses setUpTestData to limit PBKDF2 hashing overhead.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_user(
+            email="w7-admin@bncs.local",
+            password="AdminPassword123!",
+            role=Role.PLATFORM_ADMIN,
+            is_staff=True,
+            is_verified=True,
+        )
+        cls.analyst = User.objects.create_user(
+            email="w7-analyst@bncs.local",
+            password="AnalystPassword123!",
+            role=Role.COMMERCIAL_ANALYST,
+            is_verified=True,
+        )
+        cls.reviewer = User.objects.create_user(
+            email="w7-reviewer@bncs.local",
+            password="ReviewerPassword123!",
+            role=Role.REVIEWER,
+            is_verified=True,
+        )
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+
+    def test_sec_34_new25_assessment_evidence_condition_audit_and_no_delete(self):
+        """SEC-TEST-33 (NEW-25, #118): Edits need change_reason; DELETE -> 405."""
+        from apps.readiness.models import AssessmentEvidence, EvidenceCondition
+
+        supplier = Supplier.objects.create(
+            legal_name="NEW-25 Synthetic Supplier",
+            country_of_registration="IN",
+            created_by=self.analyst,
+        )
+        assessment = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.DRAFT,
+            created_by=self.analyst,
+        )
+        evidence = AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-06",
+            document_name="Export License",
+            evidence_condition=EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
+        )
+
+        self.client.force_login(self.analyst)
+        url = f"/api/v1/assessment-evidence/{evidence.id}/"
+
+        # Changing condition without change_reason must be rejected with 400
+        missing_reason = self.client.patch(
+            url,
+            {"evidence_condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED},
+            format="json",
+        )
+        self.assertEqual(missing_reason.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("change_reason", missing_reason.json().get("field_errors", {}))
+        evidence.refresh_from_db()
+        self.assertEqual(
+            evidence.evidence_condition,
+            EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
+        )
+
+        # Changing condition with change_reason writes an atomic AuditEvent diff
+        ok_resp = self.client.patch(
+            url,
+            {
+                "evidence_condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+                "change_reason": "Checked against DGFT portal during Week 7 retest.",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_resp.status_code, status.HTTP_200_OK, ok_resp.content)
+        evidence.refresh_from_db()
+        self.assertEqual(
+            evidence.evidence_condition,
+            EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+        )
+
+        event = AuditEvent.objects.filter(
+            action="update",
+            object_type="assessmentevidence",
+            object_id=str(evidence.id),
+        ).first()
+        self.assertIsNotNone(event)
+        self.assertEqual(event.actor, self.analyst)
+        self.assertIn("Week 7 retest", event.reason)
+        self.assertEqual(
+            event.changes.get("evidence_condition"),
+            {
+                "before": EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
+                "after": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+            },
+        )
+
+        # Evidence history must never be deleted (v2.2 §4.2)
+        del_resp = self.client.delete(url)
+        self.assertEqual(del_resp.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertTrue(AssessmentEvidence.objects.filter(id=evidence.id).exists())
+
+    @requires_repo_checkout
+    def test_sec_35_pr126_frontend_auth_headers_and_ui_closures(self):
+        """SEC-TEST-34 (PR #113, #126, #132): CSP, demo removal, redirect, NEW-02/07."""
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        fe_root = repo_root / "frontend"
+
+        # NEW-07: middleware.ts remains absent (TD-10)
+        self.assertFalse((fe_root / "src" / "middleware.ts").exists())
+
+        # ISSUE-022/023: layout removes demo bypass and redirects to login
+        layout_path = fe_root / "src" / "app" / "(workspace)" / "layout.tsx"
+        layout_src = layout_path.read_text(encoding="utf-8")
+        for forbidden in (
+            "FALLBACK_DEMO_USER",
+            "demo-session",
+            "NEXT_PUBLIC_DEMO_MODE",
+        ):
+            self.assertNotIn(forbidden, layout_src)
+        self.assertIn("/login?next=", layout_src)
+
+        # ISSUE-024: login page uses sanitizeNextUrl rejecting external/backslash URLs
+        redirect_path = fe_root / "src" / "lib" / "auth" / "redirect.ts"
+        login_path = fe_root / "src" / "app" / "login" / "page.tsx"
+        redirect_src = redirect_path.read_text(encoding="utf-8")
+        login_src = login_path.read_text(encoding="utf-8")
+        self.assertIn("export function sanitizeNextUrl", redirect_src)
+        self.assertIn("INTERNAL_BASE", redirect_src)
+        self.assertIn("sanitizeNextUrl", login_src)
+
+        # ISSUE-028: next.config.ts serves CSP, COOP, X-DNS-Prefetch-Control
+        next_cfg = (fe_root / "next.config.ts").read_text(encoding="utf-8")
+        prod_eval_guard = (
+            'process.env.NODE_ENV === "production" ? "" : " \'unsafe-eval\'"'
+        )
+        for directive in (
+            "Content-Security-Policy",
+            "default-src 'self'",
+            "connect-src 'self'",
+            "frame-ancestors 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            prod_eval_guard,
+            "Cross-Origin-Opener-Policy",
+            "X-DNS-Prefetch-Control",
+            "X-Frame-Options",
+            "X-Content-Type-Options",
+        ):
+            self.assertIn(directive, next_cfg)
+
+        # NEW-02: prohibited Verified badges and readiness percentage shortcuts absent
+        for rel_path, forbidden_text in (
+            (
+                ("src", "app", "(workspace)", "dashboard", "page.tsx"),
+                "average_readiness",
+            ),
+            (
+                ("src", "app", "(workspace)", "products", "page.tsx"),
+                "Mandarin Translation Verified",
+            ),
+            (
+                ("src", "app", "(workspace)", "matching", "page.tsx"),
+                "Verified Manufacturer",
+            ),
+        ):
+            src = (fe_root.joinpath(*rel_path)).read_text(encoding="utf-8")
+            self.assertNotIn(forbidden_text, src)
+
+    @requires_repo_checkout
+    def test_sec_36_database_restore_and_trigger_evidence_present(self):
+        """SEC-TEST-35 (ISSUE-032, PR #123): DB backup & restore trigger proof."""
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
+        db_docs = repo_root / "database" / "docs"
+        backup_doc = (db_docs / "backup-recovery.md").read_text(encoding="utf-8")
+        evidence_doc = (db_docs / "test-evidence.md").read_text(encoding="utf-8")
+
+        self.assertIn("--exit-on-error", backup_doc)
+        self.assertIn("readiness_audit_event", backup_doc)
+        self.assertIn("pg_restore", evidence_doc)
+        self.assertIn("non-internal triggers", evidence_doc)
+
+    def test_sec_37_audit_policy_and_matching_engine_boundaries(self):
+        """SEC-TEST-36 (PR #110): Audit history role scoping (AUDIT_FULL_VISIBILITY_ROLES)."""
+        from apps.accounts.policy import (
+            AUDIT_FULL_VISIBILITY_ROLES,
+            sees_all_audit_events,
+        )
+
+        self.assertEqual(AUDIT_FULL_VISIBILITY_ROLES, [Role.PLATFORM_ADMIN])
+        self.assertTrue(sees_all_audit_events(Role.PLATFORM_ADMIN))
+        self.assertFalse(sees_all_audit_events(Role.COMMERCIAL_ANALYST))
+        self.assertFalse(sees_all_audit_events(Role.REVIEWER))
+
+        user_event = AuditEvent.objects.create(
+            actor=self.admin,
+            action="create",
+            object_type="user",
+            object_id=str(self.analyst.pk),
+            outcome="success",
+            reason="Provisioned analyst",
+        )
+        denial_event = AuditEvent.objects.create(
+            actor=self.analyst,
+            action="denied",
+            object_type="access_control",
+            object_id="/api/v1/auth/users/",
+            outcome="denied",
+            reason="Denied access test",
+        )
+
+        # Non-admins cannot discover user or access_control events in list or retrieve
+        for non_admin in (self.analyst, self.reviewer):
+            self.client.force_login(non_admin)
+            listed = self.client.get("/api/v1/audit/events/")
+            self.assertEqual(listed.status_code, status.HTTP_200_OK)
+            listed_ids = {item["id"] for item in listed.json()["results"]}
+            self.assertNotIn(str(user_event.id), listed_ids)
+            self.assertNotIn(str(denial_event.id), listed_ids)
+            user_detail = self.client.get(f"/api/v1/audit/events/{user_event.id}/")
+            denial_detail = self.client.get(f"/api/v1/audit/events/{denial_event.id}/")
+            self.assertEqual(user_detail.status_code, status.HTTP_404_NOT_FOUND)
+            self.assertEqual(denial_detail.status_code, status.HTTP_404_NOT_FOUND)
+
+        # Platform Admin can inspect all security audit categories
+        self.client.force_login(self.admin)
+        admin_events = self.client.get("/api/v1/audit/events/").json()["results"]
+        admin_ids = {item["id"] for item in admin_events}
+        self.assertIn(str(user_event.id), admin_ids)
+        self.assertIn(str(denial_event.id), admin_ids)
+
+    @requires_repo_checkout
+    def test_sec_37b_matching_contract_tracks_engine_service_auth(self):
+        """SEC-TEST-36 (ISSUE-048): MATCHING_CONTRACT.md tracks O-3 engine service auth transparently."""
+        contract = (REPO_ROOT / "docs" / "ai" / "MATCHING_CONTRACT.md").read_text(encoding="utf-8")
+        self.assertIn("O-3", contract)
+        self.assertIn("X-Engine-Token", contract)

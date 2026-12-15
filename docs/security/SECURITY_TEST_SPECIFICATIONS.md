@@ -6,7 +6,7 @@
 | **Co-Author & Automation Lead** | Harish Pal (QA and Test Automation Engineer) |
 | **Enforcement & Implementation** | Abhishek Kumar (Backend), Vishal Chauhan (Database), Alok Tiwari (AI) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §12, §14.3; [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8 |
-| **Status** | Week 7 Verification Baseline (Updated 7 Dec 2026 — Includes XFF `TD-04`, PR #110 Audit Scoping, CI & Compose Checks) |
+| **Status** | Week 7 Final Verification Baseline (Updated 14 Dec 2026 — Covers `test_sec_01`–`test_sec_37b`, `NEW-25`, PR #110/#113/#116/#118/#123/#126/#132; re-run on `main` `92346b1` after the PR #133 review) |
 
 ---
 
@@ -58,6 +58,10 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-30** | M10-AC2/3/4, PR #110 | Audit Role Scoping | `/api/v1/audit/events/` (`AUDIT_FULL_VISIBILITY_ROLES`) | T-EP-02 | Admin sees all events; Analyst & Reviewer see business records only (`404` on auth events) and `405` on mutations | Ajendra / Abhishek |
 | **SEC-TEST-31** | ISSUE-019, TD-12 | CI & Secret Hygiene | `.github/workflows/security.yml`, `.gitleaks.toml`, `login/page.tsx` | T-ID-01 | CI scans all 6 Python manifests + `e2e` + `check --deploy`; Dependabot removed; login UI has zero hardcoded passwords | Ajendra |
 | **SEC-TEST-32** | D-11, D-20 | Telemetry & AI Isolation | `docker-compose.yml` | T-ID-03 | Matching & frontend containers enforce offline/no-telemetry flags and empty default embedding model | Ajendra / Alok |
+| **SEC-TEST-33** | `NEW-25`, v2.2 §7.1 | Readiness Evidence Audit | `PATCH`/`DELETE /api/v1/assessment-evidence/{id}/` | T-TM-04 | Condition edits without `change_reason` return `400`; valid edits create atomic `AuditEvent` diff; `DELETE` returns `405` (`test_sec_34`) | Ajendra / Abhishek |
+| **SEC-TEST-34** | `ISSUE-022/023`, `024`, `028`, `NEW-02/07` | Frontend Security Closures | `next.config.ts`, `login/`, `(workspace)/layout.tsx` | T-SP-01 | Zero `FALLBACK_DEMO_USER` / `middleware.ts` / forbidden `"Verified"` strings; `sanitizeNextUrl` and CSP + COOP active (`test_sec_35`) | Ajendra / Priyanka |
+| **SEC-TEST-35** | `ISSUE-032`, `TD-03` | Backup & Restore Proof | `database/docs/backup-recovery.md`, `test-evidence.md` | T-TM-02 | Isolated `pg_restore --exit-on-error` and trigger checks documented cleanly (`test_sec_36`) | Vishal / Ajendra |
+| **SEC-TEST-36** | PR #110, `ISSUE-048`, `O-3` | Audit & Engine Policy | `accounts/policy.py`, `docs/ai/MATCHING_CONTRACT.md` | T-EP-02 | Confirms `AUDIT_FULL_VISIBILITY_ROLES` hides `user`/`access_control`/`login` (`404`) from non-admins & `O-3` (`X-Engine-Token`) tracked (`test_sec_37`) | Ajendra / Abhishek |
 
 *(In addition, `test_security_posture.py` includes upstream PR #83–#87 and `PR109ReviewFollowUpTests` coverage for HTTP `405` user deletion prevention, evidence `review_status` PATCH isolation and atomic `/verify/` auditing, failed/successful login auditing, 403 denial auditing, and Django Admin verification/password-change auditing.)*
 
@@ -106,16 +110,35 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest apps\accounts\tests\test_security_posture.py --ds=config.settings -v
 ```
 
-**Observed Execution Evidence (7 Dec 2026)**:
+**Observed Execution Evidence (14 Dec 2026 — after `Week7RetestAndHardeningTests` expansion)**:
 ```text
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_anonymous_onboarding_routes_return_404 PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_83_unverified_account_login_rejected PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_84_admin_user_creation_hashes_password_and_superuser_guarded PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_85_delete_user_returns_405_and_preserves_row PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_analyst_cannot_mark_evidence_verified_via_patch PASSED
-apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_reviewer_can_verify_evidence_with_audit PASSED
+apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_86_analyst_can_verify_evidence_with_audit PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_issue_87_logins_and_diffs_are_audited PASSED
 apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01..test_sec_33 + test_sec_20b (34 tests) PASSED
 apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
-57 passed, 39 warnings, 5 subtests passed in 150.14s (0:02:30)
+apps/accounts/tests/test_security_posture.py::Week7RetestAndHardeningTests::test_sec_34..test_sec_37b (5 tests) PASSED
+62 passed, 5 subtests passed (repository checkout, SQLite; re-run 14 Dec 2026 on `main` `92346b1`)
 ```
+
+### 4.1 Checks that run only from a repository checkout
+
+The backend image is built from `backend/` only (`backend/Dockerfile`, `COPY . /app/`), so files outside `backend/` do not exist inside the container. Eight checks read such files and carry the `requires_repo_checkout` marker in `test_security_posture.py`: they run in CI and from any local checkout, and are **skipped** (not passed) inside the backend container, for example with `docker compose exec backend python -m pytest apps/accounts/tests` (`docs/qa/README.md`).
+
+| Test | Reads (outside `backend/`) |
+|---|---|
+| `test_sec_21` | `.env.example`, `.gitignore` |
+| `test_sec_22`, `test_sec_33` | `docker-compose.yml` |
+| `test_sec_27` | `frontend/src/` |
+| `test_sec_32` | `.github/workflows/security.yml`, `.gitleaks.toml`, `frontend/src/app/login/page.tsx` |
+| `test_sec_35` | `frontend/next.config.ts`, `frontend/src/` |
+| `test_sec_36` | `database/docs/` |
+| `test_sec_37b` | `docs/ai/MATCHING_CONTRACT.md` |
+
+The backend behaviour checks of `test_sec_37` (audit-history role scoping, PR #110) stay unmarked and run everywhere.
+
+**Evidence (14 Dec 2026).** Docker was not running, so the container was simulated by copying `backend/` alone into an empty directory (as the image does) and running `python -m pytest --ds=config.settings apps/accounts/tests` there: before the marker, 8 failed (`FileNotFoundError` / missing directories); after it, 67 passed, 8 skipped, 0 failed. Not run: the real `docker compose exec backend` command.

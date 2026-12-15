@@ -5,7 +5,7 @@
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Reviewers** | Priyanka Singh (Frontend), Abhishek Kumar (Backend), Aryan Ghai (Coordination) |
 | **Authority** | [`../../AGENTS.md`](../../AGENTS.md) §C2; [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §7, §8; [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §14.1 |
-| **Status** | Approved Baseline Review — Week 2 Deliverable (Synced 1 Dec 2026 with PR #78 & `ISSUES.md`) |
+| **Status** | Week 7 Updated Review (Synced 14 Dec 2026 with PR #113, #118, #126, `test_sec_22`, `test_sec_35`) |
 
 ---
 
@@ -16,7 +16,7 @@ This security review provides a comprehensive defense-in-depth assessment of:
 2. **Edge Proxy Architecture & Trust Boundaries** governing the single-origin reverse proxy (`TD-09`, `TD-10`).
 3. **Container Hardening Posture** evaluated against the **CIS Docker Community Edition Benchmark v1.6.0** across all four Docker Compose services (`frontend`, `backend`, `matching`, `db`).
 
-The evaluation confirms that the single-origin architecture effectively protects session tokens from cross-origin exposure. However, critical gaps remain for production staging, including the lack of a Content Security Policy (CSP), missing Strict-Transport-Security (HSTS), and container runtime privilege dropping.
+The evaluation confirms that the single-origin architecture effectively protects session tokens from cross-origin exposure (`django-cors-headers` removed in PR #118). Furthermore, PR #113 added `Content-Security-Policy`, `Cross-Origin-Opener-Policy`, and `X-DNS-Prefetch-Control`, while PR #126 removed `FALLBACK_DEMO_USER` and added `sanitizeNextUrl`. Remaining gaps for final Gate 4/5 sign-off are documented below (omitted `object-src 'none'` + console check on `ISSUE-028`, HSTS/TLS behind hosted `D-16` proxy, and Docker CIS 5.10/5.12 resource caps).
 
 ---
 
@@ -24,10 +24,10 @@ The evaluation confirms that the single-origin architecture effectively protects
 
 ### 2.1 Current Implementation Status (`frontend/next.config.ts`)
 
-Inspection of `frontend/next.config.ts` (lines 49–74) reveals the baseline client headers currently served:
+Inspection of [`frontend/next.config.ts`](../../frontend/next.config.ts) (verified 14 Dec 2026 via `test_sec_35`) confirms PR #113 added `X-DNS-Prefetch-Control`, `Cross-Origin-Opener-Policy`, and `Content-Security-Policy` alongside the four original headers on `/:path*`:
 
 ```typescript
-// Client-side security headers (ARCHITECTURE.md §7)
+// Client-side security headers (ARCHITECTURE.md §7, PR #113)
 async headers() {
   return [
     {
@@ -37,6 +37,22 @@ async headers() {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        { key: "X-DNS-Prefetch-Control", value: "off" },
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+        {
+          key: "Content-Security-Policy",
+          value: [
+            "default-src 'self'",
+            `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "font-src 'self' data:",
+            "connect-src 'self'",
+            "frame-ancestors 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+          ].join("; "),
+        },
       ],
     },
   ];
@@ -45,16 +61,17 @@ async headers() {
 
 ### 2.2 Header-by-Header Evaluation & Gap Analysis
 
-| Header | Current Value | Target / Staging Recommendation | Assessment & Risk Analysis |
+| Header | Current Value (`main`) | Target / Staging Recommendation | Assessment & Risk Analysis |
 |---|---|---|---|
-| **`X-Content-Type-Options`** | `nosniff` | `nosniff` | **Compliant.** Prevents MIME-confusion attacks and Drive-by-Download attacks in older browsers. |
+| **`X-Content-Type-Options`** | `nosniff` | `nosniff` | **Compliant.** Prevents MIME-confusion attacks (`e2e/tests/routing.spec.ts` + `test_sec_35`). |
 | **`X-Frame-Options`** | `DENY` | `DENY` | **Compliant.** Prevents clickjacking by prohibiting rendering inside `<iframe>`, `<frame>`, `<embed>`, or `<object>`. |
-| **`Referrer-Policy`** | `strict-origin-when-cross-origin` | `strict-origin-when-cross-origin` | **Compliant.** Sends full path only to same-origin requests; truncates to origin for cross-origin HTTPS requests; sends no referrer over insecure HTTP. Protects confidential URL parameters. |
-| **`Permissions-Policy`** | `camera=(), microphone=(), geolocation=()` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | **Adequate (Pilot).** Restricts browser hardware APIs not required by InChi Pilot. Expand to disable `payment` and `usb` APIs. |
-| **`Content-Security-Policy` (CSP)** | *Missing* | `default-src 'self'; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';` | **Open (`ISSUE-028` / `AUD-10`).** Missing CSP in `frontend/next.config.ts` allows arbitrary script execution if an XSS flaw occurs. Due Week 6 (`Priyanka`, reviewed by `Ajendra`). |
-| **`Strict-Transport-Security` (HSTS)** | *Missing* | `max-age=31536000; includeSubDomains; preload` | **Omitted by Design in Local Dev; Mandatory for Staging (D-16).** Local dev runs on plain HTTP (`http://localhost:3000`). Enforcing HSTS locally breaks dev. Must be enabled conditionally via `NODE_ENV=production` when SSL termination is present. |
-| **`Cross-Origin-Opener-Policy` (COOP)** | *Missing* | `same-origin` | **Recommended.** Isolates the browsing context to prevent Spectre-style cross-origin window reference attacks. |
-| **`Cross-Origin-Resource-Policy` (CORP)** | *Missing* | `same-origin` | **Recommended.** Prevents other origins from reading static assets or authenticated JSON responses. |
+| **`Referrer-Policy`** | `strict-origin-when-cross-origin` | `strict-origin-when-cross-origin` | **Compliant.** Sends full path only to same-origin requests; truncates to origin for cross-origin HTTPS requests. |
+| **`Permissions-Policy`** | `camera=(), microphone=(), geolocation=()` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | **Adequate (Pilot).** Restricts browser hardware APIs; expanding `payment`/`usb` is optional hardening. |
+| **`X-DNS-Prefetch-Control`** | `off` | `off` | **Compliant (PR #113).** Disables unsolicited DNS prefetching (`test_sec_35`). |
+| **`Cross-Origin-Opener-Policy`** | `same-origin` | `same-origin` | **Compliant (PR #113).** Isolates browsing contexts (`test_sec_35`). |
+| **`Content-Security-Policy` (CSP)** | `default-src 'self'`; `script-src 'self' 'unsafe-inline'` (dev `'unsafe-eval'`); `style-src 'self' 'unsafe-inline'`; `img-src 'self' data: blob:`; `font-src 'self' data:`; `connect-src 'self'`; `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'` | Add explicit `object-src 'none'`; nonce-based `script-src` in Phase 2 | **Reviewed (`ISSUE-028`, Partial / Low Residual).** PR #113 implemented baseline CSP excluding `'unsafe-eval'` in production (`test_sec_35`). Remaining before closing `ISSUE-028`: recommend adding `object-src 'none'`, run live browser DevTools console verification on core pages, and track `script-src 'unsafe-inline'` (Next.js App Router without nonces) as Phase 2 hardening. |
+| **`Strict-Transport-Security` (HSTS)** | *Omitted in local HTTP dev* | `max-age=31536000; includeSubDomains; preload` | **Omitted by Design in Local Dev; Mandatory for Hosted Staging (`D-16`).** Local dev runs on plain HTTP (`http://localhost:3000`). Enforced at TLS proxy in `STAGING_CHECKLIST.md`. |
+| **`Cross-Origin-Resource-Policy` (CORP)** | *Not set* | `same-origin` | **Recommended.** Optional defense-in-depth hardening (`test_sec_35`). |
 
 ---
 
@@ -87,12 +104,12 @@ async headers() {
 
 ### 3.2 Security Invariants & Verification Checklist
 
-1. **Cookie Boundary Preservation**: Because browser requests originate from `http://localhost:3000` and are reverse-proxied internally, session cookies (`sessionid`) and CSRF tokens (`csrftoken`) are stored as **first-party cookies** on port 3000. This eliminates the need for permissive CORS (`CORS_ALLOWED_ORIGINS=""`) and prevents third-party cookie blocking.
+1. **Cookie Boundary Preservation**: Because browser requests originate from `http://localhost:3000` and are reverse-proxied internally, session cookies (`sessionid`) and CSRF tokens (`csrftoken`) are stored as **first-party cookies** on port 3000. PR #118 removed `django-cors-headers` completely (`ISSUE-017` — only unused `CORS_ALLOWED_ORIGINS: ""` remains in `docker-compose.yml:78`).
 2. **Zero-Trust Rendering Boundary (`TD-10`)**:
    - Next.js acts strictly as a reverse proxy for data operations.
    - All authorization checks are executed exclusively in Django (`apps.accounts.permissions.RolePermission`).
-   - Frontend route protection (`src/middleware.ts`) checks `sessionid` cookie presence only and is tracked under `NEW-07` (`AUD-11`) to be documented as UX-only redirection or removed (`TD-10`).
-   - Note (`ISSUE-022/023`): Login-page demo button & credentials were removed in commit `2214651` (PR #78), while `FALLBACK_DEMO_USER` in `(workspace)/layout.tsx` remains open for Priyanka to remove.
+   - Frontend route middleware (`frontend/src/middleware.ts`) was **removed in PR #113** (`NEW-07` closed, `test_sec_35`).
+   - `ISSUE-022/023` & `ISSUE-024` are **resolved in PR #126 (11 Dec)**: `FALLBACK_DEMO_USER` / `demo-session` were removed from `(workspace)/layout.tsx` and `sanitizeNextUrl()` validates post-login redirects (`test_sec_35`, `safeguards.test.ts`, `redirect.test.ts`).
 3. **Host & Origin Validation**:
    - `ALLOWED_HOSTS` in Django strictly includes `localhost,127.0.0.1,backend`.
    - `CSRF_TRUSTED_ORIGINS` in Django is configured to `http://localhost:3000,http://127.0.0.1:3000`.

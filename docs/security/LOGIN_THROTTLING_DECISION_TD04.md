@@ -5,7 +5,7 @@
 | **Decision ID** | **TD-04** (`ISSUES.md` `NEW-06` — Implemented) |
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Reviewers** | Adrika T Kumar (Product UX), Priyanka Singh (Frontend), Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
-| **Status** | **Decided & Implemented in PR #108 (Updated 8 Dec 2026: Login-Only Scope + Per-Worker Limitation Documented; Pending Abhishek Sign-Off)** |
+| **Status** | **Decided & Merged in PR #108 (Merged 9 Dec 2026 — Remaining Follow-Ups: Abhishek `DatabaseCache` + Sign-Off, Aryan `ARCHITECTURE.md §9` `TD-04` Record, Priyanka 429 Countdown UI)** |
 | **Target Architecture** | [`../../backend/config/settings.py`](../../backend/config/settings.py), [`../../backend/apps/accounts/throttling.py`](../../backend/apps/accounts/throttling.py), [`../../backend/apps/accounts/views.py`](../../backend/apps/accounts/views.py), [`../../backend/config/exceptions.py`](../../backend/config/exceptions.py) |
 | **Threat Mitigated** | **T-DS-02**: Credential Stuffing & Authentication Brute Force |
 
@@ -98,6 +98,7 @@ To ensure the security control translates into a predictable, accessible experie
 Behind the Next.js reverse proxy (`TD-09`), client-supplied `X-Forwarded-For` headers are untrusted (`NUM_PROXIES = 0`):
 
 * **Spoof-Resistant Per-Account Isolation**: `FailedLoginRateThrottle.get_cache_key()` keys on SHA-256 of `normalise_attempted_email(request.data)` rather than `X-Forwarded-For`, stopping attackers from bypassing the 5/minute limit by rotating headers while preventing one user's wrong passwords from locking out other legitimate staff behind the same office NAT or Next.js container IP.
+* **Accepted Trade-Off — Targeted Short Lockout** (raised in the PR #108 review, 9 Dec 2026): because the bucket is the attempted email, anyone who knows a user's sign-in email can submit 5 wrong passwords and block that account's logins (including with the correct password) for up to one minute per Gunicorn worker. This is preferred over an IP key, which behind the shared Next.js proxy IP would let one person lock out every user. Mitigations: the window is short and self-clearing, each failed attempt that triggers the lockout writes an audit event with the attempted email (requests rejected with 429 are refused before the view runs), and the pilot has no public sign-up. Recorded as a Low residual in `RESIDUAL_RISK_STATEMENT.md` (Risk 1) for mentor/BNCS acceptance; the team does not accept it.
 * **Fallback Requests Without Email**: Payloads lacking a valid email string (or malformed JSON bodies) fall back strictly to `REMOTE_ADDR` (proxy container IP), while `/api/v1/auth/csrf/` and other non-login routes remain unthrottled so concurrent office sign-ins are unaffected.
 * **MVP UX Guidance**:
   1. **Successful logins never consume the throttle budget** (`FailedLoginRateThrottle` records only failed attempts).
