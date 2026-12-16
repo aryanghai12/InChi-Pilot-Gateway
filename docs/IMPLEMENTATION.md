@@ -199,16 +199,25 @@ Natively, run the same `python manage.py shell -c "..."` from `backend/`.
 
 The three roles implemented today are `platform_admin`, `commercial_analyst` and `reviewer`. Baseline v2.2 defines five roles; the change is pending decision D-22.
 
-### 3.8 Add data (there is no seed script yet)
+### 3.8 Seed the synthetic ISSUE-029 demo dataset
 
-The integrated backend has **no demo dataset or `seed_demo` command yet** (finding AUD-08; owner Vishal). Create records through the UI. A sensible first walk-through:
+The backend provides an idempotent `seed_demo` command for the synthetic dataset. It creates three suppliers with seven products, three buyer requirements, six stored match runs/results, evidence examples, and one account for each of the three roles currently implemented. One product has no Review Complete assessment while another product from the same supplier does; a Phase 2 candidate is recorded as excluded, not as an eligibility result. One requirement intentionally has a mandatory evidence criterion without an assurance level and remains Draft.
 
-1. **Suppliers** → create a supplier (synthetic name), then mark it complete.
-2. **Products** → add a product under that supplier (capacity, MOQ, lead time, unit).
-3. **Readiness** → start an assessment for the supplier and product, answer CR-01 to CR-18, check the submission gate, submit. Sign in as a *different* user with the Reviewer role to complete the review (a reviewer cannot review their own submission).
-4. **Requirements** → create a buyer requirement and use **Mark ready** when it is complete.
+For Docker Compose, set `DEMO_USER_PASSWORD` in the ignored repository-root `.env` before starting/recreating the backend. Do not commit the password or use a real credential. If it is omitted, the command still seeds the fixture but creates the role accounts with unusable passwords and prints a warning; set the variable and rerun to enable login.
 
-Matching, disposition, dashboard counts and audit history are not wired up yet (see the [README status table](../README.md#current-status)).
+```powershell
+docker compose exec backend python manage.py seed_demo
+```
+
+For native development, set `DEMO_USER_PASSWORD` in the current PowerShell session and run from `backend/`:
+
+```powershell
+$env:DEMO_USER_PASSWORD = Read-Host -Prompt "Choose a synthetic demo password"
+python manage.py seed_demo
+Remove-Item Env:DEMO_USER_PASSWORD
+```
+
+The demo accounts are `demo-platform-admin@bncs.local`, `demo-commercial-analyst@bncs.local` and `demo-reviewer@bncs.local`. All records and stored match outcomes are synthetic fixtures, not real supplier assessments or live matching evaluations. The command does not create the two unresolved roles from Baseline v2.2 or implement unapproved product attributes. Interactive matching/disposition APIs and dashboard integration remain separate work (see the [README status table](../README.md#current-status)).
 
 ### 3.9 Stop, restart, reset
 

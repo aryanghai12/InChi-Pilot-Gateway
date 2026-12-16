@@ -42,6 +42,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "target_price_max",
             "currency_code",
             "price_basis",
+            "price_unit",
             "delivery_location",
             "delivery_window_start",
             "delivery_window_end",

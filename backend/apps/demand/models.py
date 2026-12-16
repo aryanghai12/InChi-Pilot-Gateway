@@ -1,7 +1,8 @@
 import uuid
 from decimal import Decimal
-from django.db import models
+
 from django.conf import settings
+from django.db import models
 
 
 class RequirementStatus(models.TextChoices):
@@ -77,6 +78,7 @@ class BuyerRequirement(models.Model):
     target_price_max = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     currency_code = models.CharField(max_length=10, default="USD")
     price_basis = models.CharField(max_length=50, blank=True, default="FOB")
+    price_unit = models.CharField(max_length=30, blank=True, default="")
 
     # Delivery & Logistics (BUY-017, BUY-018, BUY-019, BUY-020, BUY-021)
     delivery_location = models.CharField(max_length=255, blank=True, default="")
@@ -179,6 +181,21 @@ class BuyerRequirement(models.Model):
                 reasons.append("Maximum target price must be greater than zero.")
             if has_min and has_max and self.target_price_min > self.target_price_max:
                 reasons.append("Maximum target price cannot be less than minimum target price.")
+
+        for index, criterion in enumerate(self.required_evidence or []):
+            if isinstance(criterion, dict):
+                classification = criterion.get("classification")
+                if classification is None:
+                    classification = "preferred" if criterion.get("is_mandatory") is False else "mandatory"
+                if str(classification).strip().lower() != "mandatory":
+                    continue
+                assurance = str(criterion.get("verification") or "").strip().lower().replace("-", "_").replace(" ", "_")
+            else:
+                assurance = ""
+            if assurance not in ("presence", "source_check"):
+                reasons.append(
+                    f"Mandatory evidence criterion {index + 1} must define an accepted assurance level."
+                )
 
         is_ready = len(reasons) == 0
         return is_ready, reasons

@@ -199,6 +199,7 @@ class ProductCatalogueTests(TestCase):
             "price_min": "900.00",
             "price_max": "1100.00",
             "currency": "USD",
+            "price_unit": "METRIC_TONNE",
             "capacity_quantity": "500.00",
             "capacity_unit": "MT",
             "capacity_period": "MONTH",
@@ -211,6 +212,27 @@ class ProductCatalogueTests(TestCase):
         self.assertEqual(data["product_name"], "Basmati 1121 Steam Rice")
         self.assertEqual(data["supplier_name"], "Bharat Rice Mills")
         self.assertEqual(data["translation_status"], TranslationStatus.NOT_PROVIDED)
+        self.assertEqual(data["price_unit"], "METRIC_TONNE")
+
+    def test_product_can_be_archived_through_registry_api(self):
+        self.client.force_login(self.analyst)
+        product = Product.objects.create(
+            supplier=self.supplier,
+            product_name="Archived Demo Product",
+            product_category="rice",
+            created_by=self.analyst,
+        )
+
+        response = self.client.patch(
+            f"/api/v1/products/{product.id}/",
+            {"record_status": "archived", "version": product.version},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual(response.json()["record_status"], "archived")
+        product.refresh_from_db()
+        self.assertEqual(product.record_status, "archived")
 
     def test_create_product_under_archived_supplier_rejected(self):
         """Cannot create products under an archived supplier."""

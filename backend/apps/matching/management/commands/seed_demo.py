@@ -1,0 +1,595 @@
+import os
+import uuid
+from datetime import timedelta
+from decimal import Decimal
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.utils import timezone
+
+from apps.accounts.models import Role, User
+from apps.audit.models import AuditEvent
+from apps.audit.services import record_event
+from apps.demand.models import BuyerRequirement, ProductCategory, RequirementStatus
+from apps.matching.models import MatchRun
+from apps.matching.schemas.matching_request import RULES_VERSION
+from apps.matching.services.persister import DjangoMatchRunPersister
+from apps.matching.services.result_handler import MatchResultRecord, MatchRunRecord
+from apps.matching.services.supplier_selector import SUPPLIER_STATUS_MAPPING_VERSION
+from apps.readiness.models import (
+    AssessmentEvidence,
+    EvidenceCondition,
+    ReadinessAssessment,
+    ReadinessOutcome,
+    WorkflowState,
+)
+from apps.registry.models import (
+    CapacityPeriod,
+    EvidenceItem,
+    Product,
+    ProductStatus,
+    Supplier,
+    SupplierStatus,
+    SupplierType,
+)
+
+SUPPLIERS = (
+    ("10000000-0000-4000-8000-000000000001", "Demo Cumin and Spice Exports"),
+    ("10000000-0000-4000-8000-000000000002", "Demo Pepper Cooperative"),
+    ("10000000-0000-4000-8000-000000000003", "Demo Spice Producers"),
+)
+
+
+def _sequence_uuid(base, offset):
+    return str(uuid.UUID(int=uuid.UUID(base).int + offset))
+
+
+PRODUCTS = (
+    {
+        "id": "20000000-0000-4000-8000-000000000001",
+        "supplier_id": SUPPLIERS[0][0],
+        "name": "Cumin seeds",
+        "category": "Agriculture & Food",
+        "price_min": "800",
+        "price_max": "1000",
+    },
+    {
+        "id": "20000000-0000-4000-8000-000000000002",
+        "supplier_id": SUPPLIERS[0][0],
+        "name": "Black pepper",
+        "category": "Agriculture & Food",
+        "price_min": "800",
+        "price_max": "1000",
+    },
+    {
+        "id": "20000000-0000-4000-8000-000000000003",
+        "supplier_id": SUPPLIERS[1][0],
+        "name": "Cumin seeds",
+        "category": "Agriculture & Food",
+        "price_min": "900",
+        "price_max": "1100",
+    },
+    {
+        "id": "20000000-0000-4000-8000-000000000004",
+        "supplier_id": SUPPLIERS[1][0],
+        "name": "Black pepper",
+        "category": "Agriculture & Food",
+        "price_min": "900",
+        "price_max": "1150",
+    },
+    {
+        "id": "20000000-0000-4000-8000-000000000005",
+        "supplier_id": SUPPLIERS[2][0],
+        "name": "Cumin seeds",
+        "category": "Agriculture & Food",
+        "price_min": "1500",
+        "price_max": "1800",
+    },
+    {
+        "id": "20000000-0000-4000-8000-000000000006",
+        "supplier_id": SUPPLIERS[2][0],
+        "name": "Black pepper",
+        "category": "Agriculture & Food",
+        "price_min": "800",
+        "price_max": "1000",
+    },
+    {
+        "id": "20000000-0000-4000-8000-000000000007",
+        "supplier_id": SUPPLIERS[2][0],
+        "name": "Synthetic Phase 2 candidate",
+        "category": ProductCategory.TEXTILES,
+        "price_min": "800",
+        "price_max": "1000",
+    },
+)
+
+REQUIREMENTS = (
+    {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "title": "Synthetic cumin seeds - buyer requirement",
+        "product": "Cumin seeds",
+        "evidence_type": "PHYTOSANITARY_CERTIFICATE",
+        "price_max": "1200",
+        "status": RequirementStatus.READY_FOR_MATCHING,
+    },
+    {
+        "id": "30000000-0000-4000-8000-000000000002",
+        "title": "Synthetic black pepper - buyer requirement",
+        "product": "Black pepper",
+        "evidence_type": "QUALITY_CERTIFICATE",
+        "price_max": "1300",
+        "status": RequirementStatus.READY_FOR_MATCHING,
+    },
+    {
+        "id": "30000000-0000-4000-8000-000000000003",
+        "title": "Synthetic requirement with incomplete evidence criteria",
+        "product": "Cumin seeds",
+        "evidence_type": "ORGANIC_CERTIFICATE",
+        "price_max": "1200",
+        "status": RequirementStatus.DRAFT,
+    },
+)
+
+ASSESSMENT_IDS = {
+    product["id"]: _sequence_uuid("40000000-0000-4000-8000-000000000000", index)
+    for index, product in enumerate(PRODUCTS)
+    if product["id"] != "20000000-0000-4000-8000-000000000002"
+}
+
+RUN_IDS = tuple(
+    _sequence_uuid("50000000-0000-4000-8000-000000000001", index)
+    for index in range(6)
+)
+
+DEMO_ACCOUNT_ROLES = (
+    ("demo-platform-admin@bncs.local", Role.PLATFORM_ADMIN),
+    ("demo-commercial-analyst@bncs.local", Role.COMMERCIAL_ANALYST),
+    ("demo-reviewer@bncs.local", Role.REVIEWER),
+)
+
+
+def _result(product, assessment, eligibility, finding_outcome, rule, detail):
+    return MatchResultRecord(
+        candidate_id=str(product.id),
+        supplier_id=str(product.supplier_id),
+        supplier_version=product.supplier.version,
+        product_version=product.version,
+        assessment_id=str(assessment.id),
+        assessment_version=assessment.version,
+        readiness_outcome=assessment.readiness_outcome,
+        eligibility_result=eligibility,
+        mandatory_findings=(
+            {
+                "rule": rule,
+                "criterion_key": "synthetic_demo_finding",
+                "outcome": finding_outcome,
+                "detail": detail,
+            },
+        ),
+        preferences_evaluated=False,
+        preference_findings=(),
+        preferences_met=0,
+        preferences_total=0,
+        explanation=(detail,),
+        warnings=(),
+    )
+
+
+class Command(BaseCommand):
+    help = "Seed the backend with the synthetic ISSUE-029 demo dataset."
+
+    def handle(self, *args, **options):
+        password = os.environ.get("DEMO_USER_PASSWORD", "")
+        password = password if password.strip() else None
+
+        with transaction.atomic():
+            users = self._seed_users(password)
+            suppliers = self._seed_suppliers(users[Role.COMMERCIAL_ANALYST])
+            products = self._seed_products(suppliers, users[Role.COMMERCIAL_ANALYST])
+            assessments = self._seed_assessments(products, users)
+            self._seed_evidence(products, assessments)
+            requirements = self._seed_requirements(users[Role.COMMERCIAL_ANALYST])
+            self._seed_runs(requirements, products, assessments, users[Role.COMMERCIAL_ANALYST])
+
+        if password is None:
+            self.stderr.write(self.style.WARNING(
+                "DEMO_USER_PASSWORD is not set. Demo role accounts have unusable passwords; "
+                "set the variable and rerun seed_demo to enable login."
+            ))
+        self.stdout.write(self.style.SUCCESS(
+            "ISSUE-029 demo data is ready: 3 suppliers, 7 products, 3 requirements, "
+            "6 match runs, and one account for each implemented role."
+        ))
+
+    def _seed_users(self, password):
+        users = {}
+        for email, role in DEMO_ACCOUNT_ROLES:
+            user, _ = User.objects.get_or_create(
+                email=email,
+                defaults={
+                    "role": role,
+                    "first_name": "Demo",
+                    "last_name": role.replace("_", " ").title(),
+                    "is_active": True,
+                    "is_verified": True,
+                },
+            )
+            user.role = role
+            user.first_name = "Demo"
+            user.last_name = role.replace("_", " ").title()
+            user.is_active = True
+            user.is_verified = True
+            if password is None:
+                user.set_unusable_password()
+            else:
+                user.set_password(password)
+            user.save()
+            users[role] = user
+        return users
+
+    def _seed_suppliers(self, analyst):
+        suppliers = {}
+        for supplier_id, name in SUPPLIERS:
+            supplier, _ = Supplier.objects.update_or_create(
+                id=supplier_id,
+                defaults={
+                    "legal_name": name,
+                    "country_of_registration": "IN",
+                    "supplier_type": SupplierType.MANUFACTURER,
+                    "record_status": SupplierStatus.COMPLETE,
+                    "version": 1,
+                    "created_by": analyst,
+                },
+            )
+            suppliers[supplier_id] = supplier
+        return suppliers
+
+    def _seed_products(self, suppliers, analyst):
+        products = {}
+        for values in PRODUCTS:
+            product, _ = Product.objects.update_or_create(
+                id=values["id"],
+                defaults={
+                    "supplier": suppliers[values["supplier_id"]],
+                    "product_name": values["name"],
+                    "product_category": values["category"],
+                    "description": "Synthetic product record for ISSUE-029 demonstration.",
+                    "record_status": ProductStatus.ACTIVE,
+                    "origin": "IN",
+                    "specifications": values["name"],
+                    "moq_value": Decimal("1"),
+                    "moq_unit": "MT",
+                    "price_min": Decimal(values["price_min"]),
+                    "price_max": Decimal(values["price_max"]),
+                    "currency": "USD",
+                    "price_basis": "FOB",
+                    "price_unit": "METRIC_TONNE",
+                    "capacity_quantity": Decimal("10"),
+                    "capacity_unit": "MT",
+                    "capacity_period": CapacityPeriod.MONTH,
+                    "lead_time_value": 15,
+                    "lead_time_unit": "DAYS",
+                    "version": 1,
+                    "created_by": analyst,
+                },
+            )
+            products[str(product.id)] = product
+        return products
+
+    def _seed_assessments(self, products, users):
+        assessments = {}
+        for product_id, assessment_id in ASSESSMENT_IDS.items():
+            product = products[product_id]
+            assessment, _ = ReadinessAssessment.objects.update_or_create(
+                id=assessment_id,
+                defaults={
+                    "supplier": product.supplier,
+                    "questionnaire_version": "2.2",
+                    "workflow_state": WorkflowState.REVIEW_COMPLETE,
+                    "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+                    "assigned_analyst": users[Role.COMMERCIAL_ANALYST],
+                    "submitted_by": users[Role.COMMERCIAL_ANALYST],
+                    "reviewer": users[Role.REVIEWER],
+                    "answers": {},
+                    "submission_notes": "Synthetic ISSUE-029 demo assessment.",
+                    "reviewer_notes": "Synthetic demo assessment; not a real supplier review.",
+                    "version": 1,
+                    "created_by": users[Role.COMMERCIAL_ANALYST],
+                },
+            )
+            assessment.linked_products.set([product])
+            assessments[product_id] = assessment
+        return assessments
+
+    def _seed_evidence(self, products, assessments):
+        today = timezone.localdate()
+        evidence_definitions = (
+            (
+                "60000000-0000-4000-8000-000000000001",
+                "20000000-0000-4000-8000-000000000001",
+                "PHYTOSANITARY_CERTIFICATE",
+                "official_source_checked",
+                None,
+            ),
+            (
+                "60000000-0000-4000-8000-000000000002",
+                "20000000-0000-4000-8000-000000000003",
+                "PHYTOSANITARY_CERTIFICATE",
+                "expired",
+                today - timedelta(days=1),
+            ),
+            (
+                "60000000-0000-4000-8000-000000000003",
+                "20000000-0000-4000-8000-000000000004",
+                "QUALITY_CERTIFICATE",
+                "discrepancy",
+                None,
+            ),
+            (
+                "60000000-0000-4000-8000-000000000004",
+                "20000000-0000-4000-8000-000000000006",
+                "QUALITY_CERTIFICATE",
+                "official_source_checked",
+                None,
+            ),
+        )
+        for evidence_id, product_id, document_type, review_status, expiry_date in evidence_definitions:
+            product = products[product_id]
+            EvidenceItem.objects.update_or_create(
+                id=evidence_id,
+                defaults={
+                    "supplier": product.supplier,
+                    "product": product,
+                    "document_type": document_type,
+                    "evidence_reference": f"DEMO-{evidence_id[-4:]}",
+                    "document_name": document_type.replace("_", " ").title(),
+                    "expiry_date": expiry_date,
+                    "presence_status": "provided",
+                    "review_status": review_status,
+                },
+            )
+
+        for product_id, criterion_id, document_type, condition, expiry_date, evidence_id in (
+            (
+                "20000000-0000-4000-8000-000000000003",
+                "CR-06",
+                "Phytosanitary certificate",
+                EvidenceCondition.EXPIRED,
+                today - timedelta(days=1),
+                "70000000-0000-4000-8000-000000000001",
+            ),
+            (
+                "20000000-0000-4000-8000-000000000004",
+                "CR-08",
+                "Quality certificate",
+                EvidenceCondition.DISCREPANCY,
+                None,
+                "70000000-0000-4000-8000-000000000002",
+            ),
+        ):
+            assessment = assessments[product_id]
+            AssessmentEvidence.objects.update_or_create(
+                id=evidence_id,
+                defaults={
+                    "assessment": assessment,
+                    "criterion_id": criterion_id,
+                    "document_name": document_type,
+                    "evidence_condition": condition,
+                    "expiry_date": expiry_date,
+                    "notes": "Synthetic evidence condition for ISSUE-029 demonstration.",
+                },
+            )
+
+    def _seed_requirements(self, analyst):
+        requirements = {}
+        for values in REQUIREMENTS:
+            is_incomplete = values["status"] == RequirementStatus.DRAFT
+            evidence = {
+                "evidence_type": values["evidence_type"],
+                "classification": "mandatory",
+            }
+            if not is_incomplete:
+                evidence["verification"] = "presence"
+            requirement, _ = BuyerRequirement.objects.update_or_create(
+                id=values["id"],
+                defaults={
+                    "buyer_organisation_name": "Synthetic China Buyer",
+                    "buyer_reference": f"DEMO-{values['id'][-4:]}",
+                    "owner": analyst,
+                    "requirement_title": values["title"],
+                    "target_market": "CN",
+                    "product_category": ProductCategory.AGRICULTURE_AND_FOOD,
+                    "product_specifications": values["product"],
+                    "quantity_value": Decimal("5"),
+                    "quantity_unit": "METRIC_TONNE",
+                    "target_price_min": Decimal("700"),
+                    "target_price_max": Decimal(values["price_max"]),
+                    "currency_code": "USD",
+                    "price_basis": "FOB",
+                    "price_unit": "METRIC_TONNE",
+                    "delivery_location": "Shanghai",
+                    "required_lead_time_value": 30,
+                    "required_lead_time_unit": "DAYS",
+                    "required_evidence": [evidence],
+                    "requirement_status": values["status"],
+                    "version": 1,
+                    "created_by": analyst,
+                },
+            )
+            requirements[str(requirement.id)] = requirement
+        return requirements
+
+    def _seed_runs(self, requirements, products, assessments, actor):
+        run_specs = (
+            {
+                "requirement": "30000000-0000-4000-8000-000000000001",
+                "product": "20000000-0000-4000-8000-000000000001",
+                "eligibility": "ELIGIBLE",
+                "finding": "PASS",
+                "rule": "REQUIRED_EVIDENCE",
+                "detail": "Synthetic required evidence is recorded as source checked.",
+                "excluded": (
+                    "20000000-0000-4000-8000-000000000002",
+                    "no_review_complete_assessment",
+                    "No Review Complete assessment is linked to this product.",
+                ),
+            },
+            {
+                "requirement": "30000000-0000-4000-8000-000000000001",
+                "product": "20000000-0000-4000-8000-000000000003",
+                "eligibility": "INFORMATION_REQUIRED",
+                "finding": "UNKNOWN",
+                "rule": "REQUIRED_EVIDENCE",
+                "detail": "The required certificate is expired; reviewer information is required.",
+            },
+            {
+                "requirement": "30000000-0000-4000-8000-000000000001",
+                "product": "20000000-0000-4000-8000-000000000005",
+                "eligibility": "NOT_ELIGIBLE",
+                "finding": "FAIL",
+                "rule": "COMMERCIAL_FIT",
+                "detail": "The supplier minimum price exceeds the buyer maximum.",
+            },
+            {
+                "requirement": "30000000-0000-4000-8000-000000000002",
+                "product": "20000000-0000-4000-8000-000000000006",
+                "eligibility": "ELIGIBLE",
+                "finding": "PASS",
+                "rule": "REQUIRED_EVIDENCE",
+                "detail": "Synthetic required evidence is recorded as source checked.",
+            },
+            {
+                "requirement": "30000000-0000-4000-8000-000000000002",
+                "product": "20000000-0000-4000-8000-000000000004",
+                "eligibility": "INFORMATION_REQUIRED",
+                "finding": "UNKNOWN",
+                "rule": "REQUIRED_EVIDENCE",
+                "detail": "The evidence has a recorded discrepancy; reviewer information is required.",
+            },
+            {
+                "requirement": "30000000-0000-4000-8000-000000000002",
+                "product": "20000000-0000-4000-8000-000000000006",
+                "eligibility": "ELIGIBLE",
+                "finding": "PASS",
+                "rule": "REQUIRED_EVIDENCE",
+                "detail": "Synthetic required evidence is recorded as source checked.",
+                "inactive_product": "20000000-0000-4000-8000-000000000007",
+            },
+        )
+
+        persister = DjangoMatchRunPersister()
+        now = timezone.now()
+        for index, spec in enumerate(run_specs):
+            run_id = RUN_IDS[index]
+            requirement = requirements[spec["requirement"]]
+            product = products[spec["product"]]
+            assessment = assessments[spec["product"]]
+            result = _result(
+                product,
+                assessment,
+                spec["eligibility"],
+                spec["finding"],
+                spec["rule"],
+                spec["detail"],
+            )
+            included_ids = [spec["product"]]
+            if "inactive_product" in spec:
+                included_ids.append(spec["inactive_product"])
+            input_versions = tuple(
+                {
+                    "candidate_id": product_id,
+                    "supplier_id": str(products[product_id].supplier_id),
+                    "supplier_version": products[product_id].supplier.version,
+                    "product_version": products[product_id].version,
+                    "assessment_id": str(assessments[product_id].id),
+                    "assessment_version": assessments[product_id].version,
+                }
+                for product_id in included_ids
+            )
+            excluded = ()
+            if "excluded" in spec:
+                excluded_product_id, reason_code, detail = spec["excluded"]
+                excluded_product = products[excluded_product_id]
+                excluded = ({
+                    "candidate_id": str(excluded_product.id),
+                    "supplier_id": str(excluded_product.supplier_id),
+                    "reason_code": reason_code,
+                    "detail": detail,
+                },)
+            if "inactive_product" in spec:
+                inactive_product = products[spec["inactive_product"]]
+                excluded += ({
+                    "candidate_id": str(inactive_product.id),
+                    "supplier_id": str(inactive_product.supplier_id),
+                    "reason_code": "category_not_active",
+                    "detail": "The product category is inactive for the MVP and was not evaluated.",
+                },)
+
+            record = MatchRunRecord(
+                status="completed",
+                engine="deterministic_rules",
+                rules_version=RULES_VERSION,
+                evaluation_date=timezone.localdate(),
+                requirement_id=str(requirement.id),
+                requirement_version=requirement.version,
+                actor_id=str(actor.id),
+                correlation_id=f"DEMO-ISSUE-029-{index + 1:02d}",
+                started_at=now,
+                finished_at=now,
+                candidates_submitted=len(included_ids),
+                candidates_eligible=int(spec["eligibility"] == "ELIGIBLE"),
+                candidates_information_required=int(spec["eligibility"] == "INFORMATION_REQUIRED"),
+                candidates_not_eligible=int(spec["eligibility"] == "NOT_ELIGIBLE"),
+                input_versions=input_versions,
+                run_warnings=("Synthetic fixture data; not a live matching evaluation.",),
+                results=(result,),
+                excluded_candidates=excluded,
+                supplier_status_mapping_version=SUPPLIER_STATUS_MAPPING_VERSION,
+            )
+            run, created = self._save_or_verify_run(persister, record, run_id)
+            if created or not AuditEvent.objects.filter(
+                action="match_run",
+                object_id=str(run.id),
+                correlation_id=record.correlation_id,
+            ).exists():
+                record_event(
+                    actor=actor,
+                    action="match_run",
+                    obj=run,
+                    outcome="success",
+                    reason="Synthetic ISSUE-029 demonstration run.",
+                    changes={
+                        "engine": record.engine,
+                        "rules_version": record.rules_version,
+                        "evaluation_date": record.evaluation_date.isoformat(),
+                        "requirement_id": record.requirement_id,
+                        "candidates_submitted": record.candidates_submitted,
+                        "candidates_eligible": record.candidates_eligible,
+                        "candidates_information_required": record.candidates_information_required,
+                        "candidates_not_eligible": record.candidates_not_eligible,
+                        "candidates_not_included": len(record.excluded_candidates),
+                        "supplier_status_mapping_version": record.supplier_status_mapping_version,
+                    },
+                    correlation_id=record.correlation_id,
+                    raise_on_error=True,
+                )
+
+    def _save_or_verify_run(self, persister, record, run_id):
+        existing = MatchRun.objects.filter(id=run_id).first()
+        if existing is None:
+            return persister.save_run(record, run_id=run_id), True
+
+        first_result = existing.results.first()
+        if (
+            str(existing.requirement_id) != str(record.requirement_id)
+            or existing.status != record.status
+            or existing.rules_version != record.rules_version
+            or existing.results.count() != len(record.results)
+            or first_result is None
+            or first_result.eligibility_result != record.results[0].eligibility_result
+        ):
+            raise CommandError(
+                f"Demo match run {run_id} already exists with different data; "
+                "resolve the existing fixture before reseeding."
+            )
+        return existing, False

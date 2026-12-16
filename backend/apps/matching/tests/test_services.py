@@ -19,8 +19,15 @@ from apps.matching.services.supplier_selector import (
     CandidateAssessment,
     build_candidate_payloads,
     candidate_from_product,
+    prefilter_candidates,
 )
-from apps.registry.models import EvidenceItem, Product, Supplier, SupplierStatus
+from apps.registry.models import (
+    EvidenceItem,
+    Product,
+    ProductStatus,
+    Supplier,
+    SupplierStatus,
+)
 
 
 class SupplierSelectorTests(TestCase):
@@ -75,6 +82,26 @@ class SupplierSelectorTests(TestCase):
             (payload.supplier_version, payload.product_version),
             (self.supplier.version, self.product.version),
         )
+
+    def test_carries_product_price_unit(self):
+        self.product.price_unit = "METRIC_TONNE"
+        self.product.save()
+
+        payload = candidate_from_product(self.product)
+
+        self.assertEqual(payload.price_unit, "METRIC_TONNE")
+
+    def test_prefilter_excludes_archived_product_model(self):
+        self.product.record_status = ProductStatus.ARCHIVED
+        self.product.save()
+
+        included, excluded = prefilter_candidates(
+            [self.product],
+            {str(self.product.id): CandidateAssessment("assessment-1", 1, "ready_for_matching")},
+        )
+
+        self.assertEqual(included, [])
+        self.assertEqual([item.reason_code for item in excluded], ["product_archived"])
 
     def test_includes_product_and_supplier_evidence_with_expiry(self):
         payload = candidate_from_product(self.product)

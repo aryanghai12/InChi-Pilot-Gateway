@@ -16,8 +16,7 @@ prefilter_candidates() admits a product only when:
   allows its "complete" state to be treated as Active for the MVP only, through the
   explicit, versioned SUPPLIER_STATUS_MAPPING (version SUPPLIER_STATUS_MAPPING_VERSION,
   stored on every run record);
-* the product is not archived (the registry has no product archive state yet, so
-  every product currently passes this check);
+* the product is not archived;
 * the latest Review Complete readiness assessment LINKED TO THAT PRODUCT has the
   outcome READY_FOR_MATCHING (v1.3: not merely the supplier's latest assessment;
   latest_review_complete_assessment(assessments, product_id)).
@@ -52,8 +51,7 @@ STRICT OWNERSHIP BOUNDARY:
 - The registry has no structured attribute store for v2.2 specification attributes
   yet (D-23, Vishal; dictionary CFG-06/CFG-11 pending BNCS), so declared_attributes
   is sent empty and configured `spec.*` criteria are reported Unknown.
-- The registry has no price unit (CFG-07), so price_unit is sent empty and a buyer
-  target price is Unknown until Vishal adds one.
+- Product price units are stored on the registry model and passed through without conversion.
 """
 
 from __future__ import annotations
@@ -267,8 +265,7 @@ def candidate_from_product(
         price_max=product.price_max,
         currency=product.currency or "",
         price_basis=product.price_basis or "",
-        price_unit=getattr(product, "price_unit", "")
-        or "",  # no registry field yet (CFG-07)
+        price_unit=product.price_unit or "",
         capacity_quantity=product.capacity_quantity,
         capacity_unit=product.capacity_unit or "",
         capacity_period=product.capacity_period or "",

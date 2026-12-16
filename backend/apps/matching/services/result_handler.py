@@ -26,13 +26,14 @@ Nothing here records a disposition. Dispositions are human decisions (M7).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0. Waiting on Vishal's MatchRun / MatchResult models.
+Status: Contract 0.4.0. Django storage is implemented in
+apps.matching.models and apps.matching.services.persister.
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database
   models, migrations, tables, and persistence schemas.
-- MatchRun / MatchResult models do not exist yet. The concrete MatchRunPersister that
-  writes them is Vishal's to provide; this module only defines the hand-off shape.
+- This module defines the persistence hand-off and coordinates the atomic audit write;
+  the concrete database adapter lives in apps.matching.services.persister.
 """
 
 from __future__ import annotations

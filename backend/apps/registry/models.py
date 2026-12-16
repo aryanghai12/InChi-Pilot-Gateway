@@ -1,11 +1,17 @@
 import uuid
-from django.db import models
+
 from django.conf import settings
+from django.db import models
 
 
 class SupplierStatus(models.TextChoices):
     DRAFT = "draft", "Draft"
     COMPLETE = "complete", "Complete"
+    ARCHIVED = "archived", "Archived"
+
+
+class ProductStatus(models.TextChoices):
+    ACTIVE = "active", "Active"
     ARCHIVED = "archived", "Archived"
 
 
@@ -119,6 +125,12 @@ class Product(models.Model):
     product_name = models.CharField(max_length=255, db_index=True)
     product_category = models.CharField(max_length=100, db_index=True)
     description = models.TextField(blank=True, default="")
+    record_status = models.CharField(
+        max_length=20,
+        choices=ProductStatus.choices,
+        default=ProductStatus.ACTIVE,
+        db_index=True,
+    )
 
     # Mandarin fields (M3-AC4 / D-14)
     product_name_zh = models.CharField(max_length=255, blank=True, default="")
@@ -141,6 +153,7 @@ class Product(models.Model):
     price_max = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     currency = models.CharField(max_length=3, choices=CurrencyCode.choices, default=CurrencyCode.USD)
     price_basis = models.CharField(max_length=50, blank=True, default="")
+    price_unit = models.CharField(max_length=30, blank=True, default="")
 
     # Capacity
     capacity_quantity = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
