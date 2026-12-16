@@ -655,7 +655,7 @@ def test_m5_ac1_ac5_create_ready_close_persists_and_audits(records):
     client = client_for(records)
     payload = {
         "buyer_organisation_name": "Synthetic workflow buyer",
-        "product_category": "Engineering Goods",
+        "product_category": "Agriculture and Food",
         "product_specifications": "40 mm valve",
         "quantity_value": "100.00",
         "quantity_unit": "PIECES",
