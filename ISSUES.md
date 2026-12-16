@@ -493,7 +493,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 **Acceptance**
 - [x] Pass, Fail and Unknown tests for each row, including overlapping price ranges and quarterly or yearly capacity (`test_cfg07_price_range_against_buyer_maximum`, `MonthlyCapacityTests`, `RequiredEvidenceTests`, `test_only_cfg03_canonical_units_exist`, `test_weeks_or_months_on_both_sides_are_unknown_not_compared`, `test_country_codes_are_iso_alpha2_and_names_are_never_mapped`).
 - [x] The v2.2 worked examples A–C still reproduce. They run in their own v2.2 categories, which are Phase 2 under v1.3-C4 (`WORKED_EXAMPLE_CATEGORIES`).
-- [x] Rules version incremented in the engine and Django (`v2.2-rules-r2-proposed`, checked equal by `test_shared_constants_agree`); `docs/ai/MATCHING_CONTRACT.md` §6 updated.
+- [x] Rules version incremented in the engine and Django (`v2.2-rules-r2`, finalised 16 Dec from `v2.2-rules-r2-proposed`; checked equal by `test_shared_constants_agree`); `docs/ai/MATCHING_CONTRACT.md` §6 updated.
 - [x] An evidence criterion with no assurance level gives Unknown, never a default (v1.3-C3): `EvidenceAssuranceLevelTests`, `test_undefined_evidence_assurance_level_is_unknown_through_the_engine`.
 - [x] Post-merge regression on `main` shows PASS, FAIL, UNKNOWN and D-26 failure handling; the rules and contract versions are finalised (v1.3-C8). 2026-12-16: on `main` at `379b814`, engine 197 passed, 2 skipped, `apps` 295 passed; finalised (`0.4.0`, `v2.2-rules-r2`): PASS 4, FAIL 3, UNKNOWN 18, D-26 3 + 14 named tests passed ([TEST_REPORT_v1.3.md](docs/ai/TEST_REPORT_v1.3.md) §4.3).
 
@@ -553,7 +553,7 @@ Raised 8 Dec 2026.
 
 ### [Medium] ISSUE-048: Unrecorded embedding model in committed defaults; no engine service auth
 
-**Status:** Partly resolved in PR #116 (2026-12-08, merged). Done and re-verified 8 Dec: `.env.example` has `EMBEDDING_PROVIDER=none` and an empty `EMBEDDING_MODEL_NAME`; `/health` reports `semantic_required: false`. D-11 is now closed as not approved (BNCS, 8 Dec). Remaining: the engine service-auth decision (proposal in `docs/ai/MATCHING_CONTRACT.md` O-3; Ajendra and Abhishek decide, Aryan records it in ARCHITECTURE §9).
+**Status:** Partly resolved in PR #116 (2026-12-08, merged). Done and re-verified 8 Dec: `.env.example` has `EMBEDDING_PROVIDER=none` and an empty `EMBEDDING_MODEL_NAME`; `/health` reported `semantic_required: false` (since 16 Dec, NEW-29, `/health` has no semantic fields at all). D-11 is now closed as not approved (BNCS, 8 Dec). Remaining: the engine service-auth decision (proposal in `docs/ai/MATCHING_CONTRACT.md` O-3; Ajendra and Abhishek decide, Aryan records it in ARCHITECTURE §9).
 **Labels:** `ai-matching` `config` `security` `severity:medium` `owner:alok` · **Co-owners:** Ajendra, Abhishek · **Refs:** AUD-07, D-11, D-21
 
 **Description.** Root `.env.example` still sets `EMBEDDING_PROVIDER=sentence_transformers` and `EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2` (lines 80–81), with the comment "semantic matching is mandatory". The `matching` image does not install the library. The engine accepts any caller on the Docker network.
