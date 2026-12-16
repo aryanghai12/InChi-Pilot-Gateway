@@ -2,7 +2,7 @@
 Unit Tests: Text Preprocessing and Sanitization (Pipeline Stage 1).
 
 Tests text normalisation, code/alias normalisation, unknown-stays-unknown
-handling, quality flags and deterministic embedding-ready records.
+handling and quality flags. No text is prepared for embedding (NEW-29).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
@@ -13,11 +13,7 @@ from decimal import Decimal
 
 from pydantic import ValidationError
 
-from ai_matching.core.constants import (
-    EMBEDDING_TEXT_TEMPLATE_VERSION,
-    EvidenceVerification,
-    QualityFlag,
-)
+from ai_matching.core.constants import EvidenceVerification, QualityFlag
 from ai_matching.schemas.buyer import BuyerRequirementInput
 from ai_matching.schemas.supplier import SupplierCandidateInput
 from ai_matching.services import preprocessing as pp
@@ -185,6 +181,15 @@ class PrepareCandidateTests(unittest.TestCase):
             SupplierCandidateInput(**candidate_payload(description="", specifications=""))
         )
         self.assertIn((QualityFlag.NO_DESCRIPTIVE_TEXT, "description"), _flags(prepared))
+        issue = next(i for i in prepared.quality_issues if i.flag == QualityFlag.NO_DESCRIPTIVE_TEXT)
+        self.assertNotIn("semantic", issue.message.lower())  # NEW-29: no semantic wording reaches the warnings
+
+    def test_prepared_records_carry_no_embedding_text(self):
+        """NEW-29: Stage 1 prepares no embedding-ready text."""
+        candidate = pp.prepare_candidate(SupplierCandidateInput(**candidate_payload()))
+        requirement = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload()))
+        self.assertFalse(hasattr(candidate, "embedding") or hasattr(requirement, "embedding"))
+        self.assertFalse(hasattr(pp, "build_candidate_embedding_record"))
 
 
 class PrepareRequirementTests(unittest.TestCase):
@@ -231,41 +236,6 @@ class PrepareRequirementTests(unittest.TestCase):
         prepared = pp.prepare_requirement(BuyerRequirementInput(**requirement_payload(quantity_value=None)))
         self.assertIsNone(prepared.values["quantity_value"])
         self.assertIn((QualityFlag.MISSING_VALUE, "quantity_value"), _flags(prepared))
-
-
-class EmbeddingRecordTests(unittest.TestCase):
-    def test_record_is_deterministic(self):
-        first = pp.build_candidate_embedding_record(SupplierCandidateInput(**candidate_payload()))
-        second = pp.build_candidate_embedding_record(SupplierCandidateInput(**candidate_payload()))
-        self.assertEqual(first, second)
-        self.assertEqual(first.template_version, EMBEDDING_TEXT_TEMPLATE_VERSION)
-        self.assertEqual(len(first.source_hash), 64)
-
-    def test_whitespace_only_changes_do_not_change_hash(self):
-        base = pp.build_candidate_embedding_record(SupplierCandidateInput(**candidate_payload()))
-        spaced = pp.build_candidate_embedding_record(
-            SupplierCandidateInput(**candidate_payload(description="  Synthetic   stainless steel valve body. "))
-        )
-        self.assertEqual(base.source_hash, spaced.source_hash)
-
-    def test_content_change_changes_hash(self):
-        base = pp.build_candidate_embedding_record(SupplierCandidateInput(**candidate_payload()))
-        changed = pp.build_candidate_embedding_record(
-            SupplierCandidateInput(**candidate_payload(description="Different synthetic text."))
-        )
-        self.assertNotEqual(base.source_hash, changed.source_hash)
-
-    def test_text_excludes_numeric_commercial_fields(self):
-        record = pp.build_candidate_embedding_record(SupplierCandidateInput(**candidate_payload()))
-        self.assertIn("Category: AGRICULTURE_FOOD", record.text)
-        self.assertNotIn("USD", record.text)
-        self.assertNotIn("1000", record.text)
-
-    def test_empty_fields_are_omitted_from_text(self):
-        record = pp.build_requirement_embedding_record(
-            BuyerRequirementInput(**requirement_payload(specification_text=""))
-        )
-        self.assertNotIn("Specification:", record.text)
 
 
 if __name__ == "__main__":

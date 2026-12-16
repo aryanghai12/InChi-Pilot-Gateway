@@ -26,7 +26,7 @@ Nothing here records a disposition. Dispositions are human decisions (M7).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0-proposed. Waiting on Vishal's MatchRun / MatchResult models.
+Status: Contract 0.4.0. Waiting on Vishal's MatchRun / MatchResult models.
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database

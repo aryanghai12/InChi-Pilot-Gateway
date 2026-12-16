@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Contract version** | `0.4.0-proposed` (change log in §8). The approved version is set only after BNCS closes the configuration. |
-| **Rules version** | `v2.2-rules-r2-proposed`: the Baseline v2.2 deterministic rules (§6) with the BNCS CFG directions |
-| **Status** | **Proposed.** Abhishek (C5, orchestration and API) and Vishal (C6, data fields) need to review it before it is treated as agreed. Aryan records it in the interface register once agreed. |
+| **Contract version** | `0.4.0` (change log in §8). Finalised on 16 Dec 2026 after PR #130 merged, as Configuration Request v1.3 condition C8 requires (finalised versions are one of the three conditions for BNCS's final implementation acceptance). |
+| **Rules version** | `v2.2-rules-r2`: the Baseline v2.2 deterministic rules (§6) with the BNCS CFG directions and the v1.3 conditions |
+| **Status** | **Finalised by the owner; agreement pending.** Abhishek (C5, orchestration and API) and Vishal (C6, data fields) confirm it in review. Aryan records it in the interface register once agreed. BNCS final implementation acceptance follows the post-merge regression evidence ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §4). |
 | **Decisions** | **D-21** (30 Nov 2026): the MVP engine **is** the v2.2 deterministic rules engine. **D-26**: if rule evaluation can't be completed, the run fails with an error reference and no results. **D-04 / D-05** were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md)), **confirmed with comments in Configuration Request v1.3** (approver of record Mohan Das, D-25): only Agriculture & Food (`AGRICULTURE_FOOD`) is active; readiness per exact product; an evidence criterion without an assurance level is Unknown; Complete = Active through a versioned mapping. |
 | **Owner** | Alok Tiwari (C7) |
 | **Code** | Engine: [`backend/ai_matching/schemas/`](../../backend/ai_matching/schemas/). Django: [`backend/apps/matching/schemas/`](../../backend/apps/matching/schemas/). [`apps/matching/tests/test_contract.py`](../../backend/apps/matching/tests/test_contract.py) checks that they agree, including a round trip through the real engine. |
@@ -34,7 +34,7 @@ matching_service.run_matching
 
 | Method and path | Purpose | Success | Failure |
 |---|---|---|---|
-| `GET /health` | Liveness, contract and rules versions, `engine`, `semantic_required: false`. It also reports the real state of the optional semantic module: `embedding_provider`, `embedding_model_configured`, and `semantic_library_available`, which checks whether `sentence-transformers` is actually installed. Nothing is loaded by this call. | 200 | n/a |
+| `GET /health` | Liveness: `status`, `service`, `contract_version`, `engine` (`deterministic_rules`) and `rules_version`. No semantic or embedding fields: the engine has no such module (D-28, NEW-29). | 200 | n/a |
 | `POST /match` | Evaluate one requirement version against its candidates | 200 `MatchResponse` | Error envelope (§5) |
 
 **Headers:** `Content-Type: application/json`. `X-Correlation-ID` is optional: letters, digits and `-_.`, at most 100 characters. It is echoed back in errors.
@@ -47,8 +47,8 @@ Unknown fields are rejected at every level. Decimals travel as strings or number
 
 | Field | Type | Notes |
 |---|---|---|
-| `contract_version` | string | Must equal `0.4.0-proposed` |
-| `rules_version` | string | Must equal the engine's `RULES_VERSION` (`v2.2-rules-r2-proposed`), otherwise 422. Django stores it on every run, including failed ones (AC-18, D-26). |
+| `contract_version` | string | Must equal `0.4.0` |
+| `rules_version` | string | Must equal the engine's `RULES_VERSION` (`v2.2-rules-r2`), otherwise 422. Django stores it on every run, including failed ones (AC-18, D-26). |
 | `evaluation_date` | ISO date | Evidence expiry is judged against this date, so a run can be reproduced exactly |
 | `correlation_id` | string ≤ 100 | Optional |
 | `requirement` | `BuyerRequirementInput` | See below |
@@ -181,7 +181,7 @@ An authorised retry is a new, independent run. No fallback or alternative engine
 
 **Caller errors never become a run:** a requirement whose status is not `READY_FOR_MATCHING` (there is no separate "Not Ready" status, v1.3), one that has readiness blockers, or one in a Phase 2 category (v1.3). These raise `InvalidMatchingPayloadError` before any request is sent.
 
-## 6. Rules: Baseline v2.2 §9.2 and §9.3 with the BNCS CFG directions (`v2.2-rules-r2-proposed`)
+## 6. Rules: Baseline v2.2 §9.2 and §9.3 with the BNCS CFG directions (`v2.2-rules-r2`)
 
 CFG-02 applies to every row: only a structured, comparable contradiction gives `FAIL`. Missing data, free text, incompatible units or periods and non-comparable values give `UNKNOWN`, and the engine never turns them into a Reviewer-confirmed failure. Nothing is converted (AC-16, AC-17, CFG-03).
 
@@ -241,7 +241,7 @@ Preferences use the same vocabulary, with the operator inside `value`: `{"prefer
 
 The five interpretations listed in rules `v2.2-rules-r1` went to BNCS in the configuration request. The answers are in [BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md):
 
-| # | `v2.2-rules-r1` interpretation | BNCS answer | `v2.2-rules-r2-proposed` |
+| # | `v2.2-rules-r1` interpretation | BNCS answer | `v2.2-rules-r2` |
 |---|---|---|---|
 | 1 | Free-text specification gives `UNKNOWN` | Consistent with CFG-02 (free text stays Unknown) | Unchanged |
 | 2 | Capacity compared regardless of period | **Changed by CFG-08:** the period cannot be ignored | Monthly capacity only; other periods and short windows `UNKNOWN` |
@@ -256,6 +256,7 @@ The five interpretations listed in rules `v2.2-rules-r1` went to BNCS in the con
 - `RULES_VERSION` is defined in `ai_matching/core/constants.py` and mirrored in `apps/matching/schemas/matching_request.py`. `test_contract.py` checks they match.
 - Any change to a rule's behaviour bumps the rules version.
 - There is no scoring-configuration file, weight or semantic mapping. D-05 decided there are no weights.
+- **Finalisation (16 Dec 2026).** The 11 Dec directions said to replace the working contract version "after configuration is closed". The 14 Dec v1.3 confirmation, which is later, lists finalised rules and contract versions as one of the conditions for final implementation acceptance (C8). The `-proposed` suffix was therefore removed after PR #130 merged (`0.4.0`, `v2.2-rules-r2`), with no change to any rule or field. Any later rule change bumps the version again (r3).
 
 ## 8. Change log
 
@@ -264,8 +265,7 @@ The five interpretations listed in rules `v2.2-rules-r1` went to BNCS in the con
 | 0.1.0-proposed | Initial contract (Weeks 1–3) |
 | 0.2.0-proposed (19 Nov 2026) | Hybrid scoring fields (superseded) |
 | **0.3.0-proposed (1 Dec 2026)** | **Breaking.** The engine is the v2.2 deterministic rules engine (D-21). **Removed:** `criteria_version`, `configuration_status`, `mode`, embedding fields, `scores`, `rank`, weights and `weight_key`, `unknown_policy`, `supplier_record_status`, `delivery_country`, and the `ranked`/`excluded`/`insufficient_data` lists. **Added:** `rules_version`, `evaluation_date`, `requirement_status`, `engine`, a single `results[]` list with the v2.2 result codes, `mandatory_findings` with `rule`, `preference_findings` with Met X of Y, candidate input versions, `declared_attributes`, evidence `condition`, and `error_reference` in the error envelope (D-26). |
-
-| **0.4.0-proposed (11 Dec 2026)** | **Breaking.** BNCS CFG directions; rules `v2.2-rules-r2-proposed`. **Added:** requirement `price_unit`, `delivery_window_start`, `delivery_window_end`; evidence criterion `verification` and `declaration_permitted`; candidate `price_unit`; evidence `reviewer_confirmed_failure`; quality flag `legacy_free_text_value`; Django run record `excluded_candidates`. **Changed:** candidate `assessment_id`, `assessment_version` and `readiness_outcome` are required and the outcome must be `READY_FOR_MATCHING` (CFG-05); canonical quantity units are the CFG-03 codes; countries are ISO alpha-2 only (CFG-12); export and language criteria cannot be mandatory (CFG-10); lead time is compared in days only (CFG-09); capacity is monthly only (CFG-08); price is a range comparison (CFG-07); evidence follows CFG-01. **Amended 14 Dec 2026 for Configuration Request v1.3 (same unreleased version, PR #130):** response `not_included[]` and `metrics.not_included`; error `category_not_active` (409); only `AGRICULTURE_FOOD` is active; evidence `verification` may be `null` (undefined → `UNKNOWN`); Django cites each candidate's assessment per exact product and records the supplier status mapping version. |
+| **0.4.0 (11 Dec 2026; finalised 16 Dec 2026)** | **Breaking.** BNCS CFG directions; rules `v2.2-rules-r2`. Worked on as `0.4.0-proposed` / `v2.2-rules-r2-proposed` until PR #130 merged. **Added:** requirement `price_unit`, `delivery_window_start`, `delivery_window_end`; evidence criterion `verification` and `declaration_permitted`; candidate `price_unit`; evidence `reviewer_confirmed_failure`; quality flag `legacy_free_text_value`; Django run record `excluded_candidates`. **Changed:** candidate `assessment_id`, `assessment_version` and `readiness_outcome` are required and the outcome must be `READY_FOR_MATCHING` (CFG-05); canonical quantity units are the CFG-03 codes; countries are ISO alpha-2 only (CFG-12); export and language criteria cannot be mandatory (CFG-10); lead time is compared in days only (CFG-09); capacity is monthly only (CFG-08); price is a range comparison (CFG-07); evidence follows CFG-01. **Amended 14 Dec 2026 for Configuration Request v1.3 (same unreleased version, PR #130):** response `not_included[]` and `metrics.not_included`; error `category_not_active` (409); only `AGRICULTURE_FOOD` is active; evidence `verification` may be `null` (undefined → `UNKNOWN`); Django cites each candidate's assessment per exact product and records the supplier status mapping version. **Amended 16 Dec 2026 (NEW-29), before finalisation:** `GET /health` no longer returns `semantic_required`, `embedding_provider`, `embedding_model_configured` or `semantic_library_available`; the engine no longer reads `EMBEDDING_*` variables. Django never read those fields. |
 
 Breaking changes bump `contract_version` on both sides in the same PR. Abhishek reviews them, and Vishal reviews any data-field change. `test_contract.py` must keep passing.
 
@@ -274,7 +274,7 @@ Breaking changes bump `contract_version` on both sides in the same PR. Abhishek 
 | ID | Item | Needs |
 |---|---|---|
 | O-1 | **Structured criteria and attributes at the source.** The demand UI saves free-text criteria, which can only become `manual_review`, so a real requirement can't be `ELIGIBLE` until criteria are structured. The registry has no store for declared `spec.*`, `export.*` or `language.*` attributes. Controlled values (categories, units) still differ from v2.2 §5.1. | Adrika (field dictionary); Vishal (attribute storage, D-23); Priyanka and Abhishek (structured entry) |
-| O-2 | Confirm the rule interpretations in §6. **Answered by the BNCS CFG directions** and implemented in `v2.2-rules-r2-proposed`; final confirmation comes with configuration v1.3. | Adrika issues v1.3; BNCS Product Authority (Mohan Das, D-25) confirms |
+| O-2 | Confirm the rule interpretations in §6. **Answered by the BNCS CFG directions** and confirmed with comments in configuration v1.3 (14 Dec 2026); implemented in `v2.2-rules-r2`. Remaining: the final controlled copy. | Adrika issues the controlled copy; Aryan records it |
 | O-3 | **Django → engine service authentication (ISSUE-048).** The engine is on the internal Compose network only (`expose`, no published port) and accepts any caller there. **Proposal for decision:** a shared-secret header (`X-Engine-Token`) read from an environment variable on both sides and compared in constant time, refusing every call when it's missing. The engine side would be a FastAPI dependency in `ai_matching/api/dependencies.py`. **Not implemented:** it waits for the decision. | Ajendra and Abhishek decide; Aryan records it in ARCHITECTURE.md §9 |
 | O-4 | `MatchRun` / `MatchResult` models and a `MatchRunPersister` that stores `MatchRunRecord` as-is, including the input versions, rules version and error reference | Vishal |
 | O-5 | DRF endpoint that calls `run_matching()`: who may run (`match_run` policy), which assessment to cite per supplier, the candidate query, and showing `SAFE_FAILURE_MESSAGE` with the error reference | Abhishek, with Vishal (query) |
@@ -282,4 +282,4 @@ Breaking changes bump `contract_version` on both sides in the same PR. Abhishek 
 | O-7 | **Reviewer-confirmed evidence failure (CFG-01).** The contract carries `reviewer_confirmed_failure {reason, audit_event_id}`, but no model or Reviewer action records one, so Django always sends `null` and evidence can only be `PASS` or `UNKNOWN` in practice. | Vishal (storage), Abhishek (Reviewer action, permission and audit event) |
 | O-8 | **Candidate inclusion and requirement data.** `Product` has no archive state, and there is no `price_unit` on `Product` or `BuyerRequirement` (CFG-07). The demand form has no `verification`/`declaration_permitted` input (CFG-01), and the demand readiness gate does not yet refuse a mandatory evidence criterion without an assurance level (v1.3). (`complete` = Active is now BNCS-confirmed for the MVP and versioned.) | Vishal (fields), Abhishek (readiness gate, API), Priyanka (form), Adrika (field meaning) |
 | O-9 | The attribute dictionary for cumin seeds and black pepper (CFG-06/CFG-11, [proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md)), submitted separately; the closure package with the D-02/CRQ-001 source. (Active category settled by v1.3.) | Adrika and Alok propose; BNCS approves; Aryan records |
-| O-10 | **Final acceptance (v1.3):** PR #130 merged, the rules and contract versions finalised, post-merge regression evidence ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) is the pre-merge run) | Reviewers merge; Alok re-runs on `main`; Abhishek agrees the contract |
+| O-10 | **Final acceptance (v1.3-C8):** PR #130 merged (done); versions finalised as `0.4.0` / `v2.2-rules-r2` (done, 16 Dec 2026); post-merge regression on `main` at `379b814` (done, [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §4). Remaining: Abhishek's and Vishal's agreement in review, then BNCS's acceptance | Abhishek and Vishal (review); Aryan sends the evidence; BNCS accepts |

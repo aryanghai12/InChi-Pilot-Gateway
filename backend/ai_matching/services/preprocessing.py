@@ -10,16 +10,16 @@ Normalises the requirement and every candidate before the v2.2 rules run:
   performed (v2.2 AC-16, AC-17).
 * quality flags: missing values, missing units and unrecognised codes, used for
   missing-information warnings. Flags never decide eligibility.
-* embedding-ready records: a deterministic text per requirement and candidate.
-  Used only by the optional semantic module (v2.2 §3 "Could", out of MVP scope);
-  the rules engine never reads them.
+
+No text is prepared for embedding: semantic similarity is not approved (BNCS,
+8 Dec 2026, D-28; NEW-29).
 
 All functions are pure and deterministic. Rules are documented in
 docs/ai/PREPROCESSING.md.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0-proposed.
+Status: Contract 0.4.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # BNCS CFG-03 (approved): the canonical quantity units are PIECE, KILOGRAM,
@@ -37,7 +37,6 @@ NOTE ON ARCHITECTURE & DECISIONS:
 
 from __future__ import annotations
 
-import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -45,7 +44,6 @@ from datetime import date
 from decimal import Decimal
 
 from ai_matching.core.constants import (
-    EMBEDDING_TEXT_TEMPLATE_VERSION,
     EvidenceCondition,
     EvidenceVerification,
     QualityFlag,
@@ -187,23 +185,13 @@ class NormalisedCode:
 
 
 @dataclass(frozen=True)
-class EmbeddingRecord:
-    """Deterministic text prepared for embedding, with its provenance hash."""
-
-    text: str
-    source_hash: str
-    template_version: str = EMBEDDING_TEXT_TEMPLATE_VERSION
-
-
-@dataclass(frozen=True)
 class PreparedCandidate:
-    """A candidate after Stage 1: normalised values, quality issues, embedding record."""
+    """A candidate after Stage 1: normalised values and quality issues."""
 
     candidate_id: str
     supplier_id: str
     values: dict[str, object]
     quality_issues: tuple[QualityIssue, ...]
-    embedding: EmbeddingRecord
 
 
 @dataclass(frozen=True)
@@ -214,7 +202,6 @@ class PreparedRequirement:
     requirement_version: int
     values: dict[str, object]
     quality_issues: tuple[QualityIssue, ...]
-    embedding: EmbeddingRecord
 
 
 @dataclass
@@ -375,42 +362,6 @@ def _range_field(
 
 
 # ---------------------------------------------------------------------------
-# Embedding-ready text (template documented in docs/ai/PREPROCESSING.md)
-# ---------------------------------------------------------------------------
-
-
-def _embedding_record(lines: list[tuple[str, str]]) -> EmbeddingRecord:
-    text = "\n".join(f"{label}: {value}" for label, value in lines if value)
-    digest = hashlib.sha256(f"{EMBEDDING_TEXT_TEMPLATE_VERSION}\n{text}".encode()).hexdigest()
-    return EmbeddingRecord(text=text, source_hash=digest)
-
-
-def build_candidate_embedding_record(candidate: SupplierCandidateInput) -> EmbeddingRecord:
-    """Capability text: descriptive fields only. Numbers are handled by rules, not semantics."""
-    category = normalise_category(candidate.product_category)
-    return _embedding_record(
-        [
-            ("Product", normalise_text(candidate.product_name)),
-            ("Category", category.code or category.raw),
-            ("Description", normalise_text(candidate.description)),
-            ("Specifications", normalise_text(candidate.specifications)),
-            ("Supplier capability", normalise_text(candidate.supplier_industry_description)),
-        ]
-    )
-
-
-def build_requirement_embedding_record(requirement: BuyerRequirementInput) -> EmbeddingRecord:
-    category = normalise_category(requirement.product_category)
-    return _embedding_record(
-        [
-            ("Requirement", normalise_text(requirement.title)),
-            ("Category", category.code or category.raw),
-            ("Specification", normalise_text(requirement.specification_text)),
-        ]
-    )
-
-
-# ---------------------------------------------------------------------------
 # Public Stage 1 entry points
 # ---------------------------------------------------------------------------
 
@@ -479,7 +430,7 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
     if not (normalise_text(candidate.description) or normalise_text(candidate.specifications)):
         collector.add(
             QualityFlag.NO_DESCRIPTIVE_TEXT, "description",
-            "No description or specifications; the semantic signal will rely on the name only.",
+            "No description or specifications are provided.",
         )
 
     return PreparedCandidate(
@@ -487,7 +438,6 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
         supplier_id=candidate.supplier_id,
         values=values,
         quality_issues=tuple(collector.issues),
-        embedding=build_candidate_embedding_record(candidate),
     )
 
 
@@ -572,7 +522,7 @@ def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequireme
     if not (normalise_text(requirement.title) or normalise_text(requirement.specification_text)):
         collector.add(
             QualityFlag.NO_DESCRIPTIVE_TEXT, "specification_text",
-            "No title or specification text; a semantic signal cannot be computed meaningfully.",
+            "No title or specification text is provided.",
         )
 
     return PreparedRequirement(
@@ -580,5 +530,4 @@ def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequireme
         requirement_version=requirement.requirement_version,
         values=values,
         quality_issues=tuple(collector.issues),
-        embedding=build_requirement_embedding_record(requirement),
     )

@@ -7,7 +7,7 @@ codes and technical payload bounds.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # D-21 (30 Nov 2026): the MVP engine IS the Baseline v2.2 deterministic rules
@@ -24,24 +24,20 @@ NOTE ON ARCHITECTURE & DECISIONS:
 from enum import Enum
 
 # Django <-> engine contract version. Bump on any breaking change and record it
-# in docs/ai/MATCHING_CONTRACT.md. "-proposed" until Abhishek (C5) agrees it and
-# BNCS closes the configuration; the approved version is not chosen here.
+# in docs/ai/MATCHING_CONTRACT.md.
 # 0.3.0: v2.2 deterministic rules engine (D-21, D-26); scores and weights removed.
-# 0.4.0: BNCS CFG directions (evidence verification level, delivery window,
-#        price unit, reviewer-confirmed evidence failure, candidate inclusion).
-CONTRACT_VERSION = "0.4.0-proposed"
+# 0.4.0: BNCS CFG directions and v1.3 conditions (evidence verification level,
+#        delivery window, price unit, reviewer-confirmed evidence failure,
+#        candidate inclusion, active category); semantic health fields removed
+#        (NEW-29). Finalised after PR #130 merged, as v1.3-C8 requires.
+CONTRACT_VERSION = "0.4.0"
 
 # Version of the deterministic rule set implemented in services/eligibility.py and
 # services/preferences.py (Baseline v2.2 §9.2–§9.4). Bump whenever a rule's
 # behaviour changes. Django sends it with every request and stores it on every
 # run, including failed runs (AC-18, D-26). r2 implements the BNCS CFG
-# directions; it stays "-proposed" until BNCS closes the configuration.
-RULES_VERSION = "v2.2-rules-r2-proposed"
-
-# Version of the deterministic text template for embedding-ready records
-# (docs/ai/PREPROCESSING.md). Used only by the optional semantic module, which is
-# out of MVP scope (v2.2 §3 "Could").
-EMBEDDING_TEXT_TEMPLATE_VERSION = "embedding-text-v0"
+# directions and the v1.3 conditions; finalised as v1.3-C8 requires.
+RULES_VERSION = "v2.2-rules-r2"
 
 SERVICE_NAME = "inchi-ai-matching"
 

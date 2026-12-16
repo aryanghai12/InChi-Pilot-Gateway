@@ -1,5 +1,5 @@
 """
-Contract Tests: Django payloads vs the FastAPI engine's Pydantic schemas (0.4.0-proposed).
+Contract Tests: Django payloads vs the FastAPI engine's Pydantic schemas (0.4.0).
 
 Proves both sides of the contract (docs/ai/MATCHING_CONTRACT.md) agree: a
 request built by Django validates against the engine's MatchRequest, the real

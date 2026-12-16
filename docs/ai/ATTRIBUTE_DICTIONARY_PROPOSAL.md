@@ -26,7 +26,7 @@
 6. **Mandatory or Preferred is set per buyer requirement**, not on the attribute. Export-market and language attributes are excluded (CFG-10).
 7. **Not implemented before approval.** After BNCS approval, the approved keys and values are enforced where criteria are entered (demand form and API: Priyanka, Abhishek) and where attributes are stored (Vishal, D-23). The engine needs no change to compare them.
 
-## 2. Comparison vocabulary (implemented, contract `0.4.0-proposed`)
+## 2. Comparison vocabulary (implemented, contract `0.4.0`)
 
 This says how a configured attribute is compared. It is technical, not business policy.
 
