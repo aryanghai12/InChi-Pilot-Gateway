@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Governing Authority** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §4, §4.2 (Target 5-Role Standard); [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §5 & [`../../backend/apps/accounts/policy.py`](../../backend/apps/accounts/policy.py) (Active 3-Role Interim Implementation) |
-| **Status** | Dual-Model Reference (Updated 14 Dec 2026): **Target Baseline v2.2 (5 Roles)** vs **Currently Implemented Code (3 Roles, Pending Decision D-22 / `NEW-05`)** |
+| **Status** | Dual-Model Reference (Week 8 handover, re-verified 16 Dec 2026 against `policy.py` on `main` `379b814`): **Target Baseline v2.2 (5 Roles)** vs **Currently Implemented Code (3 Roles, Pending Decision D-22 / `NEW-05`)** |
 | **Enforcement Point** | `backend/apps/accounts/policy.py` (Abhishek Kumar) |
 | **Reviewers** | Adrika T Kumar (Product UX), Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
 
@@ -71,10 +71,10 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`, m
 
 | Resource (`policy_resource`) | Actions Implemented | `platform_admin` | `commercial_analyst` | `reviewer` | Verified Security Tests |
 |---|---|---|---|---|---|
-| **Users** (`user`) | `list`, `create`, `retrieve`, `update`, `deactivate` *(Note: `activate` tracked in `ISSUE-010`)* | **Yes** *(blocks self-deactivate / self-role-change)* | **No (403)** | **No (403)** | `test_sec_05`, `07`, `16`, `25`, `PR109ReviewFollowUpTests` |
+| **Users** (`user`) | `list`, `create`, `retrieve`, `update`, `deactivate`, `activate` *(reactivation, `ISSUE-010`)* | **Yes** *(blocks self-deactivate / self-role-change)* | **No (403)** | **No (403)** | `test_sec_05`, `07`, `16`, `25`, `PR109ReviewFollowUpTests` |
 | **Suppliers** (`supplier`) | `list`, `retrieve` / `create`, `update`, `complete`, `archive` | **Read only** *(403 on write/archive)* | **Full** (`create`, `update`, `complete`, `archive`) | **Read only** *(403 on write)* | `test_sec_06`, `test_sec_25` |
 | **Products** (`product`) | `list`, `retrieve` / `create`, `update` | **Read only** *(403 on write)* | **Full** (`create`, `update`) | **Read only** *(403 on write)* | `test_sec_25` |
-| **Evidence Metadata** (`evidence`) | `list`, `retrieve` / `create`, `update` / `verify` | **Read only** *(403 on write/verify)* | `create`, `update` *(403 on `verify`)* | **Read + `verify` only** | `test_issue_86_*`, `test_sec_25` |
+| **Evidence Metadata** (`evidence`) | `list`, `retrieve` / `create`, `update` / `verify` | **Read + `verify`** *(403 on create/update; `NEW-27`)* | `create`, `update`, `verify` | **Read only** *(403 on `verify` since `NEW-27`)* | `test_issue_86_*`, `test_sec_25` |
 | **Readiness Assessment** (`assessment`) | `list`, `retrieve` / `create`, `update`, `submit` / `review` (`start-review`, `complete-review`), `request_info` | **Read only** *(403 on write/review)* | `create`, `update`, `submit` *(403 on `review` & `request_info`)* | **Read + `review` & `request_info`** *(blocks self-review)* | `test_sec_11`, `12`, `23`, `24`, `25`, `26` |
 | **Buyer Requirements** (`requirement`) | `list`, `retrieve` / `create`, `update`, `mark_ready`, `close` | **Read only** *(403 on write)* | **Full** (`create`, `update`, `mark_ready`, `close`) | **Read only** *(403 on write)* | `test_sec_13`, `test_sec_25` |
 | **Match Runs** (`match_run`) | `list`, `retrieve` / `create` *(M6 API pending integration)* | **Read only** | **Read + `create`** | **Read + `create`** | `policy.py` defined |
@@ -89,7 +89,7 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`, m
 |---|---|---|
 | **Administrator** | `platform_admin` | **Policy difference to decide under D-22:** `policy.py` restricts `platform_admin` to user administration and read-only commercial views (`MVP_FEATURES §5` least privilege), whereas v2.2 §4.2 grants operational `Yes` permissions. |
 | **Data Contributor** & **Analyst** | `commercial_analyst` (Combined) | Currently combines contributor drafting with commercial analysis (`NEW-05`). Additionally, `1d0bbe8` gates `assessments/{id}/start-review/` to `Role.REVIEWER` (`UNAPPROVED` note in `policy.py`, whereas v2.2 §8.1 names `Analyst`). |
-| **Reviewer** | `reviewer` | Matches baseline for readiness outcomes, evidence verification, and match dispositions (`test_sec_18`, `test_sec_26`). |
+| **Reviewer** | `reviewer` | Matches baseline for readiness outcomes and match dispositions (`test_sec_18`, `test_sec_26`). Since `NEW-27` the Reviewer no longer records registry evidence conditions (`verify` is Analyst + Administrator, v2.2 §4.2 / §7.1). |
 | **Viewer** | *Not yet implemented* | Unauthenticated callers return 401; read-only `Viewer` permissions (`AC-22`, `SEC-01`) cannot be tested until `D-22` adds the role. |
 
 ---
@@ -99,7 +99,7 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`, m
 1. **Separation of Assessment Submission and Review (`AC-06` / `SEC-TEST-06` — Target v2.2 + Active Interim)**:
    - A Reviewer who submitted a China-readiness assessment is blocked from starting review or approving/completing that same assessment (`submitted_by != reviewed_by`, verified by `test_sec_11`, `test_sec_23`, `test_sec_26`).
 2. **Commercial Write Isolation of `platform_admin` (Active Interim 3-Role Policy in `policy.py` / `MVP_FEATURES §5` — Subject to `D-22` Reconciliation)**:
-   - In the currently implemented 3-role backend, `Role.PLATFORM_ADMIN` has **read-only (`list`/`retrieve`)** access to commercial workflows and **zero create, edit, verification, or disposition permissions** on suppliers, products, evidence, readiness assessments, buyer requirements, or match dispositions (verified by `test_sec_06`, `test_sec_13`, `test_sec_18`, `test_sec_25`).
+   - In the currently implemented 3-role backend, `Role.PLATFORM_ADMIN` has **read-only (`list`/`retrieve`)** access to commercial workflows and **zero create, edit or disposition permissions** on suppliers, products, evidence, readiness assessments, buyer requirements, or match dispositions (verified by `test_sec_06`, `test_sec_13`, `test_sec_18`, `test_sec_25`). The one exception is registry evidence `verify` (`NEW-27`), which v2.2 §4.2 gives to the Administrator and Analyst; it needs a reason and writes an audit event (`test_sec_25`).
    - Administrators are also blocked from changing their own role or deactivating themselves (`test_sec_07`, `PR109ReviewFollowUpTests`), and cannot grant `is_superuser` via Django Admin (`test_sec_15`).
    - *Reconciliation under `D-22`*: If BNCS/Product Authority adopts Baseline v2.2 §4.2's broader operational `Yes` permissions for `Administrator` rather than keeping `MVP_FEATURES §5` least-privilege commercial isolation, `policy.py` and this guardrail will be updated accordingly alongside a recorded `D-22`/`CRQ` decision.
 3. **Disposition & Evidence Verification Exclusivity (`AC-19` / `PR #86` / `NEW-25` / `NEW-27`)**:

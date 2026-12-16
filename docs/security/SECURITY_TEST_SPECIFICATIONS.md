@@ -6,7 +6,7 @@
 | **Co-Author & Automation Lead** | Harish Pal (QA and Test Automation Engineer) |
 | **Enforcement & Implementation** | Abhishek Kumar (Backend), Vishal Chauhan (Database), Alok Tiwari (AI) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §12, §14.3; [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8 |
-| **Status** | Week 7 Final Verification Baseline (Updated 14 Dec 2026 — Covers `test_sec_01`–`test_sec_37b`, `NEW-25`, PR #110/#113/#116/#118/#123/#126/#132; re-run on `main` `92346b1` after the PR #133 review) |
+| **Status** | Week 8 handover baseline (Covers `test_sec_01`–`test_sec_37b`, `NEW-25`, PR #110/#113/#116/#118/#123/#126/#132/#133; re-run 16 Dec 2026 on `main` `379b814`) |
 
 ---
 
@@ -124,6 +124,8 @@ apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 te
 apps/accounts/tests/test_security_posture.py::Week7RetestAndHardeningTests::test_sec_34..test_sec_37b (5 tests) PASSED
 62 passed, 5 subtests passed (repository checkout, SQLite; re-run 14 Dec 2026 on `main` `92346b1`)
 ```
+
+**Week 8 re-run (16 Dec 2026, `main` `379b814`, after PR #133 merged):** same command → `62 passed, 5 subtests passed` (repository checkout, SQLite). No security test was added or changed in Week 8.
 
 ### 4.1 Checks that run only from a repository checkout
 

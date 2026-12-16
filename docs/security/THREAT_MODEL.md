@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Active Working Baseline (Synced 14 Dec 2026 with `upstream/main` `339a6b4`: PRs #83–#87, #107, #108, #109, #110, #113, #116, #118, #123, #126, #127, #131, #132) |
+| **Status** | Week 8 handover version (re-verified 16 Dec 2026 on `main` `379b814`, adding PRs #130 and #133 to the 14 Dec sync on `339a6b4`: PRs #83–#87, #107, #108, #109, #110, #113, #116, #118, #123, #126, #127, #131, #132) |
 | **Methodology** | STRIDE Framework + OWASP Top 10:2021 + Baseline v2.2 §14.3 Threat-Focused Architecture |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §14; [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §3, §6, §7 |
 
@@ -37,7 +37,7 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 [ FastAPI Matching Engine (TD-11) ]        [ PostgreSQL 17 + pgvector ]
   • Stateless, NO DB access (TD-02)          • Persistent relational store
   • Deterministic rules-only MVP (v2.2 §9,   • PBKDF2 passwords enforced in Admin
-    D-21; semantic outside Must scope)         and API provisioning (PR #84/#109)
+    D-21; r2/0.4.0-proposed, PR #130)          and API provisioning (PR #84/#109)
   • Fail-closed on error: Failed run +       • DB trigger: UPDATE/DELETE blocked
     audit error ref, NO fallback (D-26)        on AuditEvent table (TD-03)
 ```
@@ -156,10 +156,10 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 |---|---|---|---|---|---|
 | **SEC-01** | A Viewer cannot call create or update endpoints directly | High | All write endpoints | Partial: Unauthenticated 401 & Admin/Analyst isolation tested (`test_sec_06`, `10`, `12`, `13`); `Viewer` role blocked on `D-22` (`NEW-05`). | Abhishek / Ajendra |
 | **SEC-02** | A Contributor cannot mark evidence as Official Source Checked | High | `EvidenceViewSet`, `AssessmentEvidenceViewSet` | Verified for Analyst vs Reviewer (`test_issue_86_analyst_cannot_mark_evidence_verified_via_patch`); Contributor role pending `D-22`. | Abhishek / Ajendra |
-| **SEC-03** | A user cannot alter another record via IDOR or workflow bypass | High | `Supplier`, `Product`, `Readiness`, `Requirement` | Verified for Registry/Readiness transitions & two-person rule (`test_sec_11`); Demand status transition lock open (`ISSUE-007`). | Abhishek / Harish |
+| **SEC-03** | A user cannot alter another record via IDOR or workflow bypass | High | `Supplier`, `Product`, `Readiness`, `Requirement` | Verified for Registry/Readiness transitions & two-person rule (`test_sec_11`); Demand status changes only through `mark-ready/` and `close/` (`ISSUE-007` closed in PR #118, `RequirementTransitionTests`). | Abhishek / Harish |
 | **SEC-04** | Unsupported uploads rejected if upload implemented | Medium | Evidence upload (`D-10`) | Verified: File upload excluded from v0.1 (metadata only per `D-10`). | Abhishek / Ajendra |
 | **SEC-05** | Sensitive values do not appear in console logs, errors, or git | Critical | Git repo, API responses, Audit logs | **Verified:** Gitleaks + `inchi-published-demo-password` rule active in CI; serializer/audit redaction verified (`test_sec_14`, `PR109ReviewFollowUpTests`, `ISSUE-044` closed PR #108/#118). | Ajendra / Harish |
 | **SEC-06** | Audit records cannot be edited through normal application functions | Critical | `AuditEvent` PostgreSQL table | **Verified:** Model & DB trigger block `UPDATE`/`DELETE` (`test_sec_09`, `test_m10_ac2`); `PR #123` verified restore triggers. | Vishal / Ajendra |
 | **AUD-01** | Anonymous self-registration privilege escalation exploit | Critical | `accounts/urls.py`, `views.py` | **Closed & Retested (PR #83 / #109):** Routes return `404` (`test_sec_16`, `test_issue_83_*`). | Abhishek / Ajendra |
 | **AUD-15** | Plaintext password persistence & superuser grant in Django Admin | High | `accounts/admin.py` | **Closed & Retested (PR #84 / #109):** PBKDF2 hashing & guards verified (`test_sec_15`, `test_issue_84_*`, `PR109ReviewFollowUpTests`). | Abhishek / Ajendra |
-| **TD-04** | Authentication brute-force throttling (`NEW-06`, XFF fix) | Low | `LoginView`, `FailedLoginRateThrottle`, `settings.py` | **Backend Merged (PR #108, 9 Dec):** `LoginView`-only (`NUM_PROXIES = 0` + hashed email key) passes `test_sec_17/20/20b`; `DatabaseCache` sign-off (`Abhishek`), `TD-04` §9 (`Aryan`), & 429 UI (`Priyanka`) open. | Ajendra / Abhishek |
+| **TD-04** | Authentication brute-force throttling (`NEW-06`, XFF fix) | Low | `LoginView`, `FailedLoginRateThrottle`, `settings.py` | **Backend Merged (PR #108, 9 Dec):** `LoginView`-only (`NUM_PROXIES = 0` + hashed email key) passes `test_sec_17/20/20b`; `DatabaseCache` (`Abhishek`, design agreed 15 Dec, not on `main` 16 Dec), `TD-04` §9 (`Aryan`), & 429 UI (`Priyanka`) open. | Ajendra / Abhishek |
