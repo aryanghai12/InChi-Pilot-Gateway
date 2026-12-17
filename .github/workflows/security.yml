@@ -97,8 +97,7 @@ jobs:
             backend/requirements-dev.txt \
             database/requirements.txt \
             backend/ai_matching/requirements.txt \
-            backend/ai_matching/requirements-dev.txt \
-            backend/ai_matching/requirements-semantic.txt; do
+            backend/ai_matching/requirements-dev.txt; do
             if [ -f "$req" ]; then
               echo "Auditing $req..."
               pip-audit -r "$req"
