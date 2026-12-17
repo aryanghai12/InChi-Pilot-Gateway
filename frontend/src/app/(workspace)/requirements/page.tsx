@@ -25,8 +25,11 @@ import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 import {
   ACTIVE_MVP_CATEGORY,
   ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  EvidenceAssuranceChoice,
   PRODUCT_CATEGORY_OPTIONS,
+  buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  hasMissingMandatoryEvidenceAssurance,
   validatePriceBounds,
 } from "@/lib/requirements/completeness";
 
@@ -122,6 +125,14 @@ export default function RequirementsPage() {
   ]);
   const [newPreferredInput, setNewPreferredInput] = useState("");
 
+  // Required Evidence with UNAPPROVED DEP-13 assurance level (no default assumed)
+  const [evidenceDrafts, setEvidenceDrafts] = useState<
+    Array<{ document_name: string; is_mandatory: boolean; assurance: EvidenceAssuranceChoice }>
+  >([]);
+  const [newEvidenceName, setNewEvidenceName] = useState("");
+  const [newEvidenceMandatory, setNewEvidenceMandatory] = useState(true);
+  const [newEvidenceAssurance, setNewEvidenceAssurance] = useState<EvidenceAssuranceChoice>("");
+
   const [formErrors, setFormErrors] = useState<Record<string, string[]>>({});
 
   const handleResetForm = () => {
@@ -148,7 +159,31 @@ export default function RequirementsPage() {
     });
     setMandatoryList(["Valid Organic / Quality Accreditation Certificate"]);
     setPreferredList(["Prior China export track record preferred"]);
+    setEvidenceDrafts([]);
+    setNewEvidenceName("");
+    setNewEvidenceMandatory(true);
+    setNewEvidenceAssurance("");
     setFormErrors({});
+  };
+
+  const handleAddEvidence = () => {
+    if (newEvidenceName.trim()) {
+      setEvidenceDrafts([
+        ...evidenceDrafts,
+        {
+          document_name: newEvidenceName.trim(),
+          is_mandatory: newEvidenceMandatory,
+          assurance: newEvidenceAssurance,
+        },
+      ]);
+      setNewEvidenceName("");
+      setNewEvidenceMandatory(true);
+      setNewEvidenceAssurance("");
+    }
+  };
+
+  const handleRemoveEvidence = (idx: number) => {
+    setEvidenceDrafts(evidenceDrafts.filter((_, i) => i !== idx));
   };
 
   const handleAddMandatory = () => {
@@ -193,10 +228,20 @@ export default function RequirementsPage() {
       });
     },
     onError: (err) => {
+      if (err instanceof ApiError && err.fieldErrors) {
+        setFormErrors(err.fieldErrors);
+      }
+      const fieldDetail =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.product_category || []),
+              ...(err.fieldErrors.required_evidence || []),
+            ].join(" ")
+          : "";
       setNotification({
         type: "error",
         title: "Save Failed",
-        message: err instanceof ApiError ? err.message : "Failed to create requirement.",
+        message: fieldDetail || (err instanceof ApiError ? err.message : "Failed to create requirement."),
       });
     },
   });
@@ -216,10 +261,17 @@ export default function RequirementsPage() {
       });
     },
     onError: (err) => {
+      const fieldDetail =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.product_category || []),
+              ...(err.fieldErrors.required_evidence || []),
+            ].join(" ")
+          : "";
       setNotification({
         type: "error",
         title: "Update Failed",
-        message: err instanceof ApiError ? err.message : "Failed to update requirement status.",
+        message: fieldDetail || (err instanceof ApiError ? err.message : "Failed to update requirement status."),
       });
     },
   });
@@ -243,6 +295,19 @@ export default function RequirementsPage() {
     const priceCheck = validatePriceBounds(formData.target_price_min, formData.target_price_max);
     if (!priceCheck.isValid && priceCheck.errorMessage) {
       errors.target_price_max = [priceCheck.errorMessage];
+    }
+
+    const requiredEvidencePayload = evidenceDrafts.map((ev, i) =>
+      buildRequiredEvidenceItem(`ev-${i + 1}`, ev.document_name, ev.is_mandatory, ev.assurance)
+    );
+
+    if (
+      targetStatus === "Ready for Matching" &&
+      hasMissingMandatoryEvidenceAssurance(requiredEvidencePayload)
+    ) {
+      errors.required_evidence = [
+        "Each mandatory evidence item must select an assurance level (presence, source check, or declaration permitted — UNAPPROVED DEP-13).",
+      ];
     }
 
     if (Object.keys(errors).length > 0) {
@@ -279,6 +344,7 @@ export default function RequirementsPage() {
       required_lead_time_unit: formData.required_lead_time_unit,
       mandatory_criteria: mandatoryList.map((m, i) => ({ id: `m-${i}`, name: m, type: "mandatory" })),
       preferred_criteria: preferredList.map((p, i) => ({ id: `p-${i}`, name: p, type: "preferred" })),
+      required_evidence: requiredEvidencePayload.length > 0 ? requiredEvidencePayload : undefined,
       requirement_notes: formData.requirement_notes.trim() || undefined,
       requirement_status: isReady ? "Ready for Matching" : targetStatus,
       completeness_status: completeness,
@@ -304,10 +370,17 @@ export default function RequirementsPage() {
         return;
       } catch (err) {
         if (!(err instanceof ApiError && err.status === 404)) {
+          const fieldDetail =
+            err instanceof ApiError && err.fieldErrors
+              ? [
+                  ...(err.fieldErrors.product_category || []),
+                  ...(err.fieldErrors.required_evidence || []),
+                ].join(" ")
+              : "";
           setNotification({
             type: "error",
             title: "Transition Blocked",
-            message: err instanceof ApiError ? err.message : "Failed to mark requirement ready for matching.",
+            message: fieldDetail || (err instanceof ApiError ? err.message : "Failed to mark requirement ready for matching."),
           });
           return;
         }
@@ -662,7 +735,12 @@ export default function RequirementsPage() {
               </div>
 
               <div className={styles.formRow2}>
-                <FormField label="Top-Level Category (BUY-006)" htmlFor="prod_cat" hint="Active MVP category only (CR v1.3)">
+                <FormField
+                  label="Top-Level Category (BUY-006)"
+                  htmlFor="prod_cat"
+                  hint="Active MVP category only (CR v1.3)"
+                  errors={formErrors.product_category || formErrors.product_category_id}
+                >
                   <Select
                     id="prod_cat"
                     value={formData.product_category_id}
@@ -929,6 +1007,74 @@ export default function RequirementsPage() {
                       Add
                     </Button>
                   </div>
+                </div>
+              </div>
+
+              {/* Required Evidence & Assurance Level (NEW-33 / UNAPPROVED – DEP-13) */}
+              <div className={styles.criteriaBox}>
+                <div className={styles.criteriaHeader}>
+                  <span style={{ fontWeight: 700, fontSize: "0.875rem", color: "var(--color-text-main)" }}>
+                    Required Evidence &amp; Assurance Level (UNAPPROVED – DEP-13)
+                  </span>
+                </div>
+                <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                  Mandatory evidence must specify an accepted assurance level (`presence`, `source_check`, or `declaration_permitted`) before Ready for Matching.
+                </p>
+
+                {formErrors.required_evidence && formErrors.required_evidence.length > 0 && (
+                  <AlertBanner
+                    type="error"
+                    title="Evidence Validation Error"
+                    message={formErrors.required_evidence.join(" ")}
+                  />
+                )}
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                  {evidenceDrafts.map((ev, idx) => (
+                    <div key={idx} className={styles.criteriaItemRow}>
+                      <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
+                        {ev.document_name} ({ev.is_mandatory ? "Mandatory" : "Optional"} ·{" "}
+                        {ev.assurance || "No assurance selected"})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveEvidence(idx)}
+                        style={{ border: "none", background: "none", color: "var(--color-danger-text)", cursor: "pointer", fontSize: "0.75rem" }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr auto", gap: "0.5rem", marginTop: "0.5rem", alignItems: "center" }}>
+                  <Input
+                    placeholder="Document name (e.g. Phytosanitary Certificate)..."
+                    value={newEvidenceName}
+                    onChange={(e) => setNewEvidenceName(e.target.value)}
+                    style={{ fontSize: "0.8125rem" }}
+                  />
+                  <label style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: "0.78rem" }}>
+                    <input
+                      type="checkbox"
+                      checked={newEvidenceMandatory}
+                      onChange={(e) => setNewEvidenceMandatory(e.target.checked)}
+                    />
+                    Mandatory
+                  </label>
+                  <Select
+                    aria-label="Evidence assurance level (UNAPPROVED DEP-13)"
+                    value={newEvidenceAssurance}
+                    onChange={(e) => setNewEvidenceAssurance(e.target.value as EvidenceAssuranceChoice)}
+                  >
+                    <option value="">Select assurance level...</option>
+                    <option value="presence">Presence check (presence)</option>
+                    <option value="source_check">Source check (source_check)</option>
+                    <option value="declaration_permitted">Declaration permitted</option>
+                  </Select>
+                  <Button variant="secondary" type="button" onClick={handleAddEvidence}>
+                    Add
+                  </Button>
                 </div>
               </div>
 

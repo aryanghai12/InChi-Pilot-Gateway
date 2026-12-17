@@ -317,18 +317,18 @@ export interface ReadinessQuestion {
   guidance: string;
   is_mandatory: boolean;
   response_type?:
-    | "text"
-    | "enum_text"
-    | "text_or_na"
-    | "text_or_unknown"
-    | "linked_product"
-    | "choice"
-    | "number_unit_period"
-    | "number_unit_days"
-    | "amount_text_unknown"
-    | "multi_select"
-    | "status_pair"
-    | "declaration_checkbox";
+  | "text"
+  | "enum_text"
+  | "text_or_na"
+  | "text_or_unknown"
+  | "linked_product"
+  | "choice"
+  | "number_unit_period"
+  | "number_unit_days"
+  | "amount_text_unknown"
+  | "multi_select"
+  | "status_pair"
+  | "declaration_checkbox";
   options?: string[];
   evidence_rule?: string;
   required_evidence_type?: string;
@@ -418,10 +418,19 @@ export interface RequirementCriterion {
   notes?: string;
 }
 
+/**
+ * UNAPPROVED – DEP-13 (v1.3-C3 / CFG-01):
+ * Mandatory evidence items must specify `verification` (`"presence"` | `"source_check"`)
+ * OR `declaration_permitted: true` (never `"source_check"` + `declaration_permitted: true`).
+ */
+export type EvidenceAssuranceVerification = "presence" | "source_check";
+
 export interface RequiredEvidenceItem {
   id: string;
   document_name: string;
   is_mandatory: boolean; // Mandatory eligibility vs Preference
+  verification?: EvidenceAssuranceVerification;
+  declaration_permitted?: boolean;
 }
 
 export interface BuyerRequirement {
@@ -641,11 +650,11 @@ export interface WorkQueueItem {
   age_days: number;
   updated_at: string;
   action:
-    | "start_review"
-    | "complete_review"
-    | "submit_assessment"
-    | "mark_ready"
-    | "ready_for_matching";
+  | "start_review"
+  | "complete_review"
+  | "submit_assessment"
+  | "mark_ready"
+  | "ready_for_matching";
   route: "/readiness" | "/requirements";
 }
 

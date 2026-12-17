@@ -1,4 +1,8 @@
-import { ProductCategory, CompletenessStatus } from "@/lib/api/types";
+import {
+  CompletenessStatus,
+  ProductCategory,
+  RequiredEvidenceItem,
+} from "@/lib/api/types";
 
 // Keep wire values matching the live backend/OpenAPI enum (`apps/demand/models.py`).
 // Display labels show `Agriculture & Food (Active MVP)` (`AGRICULTURE_FOOD` under CR v1.3)
@@ -39,6 +43,46 @@ export const PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] = PRODUCT_CATEGOR
  */
 export const ACTIVE_PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] =
   PRODUCT_CATEGORY_OPTIONS.filter((opt) => opt.isActiveMvp);
+
+/**
+ * UNAPPROVED – DEP-13 (v1.3-C3 / CFG-01):
+ * Explicit assurance choice for a requirement's `required_evidence` entry.
+ * `""` means unset (no default assumed; blocked at Ready gate if `is_mandatory` is true).
+ */
+export type EvidenceAssuranceChoice =
+  | ""
+  | "presence"
+  | "source_check"
+  | "declaration_permitted";
+
+export function buildRequiredEvidenceItem(
+  id: string,
+  document_name: string,
+  is_mandatory: boolean,
+  assurance: EvidenceAssuranceChoice
+): RequiredEvidenceItem {
+  if (assurance === "presence" || assurance === "source_check") {
+    return { id, document_name, is_mandatory, verification: assurance };
+  }
+  if (assurance === "declaration_permitted") {
+    return { id, document_name, is_mandatory, declaration_permitted: true };
+  }
+  return { id, document_name, is_mandatory };
+}
+
+export function hasMissingMandatoryEvidenceAssurance(
+  items: RequiredEvidenceItem[]
+): boolean {
+  return items.some((item) => {
+    if (!item.is_mandatory) return false;
+    const hasVerification =
+      item.verification === "presence" || item.verification === "source_check";
+    const hasDeclaration = item.declaration_permitted === true;
+    // CFG-01: source_check + declaration_permitted=true is contradictory and rejected
+    if (item.verification === "source_check" && hasDeclaration) return true;
+    return !hasVerification && !hasDeclaration;
+  });
+}
 
 /**
  * Checks whether a buyer requirement may start a match run (CR v1.3).

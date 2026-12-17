@@ -6,7 +6,9 @@ import {
   MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORIES,
   PRODUCT_CATEGORY_OPTIONS,
+  buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  hasMissingMandatoryEvidenceAssurance,
   isRequirementEligibleForMatchRun,
   validatePriceBounds,
   RequirementFormData,
@@ -83,6 +85,46 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
       })
     ).toBe(false);
     expect(isRequirementEligibleForMatchRun(null)).toBe(false);
+  });
+
+  it("builds required_evidence items with DEP-13 assurance levels and flags missing mandatory levels", () => {
+    const presenceItem = buildRequiredEvidenceItem("ev-1", "Phytosanitary Cert", true, "presence");
+    const sourceItem = buildRequiredEvidenceItem("ev-2", "FSSAI License", true, "source_check");
+    const declItem = buildRequiredEvidenceItem("ev-3", "Export Packing Spec", true, "declaration_permitted");
+    const unsetMandatory = buildRequiredEvidenceItem("ev-4", "Lab Report", true, "");
+    const unsetOptional = buildRequiredEvidenceItem("ev-5", "Optional Brochure", false, "");
+
+    expect(presenceItem).toEqual({
+      id: "ev-1",
+      document_name: "Phytosanitary Cert",
+      is_mandatory: true,
+      verification: "presence",
+    });
+    expect(sourceItem).toEqual({
+      id: "ev-2",
+      document_name: "FSSAI License",
+      is_mandatory: true,
+      verification: "source_check",
+    });
+    expect(declItem).toEqual({
+      id: "ev-3",
+      document_name: "Export Packing Spec",
+      is_mandatory: true,
+      declaration_permitted: true,
+    });
+    expect(hasMissingMandatoryEvidenceAssurance([presenceItem, sourceItem, declItem, unsetOptional])).toBe(false);
+    expect(hasMissingMandatoryEvidenceAssurance([unsetMandatory])).toBe(true);
+    expect(
+      hasMissingMandatoryEvidenceAssurance([
+        {
+          id: "ev-bad",
+          document_name: "Contradictory",
+          is_mandatory: true,
+          verification: "source_check",
+          declaration_permitted: true,
+        },
+      ])
+    ).toBe(true);
   });
 
   it("marks requirement as Matching Ready and Complete when all mandatory gates are met", () => {
