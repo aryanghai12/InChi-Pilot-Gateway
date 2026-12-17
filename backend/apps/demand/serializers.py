@@ -76,10 +76,15 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
 
     def _all_blocking_reasons(self, obj):
         # BUY-032 completeness reasons plus the v1.3 Ready-gate conditions (NEW-33), so the
-        # client sees every reason mark-ready/ would give before calling it.
-        _, reasons = obj.evaluate_readiness()
-        gate = ready_gate_errors(obj.product_category, obj.required_evidence)
-        return list(reasons) + [message for messages in gate.values() for message in messages]
+        # client sees every reason mark-ready/ would give before calling it. Computed once per
+        # object and reused by completeness_status and blocking_reasons.
+        cached = getattr(obj, "_ready_gate_reasons", None)
+        if cached is None:
+            _, reasons = obj.evaluate_readiness()
+            gate = ready_gate_errors(obj.product_category, obj.required_evidence)
+            cached = list(reasons) + [message for messages in gate.values() for message in messages]
+            obj._ready_gate_reasons = cached
+        return cached
 
     def get_completeness_status(self, obj):
         return "Incomplete" if self._all_blocking_reasons(obj) else "Complete"

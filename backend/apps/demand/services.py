@@ -77,8 +77,10 @@ def _evidence_entry_errors(entry):
     """Problems with one required_evidence entry (empty list when it is acceptable)."""
     if not isinstance(entry, dict):
         return [
-            "must be an object with an evidence type and an assurance level "
-            "('verification' or 'declaration_permitted'), not a plain value."
+            (
+                "must be an object with an evidence type and an assurance level "
+                "('verification' or 'declaration_permitted'), not a plain value."
+            )
         ]
 
     problems = []
@@ -147,11 +149,15 @@ def ready_gate_errors(product_category, required_evidence):
 
 
 class ReadyGateBlocked(ValidationError):
-    """400 validation_error from the Ready gate; remembers an inactive-category block for audit."""
+    """
+    400 validation_error from the Ready gate. Remembers an inactive-category block, and the
+    category read from the locked row, so the denied audit event records what was checked.
+    """
 
-    def __init__(self, detail, inactive_reason=None):
+    def __init__(self, detail, inactive_reason=None, category=None):
         super().__init__(detail)
         self.inactive_reason = inactive_reason
+        self.category = category
 
 
 def check_ready_gate(requirement):
@@ -167,6 +173,7 @@ def check_ready_gate(requirement):
         raise ReadyGateBlocked(
             {"blocking_reasons": blocking, **errors},
             inactive_reason=inactive_category_reason(requirement.product_category),
+            category=requirement.product_category,
         )
 
 # v2.2 §8.2. "Ready for Matching -> Draft" (material edit creates a new version) is not
@@ -248,7 +255,8 @@ def mark_requirement_ready(requirement, *, actor, correlation_id=""):
                 outcome="denied",
                 reason=blocked.inactive_reason,
                 changes={
-                    "product_category": requirement.product_category,
+                    # The category the gate read on the locked row, not the pre-lock copy.
+                    "product_category": blocked.category,
                     "requirement_status": {"before": requirement.requirement_status, "after": requirement.requirement_status},
                 },
                 correlation_id=correlation_id,
