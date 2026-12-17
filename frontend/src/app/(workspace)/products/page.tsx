@@ -14,7 +14,11 @@ import {
   Supplier,
   ApiError,
 } from "@/lib/api/types";
-import { PRODUCT_CATEGORIES, PRODUCT_CATEGORY_OPTIONS } from "@/lib/requirements/completeness";
+import {
+  ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  PRODUCT_CATEGORIES,
+  PRODUCT_CATEGORY_OPTIONS,
+} from "@/lib/requirements/completeness";
 import { Button } from "@/components/forms/Button";
 import { FormField } from "@/components/forms/FormField";
 import { Input } from "@/components/forms/Input";
@@ -669,7 +673,7 @@ export default function ProductsPage() {
                       value={formData.product_category}
                       onChange={(e) => setFormData({ ...formData, product_category: e.target.value as ProductCategory })}
                     >
-                      {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                      {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>

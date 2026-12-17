@@ -24,6 +24,7 @@ import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 import {
   ACTIVE_MVP_CATEGORY,
+  ACTIVE_PRODUCT_CATEGORY_OPTIONS,
   PRODUCT_CATEGORY_OPTIONS,
   evaluateRequirementCompleteness,
   validatePriceBounds,
@@ -661,13 +662,13 @@ export default function RequirementsPage() {
               </div>
 
               <div className={styles.formRow2}>
-                <FormField label="Top-Level Category (BUY-006)" htmlFor="prod_cat" hint="7 approved working categories">
+                <FormField label="Top-Level Category (BUY-006)" htmlFor="prod_cat" hint="Active MVP category only (CR v1.3)">
                   <Select
                     id="prod_cat"
                     value={formData.product_category_id}
                     onChange={(e) => setFormData({ ...formData, product_category_id: e.target.value as ProductCategory })}
                   >
-                    {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                    {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>

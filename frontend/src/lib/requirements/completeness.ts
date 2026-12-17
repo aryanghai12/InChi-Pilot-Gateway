@@ -34,6 +34,13 @@ export const PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] = PRODUCT_CATEGOR
 );
 
 /**
+ * Only the active MVP category (`Agriculture & Food` / `AGRICULTURE_FOOD`)
+ * may be offered in create/edit forms per CR v1.3.
+ */
+export const ACTIVE_PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] =
+  PRODUCT_CATEGORY_OPTIONS.filter((opt) => opt.isActiveMvp);
+
+/**
  * Checks whether a buyer requirement may start a match run (CR v1.3).
  * Accepts the OpenAPI wire value `"ready_for_matching"` and requires `matching_ready === true`.
  */

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   ACTIVE_MVP_CATEGORY,
+  ACTIVE_PRODUCT_CATEGORY_OPTIONS,
   MVP_CATEGORY_CODE,
   MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORIES,
@@ -47,6 +48,13 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
     const activeOpt = PRODUCT_CATEGORY_OPTIONS.find((opt) => opt.value === ACTIVE_MVP_CATEGORY);
     expect(activeOpt?.label).toBe("Agriculture & Food (Active MVP)");
     expect(activeOpt?.isActiveMvp).toBe(true);
+    expect(ACTIVE_PRODUCT_CATEGORY_OPTIONS).toEqual([
+      {
+        value: "Agriculture and Food",
+        label: "Agriculture & Food (Active MVP)",
+        isActiveMvp: true,
+      },
+    ]);
   });
 
   it("enables match-run guard for API-shaped ready_for_matching records and blocks non-ready ones", () => {
