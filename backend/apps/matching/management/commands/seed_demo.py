@@ -1,5 +1,6 @@
 import os
 import uuid
+from dataclasses import asdict
 from datetime import timedelta
 from decimal import Decimal
 
@@ -147,6 +148,24 @@ DEMO_ACCOUNT_ROLES = (
     ("demo-reviewer@bncs.local", Role.REVIEWER),
 )
 
+MATCH_RESULT_FIELDS = (
+    "candidate_id",
+    "supplier_id",
+    "supplier_version",
+    "product_version",
+    "assessment_id",
+    "assessment_version",
+    "readiness_outcome",
+    "eligibility_result",
+    "mandatory_findings",
+    "preferences_evaluated",
+    "preference_findings",
+    "preferences_met",
+    "preferences_total",
+    "explanation",
+    "warnings",
+)
+
 
 def _result(product, assessment, eligibility, finding_outcome, rule, detail):
     return MatchResultRecord(
@@ -173,6 +192,13 @@ def _result(product, assessment, eligibility, finding_outcome, rule, detail):
         explanation=(detail,),
         warnings=(),
     )
+
+
+def _result_values(record):
+    return {
+        field: list(value) if isinstance(value, tuple) else value
+        for field, value in asdict(record).items()
+    }
 
 
 class Command(BaseCommand):
@@ -204,7 +230,7 @@ class Command(BaseCommand):
     def _seed_users(self, password):
         users = {}
         for email, role in DEMO_ACCOUNT_ROLES:
-            user, _ = User.objects.get_or_create(
+            user, _ = User.objects.update_or_create(
                 email=email,
                 defaults={
                     "role": role,
@@ -214,16 +240,11 @@ class Command(BaseCommand):
                     "is_verified": True,
                 },
             )
-            user.role = role
-            user.first_name = "Demo"
-            user.last_name = role.replace("_", " ").title()
-            user.is_active = True
-            user.is_verified = True
             if password is None:
                 user.set_unusable_password()
             else:
                 user.set_password(password)
-            user.save()
+            user.save(update_fields=["password"])
             users[role] = user
         return users
 
@@ -579,15 +600,35 @@ class Command(BaseCommand):
         if existing is None:
             return persister.save_run(record, run_id=run_id), True
 
-        first_result = existing.results.first()
-        if (
-            str(existing.requirement_id) != str(record.requirement_id)
-            or existing.status != record.status
-            or existing.rules_version != record.rules_version
-            or existing.results.count() != len(record.results)
-            or first_result is None
-            or first_result.eligibility_result != record.results[0].eligibility_result
-        ):
+        expected_results = sorted(
+            (_result_values(result) for result in record.results),
+            key=lambda result: result["candidate_id"],
+        )
+        stored_results = list(
+            existing.results.order_by("candidate_id").values(*MATCH_RESULT_FIELDS)
+        )
+        run_matches = (
+            str(existing.requirement_id) == str(record.requirement_id)
+            and existing.requirement_version == record.requirement_version
+            and existing.status == record.status
+            and existing.engine == record.engine
+            and existing.rules_version == record.rules_version
+            and existing.evaluation_date == record.evaluation_date
+            and (str(existing.actor_id) if existing.actor_id is not None else None) == record.actor_id
+            and existing.correlation_id == record.correlation_id
+            and existing.candidates_submitted == record.candidates_submitted
+            and existing.candidates_eligible == record.candidates_eligible
+            and existing.candidates_information_required == record.candidates_information_required
+            and existing.candidates_not_eligible == record.candidates_not_eligible
+            and existing.input_versions == list(record.input_versions)
+            and existing.error_code == record.error_code
+            and existing.error_message == record.error_message
+            and existing.error_reference == record.error_reference
+            and existing.run_warnings == list(record.run_warnings)
+            and existing.excluded_candidates == list(record.excluded_candidates)
+            and existing.supplier_status_mapping_version == record.supplier_status_mapping_version
+        )
+        if not run_matches or stored_results != expected_results:
             raise CommandError(
                 f"Demo match run {run_id} already exists with different data; "
                 "resolve the existing fixture before reseeding."

@@ -3,6 +3,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 
 from apps.accounts.models import Role, User
@@ -22,6 +23,12 @@ class SeedDemoCommandTests(TestCase):
             self.assertEqual(BuyerRequirement.objects.count(), 3)
             self.assertEqual(MatchRun.objects.count(), 6)
             self.assertEqual(MatchResult.objects.count(), 6)
+            self.assertTrue(
+                all(
+                    "Synthetic fixture data; not a live matching evaluation." in run.run_warnings
+                    for run in MatchRun.objects.all()
+                )
+            )
             self.assertEqual(
                 set(MatchResult.objects.values_list("eligibility_result", flat=True)),
                 {"ELIGIBLE", "INFORMATION_REQUIRED", "NOT_ELIGIBLE"},
@@ -40,9 +47,9 @@ class SeedDemoCommandTests(TestCase):
             incomplete = BuyerRequirement.objects.get(
                 pk="30000000-0000-4000-8000-000000000003",
             )
-            is_ready, reasons = incomplete.evaluate_readiness()
-            self.assertFalse(is_ready)
-            self.assertIn("accepted assurance level", " ".join(reasons))
+            is_complete, reasons = incomplete.evaluate_readiness()
+            self.assertTrue(is_complete)
+            self.assertEqual(reasons, [])
             self.assertEqual(incomplete.requirement_status, RequirementStatus.DRAFT)
             self.assertFalse(incomplete.match_runs.exists())
 
@@ -79,6 +86,20 @@ class SeedDemoCommandTests(TestCase):
                     AuditEvent.objects.filter(action="match_run").count(),
                 ),
             )
+
+    def test_seed_demo_rejects_mismatched_persisted_result(self):
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            call_command("seed_demo", verbosity=0)
+
+        result = MatchResult.objects.get(
+            run_id="50000000-0000-4000-8000-000000000001",
+        )
+        result.explanation = ["Tampered synthetic result."]
+        result.save(update_fields=["explanation"])
+
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            with self.assertRaisesRegex(CommandError, "already exists with different data"):
+                call_command("seed_demo", verbosity=0)
 
     def test_seed_demo_without_password_creates_accounts_that_cannot_log_in(self):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": ""}):

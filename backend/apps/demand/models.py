@@ -141,7 +141,7 @@ class BuyerRequirement(models.Model):
 
     def evaluate_readiness(self):
         """
-        Calculates matching readiness and blocking reasons per BUY-032.
+        Calculates BUY-032 completeness readiness and its blocking reasons.
         Returns: (is_ready: bool, blocking_reasons: list[str])
         """
         reasons = []
@@ -181,21 +181,6 @@ class BuyerRequirement(models.Model):
                 reasons.append("Maximum target price must be greater than zero.")
             if has_min and has_max and self.target_price_min > self.target_price_max:
                 reasons.append("Maximum target price cannot be less than minimum target price.")
-
-        for index, criterion in enumerate(self.required_evidence or []):
-            if isinstance(criterion, dict):
-                classification = criterion.get("classification")
-                if classification is None:
-                    classification = "preferred" if criterion.get("is_mandatory") is False else "mandatory"
-                if str(classification).strip().lower() != "mandatory":
-                    continue
-                assurance = str(criterion.get("verification") or "").strip().lower().replace("-", "_").replace(" ", "_")
-            else:
-                assurance = ""
-            if assurance not in ("presence", "source_check"):
-                reasons.append(
-                    f"Mandatory evidence criterion {index + 1} must define an accepted assurance level."
-                )
 
         is_ready = len(reasons) == 0
         return is_ready, reasons

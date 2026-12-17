@@ -214,7 +214,7 @@ class ProductCatalogueTests(TestCase):
         self.assertEqual(data["translation_status"], TranslationStatus.NOT_PROVIDED)
         self.assertEqual(data["price_unit"], "METRIC_TONNE")
 
-    def test_product_can_be_archived_through_registry_api(self):
+    def test_product_record_status_cannot_be_changed_by_patch(self):
         self.client.force_login(self.analyst)
         product = Product.objects.create(
             supplier=self.supplier,
@@ -230,7 +230,23 @@ class ProductCatalogueTests(TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
-        self.assertEqual(response.json()["record_status"], "archived")
+        self.assertEqual(response.json()["record_status"], "active")
+        product.refresh_from_db()
+        self.assertEqual(product.record_status, "active")
+
+    def test_product_can_be_archived_through_registry_action(self):
+        self.client.force_login(self.analyst)
+        product = Product.objects.create(
+            supplier=self.supplier,
+            product_name="Archived Demo Product",
+            product_category="rice",
+            created_by=self.analyst,
+        )
+
+        response = self.client.post(f"/api/v1/products/{product.id}/archive/", {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual(response.json()["product"]["record_status"], "archived")
         product.refresh_from_db()
         self.assertEqual(product.record_status, "archived")
 

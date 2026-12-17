@@ -178,7 +178,15 @@ class ProductSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "product_id", "supplier_name", "created_by", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "product_id",
+            "supplier_name",
+            "record_status",
+            "created_by",
+            "created_at",
+            "updated_at",
+        ]
 
     def to_internal_value(self, data):
         data_copy = data.copy() if hasattr(data, "copy") else dict(data)

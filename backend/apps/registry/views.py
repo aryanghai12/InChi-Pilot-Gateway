@@ -11,6 +11,7 @@ from apps.registry.models import (
     Supplier,
     SupplierStatus,
     Product,
+    ProductStatus,
     EvidenceItem,
 )
 from apps.registry.serializers import (
@@ -217,6 +218,37 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             reason=f"Product {product.product_name} updated.",
             changes=changes,
             correlation_id=correlation_id,
+        )
+
+    @extend_schema(
+        summary="Archive Product",
+        description="Soft-archives a product record so it is excluded from new matching runs.",
+        request=None,
+        responses={200: ProductSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="archive")
+    @transaction.atomic
+    def archive(self, request, pk=None):
+        product = self.get_object()
+        product.record_status = ProductStatus.ARCHIVED
+        product.version += 1
+        product.save(update_fields=["record_status", "version", "updated_at"])
+
+        correlation_id = getattr(request, "correlation_id", "")
+        record_event(
+            actor=request.user,
+            action="archive",
+            obj=product,
+            reason="Product record archived.",
+            correlation_id=correlation_id,
+        )
+
+        return Response(
+            {
+                "message": f"Product {product.product_name or product.id} has been archived.",
+                "product": ProductSerializer(product).data,
+            },
+            status=status.HTTP_200_OK,
         )
 
 

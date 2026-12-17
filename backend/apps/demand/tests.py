@@ -75,27 +75,6 @@ class BuyerRequirementSpecificationTests(TestCase):
         response = self.client.post(f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
 
-    def test_mark_ready_requires_assurance_for_mandatory_evidence(self):
-        requirement = self.make_requirement(
-            required_evidence=[{"evidence_type": "ORGANIC_CERTIFICATE", "classification": "mandatory"}],
-        )
-
-        response = self.client.post(f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json")
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("accepted assurance level", str(response.json()))
-        requirement.refresh_from_db()
-        self.assertEqual(requirement.requirement_status, RequirementStatus.DRAFT)
-
-    def test_mark_ready_does_not_require_assurance_for_preferred_evidence(self):
-        requirement = self.make_requirement(
-            required_evidence=[{"evidence_type": "ORGANIC_CERTIFICATE", "classification": "preferred"}],
-        )
-
-        response = self.client.post(f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
-
     def test_update_audit_records_field_diff(self):
         requirement = self.make_requirement()
         response = self.client.patch(
