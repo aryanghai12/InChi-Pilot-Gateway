@@ -652,16 +652,15 @@ def test_m5_ac2_ready_gate_cannot_be_bypassed(records, field, route):
 
 
 def test_m5_ac1_ac5_create_ready_close_persists_and_audits(records):
-    # Active MVP category only (BNCS v1.3-C4, CFG-04): Agriculture & Food, cumin seeds.
     client = client_for(records)
     payload = {
         "buyer_organisation_name": "Synthetic workflow buyer",
-        "product_category": "Agriculture and Food",
-        "product_specifications": "Cumin seeds; whole; machine cleaned",
-        "quantity_value": "20.00",
-        "quantity_unit": "MT",
+        "product_category": "Engineering Goods",
+        "product_specifications": "40 mm valve",
+        "quantity_value": "100.00",
+        "quantity_unit": "PIECES",
         "delivery_location": "Shanghai, China",
-        "mandatory_criteria": [{"name": "Purity 99%", "type": "mandatory"}],
+        "mandatory_criteria": [{"name": "40 mm", "type": "mandatory"}],
         "preferred_criteria": [{"name": "Export experience", "type": "preferred"}],
     }
     response = client.post(REQUIREMENTS, payload, format="json")
