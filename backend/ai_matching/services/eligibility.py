@@ -106,18 +106,44 @@ def _code_of(normaliser) -> Callable[[str], str | None]:
 
 
 FIELD_REGISTRY: dict[str, FieldSpec] = {
-    "product_category": FieldSpec(CODE, MatchingRule.CATEGORY_FIT, "product_category",
-                                  normalise=_code_of(normalise_category)),
-    "origin_country": FieldSpec(CODE, MatchingRule.EXPORT_LANGUAGE, "origin_country",
-                                normalise=_code_of(normalise_country)),
-    "supplier_country": FieldSpec(CODE, MatchingRule.EXPORT_LANGUAGE, "supplier_country",
-                                  normalise=_code_of(normalise_country)),
+    "product_category": FieldSpec(
+        CODE,
+        MatchingRule.CATEGORY_FIT,
+        "product_category",
+        normalise=_code_of(normalise_category),
+    ),
+    "origin_country": FieldSpec(
+        CODE,
+        MatchingRule.EXPORT_LANGUAGE,
+        "origin_country",
+        normalise=_code_of(normalise_country),
+    ),
+    "supplier_country": FieldSpec(
+        CODE,
+        MatchingRule.EXPORT_LANGUAGE,
+        "supplier_country",
+        normalise=_code_of(normalise_country),
+    ),
     "moq": FieldSpec(MEASURED, MatchingRule.MOQ, "moq_value", unit_key="moq_unit"),
-    "capacity": FieldSpec(MEASURED, MatchingRule.QUANTITY_CAPACITY, "capacity_quantity",
-                          unit_key="capacity_unit", period_key="capacity_period"),
-    "lead_time": FieldSpec(MEASURED, MatchingRule.LEAD_TIME_DELIVERY, "lead_time_value", unit_key="lead_time_unit"),
-    "price_min": FieldSpec(MONEY, MatchingRule.COMMERCIAL_FIT, "price_min", unit_key="currency"),
-    "price_max": FieldSpec(MONEY, MatchingRule.COMMERCIAL_FIT, "price_max", unit_key="currency"),
+    "capacity": FieldSpec(
+        MEASURED,
+        MatchingRule.QUANTITY_CAPACITY,
+        "capacity_quantity",
+        unit_key="capacity_unit",
+        period_key="capacity_period",
+    ),
+    "lead_time": FieldSpec(
+        MEASURED,
+        MatchingRule.LEAD_TIME_DELIVERY,
+        "lead_time_value",
+        unit_key="lead_time_unit",
+    ),
+    "price_min": FieldSpec(
+        MONEY, MatchingRule.COMMERCIAL_FIT, "price_min", unit_key="currency"
+    ),
+    "price_max": FieldSpec(
+        MONEY, MatchingRule.COMMERCIAL_FIT, "price_max", unit_key="currency"
+    ),
 }
 
 _UNIT_NORMALISERS: dict[str, Callable[[str], str | None]] = {
@@ -177,7 +203,9 @@ class CandidateEvaluation:
 
 
 def _invalid(path: str, message: str) -> InvalidRequestError:
-    return InvalidRequestError("A matching criterion is invalid.", field_errors={path: [message]})
+    return InvalidRequestError(
+        "A matching criterion is invalid.", field_errors={path: [message]}
+    )
 
 
 def _decimal(raw: Any, path: str) -> Decimal:
@@ -210,15 +238,21 @@ def _attribute_rule(criterion_key: str) -> MatchingRule | None:
     return None
 
 
-def _parse_attribute(rule: MatchingRule, key: str, operator: str, value: dict[str, Any], path: str) -> ParsedCriterion:
+def _parse_attribute(
+    rule: MatchingRule, key: str, operator: str, value: dict[str, Any], path: str
+) -> ParsedCriterion:
     if operator not in OPERATORS[ATTRIBUTE]:
-        raise _invalid(path, f"Operator '{operator}' is not supported for attribute '{key}'.")
+        raise _invalid(
+            path, f"Operator '{operator}' is not supported for attribute '{key}'."
+        )
     if not isinstance(value, dict) or "value" not in value:
         raise _invalid(path, "Criterion value must be an object with a 'value' entry.")
     raw = value["value"]
     unit = _token(str(value["unit"])) if value.get("unit") else None
     if operator in ("lte", "gte"):
-        return ParsedCriterion(rule, key, operator, target=_decimal(raw, path), unit=unit)
+        return ParsedCriterion(
+            rule, key, operator, target=_decimal(raw, path), unit=unit
+        )
     if operator == "between":
         if not isinstance(raw, list) or len(raw) != 2:
             raise _invalid(path, "'between' expects 'value' as [minimum, maximum].")
@@ -229,8 +263,13 @@ def _parse_attribute(rule: MatchingRule, key: str, operator: str, value: dict[st
     items = raw if isinstance(raw, list) else [raw]
     if operator in ("equals", "not_equals") and isinstance(raw, list):
         raise _invalid(path, f"Operator '{operator}' expects a single value.")
-    if not items or not all(isinstance(i, (str, int, float, bool)) and str(i).strip() for i in items):
-        raise _invalid(path, "'value' must be a non-empty string, number or boolean (or a list for 'in').")
+    if not items or not all(
+        isinstance(i, (str, int, float, bool)) and str(i).strip() for i in items
+    ):
+        raise _invalid(
+            path,
+            "'value' must be a non-empty string, number or boolean (or a list for 'in').",
+        )
     numbers = [None if isinstance(i, (str, bool)) else _decimal(i, path) for i in items]
     if all(n is not None for n in numbers):  # numeric equality / membership
         target = tuple(numbers) if operator == "in" else numbers[0]
@@ -240,11 +279,18 @@ def _parse_attribute(rule: MatchingRule, key: str, operator: str, value: dict[st
     return ParsedCriterion(rule, key, operator, target=target, unit=unit)
 
 
-def parse_criterion(criterion_key: str, operator: str, value: dict[str, Any], path: str) -> ParsedCriterion:
+def parse_criterion(
+    criterion_key: str, operator: str, value: dict[str, Any], path: str
+) -> ParsedCriterion:
     """Validate one configured criterion against the comparison vocabulary. Raises InvalidRequestError."""
     if operator == MANUAL_REVIEW_OPERATOR:
         text = normalise_text(str(value.get("text", "")))[:200]
-        return ParsedCriterion(MatchingRule.UNSTRUCTURED_CRITERION, criterion_key, operator, description=text)
+        return ParsedCriterion(
+            MatchingRule.UNSTRUCTURED_CRITERION,
+            criterion_key,
+            operator,
+            description=text,
+        )
 
     attribute_rule = _attribute_rule(criterion_key)
     if attribute_rule is not None:
@@ -254,7 +300,9 @@ def parse_criterion(criterion_key: str, operator: str, value: dict[str, Any], pa
     if field_spec is None:
         raise _invalid(path, f"Unsupported criterion key '{criterion_key}'.")
     if operator not in OPERATORS[field_spec.kind]:
-        raise _invalid(path, f"Operator '{operator}' is not supported for '{criterion_key}'.")
+        raise _invalid(
+            path, f"Operator '{operator}' is not supported for '{criterion_key}'."
+        )
     if not isinstance(value, dict) or "value" not in value:
         raise _invalid(path, "Criterion value must be an object with a 'value' entry.")
 
@@ -264,32 +312,59 @@ def parse_criterion(criterion_key: str, operator: str, value: dict[str, Any], pa
         unit = _UNIT_NORMALISERS[criterion_key](str(unit_raw)) if unit_raw else None
         if unit is None:
             label = "currency" if field_spec.kind == MONEY else "unit"
-            raise _invalid(path, f"A recognised '{label}' is required for '{criterion_key}'.")
+            raise _invalid(
+                path, f"A recognised '{label}' is required for '{criterion_key}'."
+            )
         if criterion_key == "lead_time" and unit != LEAD_TIME_UNIT_DAYS:
-            raise _invalid(path, "Lead time must be given in whole calendar days (CFG-09); it is not converted.")
+            raise _invalid(
+                path,
+                "Lead time must be given in whole calendar days (CFG-09); it is not converted.",
+            )
         period = None
         if field_spec.period_key:
-            period = normalise_capacity_period(str(value.get("period") or MONTHLY_CAPACITY_PERIOD)).code
+            period = normalise_capacity_period(
+                str(value.get("period") or MONTHLY_CAPACITY_PERIOD)
+            ).code
             if period != MONTHLY_CAPACITY_PERIOD:
-                raise _invalid(path, "Capacity is compared as monthly capacity only (CFG-08).")
+                raise _invalid(
+                    path, "Capacity is compared as monthly capacity only (CFG-08)."
+                )
         basis = price_unit = None
         if field_spec.kind == MONEY:
             basis = normalise_price_basis(str(value.get("basis") or ""))
-            price_unit = normalise_quantity_unit(str(value.get("price_unit") or "")).code
+            price_unit = normalise_quantity_unit(
+                str(value.get("price_unit") or "")
+            ).code
             if basis is None or price_unit is None:
-                raise _invalid(path, f"A 'basis' and a recognised 'price_unit' are required for '{criterion_key}' "
-                                     "(CFG-07).")
-        return ParsedCriterion(field_spec.rule, criterion_key, operator, field_spec, _decimal(raw, path),
-                               unit, period, basis, price_unit=price_unit)
+                raise _invalid(
+                    path,
+                    f"A 'basis' and a recognised 'price_unit' are required for '{criterion_key}' "
+                    "(CFG-07).",
+                )
+        return ParsedCriterion(
+            field_spec.rule,
+            criterion_key,
+            operator,
+            field_spec,
+            _decimal(raw, path),
+            unit,
+            period,
+            basis,
+            price_unit=price_unit,
+        )
 
     raw_items = raw if isinstance(raw, list) else [raw]
     if operator in ("equals", "not_equals") and isinstance(raw, list):
         raise _invalid(path, f"Operator '{operator}' expects a single value.")
-    if not raw_items or not all(isinstance(item, str) and item.strip() for item in raw_items):
+    if not raw_items or not all(
+        isinstance(item, str) and item.strip() for item in raw_items
+    ):
         raise _invalid(path, "'value' must be a non-empty string or list of strings.")
     normalised = tuple(field_spec.normalise(item) for item in raw_items)
     if any(item is None for item in normalised):
-        raise _invalid(path, f"'value' contains an unrecognised code for '{criterion_key}'.")
+        raise _invalid(
+            path, f"'value' contains an unrecognised code for '{criterion_key}'."
+        )
     target = normalised if operator == "in" else normalised[0]
     return ParsedCriterion(field_spec.rule, criterion_key, operator, field_spec, target)
 
@@ -300,12 +375,17 @@ def parse_mandatory_criteria(criteria: Sequence) -> tuple[ParsedCriterion, ...]:
         path = f"requirement.mandatory_criteria.{i}"
         criterion = parse_criterion(c.criterion_key, c.operator, c.value, path)
         if criterion.rule == MatchingRule.EXPORT_LANGUAGE:
-            raise _invalid(path, "No export-market or language criterion is mandatory in the MVP (CFG-10); "
-                                 "record it as a preference instead.")
+            raise _invalid(
+                path,
+                "No export-market or language criterion is mandatory in the MVP (CFG-10); "
+                "record it as a preference instead.",
+            )
         parsed.append(criterion)
     keys = [p.criterion_key for p in parsed]
     if len(keys) != len(set(keys)):
-        raise _invalid("requirement.mandatory_criteria", "criterion_key values must be unique.")
+        raise _invalid(
+            "requirement.mandatory_criteria", "criterion_key values must be unique."
+        )
     return tuple(parsed)
 
 
@@ -335,7 +415,9 @@ class RulePlan:
 
 def _one_month_after(start: date) -> date:
     """The same day one calendar month later, clamped to the month's last day."""
-    year, month = (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
+    year, month = (
+        (start.year + 1, 1) if start.month == 12 else (start.year, start.month + 1)
+    )
     day = start.day
     while True:
         try:
@@ -352,7 +434,9 @@ def window_shorter_than_a_month(window: tuple[date, date] | None) -> bool:
     return end < _one_month_after(start) - timedelta(days=1)
 
 
-def build_rule_plan(requirement: PreparedRequirement, mandatory_criteria: Sequence) -> RulePlan:
+def build_rule_plan(
+    requirement: PreparedRequirement, mandatory_criteria: Sequence
+) -> RulePlan:
     """
     Validate the requirement once (v2.2 §9.1 minimum) and parse its configured criteria.
     A requirement missing a value that every candidate needs cannot be evaluated, so
@@ -364,12 +448,20 @@ def build_rule_plan(requirement: PreparedRequirement, mandatory_criteria: Sequen
     errors: dict[str, list[str]] = {}
     category = values.get("product_category")
     if category is None:
-        errors["requirement.product_category"] = ["A recognised product category code is required (§9.2 rule 2)."]
+        errors["requirement.product_category"] = [
+            "A recognised product category code is required (§9.2 rule 2)."
+        ]
     if values.get("quantity_value") is None:
-        errors["requirement.quantity_value"] = ["A requested quantity is required (§9.2 rules 4 and 5)."]
-    has_spec_attributes = any(c.rule == MatchingRule.TECHNICAL_SPECIFICATION for c in configured)
+        errors["requirement.quantity_value"] = [
+            "A requested quantity is required (§9.2 rules 4 and 5)."
+        ]
+    has_spec_attributes = any(
+        c.rule == MatchingRule.TECHNICAL_SPECIFICATION for c in configured
+    )
     if not values.get("specification_text") and not has_spec_attributes:
-        errors["requirement.specification_text"] = ["A required specification is required (§9.2 rule 3)."]
+        errors["requirement.specification_text"] = [
+            "A required specification is required (§9.2 rule 3)."
+        ]
     if errors:
         raise RequirementIncompleteError(field_errors=errors)
 
@@ -422,7 +514,9 @@ def _compare(operator: str, actual: Any, target: Any) -> bool:
     raise ValueError(operator)  # unreachable: operators validated at parse time
 
 
-def _unit_mismatch(actual_unit: str | None, required_unit: str | None, what: str) -> str | None:
+def _unit_mismatch(
+    actual_unit: str | None, required_unit: str | None, what: str
+) -> str | None:
     """Reason for Unknown when units are not identical; None when they match. Nothing is converted."""
     if required_unit is None:
         return f"The requirement's unit for the {what} comparison is missing or not a recognised code."
@@ -442,57 +536,95 @@ def evaluate_criterion(criterion: ParsedCriterion, values: dict[str, Any]) -> Fi
 
     if criterion.is_free_text:
         label = f" ('{criterion.description}')" if criterion.description else ""
-        return result(CriterionOutcome.UNKNOWN,
-                      f"Free-text criterion{label} cannot be evaluated automatically; a reviewer must resolve it.")
+        return result(
+            CriterionOutcome.UNKNOWN,
+            f"Free-text criterion{label} cannot be evaluated automatically; a reviewer must resolve it.",
+        )
 
     if criterion.field is None:  # attribute criterion
         raw = values.get("declared_attributes", {}).get(key)
         if isinstance(raw, dict):
-            actual_raw, actual_unit = raw.get("value"), (_token(str(raw["unit"])) if raw.get("unit") else None)
+            actual_raw, actual_unit = (
+                raw.get("value"),
+                (_token(str(raw["unit"])) if raw.get("unit") else None),
+            )
         else:
             actual_raw, actual_unit = raw, None
-        if actual_raw is None or (isinstance(actual_raw, str) and not actual_raw.strip()):
-            return result(CriterionOutcome.UNKNOWN, f"The supplier has not declared '{key}'.")
+        if actual_raw is None or (
+            isinstance(actual_raw, str) and not actual_raw.strip()
+        ):
+            return result(
+                CriterionOutcome.UNKNOWN, f"The supplier has not declared '{key}'."
+            )
         if criterion.unit is not None and actual_unit != criterion.unit:
-            return result(CriterionOutcome.UNKNOWN,
-                          f"'{key}' unit differs or is missing ({actual_unit or 'none'} vs {criterion.unit}); "
-                          "no conversion is applied.")
+            return result(
+                CriterionOutcome.UNKNOWN,
+                f"'{key}' unit differs or is missing ({actual_unit or 'none'} vs {criterion.unit}); "
+                "no conversion is applied.",
+            )
         numeric_target = isinstance(criterion.target, Decimal) or (
-            isinstance(criterion.target, tuple) and criterion.target and isinstance(criterion.target[0], Decimal)
+            isinstance(criterion.target, tuple)
+            and criterion.target
+            and isinstance(criterion.target[0], Decimal)
         )
         if numeric_target:
             actual = _as_decimal(actual_raw)
             if actual is None:
-                return result(CriterionOutcome.UNKNOWN, f"Declared '{key}' is not a number, so it cannot be compared.")
+                return result(
+                    CriterionOutcome.UNKNOWN,
+                    f"Declared '{key}' is not a number, so it cannot be compared.",
+                )
         else:
             actual = _token(str(actual_raw))
         unit = f" {criterion.unit}" if criterion.unit else ""
         passed = _compare(op, actual, criterion.target)
-        return result(CriterionOutcome.PASS if passed else CriterionOutcome.FAIL,
-                      f"{key} {op} {_fmt(criterion.target)}{unit}: declared {_fmt(actual)}{unit}.")
+        return result(
+            CriterionOutcome.PASS if passed else CriterionOutcome.FAIL,
+            f"{key} {op} {_fmt(criterion.target)}{unit}: declared {_fmt(actual)}{unit}.",
+        )
 
     spec = criterion.field
     actual = values.get(spec.value_key)
     if actual is None:
-        return result(CriterionOutcome.UNKNOWN, f"Candidate value for '{key}' is unknown.")
+        return result(
+            CriterionOutcome.UNKNOWN, f"Candidate value for '{key}' is unknown."
+        )
     if spec.kind in (MEASURED, MONEY):
         actual_unit = values.get(spec.unit_key)
-        reason = _unit_mismatch(actual_unit, criterion.unit, "currency" if spec.kind == MONEY else key)
+        reason = _unit_mismatch(
+            actual_unit, criterion.unit, "currency" if spec.kind == MONEY else key
+        )
         if reason:
             return result(CriterionOutcome.UNKNOWN, reason)
-        if criterion.period is not None and values.get(spec.period_key) != criterion.period:
-            return result(CriterionOutcome.UNKNOWN, f"Capacity period differs or is unknown (required {criterion.period}).")
+        if (
+            criterion.period is not None
+            and values.get(spec.period_key) != criterion.period
+        ):
+            return result(
+                CriterionOutcome.UNKNOWN,
+                f"Capacity period differs or is unknown (required {criterion.period}).",
+            )
         if criterion.basis is not None and values.get("price_basis") != criterion.basis:
-            return result(CriterionOutcome.UNKNOWN,
-                          f"Price basis differs or is unknown (required {criterion.basis}); prices are not compared.")
-        if criterion.price_unit is not None and values.get("price_unit") != criterion.price_unit:
-            return result(CriterionOutcome.UNKNOWN, f"Price unit differs or is unknown (required per "
-                                                    f"{criterion.price_unit}); prices are not compared.")
+            return result(
+                CriterionOutcome.UNKNOWN,
+                f"Price basis differs or is unknown (required {criterion.basis}); prices are not compared.",
+            )
+        if (
+            criterion.price_unit is not None
+            and values.get("price_unit") != criterion.price_unit
+        ):
+            return result(
+                CriterionOutcome.UNKNOWN,
+                f"Price unit differs or is unknown (required per "
+                f"{criterion.price_unit}); prices are not compared.",
+            )
         actual = Decimal(str(actual))
     passed = _compare(op, actual, criterion.target)
     unit = f" {criterion.unit}" if criterion.unit else ""
-    return result(CriterionOutcome.PASS if passed else CriterionOutcome.FAIL,
-                  f"{key} {op} {_fmt(criterion.target)}{unit}: candidate value {_fmt(actual)}{unit}.")
+    return result(
+        CriterionOutcome.PASS if passed else CriterionOutcome.FAIL,
+        f"{key} {op} {_fmt(criterion.target)}{unit}: candidate value {_fmt(actual)}{unit}.",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -514,9 +646,9 @@ _UNUSABLE_REASON = {
     EvidenceCondition.NOT_APPLICABLE: "marked Not Applicable, which needs a recorded reason and reviewer confirmation",
     EvidenceCondition.SELF_DECLARED: "self-declared, and this criterion does not permit a declaration",
     EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED: "received but not source-checked, and this criterion "
-                                                    "requires a source check",
+    "requires a source check",
     EvidenceCondition.THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED: "received but not source-checked, and this "
-                                                              "criterion requires a source check",
+    "criterion requires a source check",
 }
 
 
@@ -527,16 +659,22 @@ class EvidenceAssessment:
     notes: tuple[EvidenceNote, ...]
 
 
-def effective_condition(item: PreparedEvidence, evaluation_date: date) -> EvidenceCondition | None:
+def effective_condition(
+    item: PreparedEvidence, evaluation_date: date
+) -> EvidenceCondition | None:
     """An item past its expiry date is EXPIRED whatever condition was recorded (§7)."""
     if item.expiry_date is not None and item.expiry_date < evaluation_date:
         return EvidenceCondition.EXPIRED
     return item.condition
 
 
-def satisfies(condition: EvidenceCondition | None, requirement: EvidenceRequirement) -> bool:
+def satisfies(
+    condition: EvidenceCondition | None, requirement: EvidenceRequirement
+) -> bool:
     """CFG-01: can an item in this condition satisfy this evidence criterion?"""
-    if requirement.verification is None:  # no accepted assurance level: nothing can satisfy it (v1.3)
+    if (
+        requirement.verification is None
+    ):  # no accepted assurance level: nothing can satisfy it (v1.3)
         return False
     if condition in SOURCE_CHECKED_EVIDENCE_CONDITIONS:
         return True
@@ -548,7 +686,9 @@ def satisfies(condition: EvidenceCondition | None, requirement: EvidenceRequirem
 
 
 def assess_evidence(
-    requirement: EvidenceRequirement, items: Sequence[PreparedEvidence], evaluation_date: date
+    requirement: EvidenceRequirement,
+    items: Sequence[PreparedEvidence],
+    evaluation_date: date,
 ) -> EvidenceAssessment:
     """
     CFG-01 for one evidence criterion:
@@ -561,8 +701,13 @@ def assess_evidence(
     """
     evidence_type = requirement.evidence_type
     matching = [item for item in items if item.evidence_type == evidence_type]
-    conditions = [(item, effective_condition(item, evaluation_date)) for item in matching]
-    notes = tuple(EvidenceNote(evidence_type, c.value if c else "UNRECOGNISED") for _, c in conditions)
+    conditions = [
+        (item, effective_condition(item, evaluation_date)) for item in matching
+    ]
+    notes = tuple(
+        EvidenceNote(evidence_type, c.value if c else "UNRECOGNISED")
+        for _, c in conditions
+    )
 
     if requirement.verification is None:
         return EvidenceAssessment(
@@ -574,7 +719,9 @@ def assess_evidence(
 
     accepted = [(item, c) for item, c in conditions if satisfies(c, requirement)]
     if accepted:
-        item, condition = min(accepted, key=lambda pair: _CONDITION_PREFERENCE.index(pair[1]))
+        item, condition = min(
+            accepted, key=lambda pair: _CONDITION_PREFERENCE.index(pair[1])
+        )
         detail = f"{evidence_type} recorded as {condition.value}"
         if condition not in SOURCE_CHECKED_EVIDENCE_CONDITIONS:
             detail += " (recorded, not verified)"
@@ -582,7 +729,9 @@ def assess_evidence(
             detail += f", valid until {item.expiry_date.isoformat()}"
         return EvidenceAssessment(CriterionOutcome.PASS, detail + ".", notes)
 
-    confirmed = next((item.confirmed_failure for item in matching if item.confirmed_failure), None)
+    confirmed = next(
+        (item.confirmed_failure for item in matching if item.confirmed_failure), None
+    )
     if confirmed is not None:
         reason, audit_event_id = confirmed
         return EvidenceAssessment(
@@ -593,11 +742,17 @@ def assess_evidence(
 
     if not matching:
         return EvidenceAssessment(
-            CriterionOutcome.UNKNOWN, f"No {evidence_type} evidence is recorded (not proof of absence).", ()
+            CriterionOutcome.UNKNOWN,
+            f"No {evidence_type} evidence is recorded (not proof of absence).",
+            (),
         )
-    reasons = sorted({_UNUSABLE_REASON.get(c, "condition not recognised") for _, c in conditions})
+    reasons = sorted(
+        {_UNUSABLE_REASON.get(c, "condition not recognised") for _, c in conditions}
+    )
     return EvidenceAssessment(
-        CriterionOutcome.UNKNOWN, f"{evidence_type} cannot satisfy the requirement: {'; '.join(reasons)}.", notes
+        CriterionOutcome.UNKNOWN,
+        f"{evidence_type} cannot satisfy the requirement: {'; '.join(reasons)}.",
+        notes,
     )
 
 
@@ -610,28 +765,55 @@ def _category_fit(plan: RulePlan, values: dict[str, Any]) -> Finding:
     rule, key = MatchingRule.CATEGORY_FIT, "category_code"
     actual = values.get("product_category")
     if actual is None:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN, "The product category is missing or not a recognised code.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            "The product category is missing or not a recognised code.",
+        )
     if category_list(actual) != category_list(plan.category):
-        return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                       f"Product category {actual} and required {plan.category} come from different reference "
-                       "lists; no mapping between them is approved (D-23).")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            f"Product category {actual} and required {plan.category} come from different reference "
+            "lists; no mapping between them is approved (D-23).",
+        )
     if actual == plan.category:
-        return Finding(rule, key, CriterionOutcome.PASS, f"Product category {actual} matches the requirement.")
-    return Finding(rule, key, CriterionOutcome.FAIL,
-                   f"Product category {actual} differs from the required {plan.category}.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.PASS,
+            f"Product category {actual} matches the requirement.",
+        )
+    return Finding(
+        rule,
+        key,
+        CriterionOutcome.FAIL,
+        f"Product category {actual} differs from the required {plan.category}.",
+    )
 
 
 def _specification_free_text() -> Finding:
-    return Finding(MatchingRule.TECHNICAL_SPECIFICATION, "specification_text", CriterionOutcome.UNKNOWN,
-                   "The required specification is free text with no configured attributes; "
-                   "a reviewer must confirm it.")
+    return Finding(
+        MatchingRule.TECHNICAL_SPECIFICATION,
+        "specification_text",
+        CriterionOutcome.UNKNOWN,
+        "The required specification is free text with no configured attributes; "
+        "a reviewer must confirm it.",
+    )
 
 
 def _quantity_capacity(plan: RulePlan, values: dict[str, Any]) -> Finding:
     rule, key = MatchingRule.QUANTITY_CAPACITY, "requested_quantity_vs_capacity"
     capacity = values.get("capacity_quantity")
     if capacity is None:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN, "The supplier's declared capacity is not recorded.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            "The supplier's declared capacity is not recorded.",
+        )
     reason = _unit_mismatch(values.get("capacity_unit"), plan.quantity_unit, "capacity")
     if reason:
         return Finding(rule, key, CriterionOutcome.UNKNOWN, reason)
@@ -639,14 +821,22 @@ def _quantity_capacity(plan: RulePlan, values: dict[str, Any]) -> Finding:
     period = values.get("capacity_period")
     if period != MONTHLY_CAPACITY_PERIOD:
         stated_period = period or "not recorded"
-        return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                       f"Capacity period is {stated_period}; only monthly capacity is compared (CFG-08), "
-                       "and no period is converted.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            f"Capacity period is {stated_period}; only monthly capacity is compared (CFG-08), "
+            "and no period is converted.",
+        )
     if window_shorter_than_a_month(plan.delivery_window):
         start, end = plan.delivery_window
-        return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                       f"The fulfilment window ({start.isoformat()} to {end.isoformat()}) is shorter than one "
-                       "month, so monthly capacity cannot be compared (CFG-08).")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            f"The fulfilment window ({start.isoformat()} to {end.isoformat()}) is shorter than one "
+            "month, so monthly capacity cannot be compared (CFG-08).",
+        )
     capacity = Decimal(str(capacity))
     stated = f"Declared capacity {_fmt(capacity)} {plan.quantity_unit} per month"
     requested = f"the requested one-month quantity of {_fmt(plan.quantity)} {plan.quantity_unit}"
@@ -659,37 +849,70 @@ def _moq(plan: RulePlan, values: dict[str, Any]) -> Finding:
     rule, key = MatchingRule.MOQ, "requested_quantity_vs_moq"
     moq = values.get("moq_value")
     if moq is None:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN, "The supplier's MOQ is not recorded.")
+        return Finding(
+            rule, key, CriterionOutcome.UNKNOWN, "The supplier's MOQ is not recorded."
+        )
     reason = _unit_mismatch(values.get("moq_unit"), plan.quantity_unit, "MOQ")
     if reason:
         return Finding(rule, key, CriterionOutcome.UNKNOWN, reason)
     moq = Decimal(str(moq))
     requested = f"Requested quantity {_fmt(plan.quantity)} {plan.quantity_unit}"
     if plan.quantity >= moq:
-        return Finding(rule, key, CriterionOutcome.PASS, f"{requested} is at or above the supplier MOQ of {_fmt(moq)}.")
-    return Finding(rule, key, CriterionOutcome.FAIL, f"{requested} is below the supplier MOQ of {_fmt(moq)}.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.PASS,
+            f"{requested} is at or above the supplier MOQ of {_fmt(moq)}.",
+        )
+    return Finding(
+        rule,
+        key,
+        CriterionOutcome.FAIL,
+        f"{requested} is below the supplier MOQ of {_fmt(moq)}.",
+    )
 
 
 def _lead_time(plan: RulePlan, values: dict[str, Any]) -> Finding:
     rule, key = MatchingRule.LEAD_TIME_DELIVERY, "max_lead_time"
     # CFG-09: whole calendar days only. Weeks or months are corrected by the user, never converted.
     if plan.max_lead_time_unit != LEAD_TIME_UNIT_DAYS:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                       f"The required lead time is recorded in {plan.max_lead_time_unit or 'no recognised unit'}; "
-                       "it must be corrected to whole calendar days (CFG-09).")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            f"The required lead time is recorded in {plan.max_lead_time_unit or 'no recognised unit'}; "
+            "it must be corrected to whole calendar days (CFG-09).",
+        )
     lead_time = values.get("lead_time_value")
     if lead_time is None:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN, "The supplier's declared lead time is not recorded.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            "The supplier's declared lead time is not recorded.",
+        )
     if values.get("lead_time_unit") != LEAD_TIME_UNIT_DAYS:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                       f"The supplier's lead time is recorded in {values.get('lead_time_unit') or 'no recognised unit'}"
-                       "; it must be corrected to whole calendar days and is not converted (CFG-09).")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            f"The supplier's lead time is recorded in {values.get('lead_time_unit') or 'no recognised unit'}"
+            "; it must be corrected to whole calendar days and is not converted (CFG-09).",
+        )
     stated = f"Declared lead time {lead_time} {plan.max_lead_time_unit}"
     if lead_time <= plan.max_lead_time:
-        return Finding(rule, key, CriterionOutcome.PASS,
-                       f"{stated} is within the maximum of {plan.max_lead_time} {plan.max_lead_time_unit}.")
-    return Finding(rule, key, CriterionOutcome.FAIL,
-                   f"{stated} exceeds the maximum of {plan.max_lead_time} {plan.max_lead_time_unit}.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.PASS,
+            f"{stated} is within the maximum of {plan.max_lead_time} {plan.max_lead_time_unit}.",
+        )
+    return Finding(
+        rule,
+        key,
+        CriterionOutcome.FAIL,
+        f"{stated} exceeds the maximum of {plan.max_lead_time} {plan.max_lead_time_unit}.",
+    )
 
 
 def _commercial_fit(plan: RulePlan, values: dict[str, Any]) -> Finding:
@@ -702,50 +925,92 @@ def _commercial_fit(plan: RulePlan, values: dict[str, Any]) -> Finding:
     rule, key = MatchingRule.COMMERCIAL_FIT, "target_price_max"
     price_min, price_max = values.get("price_min"), values.get("price_max")
     if price_min is None and price_max is None:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN, "The supplier's indicative price is not recorded.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            "The supplier's indicative price is not recorded.",
+        )
     reason = _unit_mismatch(values.get("currency"), plan.currency, "price currency")
     if reason:
         return Finding(rule, key, CriterionOutcome.UNKNOWN, reason)
     if plan.price_unit is None or values.get("price_unit") is None:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN, "The price unit is not recorded on both sides; "
-                                                            "prices are not compared (CFG-07).")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            "The price unit is not recorded on both sides; "
+            "prices are not compared (CFG-07).",
+        )
     if values["price_unit"] != plan.price_unit:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                       f"Price units differ (per {values['price_unit']} vs per {plan.price_unit}); "
-                       "prices are not compared.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            f"Price units differ (per {values['price_unit']} vs per {plan.price_unit}); "
+            "prices are not compared.",
+        )
     actual_basis = values.get("price_basis")
     if plan.price_basis is None or actual_basis is None:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN, "The price basis is not recorded on both sides; "
-                                                            "prices are not compared.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            "The price basis is not recorded on both sides; prices are not compared.",
+        )
     if actual_basis != plan.price_basis:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                       f"Price bases differ ({actual_basis} vs {plan.price_basis}); prices are not compared.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            f"Price bases differ ({actual_basis} vs {plan.price_basis}); prices are not compared.",
+        )
 
     terms = f"{plan.currency} per {plan.price_unit} {plan.price_basis}"
     target = f"the buyer maximum of {_fmt(plan.target_price_max)} {terms}"
     if price_min is not None and Decimal(str(price_min)) > plan.target_price_max:
-        return Finding(rule, key, CriterionOutcome.FAIL,
-                       f"Supplier minimum price {_fmt(Decimal(str(price_min)))} {terms} exceeds {target}.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.FAIL,
+            f"Supplier minimum price {_fmt(Decimal(str(price_min)))} {terms} exceeds {target}.",
+        )
     if price_max is not None and Decimal(str(price_max)) <= plan.target_price_max:
-        return Finding(rule, key, CriterionOutcome.PASS,
-                       f"Supplier maximum price {_fmt(Decimal(str(price_max)))} {terms} is within {target}.")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.PASS,
+            f"Supplier maximum price {_fmt(Decimal(str(price_max)))} {terms} is within {target}.",
+        )
     if price_max is None:
-        return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                       f"Only the supplier minimum ({_fmt(Decimal(str(price_min)))} {terms}) is recorded and it is "
-                       f"within {target}; the maximum is needed to confirm a pass (CFG-07).")
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.UNKNOWN,
+            f"Only the supplier minimum ({_fmt(Decimal(str(price_min)))} {terms}) is recorded and it is "
+            f"within {target}; the maximum is needed to confirm a pass (CFG-07).",
+        )
     low = _fmt(Decimal(str(price_min))) if price_min is not None else "unknown"
-    return Finding(rule, key, CriterionOutcome.UNKNOWN,
-                   f"Supplier price range {low} to {_fmt(Decimal(str(price_max)))} {terms} overlaps {target} "
-                   "(CFG-07).")
+    return Finding(
+        rule,
+        key,
+        CriterionOutcome.UNKNOWN,
+        f"Supplier price range {low} to {_fmt(Decimal(str(price_max)))} {terms} overlaps {target} "
+        "(CFG-07).",
+    )
 
 
-def evaluate_candidate(plan: RulePlan, values: dict[str, Any], evaluation_date: date) -> CandidateEvaluation:
+def evaluate_candidate(
+    plan: RulePlan, values: dict[str, Any], evaluation_date: date
+) -> CandidateEvaluation:
     """Run v2.2 §9.2 rules 2–9 for one candidate, in order. Returns findings, never a partial set."""
     findings: list[Finding] = []
     notes: list[EvidenceNote] = []
 
     def configured(rule: MatchingRule) -> None:
-        findings.extend(evaluate_criterion(c, values) for c in plan.configured_for(rule))
+        findings.extend(
+            evaluate_criterion(c, values) for c in plan.configured_for(rule)
+        )
 
     # Rule 2 — category fit, always evaluated.
     findings.append(_category_fit(plan, values))
@@ -767,8 +1032,14 @@ def evaluate_candidate(plan: RulePlan, values: dict[str, Any], evaluation_date: 
     # Rule 7 — required evidence (CFG-01). FAIL only from a Reviewer-confirmed failure.
     for requirement in plan.mandatory_evidence:
         assessment = assess_evidence(requirement, values["evidence"], evaluation_date)
-        findings.append(Finding(MatchingRule.REQUIRED_EVIDENCE, f"evidence.{requirement.evidence_type}",
-                                assessment.outcome, assessment.detail[:255]))
+        findings.append(
+            Finding(
+                MatchingRule.REQUIRED_EVIDENCE,
+                f"evidence.{requirement.evidence_type}",
+                assessment.outcome,
+                assessment.detail[:255],
+            )
+        )
         notes.extend(assessment.notes)
     # Rule 8 — commercial fit, when the buyer set a maximum price.
     if plan.target_price_max is not None:

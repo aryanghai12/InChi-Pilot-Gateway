@@ -43,7 +43,9 @@ EVIDENCE_SOURCE_CHECK = "source_check"
 ACTIVE_CATEGORY_CODE = "AGRICULTURE_FOOD"
 # Spellings of the active category, as tokens (upper case, separators and "&" as "_"):
 # the BNCS code, the apps.demand display value "Agriculture and Food" and "Agriculture & Food".
-ACTIVE_CATEGORY_TOKENS = frozenset({"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"})
+ACTIVE_CATEGORY_TOKENS = frozenset(
+    {"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"}
+)
 
 
 def _jsonable(value: Any) -> Any:
@@ -74,7 +76,9 @@ class PreferenceCriteriaPayload:
 class EvidenceCriterionPayload:
     evidence_type: str
     classification: str
-    verification: str | None = None  # None: assurance level undefined -> finding Unknown (v1.3)
+    verification: str | None = (
+        None  # None: assurance level undefined -> finding Unknown (v1.3)
+    )
     declaration_permitted: bool = False
 
 

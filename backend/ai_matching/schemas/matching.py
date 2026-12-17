@@ -36,7 +36,9 @@ class MatchRequest(ContractModel):
         description="Date evidence expiry is judged against, so a run can be reproduced exactly (v2.2 §9.4)."
     )
     requirement: BuyerRequirementInput
-    candidates: list[SupplierCandidateInput] = Field(max_length=MAX_CANDIDATES_PER_REQUEST)
+    candidates: list[SupplierCandidateInput] = Field(
+        max_length=MAX_CANDIDATES_PER_REQUEST
+    )
 
     @model_validator(mode="after")
     def _candidate_ids_unique(self) -> "MatchRequest":

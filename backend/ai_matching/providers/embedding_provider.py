@@ -20,7 +20,9 @@ from __future__ import annotations
 from typing import Any
 
 
-def _load_sentence_transformer(model_name: str, cache_dir: str | None, local_files_only: bool) -> Any:
+def _load_sentence_transformer(
+    model_name: str, cache_dir: str | None, local_files_only: bool
+) -> Any:
     """Unused by the engine. Kept only for test_sec_19 until NEW-29 is closed."""
     from sentence_transformers import SentenceTransformer
 

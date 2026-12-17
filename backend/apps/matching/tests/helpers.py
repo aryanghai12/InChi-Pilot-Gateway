@@ -42,9 +42,17 @@ def requirement(**overrides) -> BuyerRequirementPayload:
         "price_unit": "PIECE",
         "required_lead_time_value": 45,
         "required_lead_time_unit": "days",
-        "mandatory_criteria": (MandatoryCriteriaPayload("spec.material_grade", "equals", {"value": "SS316"}),),
-        "preference_criteria": (PreferenceCriteriaPayload("free_text_1", {"text": "Fast delivery"}),),
-        "evidence_criteria": (EvidenceCriterionPayload("TEST_REPORT", "mandatory", "presence"),),
+        "mandatory_criteria": (
+            MandatoryCriteriaPayload(
+                "spec.material_grade", "equals", {"value": "SS316"}
+            ),
+        ),
+        "preference_criteria": (
+            PreferenceCriteriaPayload("free_text_1", {"text": "Fast delivery"}),
+        ),
+        "evidence_criteria": (
+            EvidenceCriterionPayload("TEST_REPORT", "mandatory", "presence"),
+        ),
     }
     fields.update(overrides)
     return BuyerRequirementPayload(**fields)
@@ -89,11 +97,23 @@ _ELIGIBLE_RESULT = {
     "readiness_outcome": "ready_for_matching",
     "eligibility_result": "ELIGIBLE",
     "mandatory_findings": [
-        {"rule": "CATEGORY_FIT", "criterion_key": "category_code", "outcome": "PASS", "detail": "Synthetic."},
-        {"rule": "MOQ", "criterion_key": "requested_quantity_vs_moq", "outcome": "PASS", "detail": "Synthetic."},
+        {
+            "rule": "CATEGORY_FIT",
+            "criterion_key": "category_code",
+            "outcome": "PASS",
+            "detail": "Synthetic.",
+        },
+        {
+            "rule": "MOQ",
+            "criterion_key": "requested_quantity_vs_moq",
+            "outcome": "PASS",
+            "detail": "Synthetic.",
+        },
     ],
     "preferences_evaluated": True,
-    "preference_findings": [{"preference_key": "free_text_1", "outcome": "UNKNOWN", "detail": "Synthetic."}],
+    "preference_findings": [
+        {"preference_key": "free_text_1", "outcome": "UNKNOWN", "detail": "Synthetic."}
+    ],
     "preferences_met": 0,
     "preferences_total": 1,
     "explanation": ["Result ELIGIBLE: all 2 mandatory criteria passed."],
@@ -119,7 +139,12 @@ def engine_success_response(**overrides) -> dict:
         "requirement_version": 1,
         "results": [eligible_result()],
         "run_warnings": [],
-        "metrics": {"candidates_received": 1, "eligible": 1, "information_required": 0, "not_eligible": 0},
+        "metrics": {
+            "candidates_received": 1,
+            "eligible": 1,
+            "information_required": 0,
+            "not_eligible": 0,
+        },
     }
     body.update(overrides)
     return body

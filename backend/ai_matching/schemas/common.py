@@ -51,9 +51,13 @@ def _depth(value: Any) -> int:
 def _bounded_json_object(value: dict[str, Any]) -> dict[str, Any]:
     """Reject oversized or deeply nested JSON objects (THREAT_MODEL T-DS-01)."""
     if _depth(value) > MAX_CRITERION_VALUE_DEPTH:
-        raise ValueError(f"value must not be nested deeper than {MAX_CRITERION_VALUE_DEPTH} levels.")
+        raise ValueError(
+            f"value must not be nested deeper than {MAX_CRITERION_VALUE_DEPTH} levels."
+        )
     if len(json.dumps(value, default=str)) > MAX_CRITERION_VALUE_CHARS:
-        raise ValueError(f"value must not exceed {MAX_CRITERION_VALUE_CHARS} characters when serialised.")
+        raise ValueError(
+            f"value must not exceed {MAX_CRITERION_VALUE_CHARS} characters when serialised."
+        )
     return value
 
 

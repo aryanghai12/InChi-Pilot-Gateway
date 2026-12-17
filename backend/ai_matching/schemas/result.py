@@ -98,16 +98,26 @@ class CandidateResult(ContractModel):
     @model_validator(mode="after")
     def _consistent(self) -> "CandidateResult":
         if self.eligibility_result != result_for(self.mandatory_findings):
-            raise ValueError("eligibility_result does not follow the v2.2 §9.3 result logic.")
+            raise ValueError(
+                "eligibility_result does not follow the v2.2 §9.3 result logic."
+            )
         if self.eligibility_result != EligibilityResult.ELIGIBLE and (
             self.preferences_evaluated or self.preference_findings
         ):
-            raise ValueError("Preferences are evaluated for ELIGIBLE candidates only (v2.2 §9.2 rule 10).")
+            raise ValueError(
+                "Preferences are evaluated for ELIGIBLE candidates only (v2.2 §9.2 rule 10)."
+            )
         if self.preferences_total != len(self.preference_findings):
-            raise ValueError("preferences_total must equal the number of preference findings.")
-        met = sum(1 for p in self.preference_findings if p.outcome == PreferenceOutcome.MET)
+            raise ValueError(
+                "preferences_total must equal the number of preference findings."
+            )
+        met = sum(
+            1 for p in self.preference_findings if p.outcome == PreferenceOutcome.MET
+        )
         if self.preferences_met != met:
-            raise ValueError("preferences_met must equal the number of MET preference findings.")
+            raise ValueError(
+                "preferences_met must equal the number of MET preference findings."
+            )
         return self
 
 
@@ -150,7 +160,11 @@ class MatchResponse(ContractModel):
 
     @model_validator(mode="after")
     def _each_candidate_once(self) -> "MatchResponse":
-        ids = [r.candidate_id for r in self.results] + [n.candidate_id for n in self.not_included]
+        ids = [r.candidate_id for r in self.results] + [
+            n.candidate_id for n in self.not_included
+        ]
         if len(ids) != len(set(ids)):
-            raise ValueError("A candidate appears more than once across results and not_included.")
+            raise ValueError(
+                "A candidate appears more than once across results and not_included."
+            )
         return self

@@ -79,7 +79,9 @@ def build_matching_request(
     if requirement.requirement_version < 1:
         raise InvalidMatchingPayloadError("Requirement version must be 1 or greater.")
     if not rules_version or not rules_version.strip():
-        raise InvalidMatchingPayloadError("A rules version is required so the run can be traced.")
+        raise InvalidMatchingPayloadError(
+            "A rules version is required so the run can be traced."
+        )
     if not isinstance(evaluation_date, date):
         raise InvalidMatchingPayloadError("An evaluation date is required.")
     if len(candidates) > MAX_CANDIDATES_PER_REQUEST:
@@ -88,7 +90,9 @@ def build_matching_request(
         )
     ids = [candidate.candidate_id for candidate in candidates]
     if len(ids) != len(set(ids)):
-        raise InvalidMatchingPayloadError("Candidate IDs must be unique within a request.")
+        raise InvalidMatchingPayloadError(
+            "Candidate IDs must be unique within a request."
+        )
 
     return MatchingRequestPayload(
         evaluation_date=evaluation_date.isoformat(),
@@ -123,30 +127,52 @@ def _mandatory_criteria(entries: Any) -> tuple[MandatoryCriteriaPayload, ...]:
             and isinstance(entry.get("operator"), str)
             and isinstance(entry.get("value"), dict)
         ):
-            result.append(MandatoryCriteriaPayload(entry["criterion_key"], entry["operator"], entry["value"]))
+            result.append(
+                MandatoryCriteriaPayload(
+                    entry["criterion_key"], entry["operator"], entry["value"]
+                )
+            )
         else:
-            result.append(MandatoryCriteriaPayload(
-                criterion_key=f"manual_review_{i + 1}",
-                operator=MANUAL_REVIEW_OPERATOR,
-                value={"text": _entry_text(entry)},
-            ))
+            result.append(
+                MandatoryCriteriaPayload(
+                    criterion_key=f"manual_review_{i + 1}",
+                    operator=MANUAL_REVIEW_OPERATOR,
+                    value={"text": _entry_text(entry)},
+                )
+            )
     return tuple(result)
 
 
 def _preferences(entries: Any) -> tuple[PreferenceCriteriaPayload, ...]:
     result = []
     for i, entry in enumerate(entries or []):
-        if isinstance(entry, dict) and isinstance(entry.get("preference_key"), str) and isinstance(entry.get("value"), dict):
-            result.append(PreferenceCriteriaPayload(entry["preference_key"], entry["value"]))
+        if (
+            isinstance(entry, dict)
+            and isinstance(entry.get("preference_key"), str)
+            and isinstance(entry.get("value"), dict)
+        ):
+            result.append(
+                PreferenceCriteriaPayload(entry["preference_key"], entry["value"])
+            )
         else:
             # Free text: carried for transparency, always reported as Unknown.
-            result.append(PreferenceCriteriaPayload(f"free_text_{i + 1}", {"text": _entry_text(entry)}))
+            result.append(
+                PreferenceCriteriaPayload(
+                    f"free_text_{i + 1}", {"text": _entry_text(entry)}
+                )
+            )
     return tuple(result)
 
 
 def _verification(entry: dict) -> str | None:
     """CFG-01 assurance level of an evidence entry; None when it is missing or not recognised (v1.3)."""
-    value = str(entry.get("verification") or "").strip().lower().replace("-", "_").replace(" ", "_")
+    value = (
+        str(entry.get("verification") or "")
+        .strip()
+        .lower()
+        .replace("-", "_")
+        .replace(" ", "_")
+    )
     return value if value in (EVIDENCE_PRESENCE, EVIDENCE_SOURCE_CHECK) else None
 
 
@@ -155,21 +181,34 @@ def _evidence(entries: Any) -> tuple[EvidenceCriterionPayload, ...]:
     for entry in entries or []:
         verification, declaration_permitted = None, False
         if isinstance(entry, dict):
-            evidence_type = entry.get("evidence_type") or entry.get("document_type") or entry.get("document_name")
+            evidence_type = (
+                entry.get("evidence_type")
+                or entry.get("document_type")
+                or entry.get("document_name")
+            )
             if "classification" in entry:
                 classification = str(entry["classification"])
             else:
-                classification = "preferred" if entry.get("is_mandatory") is False else "mandatory"
+                classification = (
+                    "preferred" if entry.get("is_mandatory") is False else "mandatory"
+                )
             verification = _verification(entry)
             # Only an explicit True permits a declaration, and never with a source check (CFG-01).
-            declaration_permitted = entry.get("declaration_permitted") is True and verification != EVIDENCE_SOURCE_CHECK
+            declaration_permitted = (
+                entry.get("declaration_permitted") is True
+                and verification != EVIDENCE_SOURCE_CHECK
+            )
         else:
             evidence_type, classification = entry, "mandatory"
         if isinstance(evidence_type, str) and evidence_type.strip():
-            result.append(EvidenceCriterionPayload(
-                evidence_type=evidence_type.strip(), classification=classification,
-                verification=verification, declaration_permitted=declaration_permitted,
-            ))
+            result.append(
+                EvidenceCriterionPayload(
+                    evidence_type=evidence_type.strip(),
+                    classification=classification,
+                    verification=verification,
+                    declaration_permitted=declaration_permitted,
+                )
+            )
     return tuple(result)
 
 
@@ -198,7 +237,8 @@ def requirement_payload_from_model(requirement) -> BuyerRequirementPayload:
         target_price_max=requirement.target_price_max,
         currency_code=requirement.currency_code or "",
         price_basis=requirement.price_basis or "",
-        price_unit=getattr(requirement, "price_unit", "") or "",  # no source field yet (CFG-07)
+        price_unit=getattr(requirement, "price_unit", "")
+        or "",  # no source field yet (CFG-07)
         required_lead_time_value=requirement.required_lead_time_value,
         required_lead_time_unit=requirement.required_lead_time_unit or "",
         delivery_window_start=_iso(requirement.delivery_window_start),
