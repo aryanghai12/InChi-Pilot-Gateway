@@ -380,29 +380,48 @@ class SecurityPostureTests(TestCase):
         self.assertFalse(is_role_allowed(Role.PLATFORM_ADMIN, "disposition", "create"))
 
     def test_sec_19_zero_external_llm_dependencies_in_matching_engine(self):
-        """D-20 / Baseline v2.2 §14.2: Audit matching engine for absence of external LLM dependencies."""
+        """D-20 / Baseline v2.2 §14.2, NEW-29: no LLM SDK and no semantic or embedding code in the engine."""
+        import re
         from pathlib import Path
-        import inspect
-        from ai_matching.providers import embedding_provider
 
-        repo_root = Path(__file__).resolve().parent.parent.parent.parent
-        req_files = [
-            repo_root / "ai_matching" / "requirements.txt",
-            repo_root / "ai_matching" / "requirements-semantic.txt",
+        engine_root = Path(__file__).resolve().parent.parent.parent.parent / "ai_matching"
+
+        # No LLM SDK (D-20) and no embedding stack (D-11 closed, NEW-29) in any engine manifest.
+        prohibited = [
+            "openai", "anthropic", "google-generativeai", "cohere", "langchain", "litellm",
+            "sentence-transformers", "sentence_transformers", "torch", "transformers",
         ]
+        manifests = sorted(engine_root.glob("requirements*.txt"))
+        self.assertTrue(manifests, "ai_matching requirements files not found")
+        for req_file in manifests:
+            content = req_file.read_text(encoding="utf-8").lower()
+            for package in prohibited:
+                self.assertNotRegex(
+                    content, rf"(?m)^\s*{re.escape(package)}\b", f"Prohibited dependency '{package}' in {req_file.name}"
+                )
 
-        prohibited_sdks = ["openai", "anthropic", "google-generativeai", "cohere", "langchain", "litellm"]
+        # NEW-29 (BNCS, 8 Dec 2026: semantic similarity is not approved): the semantic module is removed.
+        for removed in ("requirements-semantic.txt", "services/semantic_matcher.py", "services/similarity.py"):
+            self.assertFalse((engine_root / removed).exists(), f"NEW-29: ai_matching/{removed} must be removed")
 
-        for req_file in req_files:
-            if req_file.exists():
-                content = req_file.read_text(encoding="utf-8").lower()
-                for sdk in prohibited_sdks:
-                    self.assertNotIn(sdk, content, f"Prohibited LLM dependency '{sdk}' detected in {req_file}")
+        # Nothing in the engine may import an embedding provider or model library. The leftover
+        # providers/ package (kept only because this test used to import it) is checked separately
+        # below until Alok deletes it under NEW-29; this test no longer imports it.
+        for source_file in engine_root.rglob("*.py"):
+            parts = source_file.relative_to(engine_root).parts
+            if "tests" in parts or parts[0] == "providers":
+                continue
+            source = source_file.read_text(encoding="utf-8")
+            for forbidden in ("ai_matching.providers", "sentence_transformers", "import torch", "trust_remote_code=True"):
+                self.assertNotIn(forbidden, source, f"{forbidden} found in ai_matching/{source_file.relative_to(engine_root)}")
 
-        # Verify trust_remote_code is explicitly False in embedding provider loader
-        source = inspect.getsource(embedding_provider._load_sentence_transformer)
-        self.assertIn("trust_remote_code=False", source)
-        self.assertIn('device="cpu"', source)
+        # Until providers/ is deleted (NEW-29, Alok): it must hold nothing new and never trust remote code.
+        providers_dir = engine_root / "providers"
+        if providers_dir.exists():
+            leftover = {path.name for path in providers_dir.glob("*.py")}
+            self.assertLessEqual(leftover, {"__init__.py", "embedding_provider.py"}, "NEW-29: no new provider code")
+            for path in providers_dir.glob("*.py"):
+                self.assertNotIn("trust_remote_code=True", path.read_text(encoding="utf-8"))
 
     def test_sec_20_login_rate_limit_blocks_repeated_failed_attempts(self):
         """TD-04 / NEW-06: 6th consecutive failed login in 1 minute returns 429 throttled and recovers after window."""
@@ -538,10 +557,11 @@ class SecurityPostureTests(TestCase):
         env_example = (repo_root / ".env.example").read_text(encoding="utf-8")
         gitignore = (repo_root / ".gitignore").read_text(encoding="utf-8")
 
-        # Root .env.example must keep DJANGO_DEBUG=False and no unapproved embedding model default
+        # Root .env.example must keep DJANGO_DEBUG=False and must never name an embedding model or
+        # turn on a provider (D-11 closed, NEW-29). The EMBEDDING_* lines may be removed entirely.
         self.assertIn("DJANGO_DEBUG=False", env_example)
-        self.assertIn("EMBEDDING_PROVIDER=none", env_example)
-        self.assertRegex(env_example, r"(?m)^EMBEDDING_MODEL_NAME=$")
+        self.assertNotRegex(env_example, r"(?m)^EMBEDDING_MODEL_NAME=\S")
+        self.assertNotRegex(env_example, r"(?m)^EMBEDDING_PROVIDER=(?!none\s*$)")
 
         # .gitignore must block env files, private keys, and local backup dump files
         for pattern in (".env", ".env.*", "*.pem", "*.key", "*.dump", "*.sql", "backups/"):
@@ -920,9 +940,10 @@ class SecurityPostureTests(TestCase):
             "database/requirements.txt",
             "backend/ai_matching/requirements.txt",
             "backend/ai_matching/requirements-dev.txt",
-            "backend/ai_matching/requirements-semantic.txt",
         ):
             self.assertIn(manifest, sec_ci)
+        # NEW-29: the semantic manifest is gone, so the audit loop no longer lists it.
+        self.assertNotIn("requirements-semantic.txt", sec_ci)
         self.assertIn("npm audit --omit=dev --audit-level=high", sec_ci)
         self.assertIn("working-directory: e2e", sec_ci)
         self.assertIn("manage.py check --deploy", sec_ci)
@@ -948,8 +969,9 @@ class SecurityPostureTests(TestCase):
         matching_env = compose["services"]["matching"]["environment"]
         self.assertEqual(str(matching_env.get("HF_HUB_DISABLE_TELEMETRY")), "1")
         self.assertEqual(str(matching_env.get("TRANSFORMERS_OFFLINE")), "1")
-        self.assertEqual(str(matching_env.get("EMBEDDING_PROVIDER")), "${EMBEDDING_PROVIDER:-none}")
-        self.assertEqual(str(matching_env.get("EMBEDDING_MODEL_NAME")), "${EMBEDDING_MODEL_NAME:-}")
+        # No embedding provider or model default (D-11 closed, NEW-29); the keys may be removed entirely.
+        self.assertIn(matching_env.get("EMBEDDING_PROVIDER"), (None, "none", "${EMBEDDING_PROVIDER:-none}"))
+        self.assertIn(matching_env.get("EMBEDDING_MODEL_NAME"), (None, "", "${EMBEDDING_MODEL_NAME:-}"))
 
         fe_env = compose["services"]["frontend"]["environment"]
         self.assertEqual(str(fe_env.get("NEXT_TELEMETRY_DISABLED")), "1")
