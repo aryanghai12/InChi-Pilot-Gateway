@@ -569,9 +569,13 @@ Raised 8 Dec 2026.
 
 ---
 
-**Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (7 Ruff errors in matching code).
+**Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (Ruff lint and format in matching code; Alok's part resolved 17 Dec).
 - ISSUE-046, Alok's part (2026-12-03, PR #116; updated 2026-12-11): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6 and now follows CFG-03, CFG-07, CFG-08, CFG-09, CFG-10 and CFG-12; the engine rejects unknown keys, operators, non-day lead times, non-monthly capacity, price criteria without basis or price unit, and mandatory export or language criteria with 422. The CFG-06/CFG-11 attribute dictionary is a proposal with Adrika (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, not approved). The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
-- NEW-19, Alok's part (re-checked 2026-12-16 on `main` at `379b814`, Ruff 0.17.7): `ruff check ai_matching apps/matching` → All checks passed; `ruff format --check ai_matching apps/matching` → 43 files would be reformatted. **Open:** `ruff format`. AGENTS §G requires a separate formatting-only PR; it is raised after the `fix/alok-week8-implementation` PR merges, because both touch the same files.
+- NEW-19, Alok's part: **Resolved in the formatting-only PR from `chore/new-19-ruff-format` (2026-12-17)**, raised after PR #140 merged (AGENTS §G). Ruff 0.17.7, default settings (the repository has no Ruff configuration), from `backend/`:
+  - `ruff format ai_matching apps/matching` → 36 files reformatted, 18 unchanged; no logic change, line endings kept.
+  - `ruff format --check ai_matching apps/matching` → 54 files already formatted; `ruff check ai_matching apps/matching` → All checks passed.
+  - Tests unchanged before and after: `pytest ai_matching/tests` → 158 passed; `pytest --ds=config.settings apps/matching apps/accounts/tests/test_security_posture.py` → 177 passed; `pytest --ds=config.settings apps` → 295 passed (SQLite, `REQUIRE_ENGINE_TESTS=1`).
+  - The rest of NEW-19 (the other backend apps and the `Django>=5.2,<5.3` pin) stays with Abhishek.
 
 **CFG and v1.3 dependencies (updated 2026-12-14), for the co-owners. Not Alok's code; listed so they are not lost:**
 - **Vishal:**

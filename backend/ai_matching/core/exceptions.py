@@ -24,7 +24,11 @@ class MatchingEngineException(Exception):
     http_status = 500
     default_message = "The matching engine failed to process the request."
 
-    def __init__(self, message: str | None = None, field_errors: dict[str, list[str]] | None = None):
+    def __init__(
+        self,
+        message: str | None = None,
+        field_errors: dict[str, list[str]] | None = None,
+    ):
         self.message = message or self.default_message
         self.field_errors = field_errors or {}
         super().__init__(self.message)
@@ -43,7 +47,9 @@ class RequirementNotReadyError(MatchingEngineException):
 
     code = "requirement_not_ready"
     http_status = 409
-    default_message = "The buyer requirement is not Ready for Matching; no match run can be created."
+    default_message = (
+        "The buyer requirement is not Ready for Matching; no match run can be created."
+    )
 
 
 class CategoryNotActiveError(MatchingEngineException):
@@ -59,7 +65,9 @@ class RequirementIncompleteError(MatchingEngineException):
 
     code = "requirement_incomplete"
     http_status = 422
-    default_message = "The buyer requirement is missing information that matching needs."
+    default_message = (
+        "The buyer requirement is missing information that matching needs."
+    )
 
 
 class RuleEvaluationError(MatchingEngineException):

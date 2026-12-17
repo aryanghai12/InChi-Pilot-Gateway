@@ -151,19 +151,25 @@ class EvidenceVerification(str, Enum):
 # * SELF_DECLARED satisfies a criterion only when the buyer explicitly permits a declaration.
 # * NOT_PROVIDED, EXPIRED, DISCREPANCY and NOT_APPLICABLE never satisfy one: Unknown,
 #   unless an authorised Reviewer recorded an objective confirmed failure (then Fail).
-SOURCE_CHECKED_EVIDENCE_CONDITIONS = frozenset({
-    EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
-    EvidenceCondition.THIRD_PARTY_REPORT_SOURCE_CHECKED,
-})
+SOURCE_CHECKED_EVIDENCE_CONDITIONS = frozenset(
+    {
+        EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+        EvidenceCondition.THIRD_PARTY_REPORT_SOURCE_CHECKED,
+    }
+)
 
-RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS = frozenset({
-    EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
-    EvidenceCondition.THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED,
-})
+RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS = frozenset(
+    {
+        EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
+        EvidenceCondition.THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED,
+    }
+)
 
 # CFG-03 (approved): the only canonical quantity units. Spelling aliases map onto
 # them; no unit or quantity conversion is performed.
-CANONICAL_QUANTITY_UNITS = frozenset({"PIECE", "KILOGRAM", "METRIC_TONNE", "LITRE", "CARTON"})
+CANONICAL_QUANTITY_UNITS = frozenset(
+    {"PIECE", "KILOGRAM", "METRIC_TONNE", "LITRE", "CARTON"}
+)
 
 # CFG-09 (approved): lead time is recorded and compared in whole calendar days only.
 LEAD_TIME_UNIT_DAYS = "DAYS"

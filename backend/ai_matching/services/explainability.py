@@ -54,11 +54,15 @@ def _headline(result: EligibilityResult, findings: Sequence[Finding]) -> str:
     unknown = [f for f in findings if f.outcome == CriterionOutcome.UNKNOWN]
     if result == EligibilityResult.NOT_ELIGIBLE:
         rules = ", ".join(dict.fromkeys(RULE_LABELS[f.rule] for f in failed))
-        return (f"Result NOT_ELIGIBLE for this requirement: {len(failed)} mandatory criterion(s) failed ({rules}). "
-                "Preferences cannot override a mandatory failure.")
+        return (
+            f"Result NOT_ELIGIBLE for this requirement: {len(failed)} mandatory criterion(s) failed ({rules}). "
+            "Preferences cannot override a mandatory failure."
+        )
     if result == EligibilityResult.INFORMATION_REQUIRED:
-        return (f"Result INFORMATION_REQUIRED: no mandatory criterion failed, but {len(unknown)} could not be "
-                "confirmed. Unknown is not a pass.")
+        return (
+            f"Result INFORMATION_REQUIRED: no mandatory criterion failed, but {len(unknown)} could not be "
+            "confirmed. Unknown is not a pass."
+        )
     return f"Result ELIGIBLE: all {len(findings)} mandatory criteria passed."
 
 
@@ -80,35 +84,55 @@ def explain(
     evaluation_date: date,
 ) -> list[str]:
     """Build the explanation lines for one candidate. `preferences` is None when not evaluated."""
-    assessment = (f"assessment {assessment_id} {_version(assessment_version)}" if assessment_id
-                  else "no readiness assessment supplied")
+    assessment = (
+        f"assessment {assessment_id} {_version(assessment_version)}"
+        if assessment_id
+        else "no readiness assessment supplied"
+    )
     lines = [
         _headline(result, findings),
-        (f"Inputs: supplier {supplier_id} {_version(supplier_version)}; product {candidate_id} "
-         f"{_version(product_version)}; requirement {requirement_id} v{requirement_version}."),
+        (
+            f"Inputs: supplier {supplier_id} {_version(supplier_version)}; product {candidate_id} "
+            f"{_version(product_version)}; requirement {requirement_id} v{requirement_version}."
+        ),
         f"Versions: {assessment}; rules {RULES_VERSION}; evaluated on {evaluation_date.isoformat()}.",
     ]
-    lines += [f"{RULE_LABELS[f.rule]} — {f.outcome.value}: {f.detail}" for f in findings]
+    lines += [
+        f"{RULE_LABELS[f.rule]} — {f.outcome.value}: {f.detail}" for f in findings
+    ]
 
-    unresolved = [f.criterion_key for f in findings if f.outcome == CriterionOutcome.UNKNOWN]
+    unresolved = [
+        f.criterion_key for f in findings if f.outcome == CriterionOutcome.UNKNOWN
+    ]
     if unresolved:
         lines.append(f"Information missing or unresolved: {', '.join(unresolved)}.")
     if evidence_notes:
-        conditions = "; ".join(f"{n.evidence_type} = {n.condition}" for n in evidence_notes)
-        lines.append(f"Evidence conditions considered: {conditions}. Receipt of a document is not verification.")
+        conditions = "; ".join(
+            f"{n.evidence_type} = {n.condition}" for n in evidence_notes
+        )
+        lines.append(
+            f"Evidence conditions considered: {conditions}. Receipt of a document is not verification."
+        )
     if quality_issues:
         fields = sorted({issue.field for issue in quality_issues})
         lines.append(f"Data-quality warnings on: {', '.join(fields)}.")
 
     if preferences is None:
-        lines.append(f"Preferences not evaluated: they are evaluated only for ELIGIBLE results (this is {result.value}).")
+        lines.append(
+            f"Preferences not evaluated: they are evaluated only for ELIGIBLE results (this is {result.value})."
+        )
     elif not preferences:
         lines.append("Preferences: none were specified.")
     else:
         met = sum(1 for p in preferences if p.outcome == PreferenceOutcome.MET)
-        lines.append(f"Preferences: Met {met} of {len(preferences)}. They are shown separately and do not change "
-                     "eligibility.")
-        lines += [f"Preference {p.preference_key} — {p.outcome.value}: {p.detail}" for p in preferences]
+        lines.append(
+            f"Preferences: Met {met} of {len(preferences)}. They are shown separately and do not change "
+            "eligibility."
+        )
+        lines += [
+            f"Preference {p.preference_key} — {p.outcome.value}: {p.detail}"
+            for p in preferences
+        ]
 
     lines.append(DECISION_SUPPORT_NOTE)
     return [_line(line) for line in lines]
