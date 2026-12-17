@@ -13,7 +13,6 @@ from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
 from apps.demand.models import BuyerRequirement, ProductCategory, RequirementStatus
 from apps.matching.models import MatchRun
-from apps.matching.schemas.matching_request import RULES_VERSION
 from apps.matching.services.persister import DjangoMatchRunPersister
 from apps.matching.services.result_handler import MatchResultRecord, MatchRunRecord
 from apps.matching.services.supplier_selector import SUPPLIER_STATUS_MAPPING_VERSION
@@ -33,6 +32,9 @@ from apps.registry.models import (
     SupplierStatus,
     SupplierType,
 )
+
+SYNTHETIC_ENGINE = "issue_029_synthetic_fixture"
+SYNTHETIC_RULES_VERSION = "issue-029-fixture-v1"
 
 SUPPLIERS = (
     ("10000000-0000-4000-8000-000000000001", "Demo Cumin and Spice Exports"),
@@ -548,8 +550,8 @@ class Command(BaseCommand):
 
             record = MatchRunRecord(
                 status="completed",
-                engine="deterministic_rules",
-                rules_version=RULES_VERSION,
+                engine=SYNTHETIC_ENGINE,
+                rules_version=SYNTHETIC_RULES_VERSION,
                 evaluation_date=timezone.localdate(),
                 requirement_id=str(requirement.id),
                 requirement_version=requirement.version,

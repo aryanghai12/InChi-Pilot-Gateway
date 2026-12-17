@@ -1318,31 +1318,6 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/v1/products/{id}/archive/:
-    post:
-      operationId: v1_products_archive_create
-      description: Soft-archives a product record so it is excluded from new matching
-        runs.
-      summary: Archive Product
-      parameters:
-      - in: path
-        name: id
-        schema:
-          type: string
-          format: uuid
-        description: A UUID string identifying this Product.
-        required: true
-      tags:
-      - v1
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Product'
-          description: ''
   /api/v1/requirements/:
     get:
       operationId: v1_requirements_list

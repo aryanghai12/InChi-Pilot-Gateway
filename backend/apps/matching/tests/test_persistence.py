@@ -30,6 +30,14 @@ class SeedDemoCommandTests(TestCase):
                 )
             )
             self.assertEqual(
+                set(MatchRun.objects.values_list("engine", flat=True)),
+                {"issue_029_synthetic_fixture"},
+            )
+            self.assertEqual(
+                set(MatchRun.objects.values_list("rules_version", flat=True)),
+                {"issue-029-fixture-v1"},
+            )
+            self.assertEqual(
                 set(MatchResult.objects.values_list("eligibility_result", flat=True)),
                 {"ELIGIBLE", "INFORMATION_REQUIRED", "NOT_ELIGIBLE"},
             )

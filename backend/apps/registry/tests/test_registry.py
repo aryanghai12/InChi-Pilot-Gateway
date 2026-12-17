@@ -234,22 +234,6 @@ class ProductCatalogueTests(TestCase):
         product.refresh_from_db()
         self.assertEqual(product.record_status, "active")
 
-    def test_product_can_be_archived_through_registry_action(self):
-        self.client.force_login(self.analyst)
-        product = Product.objects.create(
-            supplier=self.supplier,
-            product_name="Archived Demo Product",
-            product_category="rice",
-            created_by=self.analyst,
-        )
-
-        response = self.client.post(f"/api/v1/products/{product.id}/archive/", {}, format="json")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
-        self.assertEqual(response.json()["product"]["record_status"], "archived")
-        product.refresh_from_db()
-        self.assertEqual(product.record_status, "archived")
-
     def test_create_product_under_archived_supplier_rejected(self):
         """Cannot create products under an archived supplier."""
         self.client.force_login(self.analyst)

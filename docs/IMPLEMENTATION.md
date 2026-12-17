@@ -217,7 +217,7 @@ python manage.py seed_demo
 Remove-Item Env:DEMO_USER_PASSWORD
 ```
 
-The demo accounts are `demo-platform-admin@bncs.local`, `demo-commercial-analyst@bncs.local` and `demo-reviewer@bncs.local`. All records and stored match outcomes are synthetic fixtures, not real supplier assessments or live matching evaluations. The command does not create the two unresolved roles from Baseline v2.2 or implement unapproved product attributes. Interactive matching/disposition APIs and dashboard integration remain separate work (see the [README status table](../README.md#current-status)).
+The demo accounts are `demo-platform-admin@bncs.local`, `demo-commercial-analyst@bncs.local` and `demo-reviewer@bncs.local`. All records and stored match outcomes are synthetic fixtures, not real supplier assessments or live matching evaluations. Seeded runs use the fixture-only engine `issue_029_synthetic_fixture` and rules version `issue-029-fixture-v1`; their outcomes, including the required Eligible example, are illustrative only. The command does not create the two unresolved roles from Baseline v2.2 or implement unapproved product attributes. Interactive matching/disposition APIs and dashboard integration remain separate work (see the [README status table](../README.md#current-status)).
 
 ### 3.9 Stop, restart, reset
 

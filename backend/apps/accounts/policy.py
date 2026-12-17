@@ -40,7 +40,6 @@ PERMISSIONS = {
         "create": [Role.COMMERCIAL_ANALYST],
         "retrieve": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
         "update": [Role.COMMERCIAL_ANALYST],
-        "archive": [Role.COMMERCIAL_ANALYST],
     },
 
     # Evidence Metadata (M2 / M3)
