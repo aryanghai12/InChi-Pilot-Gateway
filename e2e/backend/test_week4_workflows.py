@@ -651,6 +651,46 @@ def test_m5_ac2_ready_gate_cannot_be_bypassed(records, field, route):
     assert demand.requirement_status == "draft" and demand.version == 1
 
 
+def test_m5_ac1_ac5_create_ready_close_persists_and_audits(records):
+    # Active MVP category only (BNCS v1.3-C4, CFG-04): Agriculture & Food, cumin seeds.
+    client = client_for(records)
+    payload = {
+        "buyer_organisation_name": "Synthetic workflow buyer",
+        "product_category": "Agriculture and Food",
+        "product_specifications": "Cumin seeds; whole; machine cleaned",
+        "quantity_value": "20.00",
+        "quantity_unit": "MT",
+        "delivery_location": "Shanghai, China",
+        "mandatory_criteria": [{"name": "Purity 99%", "type": "mandatory"}],
+        "preferred_criteria": [{"name": "Export experience", "type": "preferred"}],
+    }
+    response = client.post(REQUIREMENTS, payload, format="json")
+    assert response.status_code == 201
+    demand = BuyerRequirement.objects.get(pk=response.json()["id"])
+    assert demand.mandatory_criteria != demand.preferred_criteria
+    assert demand.owner_id == records.users["analyst"].pk
+    event_for(demand, "create")
+    for action, state, version in (
+        ("mark-ready", "ready_for_matching", 2),
+        ("close", "closed", 3),
+    ):
+        assert (
+            client.post(
+                f"{REQUIREMENTS}{demand.pk}/{action}/", {}, format="json"
+            ).status_code
+            == 200
+        )
+        data = client.get(f"{REQUIREMENTS}{demand.pk}/").json()
+        assert data["requirement_status"] == state and data["version"] == version
+        event_for(demand, "mark_ready" if action == "mark-ready" else "close")
+    assert (
+        client.post(
+            f"{REQUIREMENTS}{demand.pk}/mark-ready/", {}, format="json"
+        ).status_code
+        == 400
+    )
+
+
 @pytest.mark.parametrize("resource", ["assessment", "demand"])
 def test_m4_m5_stale_patch_returns_409_without_mutation(records, resource):
     obj = getattr(records, resource)
