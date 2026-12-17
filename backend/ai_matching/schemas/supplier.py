@@ -11,7 +11,7 @@ AC-18; MCH-003).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # declared_attributes holds supplier-declared technical attributes compared by

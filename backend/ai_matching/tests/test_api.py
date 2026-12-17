@@ -1,8 +1,8 @@
 """
 API Tests: FastAPI routes and error envelope.
 
-Tests GET /health (ISSUE-048: reports the real state of the optional semantic
-module), POST /match success with the v2.2 rules engine, the validation
+Tests GET /health (versions only; no semantic fields, NEW-29), POST /match
+success with the v2.2 rules engine, the validation
 envelope (no echoed values), and D-26 explicit failure: every error carries an
 error reference and never any results. Uses FastAPI's TestClient (no network).
 
@@ -11,6 +11,7 @@ Architecture: Component B (FastAPI AI Matching Engine)
 """
 
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from fastapi.testclient import TestClient
@@ -36,23 +37,39 @@ class HealthEndpointTests(unittest.TestCase):
         self.assertEqual(body["status"], "ok")
         self.assertEqual(body["contract_version"], CONTRACT_VERSION)
         self.assertEqual((body["engine"], body["rules_version"]), ("deterministic_rules", RULES_VERSION))
-        self.assertFalse(body["semantic_required"])
 
-    def test_health_reports_whether_the_library_is_importable(self):
-        """ISSUE-048: /health reflects reality, not just configuration."""
-        for available in (True, False):
-            spec = object() if available else None
-            with self.subTest(available=available), \
-                    mock.patch("ai_matching.providers.embedding_provider.importlib.util.find_spec", return_value=spec):
-                self.assertIs(self.client.get("/health").json()["semantic_library_available"], available)
-
-    def test_health_reports_no_model_by_default(self):
+    def test_health_has_no_semantic_or_embedding_fields(self):
+        """NEW-29 (D-28): the engine has no semantic module to report on."""
         body = self.client.get("/health").json()
-        self.assertIn("embedding_model_configured", body)
-        self.assertNotIn("embedding_model_name", body)
+        self.assertEqual(set(body), {"status", "service", "contract_version", "engine", "rules_version"})
 
     def test_interactive_docs_disabled(self):
         self.assertEqual(self.client.get("/docs").status_code, 404)
+
+
+class NoSemanticModuleTests(unittest.TestCase):
+    """NEW-29 (BNCS, 8 Dec 2026, D-28): semantic similarity is not approved."""
+
+    ENGINE = Path(__file__).resolve().parent.parent
+
+    def test_semantic_modules_and_optional_requirements_are_gone(self):
+        for relative in ("services/semantic_matcher.py", "services/similarity.py", "providers/base.py",
+                         "providers/download_model.py", "requirements-semantic.txt"):
+            with self.subTest(path=relative):
+                self.assertFalse((self.ENGINE / relative).exists())
+
+    def test_engine_never_imports_the_remaining_provider_loader(self):
+        """providers/embedding_provider.py stays only for test_sec_19 until NEW-29 closes."""
+        for source in self.ENGINE.rglob("*.py"):
+            if "tests" in source.parts or "providers" in source.parts:
+                continue
+            with self.subTest(file=source.name):
+                self.assertNotIn("ai_matching.providers", source.read_text(encoding="utf-8"))
+
+    def test_engine_dependencies_name_no_embedding_library(self):
+        lines = (self.ENGINE / "requirements.txt").read_text(encoding="utf-8").lower().splitlines()
+        packages = {line.split("==")[0].strip() for line in lines if line.strip() and not line.startswith("#")}
+        self.assertEqual(packages, {"fastapi", "pydantic", "uvicorn"})
 
 
 class MatchEndpointTests(unittest.TestCase):

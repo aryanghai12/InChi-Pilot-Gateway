@@ -538,34 +538,18 @@ class MatchRequestContractTests(unittest.TestCase):
 
 
 class ConfigurationTests(unittest.TestCase):
-    def test_defaults_have_no_model_and_no_provider(self):
-        """ISSUE-048: nothing semantic is configured by default."""
+    def test_defaults_bind_to_loopback(self):
         s = load_settings({})
-        self.assertEqual(s.embedding_provider, "none")
-        self.assertIsNone(s.embedding_model_name)
-        self.assertFalse(s.embedding_model_configured)
-        self.assertTrue(s.embedding_local_files_only)
-        self.assertEqual(s.host, "127.0.0.1")
+        self.assertEqual((s.host, s.port), ("127.0.0.1", 8001))
+
+    def test_settings_have_no_embedding_configuration(self):
+        """NEW-29 (D-28): EMBEDDING_* variables are not read, whatever they say."""
+        s = load_settings({"EMBEDDING_PROVIDER": "sentence_transformers", "EMBEDDING_MODEL_NAME": "any-model"})
+        self.assertEqual(set(vars(s)), {"host", "port"})
 
     def test_matching_needs_no_settings_or_provider(self):
-        """D-21: run_pipeline takes only the request; the semantic provider is not required."""
+        """D-21: run_pipeline takes only the request; no model or provider exists."""
         self.assertEqual(_only(_run([candidate_payload(1)])).eligibility_result, EligibilityResult.ELIGIBLE)
-
-    def test_provider_without_model_rejected(self):
-        with self.assertRaises(ConfigurationError):
-            load_settings({"EMBEDDING_PROVIDER": "sentence_transformers"})
-
-    def test_placeholder_model_name_means_not_configured(self):
-        self.assertIsNone(load_settings({"EMBEDDING_MODEL_NAME": "TBD-D11-PENDING-APPROVAL"}).embedding_model_name)
-
-    def test_unsupported_provider_rejected(self):
-        for provider in ("hosted-api", "fastembed"):
-            with self.subTest(provider=provider), self.assertRaises(ConfigurationError):
-                load_settings({"EMBEDDING_PROVIDER": provider})
-
-    def test_invalid_boolean_rejected(self):
-        with self.assertRaises(ConfigurationError):
-            load_settings({"EMBEDDING_LOCAL_FILES_ONLY": "maybe"})
 
     def test_invalid_port_rejected(self):
         with self.assertRaises(ConfigurationError):

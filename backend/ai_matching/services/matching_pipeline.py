@@ -14,7 +14,7 @@ Matching Pipeline Orchestrator — Baseline v2.2 deterministic rules engine (D-2
 
 Guarantees:
 * No semantic model, embedding, weight, score or percentage is used (D-05, D-21).
-  The semantic provider is off and not required.
+  Semantic similarity is not approved (D-28) and the engine has no such module.
 * A preference can never override a mandatory failure; preferences are not even
   evaluated unless every mandatory criterion passed (AC-13, AC-15).
 * D-26: if deterministic rule evaluation cannot complete, the run raises and

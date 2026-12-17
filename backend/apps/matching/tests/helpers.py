@@ -1,5 +1,5 @@
 """
-Synthetic payload helpers for Django matching integration tests (contract 0.4.0-proposed).
+Synthetic payload helpers for Django matching integration tests (contract 0.4.0).
 
 All values are synthetic. The baseline requirement and candidate are ELIGIBLE
 under the v2.2 rules; criterion keys are examples of the data shape, not

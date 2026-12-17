@@ -13,7 +13,7 @@ eligibility result, bypasses a mandatory rule or invokes an alternative engine.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0-proposed.
+Status: Contract 0.4.0.
 """
 
 
@@ -76,25 +76,3 @@ class ConfigurationError(MatchingEngineException):
     code = "engine_configuration_error"
     http_status = 500
     default_message = "The matching engine is misconfigured."
-
-
-# ---------------------------------------------------------------------------
-# Optional semantic module only (v2.2 §3 "Could", out of MVP scope; never used by
-# the MVP rules engine and never a fallback for it).
-# ---------------------------------------------------------------------------
-
-
-class EmbeddingGenerationError(MatchingEngineException):
-    """Embedding provider unavailable or embedding generation failed."""
-
-    code = "embedding_generation_failed"
-    http_status = 503
-    default_message = "Embedding generation failed."
-
-
-class SimilarityComputationError(MatchingEngineException):
-    """Vectors cannot be compared (empty, dimension mismatch, zero norm, non-finite)."""
-
-    code = "similarity_computation_failed"
-    http_status = 500
-    default_message = "Semantic similarity could not be computed."

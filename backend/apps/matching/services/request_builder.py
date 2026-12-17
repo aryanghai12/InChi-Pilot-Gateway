@@ -30,7 +30,7 @@ lists; the adapter maps each entry without inventing rules:
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0-proposed.
+Status: Contract 0.4.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # The requirement must be Ready for Matching (v2.2 §9.2 rule 1, AC-12).

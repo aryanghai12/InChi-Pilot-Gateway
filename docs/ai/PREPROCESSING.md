@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented; updated for contract `0.4.0-proposed` and the BNCS CFG directions ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md)): units per CFG-03 (approved), countries per CFG-12. |
+| **Status** | Implemented; contract `0.4.0`, with the BNCS CFG directions ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md)): units per CFG-03 (approved), countries per CFG-12. |
 | **Owner** | Alok Tiwari (C7) |
 | **Code** | [`backend/ai_matching/services/preprocessing.py`](../../backend/ai_matching/services/preprocessing.py), tests in [`test_preprocessing.py`](../../backend/ai_matching/tests/test_preprocessing.py) |
 
@@ -28,7 +28,7 @@ Matching is case- and separator-insensitive (`"metric tonnes"`, `"Metric-Tonnes"
 | Capacity period | `WEEK`, `MONTH`, `QUARTER`, `YEAR` recognised; **only `MONTH` is compared** | `registry.CapacityPeriod`, plus `WEEK` (v2.2 PRD-011). CFG-08: no period conversion. |
 | Country (origin, supplier, market) | Any ISO 3166-1 alpha-2 code (`IN` pilot supplier origin, `CN` buyer destination) | **CFG-12.** Names ("India") and alpha-3 codes are flagged `legacy_free_text_value` for correction and **never mapped**. |
 | Category: v2.2 list | `ENG_COMPONENT`, `INDUSTRIAL_INPUT`, `SHELF_STABLE_FOOD` | v2.2 §5.1 |
-| Category: v1.4 list | `AGRICULTURE_FOOD`, `TEXTILES`, `ENGINEERING`, `ELECTRONICS`, `CHEMICALS`, `MINERALS`, `MARINE` | The `apps.demand` "Field Dictionary v1.4" categories. **Configuration v1.3: `AGRICULTURE_FOOD` (also spelt "Agriculture & Food", "Agriculture and Food", `AGRI_FOOD`) is the only active MVP category.** Every other recognised code, in either list, is Phase 2: such a requirement is blocked and such a candidate is reported as not included. A code from one list is never treated as equal to a code from the other. |
+| Category: v1.4 list | `AGRICULTURE_FOOD`, `TEXTILES`, `ENGINEERING`, `ELECTRONICS`, `CHEMICALS`, `MINERALS`, `MARINE`, `PETROLEUM_PRODUCTS` | The `apps.demand` "Field Dictionary v1.4" categories, plus `PETROLEUM_PRODUCTS` (also spelt `PETROLEUM`), the one D-02 shortlist category v1.4 does not list. **Configuration v1.3: `AGRICULTURE_FOOD` (also spelt "Agriculture & Food", "Agriculture and Food", `AGRI_FOOD`) is the only active MVP category.** Every other recognised code, in either list, is Phase 2: such a requirement is blocked and such a candidate is reported as not included. A code from one list is never treated as equal to a code from the other. |
 | Currency | Any three-letter alphabetic code | ISO 4217 shape only |
 | Price basis | Upper-case token, e.g. `FOB`, `CIF` | Compared exactly; `FOB` and `FOB_MUMBAI` are different |
 | Evidence type | Upper-case token, e.g. `TEST_REPORT` | Requirement `evidence_type` / registry `document_type` |
@@ -59,22 +59,9 @@ The lasting fix is controlled values at the source (Vishal and Adrika).
 
 Optional requirement fields (target market, delivery country, lead time) are flagged only when present but unrecognised.
 
-## 5. Embedding-ready records: optional module only
+## 5. No embedding-ready text
 
-**Not used by MVP matching (D-21).** These records exist only for the optional semantic module, a v2.2 §3 *Could* that is out of MVP scope ([EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md)). The rules engine never reads them.
-
-Template `embedding-text-v0`: labelled lines, empty fields omitted, joined by newlines.
-
-| Record | Lines, in order |
-|---|---|
-| Candidate | `Product`, `Category` (code if recognised, else raw), `Description`, `Specifications`, `Supplier capability` (supplier industry description) |
-| Requirement | `Requirement` (title), `Category`, `Specification` |
-
-Numeric and commercial fields (MOQ, price, currency, capacity, lead time) are excluded. Those are matched by rules, not by semantic similarity.
-
-`source_hash = SHA-256("embedding-text-v0\n" + text)`. It matches TD-01's `embedding_source_hash`: Vishal's stored embedding can be reused while the hash is unchanged and must be regenerated when it changes. Whitespace-only edits don't change the hash. Changing the template means bumping the version, which changes every hash.
-
-English only; multilingual is Phase 2 (DS-11). Mandarin fields are not embedded.
+Stage 1 prepares no text for embedding. Semantic similarity is not approved (BNCS, 8 Dec 2026, D-28), so the `embedding-text-v0` records and their source hashes were removed with the rest of the semantic module (NEW-29, 16 Dec 2026).
 
 ## 6. Open
 
