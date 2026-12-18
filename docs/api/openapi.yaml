@@ -1144,6 +1144,159 @@ paths:
           description: ''
         '400':
           description: Validation error.
+  /api/v1/matching/runs/:
+    get:
+      operationId: v1_matching_runs_list
+      description: Stored match runs, newest first, paginated. Read-only for every
+        role.
+      summary: List match runs
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: requirement_id
+        schema:
+          type: string
+          format: uuid
+        description: Runs for one buyer requirement.
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - completed
+          - failed
+        description: completed or failed (case-insensitive).
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMatchRunList'
+          description: ''
+    post:
+      operationId: v1_matching_runs_create
+      description: Runs the Baseline v2.2 deterministic rules engine (D-21) for one
+        Ready for Matching requirement against every candidate product. Candidates
+        the CFG-05 prefilter leaves out, or in a Phase 2 category, are listed in excluded_candidates
+        with a reason and get no eligibility result (NEW-31, v1.3-C4). An engine failure
+        is stored as a failed run with an error reference and no results (D-26); there
+        is no fallback engine.
+      summary: Start a match run
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchRunCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MatchRunCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MatchRunCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchRun'
+          description: The stored run. status is 'completed' with results, or 'failed'
+            (D-26) with no results, the safe error_message and an error_reference.
+            Both are audited.
+        '400':
+          description: 'validation_error: invalid input, or the requirement cannot
+            be matched (not Ready for Matching, readiness blockers, or a Phase 2 category).
+            No run is created.'
+        '404':
+          description: 'not_found: unknown requirement or run.'
+        '409':
+          description: 'conflict: the requirement version changed since the user loaded
+            it.'
+  /api/v1/matching/runs/{id}/:
+    get:
+      operationId: v1_matching_runs_retrieve
+      description: One stored match run with its results.
+      summary: Read a match run
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this match run.
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchRun'
+          description: ''
+  /api/v1/matching/runs/{id}/retry/:
+    post:
+      operationId: v1_matching_runs_retry_create
+      description: 'Authorised retry (D-26): runs the same requirement again as a
+        new, independent run with the same preconditions. The original run is not
+        changed.'
+      summary: Retry a match run
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this match run.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchRunRetryRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MatchRunRetryRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MatchRunRetryRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchRun'
+          description: The stored run. status is 'completed' with results, or 'failed'
+            (D-26) with no results, the safe error_message and an error_reference.
+            Both are audited.
+        '400':
+          description: 'validation_error: invalid input, or the requirement cannot
+            be matched (not Ready for Matching, readiness blockers, or a Phase 2 category).
+            No run is created.'
+        '404':
+          description: 'not_found: unknown requirement or run.'
+        '409':
+          description: 'conflict: the requirement version changed since the user loaded
+            it.'
   /api/v1/products/:
     get:
       operationId: v1_products_list
@@ -2352,6 +2505,16 @@ components:
       - total_products
       - total_suppliers
       - work_queue
+    EligibilityResultEnum:
+      enum:
+      - ELIGIBLE
+      - INFORMATION_REQUIRED
+      - NOT_ELIGIBLE
+      type: string
+      description: |-
+        * `ELIGIBLE` - Eligible
+        * `INFORMATION_REQUIRED` - Information required
+        * `NOT_ELIGIBLE` - Not eligible
     EvidenceConditionEnum:
       enum:
       - not_provided
@@ -2493,6 +2656,63 @@ components:
           $ref: '#/components/schemas/EvidenceConditionEnum'
       required:
       - reason
+    ExcludedCandidate:
+      type: object
+      description: A candidate that was not evaluated, with the reason (CFG-05 prefilter,
+        v1.3-C4; NEW-31).
+      properties:
+        candidate_id:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          readOnly: true
+        reason_code:
+          type: string
+          readOnly: true
+          description: For example supplier_not_active, product_archived, no_review_complete_assessment,
+            assessment_not_ready_for_matching or category_not_active.
+        detail:
+          type: string
+          readOnly: true
+      required:
+      - candidate_id
+      - detail
+      - reason_code
+      - supplier_id
+    InputVersion:
+      type: object
+      description: The exact inputs one candidate was evaluated from (v2.2 AC-18).
+      properties:
+        candidate_id:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          readOnly: true
+        supplier_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        product_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        assessment_id:
+          type: string
+          readOnly: true
+          nullable: true
+        assessment_version:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - assessment_id
+      - assessment_version
+      - candidate_id
+      - product_version
+      - supplier_id
+      - supplier_version
     LeadTimeUnitEnum:
       enum:
       - DAYS
@@ -2518,6 +2738,266 @@ components:
       required:
       - email
       - password
+    MandatoryFinding:
+      type: object
+      description: 'One mandatory-rule finding (v2.2 §9.2): PASS, UNKNOWN or FAIL
+        with its explanation.'
+      properties:
+        rule:
+          type: string
+          readOnly: true
+        criterion_key:
+          type: string
+          readOnly: true
+        outcome:
+          type: string
+          readOnly: true
+          description: PASS, UNKNOWN or FAIL.
+        detail:
+          type: string
+          readOnly: true
+      required:
+      - criterion_key
+      - detail
+      - outcome
+      - rule
+    MatchResult:
+      type: object
+      description: One evaluated candidate. It has an eligibility result; it carries
+        no score.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        candidate_id:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          readOnly: true
+        supplier_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        product_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        assessment_id:
+          type: string
+          readOnly: true
+          nullable: true
+        assessment_version:
+          type: integer
+          readOnly: true
+          nullable: true
+        readiness_outcome:
+          type: string
+          readOnly: true
+          nullable: true
+        eligibility_result:
+          allOf:
+          - $ref: '#/components/schemas/EligibilityResultEnum'
+          readOnly: true
+        mandatory_findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/MandatoryFinding'
+          readOnly: true
+        preferences_evaluated:
+          type: boolean
+          readOnly: true
+        preference_findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreferenceFinding'
+          readOnly: true
+        preferences_met:
+          type: integer
+          readOnly: true
+        preferences_total:
+          type: integer
+          readOnly: true
+        explanation:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResultWarning'
+          readOnly: true
+      required:
+      - assessment_id
+      - assessment_version
+      - candidate_id
+      - eligibility_result
+      - explanation
+      - id
+      - mandatory_findings
+      - preference_findings
+      - preferences_evaluated
+      - preferences_met
+      - preferences_total
+      - product_version
+      - readiness_outcome
+      - supplier_id
+      - supplier_version
+      - warnings
+    MatchRun:
+      type: object
+      description: |-
+        A stored match run (completed or failed). A failed run (D-26) has no results, keeps its
+        input and rules versions, and shows only the safe message and the error reference.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        run_id:
+          type: string
+          format: uuid
+          readOnly: true
+        requirement_id:
+          type: string
+          format: uuid
+          readOnly: true
+        requirement_title:
+          type: string
+          readOnly: true
+        requirement_version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusEnum'
+          readOnly: true
+        engine:
+          type: string
+          readOnly: true
+        rules_version:
+          type: string
+          readOnly: true
+        evaluation_date:
+          type: string
+          format: date
+          readOnly: true
+        supplier_status_mapping_version:
+          type: string
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        correlation_id:
+          type: string
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+        candidates_submitted:
+          type: integer
+          readOnly: true
+        candidates_eligible:
+          type: integer
+          readOnly: true
+        candidates_information_required:
+          type: integer
+          readOnly: true
+        candidates_not_eligible:
+          type: integer
+          readOnly: true
+        candidates_not_included:
+          type: integer
+          readOnly: true
+        input_versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/InputVersion'
+          readOnly: true
+        excluded_candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExcludedCandidate'
+          readOnly: true
+        run_warnings:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        error_code:
+          type: string
+          readOnly: true
+        error_message:
+          type: string
+          readOnly: true
+        error_reference:
+          type: string
+          readOnly: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchResult'
+          readOnly: true
+      required:
+      - actor
+      - candidates_eligible
+      - candidates_information_required
+      - candidates_not_eligible
+      - candidates_not_included
+      - candidates_submitted
+      - correlation_id
+      - engine
+      - error_code
+      - error_message
+      - error_reference
+      - evaluation_date
+      - excluded_candidates
+      - finished_at
+      - id
+      - input_versions
+      - requirement_id
+      - requirement_title
+      - requirement_version
+      - results
+      - rules_version
+      - run_id
+      - run_warnings
+      - started_at
+      - status
+      - supplier_status_mapping_version
+    MatchRunCreateRequest:
+      type: object
+      description: Start a match run for one buyer requirement (Ready for Matching
+        only, v2.2 AC-12).
+      properties:
+        requirement_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+          description: 'Optional: the requirement version the user saw. A different
+            current version gives 409.'
+      required:
+      - requirement_id
+    MatchRunRetryRequest:
+      type: object
+      description: 'Authorised retry (D-26): a new, independent run for the same requirement.'
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: 'Optional: the requirement version the user saw. A different
+            current version gives 409.'
     MoqUnitEnum:
       enum:
       - MT
@@ -2639,6 +3119,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EvidenceItem'
+    PaginatedMatchRunList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchRun'
     PaginatedProductList:
       type: object
       required:
@@ -3106,6 +3609,24 @@ components:
           maximum: 2147483647
           minimum: 0
           description: Optimistic concurrency tracking version.
+    PreferenceFinding:
+      type: object
+      description: One preference finding, reported as Met / Not Met / Unknown and
+        never weighted (D-05).
+      properties:
+        preference_key:
+          type: string
+          readOnly: true
+        outcome:
+          type: string
+          readOnly: true
+        detail:
+          type: string
+          readOnly: true
+      required:
+      - detail
+      - outcome
+      - preference_key
     Product:
       type: object
       description: |-
@@ -3573,6 +4094,24 @@ components:
       - closed
       - draft
       - ready_for_matching
+    ResultWarning:
+      type: object
+      description: A missing-information or data-quality warning on one candidate
+        (v2.2 §9.4).
+      properties:
+        flag:
+          type: string
+          readOnly: true
+        field:
+          type: string
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+      required:
+      - field
+      - flag
+      - message
     RoleEnum:
       enum:
       - platform_admin
@@ -3591,6 +4130,14 @@ components:
       description: |-
         * `/readiness` - /readiness
         * `/requirements` - /requirements
+    StatusEnum:
+      enum:
+      - completed
+      - failed
+      type: string
+      description: |-
+        * `completed` - Completed
+        * `failed` - Failed
     Supplier:
       type: object
       description: |-
