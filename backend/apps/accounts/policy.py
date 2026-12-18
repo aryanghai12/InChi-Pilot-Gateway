@@ -82,6 +82,8 @@ PERMISSIONS = {
     # Matching Runs & Explanations (M6)
     "match_run": {
         "create": [Role.COMMERCIAL_ANALYST, Role.REVIEWER],
+        # D-26 authorised retry: a new, independent run; same roles as "create". UNAPPROVED (D-09).
+        "retry": [Role.COMMERCIAL_ANALYST, Role.REVIEWER],
         "list": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
         "retrieve": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
     },
