@@ -201,7 +201,7 @@ The three roles implemented today are `platform_admin`, `commercial_analyst` and
 
 ### 3.8 Seed the synthetic ISSUE-029 demo dataset
 
-The backend provides an idempotent `seed_demo` command for the synthetic dataset. It creates three suppliers with seven products, three buyer requirements, six stored match runs/results, evidence examples, and one account for each of the three roles currently implemented. One product has no Review Complete assessment while another product from the same supplier does; a Phase 2 candidate is recorded as excluded, not as an eligibility result. One requirement intentionally has a mandatory evidence criterion without an assurance level and remains Draft.
+The backend provides an idempotent `seed_demo` command for the synthetic dataset. It creates three suppliers with six Agriculture & Food products, three buyer requirements, six stored match runs/results, evidence examples, and one account for each of the three roles currently implemented. One product has no Review Complete assessment while another product from the same supplier does. The seed contains no inactive-category products; matching tests cover the `category_not_active` exclusion separately. One requirement intentionally has a mandatory evidence criterion without an assurance level and remains Draft.
 
 For Docker Compose, set `DEMO_USER_PASSWORD` in the ignored repository-root `.env` before starting/recreating the backend. Do not commit the password or use a real credential. If it is omitted, the command still seeds the fixture but creates the role accounts with unusable passwords and prints a warning; set the variable and rerun to enable login.
 

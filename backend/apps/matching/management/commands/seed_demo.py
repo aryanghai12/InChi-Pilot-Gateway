@@ -12,7 +12,7 @@ from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
 from apps.demand.models import BuyerRequirement, ProductCategory, RequirementStatus
-from apps.matching.models import MatchRun
+from apps.matching.models import MatchResult, MatchRun
 from apps.matching.services.persister import DjangoMatchRunPersister
 from apps.matching.services.result_handler import MatchResultRecord, MatchRunRecord
 from apps.matching.services.supplier_selector import SUPPLIER_STATUS_MAPPING_VERSION
@@ -35,6 +35,8 @@ from apps.registry.models import (
 
 SYNTHETIC_ENGINE = "issue_029_synthetic_fixture"
 SYNTHETIC_RULES_VERSION = "issue-029-fixture-v1"
+LEGACY_PHASE_TWO_PRODUCT_ID = "20000000-0000-4000-8000-000000000007"
+LEGACY_PHASE_TWO_ASSESSMENT_ID = "40000000-0000-4000-8000-000000000006"
 
 SUPPLIERS = (
     ("10000000-0000-4000-8000-000000000001", "Demo Cumin and Spice Exports"),
@@ -93,14 +95,6 @@ PRODUCTS = (
         "supplier_id": SUPPLIERS[2][0],
         "name": "Black pepper",
         "category": "Agriculture & Food",
-        "price_min": "800",
-        "price_max": "1000",
-    },
-    {
-        "id": "20000000-0000-4000-8000-000000000007",
-        "supplier_id": SUPPLIERS[2][0],
-        "name": "Synthetic Phase 2 candidate",
-        "category": ProductCategory.TEXTILES,
         "price_min": "800",
         "price_max": "1000",
     },
@@ -213,6 +207,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             users = self._seed_users(password)
             suppliers = self._seed_suppliers(users[Role.COMMERCIAL_ANALYST])
+            self._remove_legacy_phase_two_fixture()
             products = self._seed_products(suppliers, users[Role.COMMERCIAL_ANALYST])
             assessments = self._seed_assessments(products, users)
             self._seed_evidence(products, assessments)
@@ -225,7 +220,7 @@ class Command(BaseCommand):
                 "set the variable and rerun seed_demo to enable login."
             ))
         self.stdout.write(self.style.SUCCESS(
-            "ISSUE-029 demo data is ready: 3 suppliers, 7 products, 3 requirements, "
+            "ISSUE-029 demo data is ready: 3 suppliers, 6 products, 3 requirements, "
             "6 match runs, and one account for each implemented role."
         ))
 
@@ -298,6 +293,48 @@ class Command(BaseCommand):
             )
             products[str(product.id)] = product
         return products
+
+    def _remove_legacy_phase_two_fixture(self):
+        product = Product.objects.filter(pk=LEGACY_PHASE_TWO_PRODUCT_ID).first()
+        assessment = ReadinessAssessment.objects.filter(
+            pk=LEGACY_PHASE_TWO_ASSESSMENT_ID,
+        ).first()
+        if product is None and assessment is None:
+            return
+        if product is None or assessment is None:
+            raise CommandError(
+                "The legacy Phase 2 demo fixture is incomplete; inspect the product "
+                "and assessment before reseeding."
+            )
+
+        linked_product_ids = set(
+            str(product_id)
+            for product_id in assessment.linked_products.values_list("id", flat=True)
+        )
+        if not (
+            str(product.supplier_id) == SUPPLIERS[2][0]
+            and product.product_name == "Synthetic Phase 2 candidate"
+            and product.product_category == "Textiles"
+            and product.description == "Synthetic product record for ISSUE-029 demonstration."
+            and product.specifications == "Synthetic Phase 2 candidate"
+            and product.version == 1
+            and assessment.supplier_id == product.supplier_id
+            and assessment.workflow_state == WorkflowState.REVIEW_COMPLETE
+            and assessment.readiness_outcome == ReadinessOutcome.READY_FOR_MATCHING
+            and assessment.submission_notes == "Synthetic ISSUE-029 demo assessment."
+            and assessment.reviewer_notes == "Synthetic demo assessment; not a real supplier review."
+            and linked_product_ids == {str(product.id)}
+            and not assessment.evidence_items.exists()
+            and not product.evidence_items.exists()
+            and not MatchResult.objects.filter(candidate_id=str(product.id)).exists()
+        ):
+            raise CommandError(
+                "The legacy Phase 2 demo fixture contains unexpected data; inspect it "
+                "before reseeding."
+            )
+
+        assessment.delete()
+        product.delete()
 
     def _seed_assessments(self, products, users):
         assessments = {}
@@ -496,7 +533,6 @@ class Command(BaseCommand):
                 "finding": "PASS",
                 "rule": "REQUIRED_EVIDENCE",
                 "detail": "Synthetic required evidence is recorded as source checked.",
-                "inactive_product": "20000000-0000-4000-8000-000000000007",
             },
         )
 
@@ -507,6 +543,7 @@ class Command(BaseCommand):
             requirement = requirements[spec["requirement"]]
             product = products[spec["product"]]
             assessment = assessments[spec["product"]]
+            existing = MatchRun.objects.filter(pk=run_id).first()
             result = _result(
                 product,
                 assessment,
@@ -516,8 +553,6 @@ class Command(BaseCommand):
                 spec["detail"],
             )
             included_ids = [spec["product"]]
-            if "inactive_product" in spec:
-                included_ids.append(spec["inactive_product"])
             input_versions = tuple(
                 {
                     "candidate_id": product_id,
@@ -539,20 +574,11 @@ class Command(BaseCommand):
                     "reason_code": reason_code,
                     "detail": detail,
                 },)
-            if "inactive_product" in spec:
-                inactive_product = products[spec["inactive_product"]]
-                excluded += ({
-                    "candidate_id": str(inactive_product.id),
-                    "supplier_id": str(inactive_product.supplier_id),
-                    "reason_code": "category_not_active",
-                    "detail": "The product category is inactive for the MVP and was not evaluated.",
-                },)
-
             record = MatchRunRecord(
                 status="completed",
                 engine=SYNTHETIC_ENGINE,
                 rules_version=SYNTHETIC_RULES_VERSION,
-                evaluation_date=timezone.localdate(),
+                evaluation_date=existing.evaluation_date if existing else timezone.localdate(),
                 requirement_id=str(requirement.id),
                 requirement_version=requirement.version,
                 actor_id=str(actor.id),
@@ -630,9 +656,74 @@ class Command(BaseCommand):
             and existing.excluded_candidates == list(record.excluded_candidates)
             and existing.supplier_status_mapping_version == record.supplier_status_mapping_version
         )
+        if not run_matches and self._is_legacy_phase_two_run(
+            existing,
+            record,
+            run_id,
+            expected_results,
+            stored_results,
+        ):
+            existing.candidates_submitted = record.candidates_submitted
+            existing.input_versions = list(record.input_versions)
+            existing.excluded_candidates = list(record.excluded_candidates)
+            existing.save(
+                update_fields=[
+                    "candidates_submitted",
+                    "input_versions",
+                    "excluded_candidates",
+                ]
+            )
+            return existing, False
+
         if not run_matches or stored_results != expected_results:
             raise CommandError(
                 f"Demo match run {run_id} already exists with different data; "
                 "resolve the existing fixture before reseeding."
             )
         return existing, False
+
+    def _is_legacy_phase_two_run(
+        self,
+        existing,
+        record,
+        run_id,
+        expected_results,
+        stored_results,
+    ):
+        legacy_exclusion = [{
+            "candidate_id": LEGACY_PHASE_TWO_PRODUCT_ID,
+            "supplier_id": SUPPLIERS[2][0],
+            "reason_code": "category_not_active",
+            "detail": "The product category is inactive for the MVP and was not evaluated.",
+        }]
+        legacy_input_versions = [
+            item
+            for item in existing.input_versions
+            if item.get("candidate_id") == LEGACY_PHASE_TWO_PRODUCT_ID
+        ]
+        current_input_versions = [
+            item
+            for item in existing.input_versions
+            if item.get("candidate_id") != LEGACY_PHASE_TWO_PRODUCT_ID
+        ]
+        return (
+            run_id == RUN_IDS[-1]
+            and existing.candidates_submitted == record.candidates_submitted + 1
+            and len(legacy_input_versions) == 1
+            and current_input_versions == list(record.input_versions)
+            and existing.excluded_candidates == legacy_exclusion
+            and str(existing.requirement_id) == str(record.requirement_id)
+            and existing.requirement_version == record.requirement_version
+            and existing.status == record.status
+            and existing.engine == record.engine
+            and existing.rules_version == record.rules_version
+            and existing.evaluation_date == record.evaluation_date
+            and (str(existing.actor_id) if existing.actor_id is not None else None) == record.actor_id
+            and existing.correlation_id == record.correlation_id
+            and existing.candidates_eligible == record.candidates_eligible
+            and existing.candidates_information_required == record.candidates_information_required
+            and existing.candidates_not_eligible == record.candidates_not_eligible
+            and existing.run_warnings == list(record.run_warnings)
+            and existing.supplier_status_mapping_version == record.supplier_status_mapping_version
+            and stored_results == expected_results
+        )
