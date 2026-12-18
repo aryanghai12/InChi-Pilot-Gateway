@@ -3,14 +3,42 @@
 Data and Platform Services Engineer
 
 
+## Week 8 - 14 December-18 December 2026
+
+**Completed**
+- Reviewed the Matching Engine Contract 0.4.0 and documented the database-package field crosswalk and unresolved implementation gaps — drafted; no model or migration changes — [data dictionary](../../database/docs/data-dictionary.md)
+- Added a field-level inventory for the implemented database schema and updated the PostgreSQL backup/recovery instructions — drafted locally on 18 December; not committed or pushed — [data dictionary](../../database/docs/data-dictionary.md) and [backup and recovery guide](../../database/docs/backup-recovery.md)
+
+**Tests and validation**
+- `git diff --check -- docs/daily-reports/vishal-chauhan.md database/docs/data-dictionary.md database/docs/backup-recovery.md` → passed
+- Read-only comparison of current PostgreSQL `public` columns with the model inventory; PostgreSQL, `pg_dump` and `pg_restore` reported version 17.11.
+- No backup or restore was run for this update. The 4 December restore drill remains historical evidence.
+
+**Blocked, dependencies and decisions needed**
+- Contract-dependent live-backend fields remain pending owner/approval decisions; changes in `database/` alone do not update `backend/apps/`.
+
+**Next**
+- Review the documentation changes and decide when to commit and push the `DATABASE` branch; no push was made as part of this work.
+
+## Week 7 - 07 December-11 December 2026
+
+**Completed**
+- Updated the database-package index review with the backend and frontend owners' confirmations; the review keeps live-backend recommendations separate from this package — merged in [PR #123](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/123) — [Week 6 index review](../../database/docs/week6-index-review.md)
+- Reran database validation on 7 December: Django system check passed, migration check found no changes, and all 28 database tests passed — [database test evidence](../../database/docs/test-evidence.md)
+- Reviewed ISSUE-029's `seed_demo` request and clarified that implementation and its acceptance test belong in the live backend; no backend code was changed in the database package.
+
+**Pending / not verified**
+- The Week 7 schema-freeze and migration-from-empty checks, and performance verification at the assigned seed volume, are not evidenced in the database-package reports reviewed here.
+- Available records do not establish day-by-day activity for every date in this week; this summary does not claim that unrecorded days were `No update`.
+
+**Next**
+- Week 8: finalize the data dictionary and backup/recovery guide, keeping unresolved live-backend contract items clearly marked as pending.
+
 ## Week 6 - 30 November-04 December 2026
 
 **Completed**
 - Completed PostgreSQL backup and restore verification on 4 December. Counts matched for supplier, product, buyer requirement and version, readiness assessment, and readiness audit-event tables; append-only triggers were restored, and temporary verification artifacts were removed - [backup and recovery evidence](../../database/docs/backup-recovery.md)
 - Consolidated the database-package M9 index, plan-review and recovery evidence - [Week 6 index review](../../database/docs/week6-index-review.md) and [database test evidence](../../database/docs/test-evidence.md)
-
-**Follow-up validation recorded after Week 6**
-- On 7 December, `python -m django check` passed, `python -m django makemigrations --check --dry-run` reported no changes, and all 28 database tests passed - [database test evidence](../../database/docs/test-evidence.md)
 
 **Pending / not verified**
 - The Week 6 index review and representative query plans were run on 26 November, before the revised timeline's Week 6 dates; the dated work is recorded under Week 5 below.
