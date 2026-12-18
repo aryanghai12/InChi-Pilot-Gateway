@@ -87,6 +87,7 @@ services:
       # Optional first platform administrator (TD-08). Skipped when either is empty.
       INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
     expose:
       - "8000"

@@ -24,8 +24,7 @@ lists; the adapter maps each entry without inventing rules:
   Unknown. (Blocking such a requirement from becoming Ready for Matching is the
   demand app's readiness gate, owned by Abhishek/Vishal.) No self-declaration is
   accepted unless the entry permits it explicitly.
-* price_unit (CFG-07) has no source field in BuyerRequirement yet, so it is sent
-  empty and a target price cannot pass until Vishal/Abhishek add one.
+* price_unit (CFG-07) is read from BuyerRequirement and compared exactly by the engine.
 * delivery_window_start/end are the fulfilment window for CFG-08.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
@@ -237,8 +236,7 @@ def requirement_payload_from_model(requirement) -> BuyerRequirementPayload:
         target_price_max=requirement.target_price_max,
         currency_code=requirement.currency_code or "",
         price_basis=requirement.price_basis or "",
-        price_unit=getattr(requirement, "price_unit", "")
-        or "",  # no source field yet (CFG-07)
+        price_unit=requirement.price_unit or "",
         required_lead_time_value=requirement.required_lead_time_value,
         required_lead_time_unit=requirement.required_lead_time_unit or "",
         delivery_window_start=_iso(requirement.delivery_window_start),

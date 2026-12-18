@@ -219,7 +219,6 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             correlation_id=correlation_id,
         )
 
-
 class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     Evidence metadata viewset (EVD-01 to EVD-10).

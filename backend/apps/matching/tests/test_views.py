@@ -46,7 +46,6 @@ from apps.matching.services.supplier_selector import (
     SUPPLIER_STATUS_MAPPING_VERSION,
     CandidateAssessment,
     latest_review_complete_assessment,
-    prefilter_candidates,
 )
 from apps.matching.tests.helpers import (
     EVALUATION_DATE,
@@ -54,7 +53,7 @@ from apps.matching.tests.helpers import (
     engine_success_response,
 )
 from apps.readiness.models import ReadinessAssessment
-from apps.registry.models import Product, Supplier, SupplierStatus
+from apps.registry.models import Product, ProductStatus, Supplier, SupplierStatus
 
 
 class _FakeClient:
@@ -100,7 +99,12 @@ def _ready_requirement(**overrides) -> BuyerRequirement:
             {"id": "p-1", "name": "Fast delivery", "type": "preferred"}
         ],
         "required_evidence": [
-            {"id": "e-1", "document_name": "QUALITY_CERTIFICATE", "is_mandatory": True}
+            {
+                "id": "e-1",
+                "document_name": "QUALITY_CERTIFICATE",
+                "is_mandatory": True,
+                "verification": "presence",
+            }
         ],
     }
     fields.update(overrides)
@@ -225,18 +229,19 @@ class RequirementAdapterTests(TestCase):
         )
 
     def test_delivery_window_and_price_unit(self):
-        """CFG-08 window is carried; CFG-07 price unit has no source field yet, so it is empty."""
+        """CFG-08 window and CFG-07 price unit are carried to the engine."""
         payload = requirement_payload_from_model(
             _ready_requirement(
                 delivery_window_start=date(2026, 12, 1),
                 delivery_window_end=date(2026, 12, 31),
+                price_unit="METRIC_TONNE",
             )
         )
         self.assertEqual(
             (payload.delivery_window_start, payload.delivery_window_end),
             ("2026-12-01", "2026-12-31"),
         )
-        self.assertEqual(payload.price_unit, "")
+        self.assertEqual(payload.price_unit, "METRIC_TONNE")
 
 
 def _ready_assessment(**overrides) -> CandidateAssessment:
@@ -518,19 +523,10 @@ class MatchingServiceTests(TestCase):
         self._assert_not_included(SUPPLIER_NOT_ACTIVE)
 
     def test_archived_product_is_not_included(self):
-        """CFG-05: the registry has no product archive state yet; the prefilter honours one when it exists."""
-        product = SimpleNamespace(
-            id="p-arch",
-            supplier_id=str(self.supplier.id),
-            supplier=self.supplier,
-            record_status="archived",
-        )
-        included, excluded = prefilter_candidates(
-            [product], {"p-arch": self.assessment}
-        )
-        self.assertEqual(
-            (included, [e.reason_code for e in excluded]), ([], [PRODUCT_ARCHIVED])
-        )
+        """CFG-05: archived products are excluded before evaluation."""
+        self.product.record_status = ProductStatus.ARCHIVED
+        self.product.save()
+        self._assert_not_included(PRODUCT_ARCHIVED)
 
     def test_supplier_without_review_complete_assessment_is_not_included(self):
         self._assert_not_included(NO_REVIEW_COMPLETE_ASSESSMENT, assessment=None)
