@@ -6,7 +6,7 @@
 | **Submitted to** | **Aryan Ghai** — Technical Project Coordinator, Product Operations & Integration Governance (`AGENTS.md §C1`) |
 | **Technical Owners** | **Alok Tiwari** (AI Matching & Data Intelligence — Component B & `apps/matching`), **Abhishek Kumar** (Application Backend & Access Control — APIs, Auth, Throttling), **Vishal Chauhan** (Data & Audit Storage), **Priyanka Singh** (Frontend UI), **Harish Pal** (QA Automation) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §3, §9, §14; [`../../AGENTS.md`](../../AGENTS.md) §A, §B, §C; [`THREAT_MODEL.md`](THREAT_MODEL.md); [`REMEDIATION_REGISTER.md`](REMEDIATION_REGISTER.md) |
-| **Document Status** | Updated Proposal v2.2 — Reconciled against PR #108 (`b584533`), Team Reviews (Priyanka, Vishal, Abhishek), Open PRs (#113, #116, #118), and BNCS `D-04`/`D-05`/`D-06`/`D-21`/`D-26` (7 December 2026) |
+| **Document Status** | Week 7 Gate 4 Sync (Updated 14 Dec 2026 against `upstream/main` `339a6b4`: PRs #108, #113, #116, #118, #123, #126, #127, #132 merged; BNCS `CFG-v1.3-CONF-01` recorded in PR #124; open PR #130) |
 
 ---
 
@@ -14,7 +14,7 @@
 
 Define a practical, evidence-backed security architecture, remediation plan, and verification baseline for **InChi Pilot Gateway v0.1** matching and data-intelligence components (`backend/apps/matching/` and `backend/ai_matching/`).
 
-This document explicitly separates **controls live on `main`**, **controls implemented in open PRs (`#108`, `#113`, `#116`, `#118`) awaiting owner sign-off/merge**, **open security/integrity findings** (§5), and **pending decisions** (`D-09`, `D-16`, `D-22`, `D-25`). Nothing unmerged or unbuilt is represented as live on `main`.
+This document explicitly separates **controls live on `upstream/main` (`339a6b4`)**, **remaining open items in PR #124 / #130 / #121**, **open security/integrity findings** (§5), and **pending decisions** (`D-09`, `D-16`, `D-22`). Nothing unmerged or unbuilt is represented as live on `main`.
 
 ---
 
@@ -47,14 +47,15 @@ InChi Pilot Gateway v0.1 is a private, internal decision-support pilot for autho
 [ Next.js Frontend (`frontend/`) — Owner: Priyanka ]
   • Client Components only; proxies /api/v1/ to Django (BACKEND_ORIGIN)
   • Zero business logic, zero Route Handlers, zero Server Actions, zero secrets
-  • PR #113 (open): adds CSP & security headers in next.config.ts (ISSUE-028), removes
-    middleware.ts (TD-10/NEW-07), wires /dashboard summary, drops % Match / average_readiness
-    (AUD-04/NEW-02), and enforces neutral D-05 order + fail-closed D-26 UI on /matching
+  • Merged (#113, #126, #132): CSP + COOP + X-DNS-Prefetch-Control in next.config.ts
+    (ISSUE-028 partial), middleware.ts removed (NEW-07), FALLBACK_DEMO_USER & next redirect
+    fixed (ISSUE-022/023, ISSUE-024), % Match / average_readiness removed (NEW-02), and
+    neutral D-05 order + fail-closed D-26 UI enforced on /matching
 ────────┼──────────────────────────────────────────────────────────────────────
         ▼  TRUST BOUNDARY 2 — Django / DRF Authority & Postgres DB (`backend/`)
 [ Django 5.2 LTS + DRF Application Layer (Abhishek) & PostgreSQL 17 (Vishal) ]
-  • SessionAuth + CSRF (TD-05, TD-06); Login throttle 5/min XFF-safe in PR #108 (TD-04,
-    pending @Abhishekkumar071 sign-off/merge; remains Open on main under NEW-06)
+  • SessionAuth + CSRF + csrf_failed (TD-05, TD-06, ISSUE-011 merged #118); Login
+    throttle 5/min XFF-safe merged in PR #108 (TD-04, DatabaseCache + sign-off pending)
   • Deny-by-default RBAC + object checks in backend/apps/accounts/policy.py (UNAPPROVED D-09)
   • Vishal owns DB schema/migrations & append-only AuditEvent DB trigger (TD-03 migration 0002)
   • Component A (`apps/matching/`): data selectors, request_builder, AIEngineClient, result_handler
@@ -150,13 +151,13 @@ To provide clear verification criteria for database ownership (`AGENTS.md §C6`)
 
 ## 5. Active Matching Security Findings (Tracked in `REMEDIATION_REGISTER.md`)
 
-| Finding | Severity | Component & Evidence | Owner(s) | Status & Required Action |
+| **Finding** | **Severity** | **Component & Evidence** | **Owner(s)** | **Status & Required Action** |
 |---|---|---|---|---|
-| **F1** | **High** | `ai_matching/services/preprocessing.py:355` (on `main`) — collects `evidence_types` ignoring `expiry_date`, `presence_status`, and `review_status`. **Fix proposed in PR #116** (`PreparedEvidence` + `effective_condition()`). | **Alok** (fix), **Ajendra** (retest), **Harish** (QA) | **Fix in PR #116 (Open)** — Merge PR #116, execute Ajendra security retest & Harish regression suite. |
-| **F2** | **High** | `apps/matching/services/result_handler.py:172` (on `main`) omits `raise_on_error=True`. **Fix proposed in both PR #118** (`ISSUE-006`: `record_event()` raises inside `transaction.atomic()` by default) **and PR #116** (`raise_on_error=True`). | **Abhishek / Alok** (backend), **Vishal** (DB rollback), **Ajendra** (retest) | **Fix in PR #118 / #116 (Open)** — Retest atomic persistence & PostgreSQL rollback once merged in Week 7 Phase 4. |
-| **F3** | **Medium** | `ai_matching/api/dependencies.py` & `ai_engine_client.py` — no service-to-service authentication header between Django and FastAPI (`THREAT_MODEL` Boundary 3; still open in PR #116 `ISSUE-048`). | **Alok** + **Ajendra** + **Abhishek** | **Open** — Record internal Compose isolation acceptance in `ARCHITECTURE.md §9` for local pilot or enforce `X-Internal-Service-Token` before `D-16` staging. |
-| **F4** | **Low / Open (`NEW-06` + `M6`)** | `NEW-06` / `TD-04` (`LoginView`-only `5/min` per worker — up to `15/min` across 3 workers under `LocMemCache`, `NUM_PROXIES=0`, single-process `test_sec_17/20/20b`) implemented in **open PR #108**, **not yet on `main`**. M6 `match_run` endpoint not yet built (`ScopedRateThrottle` needed). | **Abhishek** (backend owner/sign-off + `CACHES`), **Ajendra** (policy/review) | **Login: PR #108 (Pending Abhishek sign-off & merge)** · **Match-run: Pending M6 API**. |
-| **F5** | **Medium** | `AUD-07`, `ISSUE-048`, `D-05` HTTP 503 — on `main`, `scoring_config.py::require_usable()` raises HTTP 503 on `hybrid_weights`/`semantic_score_mapping`. **Fix in PR #116** removes `scoring_config.py` / `hybrid_scorer.py` / `ranking.py` and locks `.env.example` (`EMBEDDING_PROVIDER=none`). | **Alok** + **Abhishek** (fix/reassess), **Ajendra** (review) | **Root `.env.example` in PR #108; Engine fix in PR #116 (Open)** — Coordinate `D-25` / Product Authority & BNCS category rules. |
+| **F1** | **High** | `ai_matching/services/preprocessing.py` — PR #116 fixed expiry handling on `main`; open **PR #130** (`NEW-30`/`NEW-31`) must still apply BNCS 14 Dec `v1.3-C1`..`C8` conditions (`AGRICULTURE_FOOD`, product-linked readiness, missing assurance → `Unknown`, inactive category excluded). | **Alok** (fix), **Ajendra** (retest), **Harish** (QA) | **PR #116 Merged; v1.3 Follow-Up Open in PR #130** — Finalize `v1.3` fixes & rerun regression (`v1.3-C8`). |
+| **F2** | **High** | `apps/matching/services/result_handler.py` — PR #116/#118 merged (`transaction.atomic()` + `raise_on_error=True`); `test_audit_failure_is_not_silent` passes on SQLite. | **Abhishek / Alok** (backend), **Vishal** (DB rollback), **Ajendra** (retest) | **Code Merged (#116/#118); PostgreSQL Rollback Proof Pending** — Vishal to prove PostgreSQL rollback with zero orphan `MatchRun` rows. |
+| **F3** | **Medium** | `ai_matching/api/dependencies.py` & `ai_engine_client.py` — no service-to-service authentication header (`ISSUE-048`, `MATCHING_CONTRACT.md` O-3). | **Alok** + **Ajendra** + **Abhishek** | **Open (`O-3` Security Recommendation Recorded 14 Dec)** — Adopt `X-Engine-Token` header via `MATCHING_INTERNAL_TOKEN` (`hmac.compare_digest`), mandatory before `D-16` staging; Aryan records in `ARCHITECTURE.md §9`. |
+| **F4** | **Low (`NEW-06` + `M6`)** | `TD-04` (`LoginView`-only `5/min`, `NUM_PROXIES=0`, `test_sec_17/20/20b`) merged in **PR #108 (9 Dec)**; per-worker `LocMemCache` & M6 `match_run` throttle pending. | **Abhishek** (sign-off + `DatabaseCache` + M6 throttle), **Ajendra** (review) | **Login Merged (PR #108) · Shared `DatabaseCache` & M6 Throttle Pending**. |
+| **F5** | **Medium** | `scoring_config.py` & weight criteria removed on `main` (PR #116); `.env.example` locked (PR #108); `D-25` decided (`Mohan Das`, 11–14 Dec). Unreachable semantic files remain (`NEW-29`). | **Alok** + **Abhishek** (fix), **Ajendra** (review) | **`main` Rules-Only (`PR #116` Merged); `NEW-29` Open** — Remove/relocate unused semantic modules (`NEW-29`). |
 
 ---
 
@@ -185,13 +186,12 @@ To avoid introducing a third disconnected ID scheme (`AUD-12`), legacy `AI-SEC-x
 * **Ajendra Nath Tripathi** (`Cybersecurity and DevSecOps Engineer`): Threat modeling, security/CI gates, negative test specifications, remediation validation & formal retests.
 * **Technical Fix Owners**: **Alok Tiwari** implements FastAPI engine & `apps/matching/` fixes (`F1`, `F2`, `F3`, `F5`/`NEW-01` in PR #116); **Abhishek Kumar** implements Django APIs, `policy.py`, auth/throttling sign-off (`PR #108` `TD-04` + `PR #118` `ISSUE-006/011/015/017/041/044`, `NEW-25/27`); **Vishal Chauhan** owns `MatchRun`/`MatchResult`/`MatchDisposition` schema/migrations, backup & restore proof (`ISSUE-032`), PostgreSQL rollback testing (`F2`), and `TD-03` audit DB immutability trigger (`apps/audit/migrations/0002_enforce_audit_immutability.py`); **Priyanka Singh** owns Next.js CSP (`ISSUE-028`), `AUD-03/04`/`NEW-02` & `/matching` UI (`PR #113`); **Harish Pal** automates E2E/CI regression suites.
 
-### 7.2 Week 6–8 Schedule & Gates (Current: Week 7 — 7 Dec 2026)
+### 7.2 Week 6–8 Schedule & Gates (Current: End of Week 7 / Week 8 Entry — 14 Dec 2026)
 
 | Phase | Target Date / Gate | Activity | Owners |
 |---|---|---|---|
-| **1–2** | **Completed (W1–W6)** | Component boundaries (`TD-02`/`TD-11`), CI scans (`ISSUE-019`), `TD-04` throttle PR #108 (XFF fix in `b584533`), `AUD-01`/`15` retests, config/backup lock, joint `F1` walkthrough. *(Week 5 review closed in Week 6.)* | **Ajendra** + **Alok** |
-| **3** | **In Review (PRs #108, #113, #116, #118)** | Sign off & merge PR #108 (`TD-04`), PR #118 (`ISSUE-006/011/015/017/041/044`, `NEW-25/27`), PR #116 (`F1`/`F2`/`D-05`), and PR #113 (CSP `ISSUE-028`, `AUD-04`, `/matching` `D-05`/`D-26`). Sync `test_sec_25` vs `NEW-27`. | **Abhishek**, **Alok**, **Priyanka**, **Vishal** · **Ajendra** (review) |
-| **4** | **Week 7 (7–11 Dec · Gate 4: 11 Dec)** | Verify **zero open Critical access-control defects**; formally retest & close `F1`–`F5` and PR #118/#113/`ISSUE-032` items on `main` (including Vishal's PG `TD-03` post-restore & `F2` rollback proofs); run `STAGING_CHECKLIST.md` only if BNCS provisions `D-16` host. | **Ajendra** (retest) · **Harish** (automate) · **Technical Owners** (fix/DB proof) |
+| **1–3** | **Completed & Merged (PRs #108, #110, #113, #116, #118, #123, #126, #127, #132)** | Component boundaries (`TD-02`/`TD-11`), CI scans (`ISSUE-019`), `TD-04` login throttle (`PR #108`), `ISSUE-006/011/015/017/041/044`, `NEW-25/27`, `F1`/`F2`/`D-05` rules-only (`PR #116`), `ISSUE-022/023/024/028`/`NEW-02/07` (`PR #113`/`#126`/`#132`), and `ISSUE-032` restore evidence (`PR #123`). | **Abhishek**, **Alok**, **Priyanka**, **Vishal**, **Ajendra** |
+| **4** | **Week 7 Retest Complete (14 Dec 2026)** | Verified **zero open Critical access-control defects** (`61` security tests in `test_security_posture.py`); formally retested `NEW-25`, `NEW-27`, `AUDIT_FULL_VISIBILITY_ROLES`, PR #126/#132 frontend closures, and PR #123 restore docs; recorded `O-3` (`X-Engine-Token`) recommendation. Remaining items: Vishal PG `F2` rollback + `backup-recovery.md` Compose/umask sync, Alok `NEW-29` & `v1.3` PR #130 fixes, `DatabaseCache` (`TD-04`), and live browser CSP console check (`ISSUE-028`). | **Ajendra** (retest) · **Harish** (PR #121 CI/regression) · **Technical Owners** |
 | **5** | **Week 8 (14–18 Dec · Gate 5: 18 Dec)** | Deliver final Security Handover Pack, final scan evidence (`gitleaks`, `pip-audit`, `npm audit`, `bandit`, `check --deploy`), and submit [`RESIDUAL_RISK_STATEMENT.md`](RESIDUAL_RISK_STATEMENT.md) to **BNCS / Senior Technical Mentor** via Aryan for sign-off. | **Ajendra** (pack) · **Aryan** (coordination) · **BNCS / Mentor** (approval) |
 
 ### 7.3 Pilot Monitoring, Immutability & References

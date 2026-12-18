@@ -5,8 +5,8 @@
 | **Lead engineer** | Alok Tiwari (`@role: ai`, `@role: matching`) |
 | **Modules** | M6 (explainable matching), feeding M7 (human review and disposition) |
 | **Governing source** | [Baseline v2.2](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §9 (matching rules), §11 (worked examples), §12 (AC-12 to AC-18), §14.2 (AI boundary) |
-| **Decisions** | **D-21** (30 Nov 2026): the MVP engine is the v2.2 deterministic rules engine. **D-26**: on failure, the run fails with an error reference and no results; there is no alternative engine. D-04 and D-05 were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md), verbatim): CFG-03 and CFG-09 approved; the other items are immediate directions pending configuration v1.3; D-25 names Mohan Das as approver of record. |
-| **Status** | Engine and Django integration implemented to contract `0.4.0-proposed` and rules `v2.2-rules-r2-proposed`: the CFG directions as confirmed with comments in Configuration Request v1.3 (pre-merge test report: [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md)). Waiting on: PR #130 merge, version finalisation and post-merge regression; match-run storage (Vishal); the DRF endpoint (Abhishek); the demand readiness gate for evidence assurance levels (Abhishek/Vishal); structured criteria and attributes at the source; a price-unit field ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
+| **Decisions** | **D-21** (30 Nov 2026): the MVP engine is the v2.2 deterministic rules engine. **D-26**: on failure, the run fails with an error reference and no results; there is no alternative engine. D-04 and D-05 were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md), verbatim): confirmed with comments in Configuration Request v1.3 (14 Dec 2026, reference `CFG-v1.3-CONF-01`); D-25 names Mohan Das as approver of record. **D-28** (8 Dec 2026): semantic similarity not approved. |
+| **Status** | Engine and Django integration implemented to contract `0.4.0` and rules `v2.2-rules-r2`: the CFG directions as confirmed with comments in Configuration Request v1.3. PR #130 merged; versions finalised and post-merge regression run on `main` on 16 Dec 2026 ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §4). Semantic module removed from the engine (NEW-29). Waiting on: Abhishek's and Vishal's agreement to the finalised contract and BNCS's final acceptance (v1.3-C8); match-run storage (Vishal); the DRF endpoint (Abhishek); the demand readiness gate for evidence assurance levels (Abhishek/Vishal); structured criteria and attributes at the source; a price-unit field ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
 
 ## 1. Purpose and principles
 
@@ -56,9 +56,9 @@ The DRF endpoints, serializers and permissions are Abhishek's. Models and migrat
 | `services/preprocessing.py` | Normalisation of codes, units and conditions, and quality flags. Nothing is converted. |
 | `schemas/` | Pydantic contract; `CandidateResult` enforces §9.3 and rule 10 |
 | `api/`, `main.py` | `POST /match`, `GET /health`, and the error envelope with `error_reference` |
-| `providers/`, `services/similarity.py`, `services/semantic_matcher.py` | **Optional semantic module. Out of MVP scope and unused** (§4) |
+| `providers/embedding_provider.py` | **Not part of the engine.** One unused loader kept only because Ajendra's `test_sec_19` imports it; deleted once that test changes (§4, NEW-29) |
 
-## 3. Pipeline (rules `v2.2-rules-r2-proposed`)
+## 3. Pipeline (rules `v2.2-rules-r2`)
 
 ```mermaid
 flowchart TD
@@ -81,15 +81,16 @@ flowchart TD
 
 The rule-by-rule table and the configured-criterion vocabulary are in [MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §6. Failure behaviour and evaluation are in [EVALUATION_AND_FALLBACK_DESIGN.md](EVALUATION_AND_FALLBACK_DESIGN.md).
 
-## 4. Optional semantic similarity: v2.2 §3 "Could", out of MVP scope
+## 4. Semantic similarity: not approved, removed (NEW-29)
 
-Semantic similarity is **not** part of MVP matching and is **not required**. It is a possible later suggestion that would need explicit human confirmation. It would be allowed only as the one isolated experiment v2.2 §14.2 permits after every Must criterion passes, with BNCS approval, a D-11 model record and Ajendra's review.
+**BNCS, 8 Dec 2026 (D-28): semantic similarity is not approved.** D-11 is closed with no model selected. The engine therefore contains no semantic module (NEW-29, 16 Dec 2026):
+- removed: `services/semantic_matcher.py`, `services/similarity.py`, `providers/base.py`, `providers/download_model.py`, `requirements-semantic.txt`, the embedding settings in `core/config.py`, the embedding exceptions, the embedding-ready text in preprocessing, the semantic fields of `GET /health`, and their tests;
+- `GET /health` reports only status, versions and the engine mode;
+- the engine reads no `EMBEDDING_*` variable, and its image installs no ML library.
 
-The provider and similarity code is kept but **never called** by the pipeline. It is never an eligibility input, and never a fallback or alternative engine.
+**Still to remove, outside C7's files:** `providers/embedding_provider.py` keeps one unused loader because Ajendra's `test_sec_19` imports it; it is deleted once that test changes. The `EMBEDDING_*` and Hugging Face lines in `.env.example` and `docker-compose.yml` (Abhishek) and the `requirements-semantic.txt` entry in `security.yml` (Ajendra) no longer have any effect on the engine.
 
-The committed defaults name no model and set `EMBEDDING_PROVIDER=none`. `GET /health` reports `semantic_required: false` and whether the library is installed.
-
-See [EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md) and [PREPROCESSING.md](PREPROCESSING.md).
+Any future AI experiment needs a new BNCS approval; the only one proposed is draft Mandarin translation (D-28), not scheduled. [EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md) is kept as the record of the withdrawn D-11 proposal.
 
 ## 5. Team boundaries
 
@@ -100,7 +101,7 @@ See [EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md) and [PREPROCESS
 | **Adrika (C3)** | Structured criteria in the field dictionary. Issues configuration v1.3 for BNCS. With Alok, the CFG-06/CFG-11 attribute dictionary ([proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md)). Explanation wording. |
 | **Priyanka (C4)** | Shows results, findings, "Met X of Y" and explanations, with no scores or percentages, and failures with their reference |
 | **Harish (C8)** | Evaluation set and AC-25 demo dataset; runs `ai_matching` and `apps/matching` tests in CI with `REQUIRE_ENGINE_TESTS=1` |
-| **Ajendra (C2)** | Service-authentication decision (MATCHING_CONTRACT.md O-3); review of any future semantic experiment |
+| **Ajendra (C2)** | Service-authentication decision (MATCHING_CONTRACT.md O-3); reviews NEW-29 and updates `test_sec_19` so the last provider file can go |
 | **Aryan (C1)** | Records the contract, the rule interpretations and the service-authentication decision |
 
 ## 6. Decision status
@@ -115,6 +116,6 @@ See [EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md) and [PREPROCESS
 | CFG-06 + CFG-11 | Attribute dictionary (cumin seeds, black pepper) | Proposal skeleton with stable IDs; Adrika completes; submitted separately to BNCS before implementation |
 | D-25 | Approver of record | **Decided:** Mohan Das, BNCS Product Authority |
 | D-23 | Controlled values (category, unit) | Open for categories. The engine accepts both category lists and maps neither onto the other. Units are settled by CFG-03. |
-| D-11 | Embedding model | Not recorded and not needed for the MVP |
+| D-11 | Embedding model | **Closed, not approved** (BNCS, 8 Dec 2026; D-28). Semantic module removed (NEW-29). |
 | TD-11 | Engine as its own Compose service | Approved with the stack (D-01, 30 Nov 2026) |
 | D-20 | LLM | None in v0.1 |

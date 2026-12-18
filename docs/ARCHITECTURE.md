@@ -336,11 +336,11 @@ The matching system has two components in `backend/`, both owned by Alok (C7). D
    - **`services/preferences.py`, `services/explainability.py`, `services/preprocessing.py`:** preferences, explanations, and normalisation without conversion.
    - **`schemas/`:** the Pydantic contract. `CandidateResult` enforces §9.3 and rule 10.
    - **`api/`, `main.py`:** `POST /match` and `GET /health`. Every error envelope carries an `error_reference`.
-   - **`providers/`, `services/similarity.py`, `services/semantic_matcher.py`:** the **optional** semantic module (v2.2 §3 *Could*). It is out of MVP scope and never called by matching (§6.3).
+   - **No semantic module.** Semantic similarity is not approved (D-28), so the similarity, provider and embedding code was removed (NEW-29, 16 Dec 2026). One unused loader stays in `providers/embedding_provider.py` only because Ajendra's `test_sec_19` imports it; nothing in the engine imports it (§6.3).
 
 ---
 
-### 6.2 Matching sequence (Baseline v2.2 §9.2–§9.4 with the BNCS CFG directions, rules `v2.2-rules-r2-proposed`)
+### 6.2 Matching sequence (Baseline v2.2 §9.2–§9.4 with the BNCS CFG directions, rules `v2.2-rules-r2`)
 
 ```mermaid
 flowchart TD
@@ -391,8 +391,8 @@ The full contract and rule table are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATC
 
 - **Matching approach (D-21) and failure behaviour (D-26):** decided 30 Nov 2026. The MVP engine is the v2.2 rules engine. On failure the run fails with an error reference and no results. There is no fallback or alternative engine.
 - **Weights and criteria (D-04, D-05, D-06):** decided by Baseline v2.2: a fixed mandatory rule sequence, no weights, and the v2.2 disposition codes. The engine's `v0-UNAPPROVED.json` weights, hybrid scorer and ranking have been removed in the re-base (NEW-01).
-- **Optional semantic similarity:** a v2.2 §3 *Could*, out of MVP scope and never required. It would only be the one isolated v2.2 §14.2 experiment after every Must criterion passes, with BNCS approval, labelled "AI suggestion; requires human confirmation". It is never an eligibility input. Committed defaults set `EMBEDDING_PROVIDER=none` and name no model. `GET /health` reports `semantic_required: false` and whether the library is installed.
-- **Embedding model (D-11) and vector storage (TD-01):** not needed for the MVP and not recorded. Committed defaults no longer name a model (AUD-07, ISSUE-048). Pilot data never leaves the environment. Any future vector column would be Vishal's (models and migrations).
+- **Semantic similarity:** not approved (BNCS, 8 Dec 2026, D-28). Removed from the engine (NEW-29, 16 Dec 2026): no similarity or provider code, no `EMBEDDING_*` settings, no embedding-ready text, and `GET /health` reports only status, versions and the engine mode. Remaining outside C7's code: Ajendra's `test_sec_19` still imports the one leftover loader, and the `EMBEDDING_*` lines in `.env.example` and `docker-compose.yml` (Abhishek) no longer affect the engine.
+- **Embedding model (D-11) and vector storage (TD-01):** D-11 closed as not approved; vector storage not needed. Committed defaults no longer name a model (AUD-07, ISSUE-048). Pilot data never leaves the environment. Any future vector column would be Vishal's (models and migrations).
 - **Runtime (TD-11):** a separate `matching` Compose service on the internal network (`http://matching:8001`, `expose` only). Approved with the stack (D-01, BNCS, 30 Nov 2026). Contracts are in `docs/ai/`.
 - **Service authentication (ISSUE-048):** the engine currently accepts any caller on the internal network. A shared-secret header is proposed in `docs/ai/MATCHING_CONTRACT.md` O-3. **Ajendra and Abhishek decide; Aryan records it in §9.**
 - **BNCS configuration directions:** CFG-01 to CFG-12 confirmed with comments in Configuration Request v1.3 on 14 Dec 2026 (approver of record Mohan Das, D-25; [record](governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). They are implemented with the v1.3 conditions:
@@ -402,7 +402,7 @@ The full contract and rule table are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATC
   - Complete = Active through a versioned mapping cited in each run record (C5).
 
   The CFG-06/CFG-11 dictionary for cumin seeds and black pepper is a proposal, submitted separately (C6). See [`docs/ai/BNCS_CFG_DIRECTIONS.md`](ai/BNCS_CFG_DIRECTIONS.md).
-- **Contract:** `0.4.0-proposed`, rules `v2.2-rules-r2-proposed` (NEW-30, NEW-31, the engine side of NEW-28). Under v1.3-C8 they are finalised only after PR #130 merges and the post-merge regression for PASS, FAIL, UNKNOWN and D-26 is accepted. The pre-merge evidence is [`docs/ai/TEST_REPORT_v1.3.md`](ai/TEST_REPORT_v1.3.md). The contract needs Abhishek's and Vishal's agreement.
+- **Contract:** `0.4.0`, rules `v2.2-rules-r2` (NEW-30, NEW-31, the engine side of NEW-28), finalised on 16 Dec 2026 after PR #130 merged, as v1.3-C8 requires. The post-merge regression on `main` shows PASS, FAIL, UNKNOWN and D-26 handling ([`docs/ai/TEST_REPORT_v1.3.md`](ai/TEST_REPORT_v1.3.md) §4). Remaining: Abhishek's and Vishal's agreement to the contract, then BNCS's final acceptance.
 - **Dependencies:**
   - `MatchRun` / `MatchResult` models and the persister (Vishal);
   - the matching DRF endpoint and authorised retry (Abhishek);
@@ -440,7 +440,7 @@ The full contract and rule table are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATC
 |---|---|
 | Local dev | `docker compose up db`, then run Django (`manage.py runserver`) and Next.js (`npm run dev`) natively, and open `http://localhost:3000`. Or run `docker compose up` for the full stack. |
 | Compose services | **As built:** `db` (`pgvector/pgvector:0.8.6-pg17-bookworm`, named volume `postgres_data`, published on `127.0.0.1` only); `matching` (FastAPI engine, internal port 8001, no semantic library installed); `backend` (Django under gunicorn, internal port 8000; starts after `db` and `matching` are healthy; entrypoint migrates, collects static and optionally bootstraps the first admin); `frontend` (Next.js standalone, published on `${FRONTEND_BIND:-127.0.0.1}:3000`). All four have health checks. |
-| Reference demo environment | `docker compose up --build` on any machine with Docker; the first admin comes from `INITIAL_ADMIN_*` or `create_platform_admin`. **`seed_demo` does not exist in `backend/` yet** (AUD-08). This is the environment used for gate demos, UAT and handover. Step by step: [IMPLEMENTATION.md](IMPLEMENTATION.md). |
+| Reference demo environment | `docker compose up --build` on any machine with Docker; the first admin comes from `INITIAL_ADMIN_*` or `create_platform_admin`. The backend exposes `python manage.py seed_demo` for the synthetic ISSUE-029 dataset; set `DEMO_USER_PASSWORD` to enable the seeded role accounts. This is the environment used for gate demos, UAT and handover. Step by step: [IMPLEMENTATION.md](IMPLEMENTATION.md). |
 | Hosted staging (D-16) | **Not required for v0.1.** If BNCS provides a non-production host, the same images deploy there behind an HTTPS reverse proxy supplied by the host. Ajendra runs the staging checklist first. |
 | CI (GitHub Actions) | **As built (`ci.yml`, `security.yml`):** frontend `eslint`, `tsc --noEmit`, `vitest run`, `next build`; backend `manage.py check`, `makemigrations --check`, pytest for `apps/accounts` and `apps/registry` plus `e2e/backend/test_controls.py` against a PostgreSQL service; `database/` tests; Playwright smoke; gitleaks, `npm audit`, `pip-audit`, bandit. **Target, not yet in CI (AUD-05):** Ruff, OpenAPI drift check, pgvector service image, tests for `apps/readiness`, `apps/demand`, `apps/matching` and `ai_matching`, a separate semantic-provider job, `manage.py check --deploy`. |
 | Branch protection | `main` requires a PR, one approving review, and passing CI. |

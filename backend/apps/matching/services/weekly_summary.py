@@ -66,7 +66,9 @@ class WeeklyMatchingSummary:
             ),
         ]
         if self.failure_codes:
-            codes = ", ".join(f"{code} ×{count}" for code, count in sorted(self.failure_codes.items()))
+            codes = ", ".join(
+                f"{code} ×{count}" for code, count in sorted(self.failure_codes.items())
+            )
             lines.append(f"Failures by code: {codes}.")
         return lines
 
@@ -100,14 +102,18 @@ def summarise_weekly(
     for record in records:
         week = programme_week(_local_date(record.started_at, tz), programme_start)
         start = programme_start + timedelta(weeks=week - 1)
-        summary = weeks.setdefault(week, WeeklyMatchingSummary(week, start, start + timedelta(days=6)))
+        summary = weeks.setdefault(
+            week, WeeklyMatchingSummary(week, start, start + timedelta(days=6))
+        )
         summary.runs_total += 1
         summary.requirements.add(record.requirement_id)
         summary.candidates_submitted += record.candidates_submitted
         if record.status == "completed":
             summary.runs_completed += 1
             summary.candidates_eligible += record.candidates_eligible
-            summary.candidates_information_required += record.candidates_information_required
+            summary.candidates_information_required += (
+                record.candidates_information_required
+            )
             summary.candidates_not_eligible += record.candidates_not_eligible
         else:
             summary.runs_failed += 1

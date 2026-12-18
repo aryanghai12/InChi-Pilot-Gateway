@@ -7,6 +7,7 @@ from apps.demand.models import (
     OrderFrequency,
     ProductCategory,
 )
+from apps.demand.services import ready_gate_errors
 
 
 class BuyerRequirementSerializer(serializers.ModelSerializer):
@@ -42,6 +43,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "target_price_max",
             "currency_code",
             "price_basis",
+            "price_unit",
             "delivery_location",
             "delivery_window_start",
             "delivery_window_end",
@@ -73,16 +75,26 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def _all_blocking_reasons(self, obj):
+        # BUY-032 completeness reasons plus the v1.3 Ready-gate conditions (NEW-33), so the
+        # client sees every reason mark-ready/ would give before calling it. Computed once per
+        # object and reused by completeness_status and blocking_reasons.
+        cached = getattr(obj, "_ready_gate_reasons", None)
+        if cached is None:
+            _, reasons = obj.evaluate_readiness()
+            gate = ready_gate_errors(obj.product_category, obj.required_evidence)
+            cached = list(reasons) + [message for messages in gate.values() for message in messages]
+            obj._ready_gate_reasons = cached
+        return cached
+
     def get_completeness_status(self, obj):
-        is_ready, _ = obj.evaluate_readiness()
-        return "Complete" if is_ready else "Incomplete"
+        return "Incomplete" if self._all_blocking_reasons(obj) else "Complete"
 
     def get_matching_ready(self, obj):
         return obj.requirement_status == RequirementStatus.READY_FOR_MATCHING
 
     def get_blocking_reasons(self, obj):
-        _, reasons = obj.evaluate_readiness()
-        return reasons
+        return self._all_blocking_reasons(obj)
 
     def to_internal_value(self, data):
         data_copy = data.copy() if hasattr(data, "copy") else dict(data)
@@ -202,6 +214,15 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             specs = attrs.get("product_specifications", getattr(self.instance, "product_specifications", ""))
             if not specs or not str(specs).strip():
                 errors["product_specifications"] = ["Product specifications are required for matching."]
+
+            # NEW-33: the same v1.3 conditions as mark-ready/ (services.ready_gate_errors), so
+            # creating a requirement as Ready, or PATCHing a Ready one, cannot bypass them.
+            # C4: only AGRICULTURE_FOOD; C3: assurance level on every mandatory evidence entry.
+            # A Draft may still be saved in any ProductCategory. A blocked create has no saved
+            # record, so it returns 400 without an audit event.
+            evidence = attrs.get("required_evidence", getattr(self.instance, "required_evidence", []))
+            for field, messages in ready_gate_errors(category, evidence).items():
+                errors.setdefault(field, []).extend(messages)
 
         if errors:
             raise serializers.ValidationError(errors)

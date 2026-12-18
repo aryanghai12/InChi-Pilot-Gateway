@@ -13,7 +13,7 @@ which run_matching() records as a failed run (D-26).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from __future__ import annotations
@@ -29,18 +29,29 @@ ELIGIBILITY_RESULTS = ("ELIGIBLE", "INFORMATION_REQUIRED", "NOT_ELIGIBLE")
 CRITERION_OUTCOMES = {"PASS", "UNKNOWN", "FAIL"}
 PREFERENCE_OUTCOMES = {"MET", "NOT_MET", "UNKNOWN"}
 MATCHING_RULES = {
-    "CATEGORY_FIT", "TECHNICAL_SPECIFICATION", "QUANTITY_CAPACITY", "MOQ", "LEAD_TIME_DELIVERY",
-    "REQUIRED_EVIDENCE", "COMMERCIAL_FIT", "EXPORT_LANGUAGE", "UNSTRUCTURED_CRITERION",
+    "CATEGORY_FIT",
+    "TECHNICAL_SPECIFICATION",
+    "QUANTITY_CAPACITY",
+    "MOQ",
+    "LEAD_TIME_DELIVERY",
+    "REQUIRED_EVIDENCE",
+    "COMMERCIAL_FIT",
+    "EXPORT_LANGUAGE",
+    "UNSTRUCTURED_CRITERION",
 }
 
 
 def _require(data: Any, key: str, kind: type | tuple[type, ...], where: str) -> Any:
     if not isinstance(data, dict) or key not in data:
-        raise InvalidMatchingPayloadError(f"Engine response is missing '{where}.{key}'.")
+        raise InvalidMatchingPayloadError(
+            f"Engine response is missing '{where}.{key}'."
+        )
     value = data[key]
     # bool is a subclass of int; reject it wherever a number is expected.
     if not isinstance(value, kind) or (isinstance(value, bool) and kind is not bool):
-        raise InvalidMatchingPayloadError(f"Engine response field '{where}.{key}' has the wrong type.")
+        raise InvalidMatchingPayloadError(
+            f"Engine response field '{where}.{key}' has the wrong type."
+        )
     return value
 
 
@@ -49,7 +60,9 @@ def _optional_int(data: dict, key: str, where: str) -> int | None:
     if value is None:
         return None
     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
-        raise InvalidMatchingPayloadError(f"Engine response field '{where}.{key}' must be a positive integer.")
+        raise InvalidMatchingPayloadError(
+            f"Engine response field '{where}.{key}' must be a positive integer."
+        )
     return value
 
 
@@ -62,7 +75,9 @@ def _optional_list(data: dict, key: str, where: str) -> list:
     """A list field the engine may omit (default empty). Any other type is a contract violation."""
     value = data.get(key, [])
     if not isinstance(value, list):
-        raise InvalidMatchingPayloadError(f"Engine response field '{where}.{key}' must be a list.")
+        raise InvalidMatchingPayloadError(
+            f"Engine response field '{where}.{key}' must be a list."
+        )
     return value
 
 
@@ -89,8 +104,15 @@ class MandatoryFindingPayload:
         if rule not in MATCHING_RULES:
             raise InvalidMatchingPayloadError(f"Unknown rule at '{where}'.")
         if outcome not in CRITERION_OUTCOMES:
-            raise InvalidMatchingPayloadError(f"Unknown criterion outcome at '{where}'.")
-        return cls(rule, _require(data, "criterion_key", str, where), outcome, str(data.get("detail", "")))
+            raise InvalidMatchingPayloadError(
+                f"Unknown criterion outcome at '{where}'."
+            )
+        return cls(
+            rule,
+            _require(data, "criterion_key", str, where),
+            outcome,
+            str(data.get("detail", "")),
+        )
 
 
 @dataclass(frozen=True)
@@ -103,8 +125,14 @@ class PreferenceFindingPayload:
     def from_dict(cls, data: Any, where: str) -> PreferenceFindingPayload:
         outcome = _require(data, "outcome", str, where)
         if outcome not in PREFERENCE_OUTCOMES:
-            raise InvalidMatchingPayloadError(f"Unknown preference outcome at '{where}'.")
-        return cls(_require(data, "preference_key", str, where), outcome, str(data.get("detail", "")))
+            raise InvalidMatchingPayloadError(
+                f"Unknown preference outcome at '{where}'."
+            )
+        return cls(
+            _require(data, "preference_key", str, where),
+            outcome,
+            str(data.get("detail", "")),
+        )
 
 
 @dataclass(frozen=True)
@@ -163,7 +191,9 @@ class CandidateResultPayload:
     def from_dict(cls, data: Any, where: str) -> CandidateResultPayload:
         result = _require(data, "eligibility_result", str, where)
         if result not in ELIGIBILITY_RESULTS:
-            raise InvalidMatchingPayloadError(f"Unknown eligibility result at '{where}'.")
+            raise InvalidMatchingPayloadError(
+                f"Unknown eligibility result at '{where}'."
+            )
         findings = tuple(
             MandatoryFindingPayload.from_dict(item, f"{where}.mandatory_findings[{i}]")
             for i, item in enumerate(_require(data, "mandatory_findings", list, where))
@@ -171,22 +201,36 @@ class CandidateResultPayload:
         if not findings:
             raise InvalidMatchingPayloadError(f"'{where}' has no mandatory findings.")
         if result != result_for({f.outcome for f in findings}):
-            raise InvalidMatchingPayloadError(f"'{where}' result does not follow the v2.2 §9.3 logic.")
+            raise InvalidMatchingPayloadError(
+                f"'{where}' result does not follow the v2.2 §9.3 logic."
+            )
 
         evaluated = _require(data, "preferences_evaluated", bool, where)
         preferences = tuple(
-            PreferenceFindingPayload.from_dict(item, f"{where}.preference_findings[{i}]")
+            PreferenceFindingPayload.from_dict(
+                item, f"{where}.preference_findings[{i}]"
+            )
             for i, item in enumerate(_require(data, "preference_findings", list, where))
         )
         if result != "ELIGIBLE" and (evaluated or preferences):
-            raise InvalidMatchingPayloadError(f"'{where}' has preferences but is not ELIGIBLE (v2.2 §9.2 rule 10).")
+            raise InvalidMatchingPayloadError(
+                f"'{where}' has preferences but is not ELIGIBLE (v2.2 §9.2 rule 10)."
+            )
         met = _require(data, "preferences_met", int, where)
         total = _require(data, "preferences_total", int, where)
-        if total != len(preferences) or met != sum(1 for p in preferences if p.outcome == "MET"):
-            raise InvalidMatchingPayloadError(f"'{where}' preference counts do not match its findings.")
-        explanation = tuple(str(line) for line in _require(data, "explanation", list, where))
+        if total != len(preferences) or met != sum(
+            1 for p in preferences if p.outcome == "MET"
+        ):
+            raise InvalidMatchingPayloadError(
+                f"'{where}' preference counts do not match its findings."
+            )
+        explanation = tuple(
+            str(line) for line in _require(data, "explanation", list, where)
+        )
         if not explanation:
-            raise InvalidMatchingPayloadError(f"'{where}' has no explanation (v2.2 §9.4).")
+            raise InvalidMatchingPayloadError(
+                f"'{where}' has no explanation (v2.2 §9.4)."
+            )
 
         return cls(
             candidate_id=_require(data, "candidate_id", str, where),
@@ -225,18 +269,28 @@ class MatchingResponsePayload:
     not_included: tuple[NotIncludedPayload, ...] = ()
 
     def count(self, eligibility_result: str) -> int:
-        return sum(1 for r in self.results if r.eligibility_result == eligibility_result)
+        return sum(
+            1 for r in self.results if r.eligibility_result == eligibility_result
+        )
 
     @classmethod
     def from_dict(cls, data: Any) -> MatchingResponsePayload:
         if _require(data, "contract_version", str, "response") != CONTRACT_VERSION:
-            raise InvalidMatchingPayloadError("Engine response uses an unsupported contract version.")
+            raise InvalidMatchingPayloadError(
+                "Engine response uses an unsupported contract version."
+            )
         if _require(data, "status", str, "response") != "completed":
-            raise InvalidMatchingPayloadError("A successful engine response must have status 'completed'.")
+            raise InvalidMatchingPayloadError(
+                "A successful engine response must have status 'completed'."
+            )
         if _require(data, "engine", str, "response") != ENGINE:
-            raise InvalidMatchingPayloadError("Engine response does not come from the deterministic rules engine.")
+            raise InvalidMatchingPayloadError(
+                "Engine response does not come from the deterministic rules engine."
+            )
         if _require(data, "rules_version", str, "response") != RULES_VERSION:
-            raise InvalidMatchingPayloadError("Engine response uses an unexpected rules version.")
+            raise InvalidMatchingPayloadError(
+                "Engine response uses an unexpected rules version."
+            )
 
         results = tuple(
             CandidateResultPayload.from_dict(item, f"results[{i}]")
@@ -248,10 +302,14 @@ class MatchingResponsePayload:
         )
         ids = [r.candidate_id for r in results] + [n.candidate_id for n in not_included]
         if len(ids) != len(set(ids)):
-            raise InvalidMatchingPayloadError("Engine response lists a candidate more than once.")
+            raise InvalidMatchingPayloadError(
+                "Engine response lists a candidate more than once."
+            )
         run_warnings = _optional_list(data, "run_warnings", "response")
         if not all(isinstance(w, str) for w in run_warnings):
-            raise InvalidMatchingPayloadError("Engine response field 'response.run_warnings' must list text only.")
+            raise InvalidMatchingPayloadError(
+                "Engine response field 'response.run_warnings' must list text only."
+            )
 
         return cls(
             contract_version=data["contract_version"],
@@ -278,30 +336,57 @@ class MatchingResponsePayload:
         nothing else appears.
         """
         req = request.requirement
-        if (self.requirement_id, self.requirement_version) != (req.requirement_id, req.requirement_version):
-            raise InvalidMatchingPayloadError("Engine response is for a different requirement or requirement version.")
+        if (self.requirement_id, self.requirement_version) != (
+            req.requirement_id,
+            req.requirement_version,
+        ):
+            raise InvalidMatchingPayloadError(
+                "Engine response is for a different requirement or requirement version."
+            )
         if self.rules_version != request.rules_version:
-            raise InvalidMatchingPayloadError("Engine response uses a different rules version from the request.")
+            raise InvalidMatchingPayloadError(
+                "Engine response uses a different rules version from the request."
+            )
         if self.evaluation_date != request.evaluation_date:
-            raise InvalidMatchingPayloadError("Engine response uses a different evaluation date from the request.")
+            raise InvalidMatchingPayloadError(
+                "Engine response uses a different evaluation date from the request."
+            )
 
         submitted = {c.candidate_id: c for c in request.candidates}
-        answered = [r.candidate_id for r in self.results] + [n.candidate_id for n in self.not_included]
+        answered = [r.candidate_id for r in self.results] + [
+            n.candidate_id for n in self.not_included
+        ]
         if set(answered) != set(submitted) or len(answered) != len(submitted):
             raise InvalidMatchingPayloadError(
                 "Engine response does not account for each submitted candidate exactly once."
             )
         for n in self.not_included:
             if n.supplier_id != submitted[n.candidate_id].supplier_id:
-                raise InvalidMatchingPayloadError("Engine response changes a not-included candidate's supplier.")
+                raise InvalidMatchingPayloadError(
+                    "Engine response changes a not-included candidate's supplier."
+                )
         for r in self.results:
             c = submitted[r.candidate_id]
-            sent = (c.supplier_id, c.supplier_version, c.product_version, c.assessment_id, c.assessment_version,
-                    c.readiness_outcome)
-            got = (r.supplier_id, r.supplier_version, r.product_version, r.assessment_id, r.assessment_version,
-                   r.readiness_outcome)
+            sent = (
+                c.supplier_id,
+                c.supplier_version,
+                c.product_version,
+                c.assessment_id,
+                c.assessment_version,
+                c.readiness_outcome,
+            )
+            got = (
+                r.supplier_id,
+                r.supplier_version,
+                r.product_version,
+                r.assessment_id,
+                r.assessment_version,
+                r.readiness_outcome,
+            )
             if sent != got:
-                raise InvalidMatchingPayloadError("Engine response changes a candidate's input versions.")
+                raise InvalidMatchingPayloadError(
+                    "Engine response changes a candidate's input versions."
+                )
 
 
 @dataclass(frozen=True)
@@ -317,8 +402,17 @@ class EngineErrorPayload:
     @classmethod
     def from_dict(cls, data: Any) -> EngineErrorPayload:
         if not isinstance(data, dict):
-            return cls("matching_engine_error", "The matching engine returned an unreadable error.", {}, "")
-        field_errors = data.get("field_errors") if isinstance(data.get("field_errors"), dict) else {}
+            return cls(
+                "matching_engine_error",
+                "The matching engine returned an unreadable error.",
+                {},
+                "",
+            )
+        field_errors = (
+            data.get("field_errors")
+            if isinstance(data.get("field_errors"), dict)
+            else {}
+        )
         return cls(
             code=str(data.get("code", "matching_engine_error")),
             message=str(data.get("message", "The matching engine returned an error.")),

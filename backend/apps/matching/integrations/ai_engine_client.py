@@ -15,7 +15,7 @@ Configuration (environment variables):
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0-proposed.
+Status: Contract 0.4.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # TD-11: the engine runs as its own `matching` Compose service; mentor confirmation pending.
@@ -60,11 +60,17 @@ class AIEngineClient:
     def __init__(self, base_url: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS):
         parsed = urllib.parse.urlparse(base_url or "")
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            raise MatchingEngineConnectionError("The matching engine URL is missing or invalid.")
+            raise MatchingEngineConnectionError(
+                "The matching engine URL is missing or invalid."
+            )
         if parsed.username or parsed.password:
-            raise MatchingEngineConnectionError("The matching engine URL must not contain credentials.")
+            raise MatchingEngineConnectionError(
+                "The matching engine URL must not contain credentials."
+            )
         if timeout_seconds <= 0:
-            raise MatchingEngineConnectionError("The matching engine timeout must be positive.")
+            raise MatchingEngineConnectionError(
+                "The matching engine timeout must be positive."
+            )
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
 
@@ -75,7 +81,9 @@ class AIEngineClient:
         try:
             timeout = float(raw_timeout) if raw_timeout else DEFAULT_TIMEOUT_SECONDS
         except ValueError as exc:
-            raise MatchingEngineConnectionError("MATCHING_ENGINE_TIMEOUT_SECONDS must be a number.") from exc
+            raise MatchingEngineConnectionError(
+                "MATCHING_ENGINE_TIMEOUT_SECONDS must be a number."
+            ) from exc
         return cls(env.get("FASTAPI_MATCHING_URL", "").strip(), timeout)
 
     # ------------------------------------------------------------------ public
@@ -83,16 +91,25 @@ class AIEngineClient:
     def health(self, correlation_id: str = "") -> dict[str, Any]:
         status, body = self._request("GET", "/health", None, correlation_id)
         if status != 200 or not isinstance(body, dict):
-            raise MatchingEngineConnectionError("The matching engine health check failed.")
+            raise MatchingEngineConnectionError(
+                "The matching engine health check failed."
+            )
         return body
 
     def match(self, payload: MatchingRequestPayload) -> MatchingResponsePayload:
         """POST /match. Returns a contract-validated response or raises."""
-        status, body = self._request("POST", "/match", payload.to_dict(), payload.correlation_id)
+        status, body = self._request(
+            "POST", "/match", payload.to_dict(), payload.correlation_id
+        )
         if status != 200:
             error = EngineErrorPayload.from_dict(body)
-            raise MatchingEngineResponseError(status, error.code, error.message, error.field_errors,
-                                              error.error_reference)
+            raise MatchingEngineResponseError(
+                status,
+                error.code,
+                error.message,
+                error.field_errors,
+                error.error_reference,
+            )
         return MatchingResponsePayload.from_dict(body)
 
     # ----------------------------------------------------------------- private
@@ -108,31 +125,47 @@ class AIEngineClient:
         if correlation_id:
             headers["X-Correlation-ID"] = correlation_id
 
-        request = urllib.request.Request(f"{self.base_url}{path}", data=data, headers=headers, method=method)
+        request = urllib.request.Request(
+            f"{self.base_url}{path}", data=data, headers=headers, method=method
+        )
         try:
             # Scheme is restricted to http/https in __init__.
-            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:  # nosec B310
+            with urllib.request.urlopen(
+                request, timeout=self.timeout_seconds
+            ) as response:  # nosec B310
                 return response.status, self._read_json(response)
         except urllib.error.HTTPError as exc:
             with exc:
                 return exc.code, self._read_json(exc, tolerate_invalid=True)
         except TimeoutError as exc:
-            logger.warning("matching_engine_timeout path=%s correlation_id=%s", path, correlation_id or "-")
+            logger.warning(
+                "matching_engine_timeout path=%s correlation_id=%s",
+                path,
+                correlation_id or "-",
+            )
             raise MatchingEngineTimeoutError() from exc
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, (TimeoutError, socket.timeout)):
                 raise MatchingEngineTimeoutError() from exc
-            logger.warning("matching_engine_unreachable path=%s correlation_id=%s", path, correlation_id or "-")
+            logger.warning(
+                "matching_engine_unreachable path=%s correlation_id=%s",
+                path,
+                correlation_id or "-",
+            )
             raise MatchingEngineConnectionError() from exc
 
     @staticmethod
     def _read_json(response, tolerate_invalid: bool = False) -> Any:
         raw = response.read(MAX_RESPONSE_BYTES + 1)
         if len(raw) > MAX_RESPONSE_BYTES:
-            raise InvalidMatchingPayloadError("The matching engine response is too large.")
+            raise InvalidMatchingPayloadError(
+                "The matching engine response is too large."
+            )
         try:
             return json.loads(raw.decode("utf-8")) if raw else None
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             if tolerate_invalid:
                 return None
-            raise InvalidMatchingPayloadError("The matching engine returned invalid JSON.") from exc
+            raise InvalidMatchingPayloadError(
+                "The matching engine returned invalid JSON."
+            ) from exc

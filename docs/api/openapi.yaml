@@ -1534,8 +1534,16 @@ paths:
   /api/v1/requirements/{id}/mark-ready/:
     post:
       operationId: v1_requirements_mark_ready_create
-      description: Validates all mandatory eligibility criteria (BUY-032) and transitions
-        requirement to Ready for Matching.
+      description: 'Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when
+        the full gate passes: the BUY-032 completeness checks plus the BNCS configuration
+        v1.3 conditions (NEW-33). v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD)
+        is active; a requirement in any other category is blocked, and the block is
+        recorded as a denied audit event with its reason. v1.3-C3: every mandatory
+        required_evidence entry must state its accepted assurance level, ''verification''
+        (''presence'' or ''source_check'') or ''declaration_permitted'': true, and
+        a source check cannot also permit a declaration (CFG-01). No default level
+        is assumed. UNAPPROVED (DEP-13): assurance-level wording and the block reason
+        text.'
       summary: Mark Requirement Ready for Matching
       parameters:
       - in: path
@@ -1557,8 +1565,10 @@ paths:
                 $ref: '#/components/schemas/BuyerRequirement'
           description: ''
         '400':
-          description: 'validation_error: mandatory matching fields missing; invalid_transition:
-            requirement is not Draft.'
+          description: 'validation_error: field_errors.blocking_reasons lists every
+            reason, with v1.3 details under product_category (inactive category) and
+            required_evidence (assurance level); status and version are unchanged.
+            invalid_transition: requirement is not Draft.'
   /api/v1/suppliers/:
     get:
       operationId: v1_suppliers_list
@@ -2083,6 +2093,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         delivery_location:
           type: string
           maxLength: 255
@@ -2211,6 +2224,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         delivery_location:
           type: string
           maxLength: 255
@@ -2812,6 +2828,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         delivery_location:
           type: string
           maxLength: 255
@@ -2941,6 +2960,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         capacity_quantity:
           type: string
           format: decimal
@@ -3047,7 +3069,7 @@ components:
         industry_description:
           type: string
         record_status:
-          $ref: '#/components/schemas/RecordStatusEnum'
+          $ref: '#/components/schemas/SupplierRecordStatusEnum'
         version:
           type: integer
           maximum: 2147483647
@@ -3111,6 +3133,10 @@ components:
         product_category:
           type: string
           maxLength: 100
+        record_status:
+          allOf:
+          - $ref: '#/components/schemas/ProductRecordStatusEnum'
+          readOnly: true
         description:
           type: string
         product_name_zh:
@@ -3149,6 +3175,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         capacity_quantity:
           type: string
           format: decimal
@@ -3196,6 +3225,7 @@ components:
       - product_category
       - product_id
       - product_name
+      - record_status
       - supplier
       - supplier_name
       - updated_at
@@ -3217,6 +3247,14 @@ components:
         * `Chemicals` - Chemicals
         * `Minerals & Metals` - Minerals & Metals
         * `Marine Products` - Marine Products
+    ProductRecordStatusEnum:
+      enum:
+      - active
+      - archived
+      type: string
+      description: |-
+        * `active` - Active
+        * `archived` - Archived
     ProductRequest:
       type: object
       description: |-
@@ -3273,6 +3311,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         capacity_quantity:
           type: string
           format: decimal
@@ -3502,16 +3543,6 @@ components:
         * `ready_for_matching` - Ready for matching
         * `information_required` - Information required
         * `not_currently_eligible` - Not currently eligible
-    RecordStatusEnum:
-      enum:
-      - draft
-      - complete
-      - archived
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `complete` - Complete
-        * `archived` - Archived
     RequirementStatusEnum:
       enum:
       - draft
@@ -3606,7 +3637,7 @@ components:
         industry_description:
           type: string
         record_status:
-          $ref: '#/components/schemas/RecordStatusEnum'
+          $ref: '#/components/schemas/SupplierRecordStatusEnum'
         version:
           type: integer
           maximum: 2147483647
@@ -3631,6 +3662,16 @@ components:
       - id
       - supplier_id
       - updated_at
+    SupplierRecordStatusEnum:
+      enum:
+      - draft
+      - complete
+      - archived
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `complete` - Complete
+        * `archived` - Archived
     SupplierRequest:
       type: object
       description: |-
@@ -3670,7 +3711,7 @@ components:
         industry_description:
           type: string
         record_status:
-          $ref: '#/components/schemas/RecordStatusEnum'
+          $ref: '#/components/schemas/SupplierRecordStatusEnum'
         version:
           type: integer
           maximum: 2147483647

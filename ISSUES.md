@@ -102,7 +102,7 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 
 ### [Low] NEW-06: Login throttling (TD-04) not implemented
 
-**Status:** Partly resolved in PR #108 (2026-12-08). Policy decided in `docs/security/LOGIN_THROTTLING_DECISION_TD04.md`: `LoginView`-only `FailedLoginRateThrottle`, 5 failed attempts/minute per hashed normalised email (`REMOTE_ADDR` fallback), `NUM_PROXIES=0`, HTTP 429 `throttled`. `test_sec_17`, `test_sec_20`, `test_sec_20b` pass. Remaining: Abhishek's sign-off on the backend files; a shared cache (`DatabaseCache`) so the limit is not per Gunicorn worker (Abhishek, decision asked on PR #108); Aryan records TD-04 in ARCHITECTURE §9; Priyanka's 429 UI handling.
+**Status:** Partly resolved in PR #108 (2026-12-08). Policy decided in `docs/security/LOGIN_THROTTLING_DECISION_TD04.md`: `LoginView`-only `FailedLoginRateThrottle`, 5 failed attempts/minute per hashed normalised email (`REMOTE_ADDR` fallback), `NUM_PROXIES=0`, HTTP 429 `throttled`. `test_sec_17`, `test_sec_20`, `test_sec_20b` pass. Remaining (re-verified 2026-12-16 on `main` `379b814`, Week 8 security pack PR): a shared cache (`DatabaseCache` + `createcachetable`) so the limit is not per Gunicorn worker (Abhishek; design agreed with Security on 15 Dec, not yet on `main`); Aryan records TD-04 in ARCHITECTURE §9; Priyanka's 429 UI handling. The backend sign-off is no longer needed: PR #108 was approved and merged on 9 Dec. The per-worker limit is submitted for acceptance as R5 in `docs/security/RESIDUAL_RISK_STATEMENT.md`.
 **Labels:** `security` `M1` `severity:low` `owner:ajendra` · **Co-owner:** Abhishek (implements) · **Refs:** TD-04
 
 **Description.** Re-verified 30 Nov: 15 consecutive failed logins all returned **400**; none returned 429. `config/settings.py` has no `DEFAULT_THROTTLE_CLASSES` or rates.
@@ -245,7 +245,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [High] NEW-33: Ready gate accepts evidence criteria without an assurance level and requirements in inactive categories
 
-**Status:** Open (raised 14 Dec 2026)
+**Status:** Partly resolved in PR #138 (2026-12-15). Both checks are enforced on every Ready path: `mark-ready/` and the serializer (create as Ready, PATCH of a Ready requirement) share `apps/demand/services.py` (`ready_gate_errors`, `check_ready_gate`). C4: a category other than Agriculture & Food (accepted spellings `AGRICULTURE_FOOD`, `Agriculture and Food`, `AGRI_FOOD`, the same tokens as `apps/matching`) gets 400 with the reason, and a `denied` `mark_ready` audit event is written after the rolled-back transition. C3: each mandatory `required_evidence` entry needs `verification` (`presence` / `source_check`) or `declaration_permitted: true`; plain strings, unknown levels and source check plus declaration get 400; no default is written. Drafts stay storable in any category. Remaining: Harish updates `e2e/backend/test_week4_workflows.py::test_m5_ac1_ac5_create_ready_close_persists_and_audits` (C8 area), which still marks an Engineering Goods requirement Ready and now gets 400 under v1.3-C4; Adrika confirms the assurance-level wording and the block reason text (DEP-13; both marked UNAPPROVED in `services.py`); Priyanka's assurance-level input on the requirements form is in PR #135 (`963ec0d`), pending merge.
 **Labels:** `api` `validation` `M5` `v2.2` `severity:high` `owner:abhishek` · **Co-owners:** Adrika (wording and allowed values, DEP-13), Priyanka (form inputs), Vishal (stored field if needed), Alok (engine side of C3 in NEW-30), Harish (tests) · **Refs:** v1.3-C3, v1.3-C4, CFG-01, CFG-04, D-15, [record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)
 
 **Description.** BNCS set two conditions on 14 Dec that the requirement gate (`mark-ready/`) must enforce:
@@ -257,9 +257,9 @@ C2 is already met: there is no "Not Ready" status, and `matching_service.py` ref
 **Fix.** Add both checks to the Ready gate, returning 400 with field errors in the standard shape and no state change. Record the inactive-category reason in the error and in the audit event. Accept the assurance level only from the values Adrika fixes under DEP-13, and do not invent a default. Update the policy and serializer notes and regenerate OpenAPI. Allowed values are configuration marked UNAPPROVED until they match the BNCS-approved wording.
 
 **Acceptance**
-- [ ] `mark-ready/` returns 400 for a mandatory evidence criterion with no assurance level; test added.
-- [ ] `mark-ready/` returns 400 with a recorded reason for a requirement outside `AGRICULTURE_FOOD`; test added.
-- [ ] A Ready requirement in the active category with complete evidence criteria still passes; OpenAPI regenerated.
+- [x] `mark-ready/` returns 400 for a mandatory evidence criterion with no assurance level; test added. (`apps/demand/tests.py` `MarkReadyEvidenceAssuranceTests`, 2026-12-15.)
+- [x] `mark-ready/` returns 400 with a recorded reason for a requirement outside `AGRICULTURE_FOOD`; test added. (`MarkReadyInactiveCategoryTests`: Chemicals, Textiles, Engineering Goods; the denied audit event persists.)
+- [x] A Ready requirement in the active category with complete evidence criteria still passes; OpenAPI regenerated. (PostgreSQL backend per `docs/api/README.md`; only the `mark-ready/` description changed; a second run is identical.)
 
 ---
 
@@ -362,7 +362,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Description.** `seed_demo` exists only in `database/` and seeds buyer requirements only. The demo journey and AC-25 cannot be reproduced on the running backend.
 
-**Fix.** Add `seed_demo` to `backend/` meeting v2.2 §3.2 (≥3 suppliers × 2 products, 3 requirements, 6 runs, at least one Eligible, one Information Required, one Not Eligible, one expired document, one discrepancy; one user per role with `DEMO_USER_PASSWORD`). Use only **Agriculture & Food (`AGRICULTURE_FOOD`) with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`)** (CFG-04, decided 14 Dec), the approved unit, day and country codes, and monthly capacity (CFG-08). Include candidates that the prefilter leaves out (CFG-05): one whose product has no Ready assessment while another product of the same supplier does (v1.3-C1), and one in an inactive category (v1.3-C4). Add a requirement whose evidence criterion has no assurance level, which must not reach Ready (v1.3-C3). Specification attributes wait for the approved dictionary (NEW-32). All data stays synthetic.
+**Fix.** Add `seed_demo` to `backend/` meeting v2.2 §3.2 (≥3 suppliers × 2 products, 3 requirements, 6 runs, at least one Eligible, one Information Required, one Not Eligible, one expired document, one discrepancy; one user per role with `DEMO_USER_PASSWORD`). Use only **Agriculture & Food (`AGRICULTURE_FOOD`) with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`)** (CFG-04, decided 14 Dec), the approved unit, day and country codes, and monthly capacity (CFG-08). Include a candidate whose product has no Ready assessment while another product of the same supplier does (v1.3-C1). Do not seed inactive-category products under CFG-04; cover the v1.3-C4 `category_not_active` behavior with a matching test fixture instead. Add a requirement whose evidence criterion has no assurance level, which must not reach Ready (v1.3-C3). Specification attributes wait for the approved dictionary (NEW-32). All data stays synthetic.
 
 **Acceptance**
 - [ ] `python manage.py seed_demo` runs on an empty database and is idempotent; documented in IMPLEMENTATION.md.
@@ -469,12 +469,12 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [High] NEW-30: Align the engine rules with the BNCS configuration directions
 
-**Status:** Partly resolved in PR #130 (2026-12-14). Rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. The 14 Dec conditions are applied in commit `7892030`; the D-02 categories and the C3 "declaration permitted" level are added in the merge-resolution commit:
+**Status:** Resolved in PR #130 (merged; in local `main` at `379b814` on 2026-12-16) and the follow-up PR from branch `fix/alok-week8-implementation` (2026-12-16). Rules `v2.2-rules-r2`, contract `0.4.0`. The 14 Dec conditions are applied in commit `7892030`; the D-02 categories and the C3 "declaration permitted" level are added in the merge-resolution commit:
 - no default assurance level: undefined gives Unknown, and "declaration permitted" counts as a defined level (v1.3-C3);
 - `AGRICULTURE_FOOD` is the code, and `AGRI_FOOD` is only an alias;
 - all five D-02 categories are recognised, so the four inactive ones are excluded rather than evaluated (v1.3-C4).
 
-**Remaining:** merge, finalised versions and the post-merge regression (v1.3-C8). Raised 11 Dec 2026.
+**16 Dec (v1.3-C8):** post-merge regression run on `main`, then `-proposed` removed from both versions with no rule or field change ([TEST_REPORT_v1.3.md](docs/ai/TEST_REPORT_v1.3.md) §4). Still with others: Abhishek and Vishal confirm the finalised contract in review; BNCS gives final acceptance. Raised 11 Dec 2026.
 **Labels:** `ai-matching` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Abhishek (contract), Harish (tests) · **Refs:** CFG-01, 03, 07, 08, 09, 12, v1.3-C3, v1.3-C8, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** The engine (`v2.2-rules-r1`) gives different results from the BNCS directions, and some are a **false Pass**:
@@ -493,9 +493,9 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 **Acceptance**
 - [x] Pass, Fail and Unknown tests for each row, including overlapping price ranges and quarterly or yearly capacity (`test_cfg07_price_range_against_buyer_maximum`, `MonthlyCapacityTests`, `RequiredEvidenceTests`, `test_only_cfg03_canonical_units_exist`, `test_weeks_or_months_on_both_sides_are_unknown_not_compared`, `test_country_codes_are_iso_alpha2_and_names_are_never_mapped`).
 - [x] The v2.2 worked examples A–C still reproduce. They run in their own v2.2 categories, which are Phase 2 under v1.3-C4 (`WORKED_EXAMPLE_CATEGORIES`).
-- [x] Rules version incremented in the engine and Django (`v2.2-rules-r2-proposed`, checked equal by `test_shared_constants_agree`); `docs/ai/MATCHING_CONTRACT.md` §6 updated.
+- [x] Rules version incremented in the engine and Django (`v2.2-rules-r2`, finalised 16 Dec from `v2.2-rules-r2-proposed`; checked equal by `test_shared_constants_agree`); `docs/ai/MATCHING_CONTRACT.md` §6 updated.
 - [x] An evidence criterion with no assurance level gives Unknown, never a default (v1.3-C3): `EvidenceAssuranceLevelTests`, `test_undefined_evidence_assurance_level_is_unknown_through_the_engine`.
-- [ ] Post-merge regression on `main` shows PASS, FAIL, UNKNOWN and D-26 failure handling; the rules and contract versions are finalised (v1.3-C8).
+- [x] Post-merge regression on `main` shows PASS, FAIL, UNKNOWN and D-26 failure handling; the rules and contract versions are finalised (v1.3-C8). 2026-12-16: on `main` at `379b814`, engine 197 passed, 2 skipped, `apps` 295 passed; finalised (`0.4.0`, `v2.2-rules-r2`): PASS 4, FAIL 3, UNKNOWN 18, D-26 3 + 14 named tests passed ([TEST_REPORT_v1.3.md](docs/ai/TEST_REPORT_v1.3.md) §4.3).
 
 **Evidence (2026-12-14, PR #130 branch after merging `origin/main`, SQLite):**
 - `pytest ai_matching/tests` → 197 passed, 2 skipped;
@@ -508,7 +508,7 @@ Pre-merge report: `docs/ai/TEST_REPORT_v1.3.md`. Not run: PostgreSQL, Docker Com
 
 ### [High] NEW-31: No candidate prefilter; every candidate gets an eligibility result
 
-**Status:** Resolved in PR #130 (2026-12-14), pending merge. The 14 Dec conditions are applied in commit `7892030`:
+**Status:** Resolved in PR #130 (merged; in local `main` at `379b814` on 2026-12-16; post-merge `apps/matching` → 115 passed). The 14 Dec conditions are applied in commit `7892030`:
 - readiness comes from the latest Review Complete assessment whose `linked_products` include the candidate product (`latest_review_complete_assessment(assessments, product_id)`, `run_matching(assessments_by_product=…)`, v1.3-C1);
 - Phase 2 categories are excluded as "not included" with `category_not_active`, and a Phase 2 requirement is blocked (v1.3-C4);
 - `SUPPLIER_STATUS_MAPPING` (`COMPLETE → ACTIVE`), version `mvp-supplier-status-v1`, is cited on every run record and audit event (v1.3-C5).
@@ -534,7 +534,11 @@ The co-owners still hold their own parts: Vishal stores the report with the run 
 
 ### [Medium] NEW-29: Unapproved semantic-similarity module still ships with the engine
 
-**Status:** Open (raised 8 Dec 2026)
+**Status:** Partly resolved in the PR from branch `fix/alok-week8-implementation` (2026-12-16). Removed from the engine: `services/semantic_matcher.py`, `services/similarity.py`, `providers/base.py`, `providers/download_model.py`, `requirements-semantic.txt`, the `EMBEDDING_*` settings in `core/config.py`, `EmbeddingGenerationError` and `SimilarityComputationError`, the embedding-ready text in preprocessing (and "semantic signal" wording in its warnings), the four semantic `/health` fields, and `test_embeddings.py`, `test_real_model.py`, `test_similarity.py`. `docs/ai/` and ARCHITECTURE §6 now say semantic similarity is not approved and removed. **Remaining, all outside Alok's files:**
+- **Ajendra:** `test_sec_19` (`apps/accounts/tests/test_security_posture.py`) imports `ai_matching.providers.embedding_provider._load_sentence_transformer`, so that one unused loader is kept until the test changes (for example, to assert that `ai_matching/providers/` does not exist). Alok then deletes `providers/`. `security.yml` and `test_sec_32` still list `requirements-semantic.txt`; the CI loop skips a missing file, so nothing fails.
+- **Abhishek:** the `EMBEDDING_*` and Hugging Face lines in `.env.example` and `docker-compose.yml` no longer affect the engine; remove them or mark them not approved, together with Ajendra's `test_sec_21` and `test_sec_33`, which assert them.
+
+Raised 8 Dec 2026.
 **Labels:** `ai-matching` `security` `v2.2` `severity:medium` `owner:alok` · **Reviewer:** Ajendra · **Refs:** D-05, D-11, D-28 (8 Dec)
 
 **Description.** BNCS stated on 8 Dec 2026 that "semantic similarity is not approved". `/match` does not use it, but the engine still contains `services/semantic_matcher.py`, `services/similarity.py`, the `providers/` embedding classes, `requirements-semantic.txt`, the `EMBEDDING_*` settings, `semantic_library_available` in `GET /health`, `test_embeddings.py` and `test_real_model.py`, and `docs/ai/` still describes semantic similarity as an optional v2.2 *Could*. The `.env.example` still lists `EMBEDDING_*` variables.
@@ -542,14 +546,14 @@ The co-owners still hold their own parts: Vishal stores the report with the run 
 **Fix.** Remove the module, its settings, health fields, optional requirements file and tests, or, if you want to keep it for Phase 2, move it out of the deployed engine package and state in `docs/ai/` that it is not approved. Ajendra reviews. Do not add any other AI code; the only proposed experiment is draft Mandarin translation (D-28), which is not scheduled.
 
 **Acceptance**
-- [ ] The deployed engine has no embedding or similarity code path, setting or dependency.
-- [ ] `docs/ai/` and `.env.example` say semantic similarity is not approved (D-28).
+- [ ] The deployed engine has no embedding or similarity code path, setting or dependency. 2026-12-16: no code path, setting or dependency remains in use (`NoSemanticModuleTests`, `test_health_has_no_semantic_or_embedding_fields`, `test_settings_have_no_embedding_configuration`; `pytest ai_matching/tests` → 158 passed). Not ticked: the unused loader in `providers/embedding_provider.py` still ships until Ajendra's `test_sec_19` changes.
+- [ ] `docs/ai/` and `.env.example` say semantic similarity is not approved (D-28). `docs/ai/` done 2026-12-16; `.env.example` is Abhishek's.
 
 ---
 
 ### [Medium] ISSUE-048: Unrecorded embedding model in committed defaults; no engine service auth
 
-**Status:** Partly resolved in PR #116 (2026-12-08, merged). Done and re-verified 8 Dec: `.env.example` has `EMBEDDING_PROVIDER=none` and an empty `EMBEDDING_MODEL_NAME`; `/health` reports `semantic_required: false`. D-11 is now closed as not approved (BNCS, 8 Dec). Remaining: the engine service-auth decision (proposal in `docs/ai/MATCHING_CONTRACT.md` O-3; Ajendra and Abhishek decide, Aryan records it in ARCHITECTURE §9).
+**Status:** Partly resolved in PR #116 (2026-12-08, merged). Done and re-verified 8 Dec: `.env.example` has `EMBEDDING_PROVIDER=none` and an empty `EMBEDDING_MODEL_NAME`; `/health` reported `semantic_required: false` (since 16 Dec, NEW-29, `/health` has no semantic fields at all). D-11 is now closed as not approved (BNCS, 8 Dec). Remaining: the engine service-auth decision (proposal in `docs/ai/MATCHING_CONTRACT.md` O-3; Ajendra and Abhishek decide, Aryan records it in ARCHITECTURE §9).
 **Labels:** `ai-matching` `config` `security` `severity:medium` `owner:alok` · **Co-owners:** Ajendra, Abhishek · **Refs:** AUD-07, D-11, D-21
 
 **Description.** Root `.env.example` still sets `EMBEDDING_PROVIDER=sentence_transformers` and `EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2` (lines 80–81), with the comment "semantic matching is mandatory". The `matching` image does not install the library. The engine accepts any caller on the Docker network.
@@ -561,12 +565,17 @@ The co-owners still hold their own parts: Vishal stores the report with the run 
 - [ ] Service-auth decision recorded.
 
 **Re-checked 2026-12-11:** `.env.example` lines 80–85 and `docker-compose.yml` lines 52–53 default to `EMBEDDING_PROVIDER=none` with an empty model name; `GET /health` reports `semantic_required: false` and `semantic_library_available` (`test_api.py` passes). The box stays unticked only because the service-auth decision (Ajendra, Abhishek; recorded by Aryan) is still not recorded. Alok's part is done; nothing more can be implemented until that decision exists.
+**Re-checked 2026-12-16:** with NEW-29 the engine no longer reads any `EMBEDDING_*` variable and `/health` has no semantic fields, so the first box stays met. Abhishek proposed the variable name `MATCHING_INTERNAL_TOKEN` for the shared secret (O-3 proposes the header `X-Engine-Token`). Code waits for Ajendra's and Abhishek's decision and Aryan's §9 record.
 
 ---
 
-**Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (7 Ruff errors in matching code).
+**Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (Ruff lint and format in matching code; Alok's part resolved 17 Dec).
 - ISSUE-046, Alok's part (2026-12-03, PR #116; updated 2026-12-11): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6 and now follows CFG-03, CFG-07, CFG-08, CFG-09, CFG-10 and CFG-12; the engine rejects unknown keys, operators, non-day lead times, non-monthly capacity, price criteria without basis or price unit, and mandatory export or language criteria with 422. The CFG-06/CFG-11 attribute dictionary is a proposal with Adrika (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, not approved). The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
-- NEW-19, Alok's part (re-checked 2026-12-14, Ruff 0.17.7): `ruff check ai_matching apps/matching` → All checks passed. **Open:** `ruff format`. AGENTS §G requires a separate formatting-only PR, raised after PR #130 merges, so the two do not conflict.
+- NEW-19, Alok's part: **Resolved in the formatting-only PR from `chore/new-19-ruff-format` (2026-12-17)**, raised after PR #140 merged (AGENTS §G). Ruff 0.17.7, default settings (the repository has no Ruff configuration), from `backend/`:
+  - `ruff format ai_matching apps/matching` → 36 files reformatted, 18 unchanged; no logic change, line endings kept.
+  - `ruff format --check ai_matching apps/matching` → 54 files already formatted; `ruff check ai_matching apps/matching` → All checks passed.
+  - Tests unchanged before and after: `pytest ai_matching/tests` → 158 passed; `pytest --ds=config.settings apps/matching apps/accounts/tests/test_security_posture.py` → 177 passed; `pytest --ds=config.settings apps` → 295 passed (SQLite, `REQUIRE_ENGINE_TESTS=1`).
+  - The rest of NEW-19 (the other backend apps and the `Django>=5.2,<5.3` pin) stays with Abhishek.
 
 **CFG and v1.3 dependencies (updated 2026-12-14), for the co-owners. Not Alok's code; listed so they are not lost:**
 - **Vishal:**
@@ -587,7 +596,7 @@ The co-owners still hold their own parts: Vishal stores the report with the run 
   - the closure package with the D-02/CRQ-001 source.
 - **Aryan:** record the BNCS directions, D-25 and the v1.3 approval date and reference in the decision register.
 
-**GitHub issues #119 and #120 (raised by Harish, 2026-12-04):** both fixed on the PR #116 branch on 2026-12-04 (`run_matching()` checks the response against the request; malformed `warnings`/`run_warnings` raise `InvalidMatchingPayloadError`), and present in this branch's code. Tests: `test_views.py` (`test_response_*_fails_the_run`) and `test_contract.py` (`test_malformed_*`, `ResponseMatchesRequestTests`), passing on 2026-12-11. Close them on GitHub once PR #116 is merged.
+**GitHub issues #119 and #120 (raised by Harish, 2026-12-04):** both fixed on the PR #116 branch on 2026-12-04 (`run_matching()` checks the response against the request; malformed `warnings`/`run_warnings` raise `InvalidMatchingPayloadError`), and present in this branch's code. Tests: `test_views.py` (`test_response_*_fails_the_run`) and `test_contract.py` (`test_malformed_*`, `ResponseMatchesRequestTests`), passing on 2026-12-11 and again on 2026-12-16 (post-merge, 14 named tests passed). PR #116 merged on 8 Dec, so both can be closed on GitHub.
 
 ---
 

@@ -656,12 +656,12 @@ def test_m5_ac1_ac5_create_ready_close_persists_and_audits(records):
     client = client_for(records)
     payload = {
         "buyer_organisation_name": "Synthetic workflow buyer",
-        "product_category": "Engineering Goods",
-        "product_specifications": "40 mm valve",
+        "product_category": "Agriculture and Food",
+        "product_specifications": "Cumin seeds; whole; machine cleaned",
         "quantity_value": "100.00",
-        "quantity_unit": "PIECES",
+        "quantity_unit": "MT",
         "delivery_location": "Shanghai, China",
-        "mandatory_criteria": [{"name": "40 mm", "type": "mandatory"}],
+        "mandatory_criteria": [{"name": "Purity 99%", "type": "mandatory"}],
         "preferred_criteria": [{"name": "Export experience", "type": "preferred"}],
     }
     response = client.post(REQUIREMENTS, payload, format="json")

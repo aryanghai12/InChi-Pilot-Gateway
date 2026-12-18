@@ -14,10 +14,14 @@ Only Alok Tiwari writes in this file. Newest entry first.
 
 ## Week 8 - 14-18 December 2026
 
-_In-progress draft, started with an AI coding agent on 2026-12-14 from the working tree of branch `fix/alok-week-7-bncs-alignment` (PR #130); to be completed after the final review._
+_In-progress draft, started with an AI coding agent on 2026-12-14 from the working tree of branch `fix/alok-week-7-bncs-alignment` (PR #130); updated 2026-12-16 from the working tree of branch `fix/alok-week8-implementation` (merged as PR #140), and 2026-12-17 from the working tree of branch `chore/new-19-ruff-format`; to be completed after the final review._
 
 **Completed**
-- BNCS Configuration Request v1.3 conditions implemented. In review, PR #130 (uncommitted on 2026-12-14). See [BNCS_CFG_DIRECTIONS.md](../ai/BNCS_CFG_DIRECTIONS.md) §2A.
+- v1.3-C8 post-merge regression run on `main` at `379b814` after PR #130 merged, and the versions finalised: contract `0.4.0`, rules `v2.2-rules-r2` (no rule or field change). PR #140, merged. See [TEST_REPORT_v1.3.md](../ai/TEST_REPORT_v1.3.md) §4. NEW-30 resolved; NEW-31 resolved (PR #130 merged).
+- NEW-29: the unapproved semantic module removed from the engine (similarity and provider code, embedding settings and exceptions, embedding-ready text, semantic `/health` fields, optional requirements file and their tests); `docs/ai/` and ARCHITECTURE §6 updated. Partly resolved, PR #140, merged. One unused loader stays until Ajendra's `test_sec_19` stops importing it; `.env.example` and `docker-compose.yml` are Abhishek's. See [ISSUES.md](../../ISSUES.md#alok-tiwari).
+- Closure-package references in `docs/ai/` corrected: the D-02/CRQ-001 source PDF is already in `docs/source-documents/`, and the v1.3 approval is recorded as 14 Dec 2026, `CFG-v1.3-CONF-01`. 2026-12-16. See [BNCS_CFG_DIRECTIONS.md](../ai/BNCS_CFG_DIRECTIONS.md) §2A.
+- NEW-19, my part: `ruff format ai_matching apps/matching` (36 files, formatting only, no logic change). Done in the working tree, 2026-12-17; formatting-only PR not yet raised. See [ISSUES.md](../../ISSUES.md#alok-tiwari).
+- BNCS Configuration Request v1.3 conditions implemented. PR #130, merged. See [BNCS_CFG_DIRECTIONS.md](../ai/BNCS_CFG_DIRECTIONS.md) §2A.
   - Agriculture & Food (`AGRICULTURE_FOOD`) is the only active category. Phase 2 requirements are blocked before a run; Phase 2 candidates are reported as not included, never a Category Fail.
   - Readiness comes from the latest Review Complete assessment linked to the exact product.
   - An evidence criterion with no assurance level gives Unknown.
@@ -27,20 +31,22 @@ _In-progress draft, started with an AI coding agent on 2026-12-14 from the worki
 - Pre-merge test report for the v1.3 closure package. Drafted. See [TEST_REPORT_v1.3.md](../ai/TEST_REPORT_v1.3.md).
 
 **Meetings, reviews and coordination**
-- None recorded yet.
+- Reviewed Adrika's attribute dictionary proposal v0.3 for cumin seeds and black pepper and the BNCS decision sheet against the engine contract (product codes confirmed in v1.3, built-in fields not dictionary attributes, reserved IDs AGF-C-002 to 006, built-in field citation), 2026-12-16 to 2026-12-17. Her final citation-corrected version of 17 Dec is ready for BNCS; not approved.
 
 **In progress**
-- Attribute dictionary for cumin seeds and black pepper with Adrika, for separate BNCS approval (CFG-06/CFG-11)
-- Final acceptance per v1.3: PR #130 merge, version finalisation, post-merge regression; then the NEW-19 formatting PR
+- Attribute dictionary for cumin seeds and black pepper: awaiting BNCS decisions Q1 to Q7 (CFG-06/CFG-11, v1.3-C6); `docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md` is updated in a separate PR after BNCS answers
+- NEW-19 formatting-only PR, to be raised
 
 **Tests and validation**
-- `pytest ai_matching/tests` -> 195 passed, 2 skipped
-- `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` (SQLite) -> 114 passed
-- `pytest --ds=config.settings apps` (SQLite) -> 289 passed
-- `ruff check ai_matching apps/matching` -> All checks passed
+- 2026-12-14, PR #130 branch before merge: `pytest ai_matching/tests` -> 195 passed, 2 skipped; `apps/matching` -> 114 passed; `apps` -> 289 passed
+- 2026-12-16, `main` at `379b814` (post-merge): `pytest ai_matching/tests` -> 197 passed, 2 skipped; `REQUIRE_ENGINE_TESTS=1 pytest --ds=config.settings apps/matching` (SQLite) -> 115 passed; `pytest --ds=config.settings apps` (SQLite) -> 295 passed; `ruff check ai_matching apps/matching` -> All checks passed
+- 2026-12-16, after finalising versions and NEW-29: `pytest ai_matching/tests` -> 158 passed, 0 skipped; `apps/matching` -> 115 passed; `apps/matching` + `test_security_posture.py` -> 177 passed; `apps` -> 295 passed; named PASS 4, FAIL 3, UNKNOWN 18, D-26 3 + 14 tests passed; `ruff check` -> All checks passed
+- 2026-12-17, `chore/new-19-ruff-format` after PR #140 merged: before formatting `pytest ai_matching/tests` -> 158 passed, `apps` -> 295 passed; `ruff format ai_matching apps/matching` -> 36 files reformatted; after it `ruff format --check` -> 54 files already formatted, `ruff check` -> All checks passed, `ai_matching/tests` -> 158 passed, `apps/matching` + `test_security_posture.py` -> 177 passed, `apps` -> 295 passed
 - Not run: PostgreSQL, Docker Compose, Playwright
 
 **Blocked, dependencies and decisions needed**
+- Removing the last semantic file (`providers/embedding_provider.py`): waiting on Ajendra to update `test_sec_19`, since 2026-12-16. See [ISSUES.md](../../ISSUES.md#alok-tiwari) NEW-29.
+- BNCS final acceptance of the finalised contract `0.4.0` and rules `v2.2-rules-r2` (v1.3-C8), after PR #140 merged.
 - Demand readiness gate for the evidence assurance level (v1.3). Waiting on Abhishek and Vishal, since 2026-12-14. See [ISSUES.md](../../ISSUES.md#alok-tiwari).
 - Matching endpoint (per-product assessments), authorised retry. Waiting on Abhishek, since 2026-12-11. See ISSUES.md.
 - Price-unit field, product archive state, `MatchRun` storage. Waiting on Vishal; DEP-04 since 2026-11-16. See ISSUES.md.

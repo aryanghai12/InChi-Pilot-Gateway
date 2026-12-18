@@ -2,7 +2,17 @@
 
 # Progress Log — Priyanka Singh (Frontend)
 
----
+### Week 7 Progress Report
+
+- **Completed work with evidence:**
+  - **PR #126 (merged):** Fixed `ISSUE-022/023`, `ISSUE-024` (hardened `next` redirect check, `fc5dece`), `ISSUE-043` (`fetchAllPages`), `NEW-16`, `NEW-17`/`NEW-02` copy + tests, and marked `ReviewerDisposition` `UNAPPROVED – D-06`.
+  - **Accessibility & Sidebar (`5265ec2`):** Added skip link, `Escape`/dialog ARIA on modals & drawers, `prefers-reduced-motion`, responsive breakpoints, and fixed/collapsible `AppSidebar`.
+  - **Issue #128 (`b319671`):** Hid empty states during API errors on Audit and Opportunities (+ 5 Vitest tests).
+  - **CR v1.3 (`2e9c33a`):** Updated to 5 D-02 categories (`AGRICULTURE_FOOD` active MVP; `CUMIN_SEEDS`/`BLACK_PEPPER`) and added `Ready for Matching` match-run guard in `/matching`.
+- **Tests run (`2e9c33a`):** `typecheck` (0 errors), `lint` (0 errors/warnings), `vitest run` (12 files, 84/84 passing).
+- **Blockers:** Pending M6–M8 OpenAPI contracts (`IF-08`), `NEW-04` field format confirmation, `CFG-06`/`CFG-11` approval (`ISSUE-046`), and Harish's QA checks (`ISSUE-043`, `#128`).
+- **Next steps:** Regenerate `schema.d.ts` and bind `/matching` to `IF-08`, update `ISSUES.md`, and complete Week 8 handover docs & demo prep.
+
 ### Week 6 Progress Report
 
 - **Completed work with evidence:**

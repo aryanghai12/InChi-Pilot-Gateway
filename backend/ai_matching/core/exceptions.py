@@ -13,7 +13,7 @@ eligibility result, bypasses a mandatory rule or invokes an alternative engine.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0-proposed.
+Status: Contract 0.4.0.
 """
 
 
@@ -24,7 +24,11 @@ class MatchingEngineException(Exception):
     http_status = 500
     default_message = "The matching engine failed to process the request."
 
-    def __init__(self, message: str | None = None, field_errors: dict[str, list[str]] | None = None):
+    def __init__(
+        self,
+        message: str | None = None,
+        field_errors: dict[str, list[str]] | None = None,
+    ):
         self.message = message or self.default_message
         self.field_errors = field_errors or {}
         super().__init__(self.message)
@@ -43,7 +47,9 @@ class RequirementNotReadyError(MatchingEngineException):
 
     code = "requirement_not_ready"
     http_status = 409
-    default_message = "The buyer requirement is not Ready for Matching; no match run can be created."
+    default_message = (
+        "The buyer requirement is not Ready for Matching; no match run can be created."
+    )
 
 
 class CategoryNotActiveError(MatchingEngineException):
@@ -59,7 +65,9 @@ class RequirementIncompleteError(MatchingEngineException):
 
     code = "requirement_incomplete"
     http_status = 422
-    default_message = "The buyer requirement is missing information that matching needs."
+    default_message = (
+        "The buyer requirement is missing information that matching needs."
+    )
 
 
 class RuleEvaluationError(MatchingEngineException):
@@ -76,25 +84,3 @@ class ConfigurationError(MatchingEngineException):
     code = "engine_configuration_error"
     http_status = 500
     default_message = "The matching engine is misconfigured."
-
-
-# ---------------------------------------------------------------------------
-# Optional semantic module only (v2.2 §3 "Could", out of MVP scope; never used by
-# the MVP rules engine and never a fallback for it).
-# ---------------------------------------------------------------------------
-
-
-class EmbeddingGenerationError(MatchingEngineException):
-    """Embedding provider unavailable or embedding generation failed."""
-
-    code = "embedding_generation_failed"
-    http_status = 503
-    default_message = "Embedding generation failed."
-
-
-class SimilarityComputationError(MatchingEngineException):
-    """Vectors cannot be compared (empty, dimension mismatch, zero norm, non-finite)."""
-
-    code = "similarity_computation_failed"
-    http_status = 500
-    default_message = "Semantic similarity could not be computed."

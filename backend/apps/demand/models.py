@@ -1,7 +1,8 @@
 import uuid
 from decimal import Decimal
-from django.db import models
+
 from django.conf import settings
+from django.db import models
 
 
 class RequirementStatus(models.TextChoices):
@@ -77,6 +78,7 @@ class BuyerRequirement(models.Model):
     target_price_max = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     currency_code = models.CharField(max_length=10, default="USD")
     price_basis = models.CharField(max_length=50, blank=True, default="FOB")
+    price_unit = models.CharField(max_length=30, blank=True, default="")
 
     # Delivery & Logistics (BUY-017, BUY-018, BUY-019, BUY-020, BUY-021)
     delivery_location = models.CharField(max_length=255, blank=True, default="")
@@ -139,7 +141,7 @@ class BuyerRequirement(models.Model):
 
     def evaluate_readiness(self):
         """
-        Calculates matching readiness and blocking reasons per BUY-032.
+        Calculates BUY-032 completeness readiness and its blocking reasons.
         Returns: (is_ready: bool, blocking_reasons: list[str])
         """
         reasons = []
