@@ -848,18 +848,16 @@ def test_w5_failure_in_second_candidate_returns_no_partial_results(
 def test_w5_d21_matching_completes_without_loading_semantic_provider(
     engine_api, monkeypatch
 ):
-    from ai_matching.providers import embedding_provider
+    import sys
 
-    def fail_on_semantic_use(*args, **kwargs):
-        pytest.fail("D-21: matching must never load a semantic provider")
+    monkeypatch.setitem(sys.modules, "sentence_transformers", None)
 
-    monkeypatch.setattr(
-        embedding_provider, "get_embedding_provider", fail_on_semantic_use
-    )
     response = engine_api.post("/match", json=match_request_payload())
     assert response.status_code == 200, response.text
+
     body = response.json()
     assert body["engine"] == "deterministic_rules"
+    assert body["results"]
     assert all(result["eligibility_result"] == "ELIGIBLE" for result in body["results"])
 
 
