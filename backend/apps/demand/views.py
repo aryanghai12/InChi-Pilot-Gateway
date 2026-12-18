@@ -3,8 +3,6 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 
-from rest_framework.exceptions import ValidationError
-
 from apps.accounts.permissions import RolePermission
 from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
@@ -13,7 +11,7 @@ from apps.demand.models import (
     RequirementStatus,
 )
 from apps.demand.serializers import BuyerRequirementSerializer
-from apps.demand.services import transition_requirement
+from apps.demand.services import mark_requirement_ready, transition_requirement
 
 
 class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
@@ -81,33 +79,35 @@ class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Mark Requirement Ready for Matching",
-        description="Validates all mandatory eligibility criteria (BUY-032) and transitions requirement to Ready for Matching.",
+        description=(
+            "Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when the full gate passes: the "
+            "BUY-032 completeness checks plus the BNCS configuration v1.3 conditions (NEW-33). "
+            "v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD) is active; a requirement in any other "
+            "category is blocked, and the block is recorded as a denied audit event with its reason. "
+            "v1.3-C3: every mandatory required_evidence entry must state its accepted assurance level, "
+            "'verification' ('presence' or 'source_check') or 'declaration_permitted': true, and a "
+            "source check cannot also permit a declaration (CFG-01). No default level is assumed. "
+            "UNAPPROVED (DEP-13): assurance-level wording and the block reason text."
+        ),
         request=None,
         responses={
             200: BuyerRequirementSerializer,
             400: OpenApiResponse(
-                description="validation_error: mandatory matching fields missing; invalid_transition: requirement is not Draft."
+                description=(
+                    "validation_error: field_errors.blocking_reasons lists every reason, with v1.3 details "
+                    "under product_category (inactive category) and required_evidence (assurance level); "
+                    "status and version are unchanged. invalid_transition: requirement is not Draft."
+                )
             ),
         },
     )
     @action(detail=True, methods=["post"], url_path="mark-ready")
     def mark_ready(self, request, pk=None):
-        """Draft -> Ready for Matching (v2.2 §8.2), only when the completeness gate passes."""
-
-        def completeness_gate(locked):
-            is_ready, blocking_reasons = locked.evaluate_readiness()
-            if not is_ready:
-                raise ValidationError({"blocking_reasons": blocking_reasons})
-
-        req = self.get_object()
-        req = transition_requirement(
-            req,
-            RequirementStatus.READY_FOR_MATCHING,
+        """Draft -> Ready for Matching (v2.2 §8.2), only when the completeness and v1.3 gate passes."""
+        req = mark_requirement_ready(
+            self.get_object(),
             actor=request.user,
-            action="mark_ready",
-            reason=f"Requirement {req.requirement_title or req.id} transitioned to Ready for Matching.",
             correlation_id=getattr(request, "correlation_id", ""),
-            gate=completeness_gate,
         )
         return Response(
             {

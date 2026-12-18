@@ -73,6 +73,8 @@ PERMISSIONS = {
         "create": [Role.COMMERCIAL_ANALYST],
         "retrieve": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
         "update": [Role.COMMERCIAL_ANALYST],
+        # mark_ready also enforces the BNCS v1.3 Ready-gate conditions (NEW-33, C3 and C4) in
+        # apps/demand/services.py; an inactive-category block is recorded as a denied audit event.
         "mark_ready": [Role.COMMERCIAL_ANALYST],
         "close": [Role.COMMERCIAL_ANALYST],
     },
