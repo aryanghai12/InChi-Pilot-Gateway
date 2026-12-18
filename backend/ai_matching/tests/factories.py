@@ -1,5 +1,5 @@
 """
-Synthetic test payload factories (contract 0.4.0-proposed).
+Synthetic test payload factories (contract 0.4.0).
 
 All values are synthetic and clearly fake. The baseline requirement and
 candidate are built so that the candidate is ELIGIBLE under the v2.2 rules;
@@ -25,7 +25,9 @@ from ai_matching.core.constants import CONTRACT_VERSION, RULES_VERSION
 EVALUATION_DATE = "2026-12-01"
 
 # Categories of the v2.2 §11 worked examples (Phase 2 for the MVP).
-WORKED_EXAMPLE_CATEGORIES = frozenset({"ENG_COMPONENT", "SHELF_STABLE_FOOD", "INDUSTRIAL_INPUT"})
+WORKED_EXAMPLE_CATEGORIES = frozenset(
+    {"ENG_COMPONENT", "SHELF_STABLE_FOOD", "INDUSTRIAL_INPUT"}
+)
 
 _REQUIREMENT = {
     "requirement_id": "00000000-0000-4000-8000-000000000004",
@@ -45,10 +47,20 @@ _REQUIREMENT = {
     "required_lead_time_value": 45,
     "required_lead_time_unit": "days",
     "mandatory_criteria": [
-        {"criterion_key": "spec.material_grade", "operator": "equals", "value": {"value": "SS316"}},
+        {
+            "criterion_key": "spec.material_grade",
+            "operator": "equals",
+            "value": {"value": "SS316"},
+        },
     ],
     "preference_criteria": [],
-    "evidence_criteria": [{"evidence_type": "TEST_REPORT", "classification": "mandatory", "verification": "presence"}],
+    "evidence_criteria": [
+        {
+            "evidence_type": "TEST_REPORT",
+            "classification": "mandatory",
+            "verification": "presence",
+        }
+    ],
 }
 
 _CANDIDATE = {
@@ -80,7 +92,12 @@ _CANDIDATE = {
     "lead_time_value": 28,
     "lead_time_unit": "Days",
     "declared_attributes": {"spec.material_grade": "SS316"},
-    "evidence": [{"evidence_type": "TEST_REPORT", "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED"}],
+    "evidence": [
+        {
+            "evidence_type": "TEST_REPORT",
+            "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+        }
+    ],
 }
 
 
@@ -98,14 +115,20 @@ def candidate_payload(index: int = 1, **overrides) -> dict:
     return payload
 
 
-def match_request_payload(candidates: list[dict] | None = None, requirement: dict | None = None, **overrides) -> dict:
+def match_request_payload(
+    candidates: list[dict] | None = None, requirement: dict | None = None, **overrides
+) -> dict:
     payload = {
         "contract_version": CONTRACT_VERSION,
         "correlation_id": "test-correlation-id",
         "rules_version": RULES_VERSION,
         "evaluation_date": EVALUATION_DATE,
-        "requirement": requirement if requirement is not None else requirement_payload(),
-        "candidates": candidates if candidates is not None else [candidate_payload(1), candidate_payload(2)],
+        "requirement": requirement
+        if requirement is not None
+        else requirement_payload(),
+        "candidates": candidates
+        if candidates is not None
+        else [candidate_payload(1), candidate_payload(2)],
     }
     payload.update(overrides)
     return payload
@@ -127,14 +150,28 @@ def worked_example_a() -> dict:
         required_lead_time_value=45,  # delivery within 45 days
         required_lead_time_unit="days",
         mandatory_criteria=[
-            {"criterion_key": "spec.material_grade", "operator": "equals", "value": {"value": "SS316"}},
-            {"criterion_key": "spec.bore_diameter", "operator": "equals", "value": {"value": 40, "unit": "MM"}},
+            {
+                "criterion_key": "spec.material_grade",
+                "operator": "equals",
+                "value": {"value": "SS316"},
+            },
+            {
+                "criterion_key": "spec.bore_diameter",
+                "operator": "equals",
+                "value": {"value": 40, "unit": "MM"},
+            },
         ],
         evidence_criteria=[
-            {"evidence_type": "DIMENSIONAL_TEST_REPORT", "classification": "mandatory",
-             "verification": "presence"},  # test report mandatory
-            {"evidence_type": "ISO_CERTIFICATE", "classification": "preferred",
-             "verification": "presence"},  # ISO preferred
+            {
+                "evidence_type": "DIMENSIONAL_TEST_REPORT",
+                "classification": "mandatory",
+                "verification": "presence",
+            },  # test report mandatory
+            {
+                "evidence_type": "ISO_CERTIFICATE",
+                "classification": "preferred",
+                "verification": "presence",
+            },  # ISO preferred
         ],
     )
     candidate = candidate_payload(
@@ -142,13 +179,26 @@ def worked_example_a() -> dict:
         supplier_name="Bharat Precision Components Pvt Ltd",
         product_name="Stainless steel valve body VB-40",
         product_category="Engineering Component",
-        capacity_quantity="10000", capacity_unit="PIECE", capacity_period="month",  # 10,000 pieces/month
-        moq_value="1000", moq_unit="PIECE",  # MOQ 1,000
-        lead_time_value=28, lead_time_unit="days",  # lead time 28 days
-        declared_attributes={"spec.material_grade": "SS316", "spec.bore_diameter": {"value": 40, "unit": "MM"}},
+        capacity_quantity="10000",
+        capacity_unit="PIECE",
+        capacity_period="month",  # 10,000 pieces/month
+        moq_value="1000",
+        moq_unit="PIECE",  # MOQ 1,000
+        lead_time_value=28,
+        lead_time_unit="days",  # lead time 28 days
+        declared_attributes={
+            "spec.material_grade": "SS316",
+            "spec.bore_diameter": {"value": 40, "unit": "MM"},
+        },
         evidence=[
-            {"evidence_type": "ISO_CERTIFICATE", "condition": "DOCUMENT_RECEIVED_UNVERIFIED"},
-            {"evidence_type": "DIMENSIONAL_TEST_REPORT", "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED"},
+            {
+                "evidence_type": "ISO_CERTIFICATE",
+                "condition": "DOCUMENT_RECEIVED_UNVERIFIED",
+            },
+            {
+                "evidence_type": "DIMENSIONAL_TEST_REPORT",
+                "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+            },
         ],  # no expired items
     )
     return match_request_payload(candidates=[candidate], requirement=requirement)
@@ -165,22 +215,38 @@ def worked_example_b() -> dict:
         required_lead_time_value=30,  # delivery within 30 days
         required_lead_time_unit="days",
         mandatory_criteria=[
-            {"criterion_key": "spec.brix", "operator": "between", "value": {"value": [14, 16]}},
+            {
+                "criterion_key": "spec.brix",
+                "operator": "between",
+                "value": {"value": [14, 16]},
+            },
         ],
         preference_criteria=[
-            {"preference_key": "language.mandarin_ready_label", "value": {"operator": "equals", "value": True}},
+            {
+                "preference_key": "language.mandarin_ready_label",
+                "value": {"operator": "equals", "value": True},
+            },
         ],
-        evidence_criteria=[{"evidence_type": "PRODUCT_TEST_REPORT", "classification": "mandatory",
-                            "verification": "presence"}],
+        evidence_criteria=[
+            {
+                "evidence_type": "PRODUCT_TEST_REPORT",
+                "classification": "mandatory",
+                "verification": "presence",
+            }
+        ],
     )
     candidate = candidate_payload(
         1,
         supplier_name="Southern Harvest Foods LLP",
         product_name="Shelf-stable mango pulp",
         product_category="SHELF_STABLE_FOOD",
-        capacity_quantity="20", capacity_unit="METRIC_TONNE", capacity_period="month",  # 20 MT/month
-        moq_value="5", moq_unit="METRIC_TONNE",  # MOQ 5 tonnes
-        lead_time_value=21, lead_time_unit="days",  # lead time 21 days
+        capacity_quantity="20",
+        capacity_unit="METRIC_TONNE",
+        capacity_period="month",  # 20 MT/month
+        moq_value="5",
+        moq_unit="METRIC_TONNE",  # MOQ 5 tonnes
+        lead_time_value=21,
+        lead_time_unit="days",  # lead time 21 days
         declared_attributes={},  # Brix not confirmed: specification Partial
         evidence=[
             {"evidence_type": "PRODUCT_TEST_REPORT", "condition": "EXPIRED"},
@@ -206,8 +272,11 @@ def worked_example_c() -> dict:
         1,
         product_name="Industrial additive",
         product_category="INDUSTRIAL_INPUT",
-        capacity_quantity="5000", capacity_unit="KG", capacity_period="month",
-        moq_value="500", moq_unit="KG",  # offered only in 500 kg minimum lots
+        capacity_quantity="5000",
+        capacity_unit="KG",
+        capacity_period="month",
+        moq_value="500",
+        moq_unit="KG",  # offered only in 500 kg minimum lots
         declared_attributes={},
         evidence=[],
     )

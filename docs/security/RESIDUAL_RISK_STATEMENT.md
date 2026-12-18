@@ -3,9 +3,9 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Week 7 Gate 4 Readiness Baseline (Updated 8 Dec 2026 — Aligned with `upstream/main` at `4a6bd9c` (PRs #105, #110, #111, #113, #116, #117, #118 merged) and open PR #108) |
+| **Status** | Week 8 Gate 5 handover version (re-verified 16 Dec 2026 on `main` `379b814`, after PRs #130 and #133; Week 7 baseline of 14 Dec on `339a6b4`). For acceptance at Gate 5 (18 Dec 2026). |
 | **Authority** | [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §4 (M11-AC9), §15; Build Manual §9, §10 |
-| **Sign-Off Authority** | BNCS Programme Sponsor & Senior Technical Mentor (via Aryan Ghai) |
+| **Sign-Off Authority** | BNCS Product Authority, Mohan Das (approver of record, D-25); Senior Technical Mentor advises; recorded via Aryan Ghai. Final pilot acceptance stays with the BNCS Programme Sponsor. |
 
 ---
 
@@ -21,47 +21,66 @@ InChi Pilot Gateway is an **internship pilot project** developed for supervised 
 
 ### Risk 1: Non-Production Software Baseline (No External Penetration Certification)
 * **Risk Nature**: The application undergoes internal threat modeling, automated static analysis (`bandit`), secret scanning (`gitleaks`), multi-manifest dependency audits (`pip-audit`, `npm audit`), and negative RBAC regression testing. However, it has **not** undergone third-party penetration testing or regulatory certification (SOC 2 / ISO 27001).
-* **Residual Impact**: Potential undetected vulnerabilities in underlying third-party libraries or browser edge configurations. Retested 8 Dec on `main`: the CSP (`ISSUE-028`, PR #113) still allows `script-src 'unsafe-inline'` (Next.js without nonces); `FALLBACK_DEMO_USER` (`ISSUE-022/023`) and the unvalidated `next` redirect (`ISSUE-024`) remain open in the frontend (UI-only; the backend still denies). `manage.py check --deploy` reports `security.W004` (no HSTS) and `security.W008` (no SSL redirect): the local Compose stack serves HTTP, so TLS, HSTS and redirect must come from the HTTPS proxy of any hosted environment (`STAGING_CHECKLIST.md`, `D-16`). **Acceptance of these residuals is requested from the mentor/BNCS; the team does not accept them.**
-* **Compensating Guardrail**: Restricted strictly to authorized BNCS internal users with admin-provisioned accounts (`PR #83` removed anonymous registration; XFF-hardened `TD-04` throttles failed logins strictly on `LoginView` in open PR #108 with `NUM_PROXIES=0`, awaiting `@Abhishekkumar071` sign-off and merge).
+* **Residual Impact**: Potential undetected vulnerabilities in underlying third-party libraries or browser edge configurations. Retested 14 Dec 2026 on `upstream/main` (`339a6b4`): `ISSUE-022/023` (`FALLBACK_DEMO_USER` / `demo-session` removed) and `ISSUE-024` (`sanitizeNextUrl`) are closed via PR #126. For `ISSUE-028`, `next.config.ts` enforces CSP, `COOP: same-origin`, and `X-DNS-Prefetch-Control: off`, with `script-src 'unsafe-inline'` (Next.js App Router without nonces), omitted explicit `object-src 'none'` (falling back to `default-src 'self'`), and live browser console verification pending. On 16 Dec `pip-audit` (six manifests), `bandit`, `gitleaks` (tree and 219 commits) and `npm audit` for `e2e/` are clean; the frontend production tree has one Moderate advisory (`semver` ReDoS via `sharp`, below the CI `high` gate, `SEC-09`) and 11 dev-only advisories still open for Priyanka. `manage.py check --deploy` reports `security.W004` (no HSTS) and `security.W008` (no SSL redirect): the local Compose stack serves HTTP, so TLS, HSTS and redirect must come from the HTTPS proxy of any hosted environment (`STAGING_CHECKLIST.md`, `D-16`). **Acceptance of these residuals is requested from the mentor/BNCS; the team does not accept them.**
+* **Compensating Guardrail**: Restricted strictly to authorized BNCS internal users with admin-provisioned accounts (`PR #83` removed anonymous registration; XFF-hardened `TD-04` throttles failed logins strictly on `LoginView`, merged in `PR #108` on 9 Dec with `NUM_PROXIES=0`; the shared `DatabaseCache` upgrade was agreed with Abhishek on 15 Dec and is not yet on `main`).
 * **Accepted Pilot Limitation (`TD-04` Multi-Worker `LocMemCache`)**: Because no shared Django `CACHES` backend is configured yet (`backend/Dockerfile` runs `GUNICORN_WORKERS=3`), the throttle operates per Gunicorn worker (effective ceiling `5 × workers` = up to `15` failed attempts/minute across 3 workers), and `test_sec_20`/`20b` verify single-process behaviour only, until `@Abhishekkumar071` configures shared `DatabaseCache` (`createcachetable`).
+* **Residual (`TD-04` Targeted Short Lockout, Low)**: The throttle is keyed on the attempted email, so anyone who knows a user's sign-in email can block that account's logins for up to one minute (per worker) with 5 wrong passwords. Chosen over an IP key, which behind the shared Next.js proxy IP would lock out every user at once. The lockout self-clears, the triggering failed attempts are audited with the attempted email, and there is no public sign-up. See `LOGIN_THROTTLING_DECISION_TD04.md` §4.1. Acceptance requested from the mentor/BNCS.
 
 ---
 
-### Risk 2: Synthetic Data & Decision-Support Scope (`D-04`, `D-05`, `D-06`, `D-21`, `D-26`)
-* **Risk Nature**: Under **BNCS Decisions D-04, D-05, D-21, and D-26**, MVP matching uses deterministic Baseline v2.2 rules and neutral deterministic preference treatment (`Met X of Y` — semantic similarity is **not approved**) evaluated exclusively over synthetic pilot data, with fail-closed `Failed` run handling (`D-26`).
-* **Residual Impact**: Deterministic rules over synthetic data cannot validate real-world supplier compliance, customs/regulatory clearance, or commercial suitability. `F1` (expired/unverified evidence) and `F2` (atomic run + audit persistence) are fixed on `main` (PRs #116/#118) and were retested on 8 Dec (`ai_matching` 164 passed; `test_audit_failure_is_not_silent` passes on SQLite). The PostgreSQL rollback proof for `F2` is still outstanding (Vishal).
-* **Compensating Guardrail**: **Human-in-the-Loop Mandate (`D-06` / `AC-19` / `M7-AC4`)**: No match result autonomously approves a supplier or commits BNCS commercially; authorized `Reviewer` personnel (and `Administrator` under decided `D-06` / `v2.2 §4.2` once `D-22` is applied) must explicitly record `MatchDisposition` outcomes with a mandatory written reason (`test_sec_18`), and any proposed draft Mandarin translation stays separated and human-confirmed (`v2.2 §14.2`).
+### Risk 2: Synthetic Data & Decision-Support Scope (`D-04`, `D-05`, `D-06`, `D-21`, `D-26`, `D-28`)
+* **Risk Nature**: Under **BNCS Decisions D-04, D-05, D-06, D-21, D-26, and D-28**, MVP matching uses deterministic Baseline v2.2 rules and neutral deterministic preference treatment (`Met X of Y` — semantic similarity is **not approved**) evaluated exclusively over synthetic pilot data (`AGRICULTURE_FOOD`: `CUMIN_SEEDS`, `BLACK_PEPPER`), with fail-closed `Failed` run handling (`D-26`).
+* **Residual Impact**: Deterministic rules over synthetic data cannot validate real-world supplier compliance, customs/regulatory clearance, or commercial suitability. `F1` (expired/unverified evidence) and `F2` (atomic run + audit persistence) are merged on `main` (PRs #116/#118) and retested (`ai_matching` tests and `test_audit_failure_is_not_silent` pass on SQLite), while PostgreSQL `F2` rollback proof remains pending (Vishal). **PR #130** (`NEW-30`/`NEW-31`, rules `r2`, contract `0.4.0-proposed`) was merged on 14 Dec with the BNCS v1.3 conditions, but configuration is not closed and implementation is not accepted (`v1.3-C8`); the Reviewer evidence-failure action (`NEW-28`) and the Ready-gate checks (`NEW-33`, open PR #138) are still pending, and unreachable semantic code (`NEW-29`) remains on disk pending removal.
+* **Compensating Guardrail**: **Human-in-the-Loop Mandate (`D-06` / `AC-19` / `M7-AC4`)**: No match result autonomously approves a supplier or commits BNCS commercially; authorized `Reviewer` personnel (and `Administrator` under decided `D-06` / `v2.2 §4.2` once `D-22` is applied) must explicitly record `MatchDisposition` outcomes with a mandatory written reason (`test_sec_18`), and any proposed draft Mandarin translation (`D-28`) stays separated and human-confirmed (`v2.2 §14.2`).
 
 ---
 
-### Risk 3: Interim 3-Role Model vs Baseline v2.2 5-Role Standard (`D-22` / `NEW-05`) & Product Authority (`D-25`)
-* **Risk Nature**: Baseline v2.2 §4 defines five roles (`Administrator`, `Data Contributor`, `Analyst`, `Reviewer`, `Viewer`), whereas the current Django implementation uses three roles (`platform_admin`, `commercial_analyst`, `reviewer`) pending **Decision D-22**, alongside open **D-25** (Product Authority structure). `NEW-27` (`evidence.verify` role reconciliation) and `AUDIT_FULL_VISIBILITY_ROLES` (`PR #110`) remain flagged `UNAPPROVED (D-09)` pending BNCS confirmation.
-* **Residual Impact**: Separation between data drafting (`Data Contributor`) and completeness/evidence checks (`Analyst`), as well as a dedicated read-only `Viewer` role (`AC-22` / `SEC-01`), cannot be enforced or tested until BNCS closes `D-22`.
-* **Compensating Guardrail**: All authorization rules are centralized in `backend/apps/accounts/policy.py` and follow least-privilege separation between commercial editing (`commercial_analyst`), independent review/disposition (`reviewer`), and user administration + full audit read visibility (`platform_admin`), verified by automated negative tests (`test_sec_25`, `test_sec_31`).
+### Risk 3: Interim 3-Role Model vs Baseline v2.2 5-Role Standard (`D-22` / `NEW-05`)
+* **Risk Nature**: Baseline v2.2 §4 defines five roles (`Administrator`, `Data Contributor`, `Analyst`, `Reviewer`, `Viewer`), whereas the current Django implementation uses three roles (`platform_admin`, `commercial_analyst`, `reviewer`) pending **Decision D-22** (**D-25** resolved on 11–14 Dec: **Mohan Das**, VBD and CPO). `NEW-27` (`evidence.verify` role reconciliation, `test_sec_25`) and `AUDIT_FULL_VISIBILITY_ROLES` (`PR #110`, confirmed by Security via `test_sec_31`/`test_sec_37`) remain flagged `UNAPPROVED (D-09)` pending BNCS confirmation.
+* **Residual Impact**: Separation between data drafting (`Data Contributor`) and completeness/evidence checks (`Analyst`), as well as a dedicated read-only `Viewer` role (`AC-22`, `SEC-01`), cannot be enforced or tested until BNCS closes `D-22`.
+* **Compensating Guardrail**: All authorization rules are centralized in `backend/apps/accounts/policy.py` and enforce least-privilege separation between commercial editing (`commercial_analyst`), independent review/disposition (`reviewer`), and user administration + full audit read visibility (`platform_admin`), verified by automated negative tests (`test_sec_25`, `test_sec_31`, `test_sec_34`, `test_sec_37`).
 
 ---
 
-### Risk 4: Pending PR Integrations, Internal Engine Auth (`F3`) & Staging Governance (`D-16`)
-* **Risk Nature**: PRs #113, #116 and #118 are merged on `main`, and their security fixes (`ISSUE-011/015/017/041/044`, `NEW-25/27`, `F1`, `F2`, `F5`, `ISSUE-028`) were retested on 8 Dec 2026 (`REMEDIATION_REGISTER.md`). Still pending before Gate 4: PR #108 (`TD-04` login throttle, `ISSUE-019` CI checks, `ISSUE-044` gitleaks rule) awaiting review and merge, and Vishal's database/backup proofs (`ISSUE-032`, PostgreSQL `TD-03` trigger verification — inactive under local SQLite). Additionally, internal Compose bridge auth between Django and FastAPI (`F3` / `ISSUE-048`) has no shared header yet, and BNCS has not provisioned a hosted staging environment (`D-16`).
-* **Residual Impact**: Running outside the Docker Compose reference network (without `expose: ["8001"]` isolation), running on SQLite instead of PostgreSQL 17 (`TD-03`), or deploying before PR `#108` is merged elevates configuration and integrity risk.
+### Risk 4: Pending Integrations, Internal Engine Auth (`F3` / `O-3`) & Staging Governance (`D-16`)
+* **Risk Nature**: All Week 6–7 security PRs (`#108`, `#110`, `#113`, `#116`, `#118`, `#123`, `#126`, `#127`, `#132`) are merged on `main` (`339a6b4`) with **zero open Critical access-control defects**. Still pending before final Gate 5 handover: internal Compose bridge auth (`F3` / `ISSUE-048` / `MATCHING_CONTRACT.md` O-3, where Security recommends `X-Engine-Token` via `MATCHING_INTERNAL_TOKEN`), unused `CORS_ALLOWED_ORIGINS` line in `docker-compose.yml` (`ISSUE-017`), `NEW-29` cleanup of unreachable semantic files, PostgreSQL `TD-03`/`F2` live trigger & rollback proof on `audit_auditevent` (`ISSUE-032`), and open `D-16` (no BNCS hosted staging server provisioned).
+* **Week 8 retest (16 Dec 2026, `379b814`)**: `O-3`, `ISSUE-017` line 78, `NEW-29` and the `DatabaseCache` upgrade are all still open on `main`. Security sent its conditions for `X-Engine-Token`, the CORS clean-up and `DatabaseCache` to Abhishek on 15 Dec. No Critical access-control defect is open.
+* **Residual Impact**: Running outside the Docker Compose reference network (without `expose: ["8001"]` isolation) without an explicit `X-Engine-Token` header, or running without PostgreSQL 17 triggers (`TD-03`), elevates integrity risk.
 * **Compensating Guardrail**: Docker Compose (`docker-compose.yml`) enforces fail-fast required secrets, loopback-only bindings, `expose`-only `backend`/`matching`, no CORS middleware (`django-cors-headers` removed, PR #118), offline matching flags (`HF_HUB_DISABLE_TELEMETRY=1`, `TRANSFORMERS_OFFLINE=1`), and `DEBUG=${DJANGO_DEBUG:-False}`; CI executes `manage.py check --deploy` (`ISSUE-019`); root `.gitignore` blocks backup dumps (`test_sec_21`); and [`STAGING_CHECKLIST.md`](STAGING_CHECKLIST.md) gates any future `D-16` staging host.
 
 ---
 
-## 3. Formal Statement of Residual Risk Acceptance
+## 3. Residuals Submitted for Acceptance at Gate 5
+
+The team does not accept any of these. Each needs a decision by the BNCS Product Authority (Mohan Das, approver of record, D-25), with the Senior Technical Mentor advising, recorded through Aryan in the risk register.
+
+| # | Residual | Severity | Owner of the fix | Decision requested |
+|---|---|---|---|---|
+| R1 | No third-party penetration test or certification; pilot is non-production only | Medium | — | Accept for a supervised internal pilot |
+| R2 | `W004`/`W008`: no HSTS or HTTPS redirect on the local HTTP Compose stack | Low (local) | Hosting owner, if `D-16` | Accept locally; must be cleared before any hosted staging (`STAGING_CHECKLIST.md` §2.2) |
+| R3 | CSP keeps `script-src 'unsafe-inline'` (Next.js without nonces) | Low | Priyanka | Accept for the pilot; nonces are Phase 2 |
+| R4 | `TD-04` targeted short lockout (email-keyed throttle) | Low | — (design choice) | Accept |
+| R5 | `TD-04` limit is per Gunicorn worker until `DatabaseCache` lands (up to 15/min on 3 workers) | Low | Abhishek | Accept until the fix merges |
+| R6 | No Django → engine service authentication (`O-3`, `ISSUE-048`); relies on the internal Compose network | Medium | Abhishek, Alok | Accept for local Compose only; `X-Engine-Token` required before any hosted staging |
+| R7 | Unapproved semantic module still in the engine image (`NEW-29`), not reachable from `/match` | Medium | Alok | Accept until removed, or require removal before Gate 5 |
+| R8 | Frontend `npm` advisories: 11 dev-only and 1 Moderate production (`semver` via `sharp`) (`SEC-09`) | Medium | Priyanka | Accept dev-only items for the pilot; the `npm audit fix` is recommended before handover |
+| R9 | Interim 3-role model instead of the v2.2 five roles; `policy.py` remains `UNAPPROVED` (`D-22`, `NEW-05`) | Medium | BNCS decision, then Abhishek | Decide `D-22`, or accept the interim model for the demonstration |
+| R10 | PostgreSQL proof of audit rollback (`F2`) and post-restore `audit_auditevent` trigger (`ISSUE-032`) not yet shown | Low | Vishal | Accept with the SQLite evidence, or require the PostgreSQL proof |
+
+## 4. Formal Statement of Residual Risk Acceptance
 
 ```
-To be executed at Gate 4 (Week 7, 11 Dec 2026) & Gate 5 (Week 8 Handover, 18 Dec 2026):
+To be executed at Gate 5 (Week 8 Handover, 18 Dec 2026):
 
-[ ] The undersigned BNCS Programme Sponsor and Senior Technical Mentor acknowledge the 
-    residual risks and limitations documented above.
-[ ] It is agreed that InChi Pilot Gateway v0.1 is accepted strictly as an internal, 
-    supervised pilot and will not be operated as a production commercial marketplace 
+[ ] The undersigned acknowledge the residual risks R1 to R10 and the limitations
+    documented above, with the decision recorded against each.
+[ ] It is agreed that InChi Pilot Gateway v0.1 is accepted strictly as an internal,
+    supervised pilot and will not be operated as a production commercial marketplace
     without independent security certification and production hardening.
 
 Signed: _____________________________________   Date: ________________________
-        BNCS Programme Sponsor
+        BNCS Product Authority (Mohan Das, Venture Build Director and CPO)
 
 Signed: _____________________________________   Date: ________________________
-        Senior Technical Mentor
+        Senior Technical Mentor (advisory)
 ```

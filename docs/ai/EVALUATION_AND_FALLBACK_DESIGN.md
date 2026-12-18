@@ -47,21 +47,13 @@ Authorised humans record every disposition (v2.2 §8.3: Accept for Follow-up, Ho
 - a contract-violating body;
 - an audit-write failure, which fails the store instead of saving a run without its audit event.
 
-## 3. Optional semantic similarity: out of MVP scope
+## 3. Semantic similarity: not approved, removed
 
-v2.2 §3 lists "semantic similarity suggestion with explicit human confirmation" as a ***Could***.
+v2.2 §3 lists "semantic similarity suggestion with explicit human confirmation" as a ***Could***. **BNCS did not approve it** (8 Dec 2026, D-28), and D-11 is closed with no model selected.
 
-v2.2 §14.2 allows one isolated assistive experiment only after every Must criterion passes, with:
-- synthetic data;
-- the label "AI suggestion; requires human confirmation";
-- a full journey that still works with AI disabled.
+The semantic module was therefore removed from the engine (NEW-29, 16 Dec 2026): the similarity and provider code, the embedding settings, the semantic `/health` fields and the optional requirements file. Only one unused loader remains in `providers/embedding_provider.py`, because Ajendra's `test_sec_19` imports it; nothing in the engine imports it, and it is deleted once that test changes.
 
-The unused provider and similarity modules (`ai_matching/providers/`, `services/similarity.py`, `services/semantic_matcher.py`) are kept for that possibility. They are:
-- **never** called by the matching pipeline;
-- **never** an input to eligibility;
-- **never** a fallback.
-
-Using them would need BNCS approval, a D-11 record and Ajendra's review.
+There is nothing to fall back to and nothing to fall back from: the rules engine is the only engine (D-21, D-26).
 
 ## 4. Evaluation design (M6-AC7, M11-AC8, AC-25)
 

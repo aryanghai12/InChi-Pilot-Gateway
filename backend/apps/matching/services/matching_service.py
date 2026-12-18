@@ -32,7 +32,7 @@ Ready is a blocked precondition with no match run, never a failed eligibility re
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0-proposed.
+Status: Contract 0.4.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # Candidates come from the caller (Vishal's candidate query, C6). The DRF view that
@@ -120,7 +120,9 @@ class MatchRunOutcome:
     engine_error_code: str = ""
     error_reference: str = ""
     excluded_candidates: tuple[ExcludedCandidate, ...] = ()  # CFG-05 prefilter report
-    supplier_status_mapping_version: str = SUPPLIER_STATUS_MAPPING_VERSION  # v1.3: Complete = Active
+    supplier_status_mapping_version: str = (
+        SUPPLIER_STATUS_MAPPING_VERSION  # v1.3: Complete = Active
+    )
 
     @property
     def succeeded(self) -> bool:
@@ -147,10 +149,14 @@ def _check_ready(requirement) -> None:
     * configuration v1.3: a requirement in a Phase 2 (inactive) category is blocked with its reason.
     """
     if requirement.requirement_status != READY_FOR_MATCHING:
-        raise InvalidMatchingPayloadError("The requirement is not Ready for Matching; no match run is created.")
+        raise InvalidMatchingPayloadError(
+            "The requirement is not Ready for Matching; no match run is created."
+        )
     is_ready, reasons = requirement.evaluate_readiness()
     if not is_ready:
-        raise InvalidMatchingPayloadError("The requirement has unresolved matching blockers: " + " ".join(reasons))
+        raise InvalidMatchingPayloadError(
+            "The requirement has unresolved matching blockers: " + " ".join(reasons)
+        )
     if not category_is_active(requirement.product_category):
         raise InvalidMatchingPayloadError(
             f"The requirement category '{requirement.product_category}' is not active for the MVP (Phase 2); "
@@ -158,10 +164,18 @@ def _check_ready(requirement) -> None:
         )
 
 
-def _input_versions(candidates: Iterable[SupplierCandidatePayload]) -> tuple[CandidateInputVersions, ...]:
+def _input_versions(
+    candidates: Iterable[SupplierCandidatePayload],
+) -> tuple[CandidateInputVersions, ...]:
     return tuple(
-        CandidateInputVersions(c.candidate_id, c.supplier_id, c.supplier_version, c.product_version,
-                               c.assessment_id, c.assessment_version)
+        CandidateInputVersions(
+            c.candidate_id,
+            c.supplier_id,
+            c.supplier_version,
+            c.product_version,
+            c.assessment_id,
+            c.assessment_version,
+        )
         for c in candidates
     )
 
@@ -193,7 +207,9 @@ def run_matching(
     included, excluded = prefilter_candidates(products, assessments_by_product)
     candidates = build_candidate_payloads(included, assessments_by_product)
     on_date = evaluation_date or timezone.localdate()
-    request = build_matching_request(requirement_payload, candidates, on_date, correlation_id, rules_version)
+    request = build_matching_request(
+        requirement_payload, candidates, on_date, correlation_id, rules_version
+    )
 
     started = timezone.now()
     base = {
@@ -211,19 +227,33 @@ def run_matching(
     try:
         engine = client or AIEngineClient.from_environment()
         response = engine.match(request)
-        response.check_matches_request(request)  # ISSUE #119: never trust the engine's copy of the IDs
-        outcome = MatchRunOutcome(status="completed", finished_at=timezone.now(), response=response, **base)
+        response.check_matches_request(
+            request
+        )  # ISSUE #119: never trust the engine's copy of the IDs
+        outcome = MatchRunOutcome(
+            status="completed", finished_at=timezone.now(), response=response, **base
+        )
     except MatchingEngineError as exc:
-        engine_reference = getattr(exc, "error_reference", "") if isinstance(exc, MatchingEngineResponseError) else ""
+        engine_reference = (
+            getattr(exc, "error_reference", "")
+            if isinstance(exc, MatchingEngineResponseError)
+            else ""
+        )
         reference = engine_reference or new_error_reference()
-        logger.warning("match_run_failed code=%s reference=%s correlation_id=%s",
-                       exc.code, reference, correlation_id or "-")
+        logger.warning(
+            "match_run_failed code=%s reference=%s correlation_id=%s",
+            exc.code,
+            reference,
+            correlation_id or "-",
+        )
         outcome = MatchRunOutcome(
             status="failed",
             finished_at=timezone.now(),
             error_code=exc.code,
             error_message=SAFE_FAILURE_MESSAGE,
-            engine_error_code=exc.engine_code if isinstance(exc, MatchingEngineResponseError) else "",
+            engine_error_code=exc.engine_code
+            if isinstance(exc, MatchingEngineResponseError)
+            else "",
             error_reference=reference,
             **base,
         )

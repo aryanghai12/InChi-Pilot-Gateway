@@ -79,6 +79,10 @@ export function unwrapPaginated<T>(data: T[] | PaginatedResponse<T> | null | und
  * Lifecycle: draft / complete / archived
  * ============================================================================
  */
+/**
+ * Supplier lifecycle status (CR v1.3: `Complete` is treated as `Active` for this MVP only,
+ * subject to the backend's explicit versioned mapping).
+ */
 export type SupplierStatus =
   | "draft"
   | "complete"
@@ -313,18 +317,18 @@ export interface ReadinessQuestion {
   guidance: string;
   is_mandatory: boolean;
   response_type?:
-    | "text"
-    | "enum_text"
-    | "text_or_na"
-    | "text_or_unknown"
-    | "linked_product"
-    | "choice"
-    | "number_unit_period"
-    | "number_unit_days"
-    | "amount_text_unknown"
-    | "multi_select"
-    | "status_pair"
-    | "declaration_checkbox";
+  | "text"
+  | "enum_text"
+  | "text_or_na"
+  | "text_or_unknown"
+  | "linked_product"
+  | "choice"
+  | "number_unit_period"
+  | "number_unit_days"
+  | "amount_text_unknown"
+  | "multi_select"
+  | "status_pair"
+  | "declaration_checkbox";
   options?: string[];
   evidence_rule?: string;
   required_evidence_type?: string;
@@ -377,10 +381,24 @@ export interface SupplierAssessment {
  * M5: Buyer Requirement Types (from Buyer Requirement Field Dictionary v1.2)
  * ============================================================================
  */
-export type RequirementStatus = "Draft" | "Ready for Matching" | "Closed";
+/**
+ * Requirement lifecycle status matching OpenAPI `docs/api/openapi.yaml` (`draft` | `ready_for_matching` | `closed`).
+ */
+export type RequirementStatus =
+  | "draft"
+  | "ready_for_matching"
+  | "closed"
+  | "Draft"
+  | "Ready for Matching"
+  | "Closed";
 export type CompletenessStatus = "Complete" | "Incomplete";
 export type OrderFrequency = "One-off" | "Monthly" | "Quarterly" | "Annual";
 
+/**
+ * Current backend/OpenAPI wire values (`backend/apps/demand/models.py`).
+ * Display labels mark `Agriculture and Food` as `Agriculture & Food (Active MVP)`
+ * (`AGRICULTURE_FOOD` under CR v1.3) until the backend migration updates stored values.
+ */
 export type ProductCategory =
   | "Agriculture and Food"
   | "Textiles"
@@ -390,6 +408,9 @@ export type ProductCategory =
   | "Minerals & Metals"
   | "Marine Products";
 
+export type MvpCategoryCode = "AGRICULTURE_FOOD";
+export type MvpProductTypeCode = "CUMIN_SEEDS" | "BLACK_PEPPER";
+
 export interface RequirementCriterion {
   id: string;
   name: string;
@@ -397,10 +418,19 @@ export interface RequirementCriterion {
   notes?: string;
 }
 
+/**
+ * UNAPPROVED – DEP-13 (v1.3-C3 / CFG-01):
+ * Mandatory evidence items must specify `verification` (`"presence"` | `"source_check"`)
+ * OR `declaration_permitted: true` (never `"source_check"` + `declaration_permitted: true`).
+ */
+export type EvidenceAssuranceVerification = "presence" | "source_check";
+
 export interface RequiredEvidenceItem {
   id: string;
   document_name: string;
   is_mandatory: boolean; // Mandatory eligibility vs Preference
+  verification?: EvidenceAssuranceVerification;
+  declaration_permitted?: boolean;
 }
 
 export interface BuyerRequirement {
@@ -620,11 +650,11 @@ export interface WorkQueueItem {
   age_days: number;
   updated_at: string;
   action:
-    | "start_review"
-    | "complete_review"
-    | "submit_assessment"
-    | "mark_ready"
-    | "ready_for_matching";
+  | "start_review"
+  | "complete_review"
+  | "submit_assessment"
+  | "mark_ready"
+  | "ready_for_matching";
   route: "/readiness" | "/requirements";
 }
 

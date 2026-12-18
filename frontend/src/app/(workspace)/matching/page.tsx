@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./matching.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
+import { isRequirementEligibleForMatchRun } from "@/lib/requirements/completeness";
 import {
   MatchRun,
   RankedCandidate,
@@ -34,20 +35,20 @@ import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
  */
 const CANONICAL_BASELINE_REQUIREMENT: BuyerRequirement = {
   requirement_id: "BUY-2026-001",
-  buyer_organisation_name: "Shanghai Precision Machinery Imp & Exp Corp",
-  buyer_reference: "SPM-2026-VALVE-09",
+  buyer_organisation_name: "Shanghai Spice & Agro Trading Co.",
+  buyer_reference: "SSA-2026-CUMIN-09",
   owner_user_id: "priyanka.singh",
-  target_market: "China (Tier-1 Coastal Manufacturing Hubs)",
-  product_category_id: "Engineering Goods",
-  requirement_title: "Precision Industrial Valve Bodies & Flow Assemblies",
-  product_specifications: "Stainless steel valve bodies VB-40, alloy grade 316, CNC precision machined to ISO standards.",
-  quantity_value: 10000,
-  quantity_unit: "pieces",
+  target_market: "China",
+  product_category_id: "Agriculture and Food",
+  requirement_title: "Cumin Seeds (Export Bulk Lot)",
+  product_specifications: "Whole dried cumin seeds packaged for bulk export shipment.",
+  quantity_value: 200,
+  quantity_unit: "tonnes",
   order_frequency: "Monthly",
-  target_price_min: 40,
-  target_price_max: 48,
+  target_price_min: 2800,
+  target_price_max: 3200,
   currency_code: "USD",
-  price_basis: "FOB Nhava Sheva",
+  price_basis: "FOB Mundra",
   delivery_location: "Shanghai Port, China",
   required_lead_time_value: 30,
   required_lead_time_unit: "days",
@@ -60,7 +61,7 @@ const CANONICAL_BASELINE_REQUIREMENT: BuyerRequirement = {
 const CANONICAL_BASELINE_RUN: MatchRun = {
   run_id: "RUN-2026-001",
   requirement_id: "BUY-2026-001",
-  requirement_title: "Precision Industrial Valve Bodies & Flow Assemblies",
+  requirement_title: "Cumin Seeds (Export Bulk Lot)",
   requirement_version: 1,
   criteria_version: "v2.2-approved",
   status: "completed",
@@ -73,41 +74,41 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
     {
       candidate_id: "CAND-001",
       supplier_id: "SUP-001",
-      supplier_name: "Bharat Precision Components Pvt Ltd",
+      supplier_name: "Unjha Agro Exports Pvt Ltd",
       product_id: "PRD-001",
-      product_name: "Stainless steel valve body VB-40",
+      product_name: "Cumin Seeds (Whole Bulk Lot)",
       eligibility: "eligible",
       rank: 1, // Only eligible candidates carry rank (M6-AC1)
       readiness_status: "Ready for Matching",
       preferences_met_count: 4,
       preferences_total_count: 4,
-      declared_price: "$45.00 USD / pc",
-      moq: "1,000 pcs",
-      fob_port: "Nhava Sheva Port, India",
+      declared_price: "$3,050.00 USD / MT",
+      moq: "20 MT",
+      fob_port: "Mundra Port, India",
       lead_time: "28 days",
       criteria: [
         {
           criterion_key: "HS_CODE_MATCH",
           criterion_name: "Harmonized System (HS) Code Match",
           outcome: "pass",
-          required_value: "8481.80.30 (Precision Industrial Valves)",
-          declared_value: "8481.80.30 declared on product registration",
+          required_value: "0909.31.29 (Cumin Seeds)",
+          declared_value: "0909.31.29 declared on product registration",
           detail: "Exact HS code alignment confirmed against export declarations.",
         },
         {
           criterion_key: "MAX_UNIT_PRICE",
           criterion_name: "Maximum Unit Price Ceiling",
           outcome: "pass",
-          required_value: "Max $48.00 USD / pc FOB",
-          declared_value: "$45.00 USD / pc FOB Nhava Sheva",
+          required_value: "Max $3,200.00 USD / MT FOB",
+          declared_value: "$3,050.00 USD / MT FOB Mundra",
           detail: "Supplier price is within the buyer's maximum allowable budget.",
         },
         {
           criterion_key: "MIN_ORDER_QTY",
           criterion_name: "Minimum Order Quantity (MOQ)",
           outcome: "pass",
-          required_value: "Min 1,000 pcs per order",
-          declared_value: "MOQ: 1,000 pcs (Monthly capacity: 10,000 pcs)",
+          required_value: "Min 20 MT per order",
+          declared_value: "MOQ: 20 MT (Monthly capacity: 250 MT)",
           detail: "Supplier batch capacity matches buyer minimum order constraint.",
         },
         {
@@ -115,7 +116,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
           criterion_name: "Designated Export Port & Incoterm",
           outcome: "pass",
           required_value: "FOB Indian West Coast Port (Nhava Sheva/Mundra)",
-          declared_value: "FOB Nhava Sheva Port declared",
+          declared_value: "FOB Mundra Port declared",
           detail: "Direct shipping lane available to Shanghai Port.",
         },
         {
@@ -257,51 +258,51 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
     {
       candidate_id: "CAND-003",
       supplier_id: "SUP-003",
-      supplier_name: "Shreeji Solar PV Panels Ltd",
+      supplier_name: "Deccan Spice Traders Pvt Ltd",
       product_id: "PRD-003",
-      product_name: "Monocrystalline Solar PV Module 540W",
+      product_name: "Black Pepper (Bulk Export Lot)",
       eligibility: "excluded",
       rank: null, // Ineligible candidates must not be ranked (M6-AC4)
       readiness_status: "Not Currently Eligible",
       preferences_met_count: 1,
       preferences_total_count: 4,
-      declared_price: "$120.00 USD / panel",
-      moq: "5,000 units",
-      fob_port: "Pipavav Port, India",
+      declared_price: "$6,400.00 USD / MT",
+      moq: "50 MT",
+      fob_port: "Cochin Port, India",
       lead_time: "45 days",
       criteria: [
         {
           criterion_key: "MAX_UNIT_PRICE",
           criterion_name: "Maximum Unit Price Ceiling",
           outcome: "fail",
-          required_value: "Max $95.00 USD / unit",
-          declared_value: "$120.00 USD / unit declared",
-          detail: "Declared price exceeds buyer's maximum acceptable commercial limit by $25.00 USD.",
+          required_value: "Max $5,200.00 USD / MT",
+          declared_value: "$6,400.00 USD / MT declared",
+          detail: "Declared price exceeds buyer's maximum acceptable commercial limit by $1,200.00 USD.",
         },
         {
           criterion_key: "MIN_ORDER_QTY",
           criterion_name: "Minimum Order Quantity (MOQ)",
           outcome: "fail",
-          required_value: "Max MOQ 2,000 units",
-          declared_value: "Declared MOQ: 5,000 units",
+          required_value: "Max MOQ 25 MT",
+          declared_value: "Declared MOQ: 50 MT",
           detail: "Supplier's minimum order volume exceeds the buyer's required delivery scale.",
         },
         {
           criterion_key: "HS_CODE_MATCH",
           criterion_name: "Harmonized System (HS) Code Match",
           outcome: "pass",
-          required_value: "8541.40.11",
-          declared_value: "8541.40.11",
+          required_value: "0904.11.40",
+          declared_value: "0904.11.40",
           detail: "HS code match confirmed.",
         },
       ],
       preferences: [
         {
           preference_key: "PREF-01",
-          preference_name: "IEC 61215 / 61730 Certification",
+          preference_name: "Phytosanitary Export Packaging",
           is_met: true,
-          preferred_condition: "IEC certification on record",
-          supplier_capability: "IEC certificate on record",
+          preferred_condition: "Standard export packaging on record",
+          supplier_capability: "Standard export packaging on record",
         },
       ],
       warnings: [
@@ -317,8 +318,8 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
         },
       ],
       explanation: [
-        "Failed mandatory hard gate: Declared unit price ($120.00 USD) exceeds maximum budget constraint ($95.00 USD).",
-        "Failed mandatory hard gate: MOQ (5,000 units) exceeds required order quantity (2,000 units).",
+        "Failed mandatory hard gate: Declared unit price ($6,400.00 USD) exceeds maximum budget constraint ($5,200.00 USD).",
+        "Failed mandatory hard gate: MOQ (50 MT) exceeds required order quantity (25 MT).",
         "Excluded from commercial ranking in accordance with M6-AC4.",
       ],
       disposition: "Pending Review",
@@ -468,8 +469,18 @@ function MatchingDeskContent() {
   // ==========================================================================
   const [isRunningEvaluation, setIsRunningEvaluation] = useState(false);
 
+  const isRequirementReadyForMatching = isRequirementEligibleForMatchRun(activeRequirement);
+
   const handleExecuteMatchRun = async () => {
     if (!activeRequirement || isDemoPreview) return;
+    if (!isRequirementReadyForMatching) {
+      setNotification({
+        type: "error",
+        title: "Requirement Not Ready for Matching",
+        message: "Only requirements with status Ready for Matching can start a match run (Configuration Request v1.3).",
+      });
+      return;
+    }
     setIsRunningEvaluation(true);
     setNotification(null);
 
@@ -593,7 +604,7 @@ function MatchingDeskContent() {
         <Button
           variant="primary"
           onClick={handleExecuteMatchRun}
-          disabled={isRunningEvaluation || isDemoPreview || !activeRequirement?.matching_ready}
+          disabled={isRunningEvaluation || isDemoPreview || !isRequirementReadyForMatching}
         >
           {isRunningEvaluation ? "Evaluating Hard Gates..." : "Execute Candidate Match Run"}
         </Button>

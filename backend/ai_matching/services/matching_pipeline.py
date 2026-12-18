@@ -14,7 +14,7 @@ Matching Pipeline Orchestrator — Baseline v2.2 deterministic rules engine (D-2
 
 Guarantees:
 * No semantic model, embedding, weight, score or percentage is used (D-05, D-21).
-  The semantic provider is off and not required.
+  Semantic similarity is not approved (D-28) and the engine has no such module.
 * A preference can never override a mandatory failure; preferences are not even
   evaluated unless every mandatory criterion passed (AC-13, AC-15).
 * D-26: if deterministic rule evaluation cannot complete, the run raises and
@@ -86,11 +86,16 @@ _RESULT_ORDER = {
     EligibilityResult.NOT_ELIGIBLE: 2,
 }
 
-NO_ELIGIBLE_WARNING = "No ELIGIBLE candidates: nothing has been promoted to fill the list."
+NO_ELIGIBLE_WARNING = (
+    "No ELIGIBLE candidates: nothing has been promoted to fill the list."
+)
 
 
 def _warnings(issues: tuple[QualityIssue, ...]) -> list[MatchWarning]:
-    return [MatchWarning(flag=i.flag, field=i.field[:100], message=i.message[:255]) for i in issues]
+    return [
+        MatchWarning(flag=i.flag, field=i.field[:100], message=i.message[:255])
+        for i in issues
+    ]
 
 
 def _evaluate(
@@ -102,7 +107,12 @@ def _evaluate(
 ) -> CandidateResult:
     evaluation = evaluate_candidate(plan, candidate.values, request.evaluation_date)
     findings = [
-        MandatoryFinding(rule=f.rule, criterion_key=f.criterion_key, outcome=f.outcome, detail=f.detail)
+        MandatoryFinding(
+            rule=f.rule,
+            criterion_key=f.criterion_key,
+            outcome=f.outcome,
+            detail=f.detail,
+        )
         for f in evaluation.findings
     ]
     result = result_for(findings)
@@ -112,7 +122,9 @@ def _evaluate(
         else None
     )
     preference_findings = [
-        PreferenceFinding(preference_key=p.preference_key, outcome=p.outcome, detail=p.detail)
+        PreferenceFinding(
+            preference_key=p.preference_key, outcome=p.outcome, detail=p.detail
+        )
         for p in preference_results or ()
     ]
     return CandidateResult(
@@ -127,7 +139,9 @@ def _evaluate(
         mandatory_findings=findings,
         preferences_evaluated=preference_results is not None,
         preference_findings=preference_findings,
-        preferences_met=sum(1 for p in preference_findings if p.outcome == PreferenceOutcome.MET),
+        preferences_met=sum(
+            1 for p in preference_findings if p.outcome == PreferenceOutcome.MET
+        ),
         preferences_total=len(preference_findings),
         explanation=explain(
             result=result,
@@ -154,7 +168,9 @@ def _not_active(code: object, active_categories: frozenset[str]) -> bool:
     return code is not None and code not in active_categories
 
 
-def run_pipeline(request: MatchRequest, active_categories: frozenset[str] | None = None) -> MatchResponse:
+def run_pipeline(
+    request: MatchRequest, active_categories: frozenset[str] | None = None
+) -> MatchResponse:
     """
     Run the deterministic rules engine. Returns a complete response or raises (no partial results).
 
@@ -174,7 +190,10 @@ def run_pipeline(request: MatchRequest, active_categories: frozenset[str] | None
     if _not_active(requirement.values.get("product_category"), active):
         raise CategoryNotActiveError()  # v1.3: blocked, never a Category Fail
     plan = build_rule_plan(requirement, request.requirement.mandatory_criteria)
-    preferences = parse_preferences(request.requirement.preference_criteria, requirement.values["preferred_evidence"])
+    preferences = parse_preferences(
+        request.requirement.preference_criteria,
+        requirement.values["preferred_evidence"],
+    )
 
     # 4–7 — every candidate, or none (D-26). Any unexpected error is a rule-evaluation failure.
     results: list[CandidateResult] = []
@@ -184,22 +203,44 @@ def run_pipeline(request: MatchRequest, active_categories: frozenset[str] | None
             candidate = prepare_candidate(source)
             category = candidate.values.get("product_category")
             if _not_active(category, active):
-                not_included.append(NotIncludedCandidate(
-                    candidate_id=source.candidate_id, supplier_id=source.supplier_id,
-                    reason_code=NOT_INCLUDED_CATEGORY_NOT_ACTIVE,
-                    detail=f"Product category {category} is not active for the MVP (Phase 2); not evaluated.",
-                ))
+                not_included.append(
+                    NotIncludedCandidate(
+                        candidate_id=source.candidate_id,
+                        supplier_id=source.supplier_id,
+                        reason_code=NOT_INCLUDED_CATEGORY_NOT_ACTIVE,
+                        detail=f"Product category {category} is not active for the MVP (Phase 2); not evaluated.",
+                    )
+                )
                 continue
             results.append(_evaluate(request, source, candidate, plan, preferences))
     except MatchingEngineException:
         raise
     except Exception as exc:
-        logger.warning("rule_evaluation_failed error=%s correlation_id=%s", type(exc).__name__, cid or "-")
+        logger.warning(
+            "rule_evaluation_failed error=%s correlation_id=%s",
+            type(exc).__name__,
+            cid or "-",
+        )
         raise RuleEvaluationError() from exc
 
-    results.sort(key=lambda r: (_RESULT_ORDER[r.eligibility_result], r.supplier_id, r.candidate_id))
-    counts = {state: sum(1 for r in results if r.eligibility_result == state) for state in EligibilityResult}
-    log_stage(logger, "completed", cid, candidates=len(results), eligible=counts[EligibilityResult.ELIGIBLE])
+    results.sort(
+        key=lambda r: (
+            _RESULT_ORDER[r.eligibility_result],
+            r.supplier_id,
+            r.candidate_id,
+        )
+    )
+    counts = {
+        state: sum(1 for r in results if r.eligibility_result == state)
+        for state in EligibilityResult
+    }
+    log_stage(
+        logger,
+        "completed",
+        cid,
+        candidates=len(results),
+        eligible=counts[EligibilityResult.ELIGIBLE],
+    )
 
     return MatchResponse(
         contract_version=CONTRACT_VERSION,
@@ -210,8 +251,12 @@ def run_pipeline(request: MatchRequest, active_categories: frozenset[str] | None
         requirement_id=request.requirement.requirement_id,
         requirement_version=request.requirement.requirement_version,
         results=results,
-        not_included=sorted(not_included, key=lambda n: (n.supplier_id, n.candidate_id)),
-        run_warnings=[] if counts[EligibilityResult.ELIGIBLE] else [NO_ELIGIBLE_WARNING],
+        not_included=sorted(
+            not_included, key=lambda n: (n.supplier_id, n.candidate_id)
+        ),
+        run_warnings=[]
+        if counts[EligibilityResult.ELIGIBLE]
+        else [NO_ELIGIBLE_WARNING],
         metrics=RunMetrics(
             candidates_received=len(request.candidates),
             eligible=counts[EligibilityResult.ELIGIBLE],

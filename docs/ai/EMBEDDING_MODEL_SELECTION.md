@@ -1,13 +1,15 @@
-# Embedding Model Selection (D-11): optional, out of MVP scope
+# Embedding Model Selection (D-11): withdrawn, historical record only
+
+> **Withdrawn.** BNCS did not approve semantic similarity (8 Dec 2026, D-28), and D-11 is closed with no model selected. The semantic module this page describes was **removed from the engine on 16 Dec 2026** (NEW-29): the provider, similarity code, `download_model`, embedding settings, semantic `/health` fields and `requirements-semantic.txt` no longer exist. Everything below is kept only as the record of the earlier proposal. Do not install or configure any of it.
 
 | | |
 |---|---|
 | **Decision** | D-11, embedding library and model |
-| **Status** | **Not recorded and not needed for the MVP.** Under **D-21** (30 Nov 2026) MVP matching is the Baseline v2.2 deterministic rules engine, which uses no embedding model. Semantic similarity is only a v2.2 §3 *Could* (a suggestion needing explicit human confirmation). It could be one isolated experiment under v2.2 §14.2, after every Must criterion passes and with BNCS approval. It is never an eligibility input and never a fallback (D-26). An earlier owner preference (`sentence-transformers/all-MiniLM-L6-v2`, 19 Nov 2026) was never recorded in ARCHITECTURE.md §9. It has been **removed from the committed defaults** (ISSUE-048): `.env.example` now sets `EMBEDDING_PROVIDER=none` and an empty `EMBEDDING_MODEL_NAME`. |
+| **Status (before withdrawal)** | **Not recorded and not needed for the MVP.** Under **D-21** (30 Nov 2026) MVP matching is the Baseline v2.2 deterministic rules engine, which uses no embedding model. Semantic similarity is only a v2.2 §3 *Could* (a suggestion needing explicit human confirmation). It could be one isolated experiment under v2.2 §14.2, after every Must criterion passes and with BNCS approval. It is never an eligibility input and never a fallback (D-26). An earlier owner preference (`sentence-transformers/all-MiniLM-L6-v2`, 19 Nov 2026) was never recorded in ARCHITECTURE.md §9. It has been **removed from the committed defaults** (ISSUE-048): `.env.example` now sets `EMBEDDING_PROVIDER=none` and an empty `EMBEDDING_MODEL_NAME`. |
 | **Owner** | Alok Tiwari (C7), with Ajendra (security and licence review). Aryan records any future decision in ARCHITECTURE.md §9. |
 | **Needed by** | Only if BNCS approves a §14.2 semantic experiment |
 
-## 0. Integration (kept, unused by matching)
+## 0. Integration (historical: removed 16 Dec 2026, NEW-29)
 
 | Aspect | Implementation |
 |---|---|

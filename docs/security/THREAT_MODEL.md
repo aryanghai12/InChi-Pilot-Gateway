@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Active Working Baseline (Synced with `upstream/main` PRs #83–#87, #109 & BNCS Decisions D-21/D-26 — 1 Dec 2026) |
+| **Status** | Week 8 handover version (re-verified 16 Dec 2026 on `main` `379b814`, adding PRs #130 and #133 to the 14 Dec sync on `339a6b4`: PRs #83–#87, #107, #108, #109, #110, #113, #116, #118, #123, #126, #127, #131, #132) |
 | **Methodology** | STRIDE Framework + OWASP Top 10:2021 + Baseline v2.2 §14.3 Threat-Focused Architecture |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §14; [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §3, §6, §7 |
 
@@ -19,17 +19,17 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 ───────┼─────────────────────────────────────────────────────────────
        ▼  TRUST BOUNDARY 1 (Edge / Single-Origin Reverse Proxy)
 [ Next.js Server (Node.js) ]
-  • Client Component rendering (login demo button removed #78; workspace fallback tracked)
-  • Proxies /api/v1/ to Django (TD-09)
-  • Injects security headers (nosniff, DENY, Referrer-Policy; CSP open as ISSUE-028)
+  • Client Component rendering (demo fallback & unvalidated next redirect removed #126)
+  • Proxies /api/v1/ to Django (TD-09); middleware.ts removed (NEW-07, #113)
+  • Injects security headers + CSP + COOP + X-DNS-Prefetch-Control (ISSUE-028, #113)
   • NO Route Handlers, NO Server Actions, NO Secrets (TD-10)
 ───────┼─────────────────────────────────────────────────────────────
        ▼  TRUST BOUNDARY 2 (Application & Authorization Authority)
 [ Django 5.2 LTS + DRF Application Layer ]
-  • SessionAuthentication + CSRF Validation (TD-05, TD-06)
-  • Failed Login Rate Limiting (`LoginView`-only, `5/min` per worker) -> HTTP 429 throttled (TD-04, pending Abhishek)
-  • RBAC & Object-Level Checks (accounts/policy.py)
-  • Transactional & Automatic 403 Audit Logging (M10, TD-03, PR #87/#109)
+  • SessionAuthentication + CSRF Validation (TD-05, TD-06, ISSUE-011 #118)
+  • Failed Login Rate Limiting (`LoginView`-only, `5/min` per worker, merged #108)
+  • RBAC & Object-Level Checks (accounts/policy.py; audit scoping PR #110 confirmed)
+  • Transactional & Automatic 403 Audit Logging (M10, TD-03, PR #87/#109/#118)
   • NO self-registration: anonymous register/verify routes removed (PR #83, D-12)
 ───────┼─────────────────────────────────────────────────────────────
        ├──────────────────────────────────────────┐
@@ -37,7 +37,7 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 [ FastAPI Matching Engine (TD-11) ]        [ PostgreSQL 17 + pgvector ]
   • Stateless, NO DB access (TD-02)          • Persistent relational store
   • Deterministic rules-only MVP (v2.2 §9,   • PBKDF2 passwords enforced in Admin
-    D-21; semantic outside Must scope)         and API provisioning (PR #84/#109)
+    D-21; r2/0.4.0-proposed, PR #130)          and API provisioning (PR #84/#109)
   • Fail-closed on error: Failed run +       • DB trigger: UPDATE/DELETE blocked
     audit error ref, NO fallback (D-26)        on AuditEvent table (TD-03)
 ```
@@ -48,10 +48,10 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 
 | Boundary | Interface | Primary Attack Surfaces & Residual Risks |
 |---|---|---|
-| **Boundary 1** | Browser $\rightarrow$ Next.js | XSS (missing CSP `ISSUE-028`), unvalidated `next` login redirect (`ISSUE-024`), workspace demo fallback masking backend failures (`ISSUE-022/023`), CSRF/session hygiene. |
-| **Boundary 2** | Next.js Proxy $\rightarrow$ Django | Header spoofing (`X-Forwarded-For`), host poisoning (`ALLOWED_HOSTS`), brute-force login (mitigated by `TD-04`), CSRF error code mismatch on authenticated calls (`ISSUE-011`), public schema routes (`ISSUE-015`). *(AUD-01 onboarding bypass fixed in PR #83.)* |
-| **Boundary 3** | Django $\rightarrow$ FastAPI Matching Engine (`TD-11`) | Adversarial specification payloads, error/trace leakage, unauthorized fallback execution (governed by `D-21` & `D-26`), missing internal service-to-service auth (`F3`), non-atomic match audit (`F2`), and expired-evidence acceptance (`F1`). See [`AI_SECURITY_PROPOSAL.md`](AI_SECURITY_PROPOSAL.md). |
-| **Boundary 4** | Django $\rightarrow$ PostgreSQL 17 | SQL injection, unauthorized audit modification (blocked by trigger `TD-03`), partial write without atomic audit rollback (`ISSUE-006`). *(AUD-15 plaintext admin password fixed in PR #84.)* |
+| **Boundary 1** | Browser $\rightarrow$ Next.js | XSS residual (`script-src 'unsafe-inline'`, omitted `object-src 'none'`, pending console check under `ISSUE-028` PR #113), CSRF/session hygiene. *(PR #126 closed `ISSUE-022/023` demo fallback, `ISSUE-024` `next` redirect, and `NEW-02`.)* |
+| **Boundary 2** | Next.js Proxy $\rightarrow$ Django | Header spoofing (`X-Forwarded-For`), host poisoning (`ALLOWED_HOSTS`), brute-force login (mitigated by `TD-04` merged in PR #108, per-worker `LocMemCache` pending `DatabaseCache`). *(PR #118 closed `ISSUE-011` CSRF code, `ISSUE-015` schema auth, and `ISSUE-041` defaults.)* |
+| **Boundary 3** | Django $\rightarrow$ FastAPI Matching Engine (`TD-11`) | Adversarial specification payloads, error/trace leakage, unauthorized fallback execution (`D-21`, `D-26`), missing internal service-to-service auth (`F3` / `ISSUE-048` / `O-3`), and unreachable semantic module cleanup (`NEW-29`). *(`F1` & `F2` code merged in PR #116/#118.)* |
+| **Boundary 4** | Django $\rightarrow$ PostgreSQL 17 | SQL injection, unauthorized audit modification (blocked by trigger `TD-03`), `F2` PostgreSQL rollback proof pending Vishal. *(AUD-15 plaintext admin password fixed in PR #84; backup restore verified in PR #123.)* |
 
 ---
 
@@ -156,10 +156,10 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 |---|---|---|---|---|---|
 | **SEC-01** | A Viewer cannot call create or update endpoints directly | High | All write endpoints | Partial: Unauthenticated 401 & Admin/Analyst isolation tested (`test_sec_06`, `10`, `12`, `13`); `Viewer` role blocked on `D-22` (`NEW-05`). | Abhishek / Ajendra |
 | **SEC-02** | A Contributor cannot mark evidence as Official Source Checked | High | `EvidenceViewSet`, `AssessmentEvidenceViewSet` | Verified for Analyst vs Reviewer (`test_issue_86_analyst_cannot_mark_evidence_verified_via_patch`); Contributor role pending `D-22`. | Abhishek / Ajendra |
-| **SEC-03** | A user cannot alter another record via IDOR or workflow bypass | High | `Supplier`, `Product`, `Readiness`, `Requirement` | Verified for Registry/Readiness transitions & two-person rule (`test_sec_11`); Demand status transition lock open (`ISSUE-007`). | Abhishek / Harish |
+| **SEC-03** | A user cannot alter another record via IDOR or workflow bypass | High | `Supplier`, `Product`, `Readiness`, `Requirement` | Verified for Registry/Readiness transitions & two-person rule (`test_sec_11`); Demand status changes only through `mark-ready/` and `close/` (`ISSUE-007` closed in PR #118, `RequirementTransitionTests`). | Abhishek / Harish |
 | **SEC-04** | Unsupported uploads rejected if upload implemented | Medium | Evidence upload (`D-10`) | Verified: File upload excluded from v0.1 (metadata only per `D-10`). | Abhishek / Ajendra |
-| **SEC-05** | Sensitive values do not appear in console logs, errors, or git | Critical | Git repo, API responses, Audit logs | Gitleaks active in CI; serializer/audit password redaction verified (`test_sec_14`, `PR109ReviewFollowUpTests`); `backend/README.md` example passwords open (`ISSUE-044`). | Ajendra / Harish |
-| **SEC-06** | Audit records cannot be edited through normal application functions | Critical | `AuditEvent` PostgreSQL table | **Verified:** Model & DB trigger block `UPDATE`/`DELETE` (`test_sec_09`, `test_m10_ac2`). | Vishal / Ajendra |
+| **SEC-05** | Sensitive values do not appear in console logs, errors, or git | Critical | Git repo, API responses, Audit logs | **Verified:** Gitleaks + `inchi-published-demo-password` rule active in CI; serializer/audit redaction verified (`test_sec_14`, `PR109ReviewFollowUpTests`, `ISSUE-044` closed PR #108/#118). | Ajendra / Harish |
+| **SEC-06** | Audit records cannot be edited through normal application functions | Critical | `AuditEvent` PostgreSQL table | **Verified:** Model & DB trigger block `UPDATE`/`DELETE` (`test_sec_09`, `test_m10_ac2`); `PR #123` verified restore triggers. | Vishal / Ajendra |
 | **AUD-01** | Anonymous self-registration privilege escalation exploit | Critical | `accounts/urls.py`, `views.py` | **Closed & Retested (PR #83 / #109):** Routes return `404` (`test_sec_16`, `test_issue_83_*`). | Abhishek / Ajendra |
 | **AUD-15** | Plaintext password persistence & superuser grant in Django Admin | High | `accounts/admin.py` | **Closed & Retested (PR #84 / #109):** PBKDF2 hashing & guards verified (`test_sec_15`, `test_issue_84_*`, `PR109ReviewFollowUpTests`). | Abhishek / Ajendra |
-| **TD-04** | Authentication brute-force throttling (`NEW-06`, XFF fix) | Medium | `LoginView`, `FailedLoginRateThrottle`, `settings.py` | **In Remediation (PR #108):** `LoginView`-only (`NUM_PROXIES = 0` + hashed email key, up to `15/min` across 3 workers under `LocMemCache`) blocks 6th single-process failure (`test_sec_17`, `test_sec_20`, `test_sec_20b`; pending Abhishek sign-off). | Ajendra / Abhishek |
+| **TD-04** | Authentication brute-force throttling (`NEW-06`, XFF fix) | Low | `LoginView`, `FailedLoginRateThrottle`, `settings.py` | **Backend Merged (PR #108, 9 Dec):** `LoginView`-only (`NUM_PROXIES = 0` + hashed email key) passes `test_sec_17/20/20b`; `DatabaseCache` (`Abhishek`, design agreed 15 Dec, not on `main` 16 Dec), `TD-04` §9 (`Aryan`), & 429 UI (`Priyanka`) open. | Ajendra / Abhishek |

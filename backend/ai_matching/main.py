@@ -16,7 +16,7 @@ Run locally (from backend/):
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0-proposed.
+Status: Contract 0.4.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # TD-11: runs as its own `matching` Compose service; mentor confirmation pending.
@@ -49,9 +49,16 @@ def new_error_reference() -> str:
     return f"MER-{uuid.uuid4().hex[:20].upper()}"
 
 
-def _envelope(code: str, message: str, correlation_id: str, field_errors: dict | None = None) -> dict:
+def _envelope(
+    code: str, message: str, correlation_id: str, field_errors: dict | None = None
+) -> dict:
     reference = new_error_reference()
-    logger.warning("engine_error_reference code=%s reference=%s correlation_id=%s", code, reference, correlation_id)
+    logger.warning(
+        "engine_error_reference code=%s reference=%s correlation_id=%s",
+        code,
+        reference,
+        correlation_id,
+    )
     return {
         "code": code,
         "message": message,
@@ -67,24 +74,38 @@ def create_app() -> FastAPI:
     app.include_router(matching.router)
 
     @app.exception_handler(RequestValidationError)
-    async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _validation_error(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
         # Report locations and messages only; never echo submitted values.
         field_errors: dict[str, list[str]] = {}
         for error in exc.errors():
-            location = ".".join(str(part) for part in error.get("loc", ()) if part != "body") or "non_field_errors"
-            field_errors.setdefault(location, []).append(str(error.get("msg", "Invalid value.")))
+            location = (
+                ".".join(str(part) for part in error.get("loc", ()) if part != "body")
+                or "non_field_errors"
+            )
+            field_errors.setdefault(location, []).append(
+                str(error.get("msg", "Invalid value."))
+            )
         return JSONResponse(
             status_code=422,
             content=_envelope(
-                "validation_error", "The matching request failed validation.", _correlation_id(request), field_errors
+                "validation_error",
+                "The matching request failed validation.",
+                _correlation_id(request),
+                field_errors,
             ),
         )
 
     @app.exception_handler(MatchingEngineException)
-    async def _engine_error(request: Request, exc: MatchingEngineException) -> JSONResponse:
+    async def _engine_error(
+        request: Request, exc: MatchingEngineException
+    ) -> JSONResponse:
         return JSONResponse(
             status_code=exc.http_status,
-            content=_envelope(exc.code, exc.message, _correlation_id(request), exc.field_errors),
+            content=_envelope(
+                exc.code, exc.message, _correlation_id(request), exc.field_errors
+            ),
         )
 
     @app.exception_handler(Exception)
@@ -93,7 +114,11 @@ def create_app() -> FastAPI:
         logger.exception("unexpected_error correlation_id=%s", correlation_id)
         return JSONResponse(
             status_code=500,
-            content=_envelope("internal_error", "An unexpected matching engine error occurred.", correlation_id),
+            content=_envelope(
+                "internal_error",
+                "An unexpected matching engine error occurred.",
+                correlation_id,
+            ),
         )
 
     return app

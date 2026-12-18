@@ -12,7 +12,7 @@ exactly; apps/matching/tests/test_contract.py checks that the two sides agree.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0-proposed (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # D-21: the engine is the Baseline v2.2 deterministic rules engine. D-05: no
@@ -30,8 +30,9 @@ from decimal import Decimal
 from typing import Any
 
 # Must equal ai_matching.core.constants (checked by test_contract.py).
-CONTRACT_VERSION = "0.4.0-proposed"
-RULES_VERSION = "v2.2-rules-r2-proposed"
+# Finalised after PR #130 merged (v1.3-C8).
+CONTRACT_VERSION = "0.4.0"
+RULES_VERSION = "v2.2-rules-r2"
 
 EVIDENCE_PRESENCE = "presence"
 EVIDENCE_SOURCE_CHECK = "source_check"
@@ -42,7 +43,9 @@ EVIDENCE_SOURCE_CHECK = "source_check"
 ACTIVE_CATEGORY_CODE = "AGRICULTURE_FOOD"
 # Spellings of the active category, as tokens (upper case, separators and "&" as "_"):
 # the BNCS code, the apps.demand display value "Agriculture and Food" and "Agriculture & Food".
-ACTIVE_CATEGORY_TOKENS = frozenset({"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"})
+ACTIVE_CATEGORY_TOKENS = frozenset(
+    {"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"}
+)
 
 
 def _jsonable(value: Any) -> Any:
@@ -73,7 +76,9 @@ class PreferenceCriteriaPayload:
 class EvidenceCriterionPayload:
     evidence_type: str
     classification: str
-    verification: str | None = None  # None: assurance level undefined -> finding Unknown (v1.3)
+    verification: str | None = (
+        None  # None: assurance level undefined -> finding Unknown (v1.3)
+    )
     declaration_permitted: bool = False
 
 

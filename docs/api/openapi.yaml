@@ -2093,6 +2093,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         delivery_location:
           type: string
           maxLength: 255
@@ -2221,6 +2224,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         delivery_location:
           type: string
           maxLength: 255
@@ -2822,6 +2828,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         delivery_location:
           type: string
           maxLength: 255
@@ -2951,6 +2960,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         capacity_quantity:
           type: string
           format: decimal
@@ -3057,7 +3069,7 @@ components:
         industry_description:
           type: string
         record_status:
-          $ref: '#/components/schemas/RecordStatusEnum'
+          $ref: '#/components/schemas/SupplierRecordStatusEnum'
         version:
           type: integer
           maximum: 2147483647
@@ -3121,6 +3133,10 @@ components:
         product_category:
           type: string
           maxLength: 100
+        record_status:
+          allOf:
+          - $ref: '#/components/schemas/ProductRecordStatusEnum'
+          readOnly: true
         description:
           type: string
         product_name_zh:
@@ -3159,6 +3175,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         capacity_quantity:
           type: string
           format: decimal
@@ -3206,6 +3225,7 @@ components:
       - product_category
       - product_id
       - product_name
+      - record_status
       - supplier
       - supplier_name
       - updated_at
@@ -3227,6 +3247,14 @@ components:
         * `Chemicals` - Chemicals
         * `Minerals & Metals` - Minerals & Metals
         * `Marine Products` - Marine Products
+    ProductRecordStatusEnum:
+      enum:
+      - active
+      - archived
+      type: string
+      description: |-
+        * `active` - Active
+        * `archived` - Archived
     ProductRequest:
       type: object
       description: |-
@@ -3283,6 +3311,9 @@ components:
         price_basis:
           type: string
           maxLength: 50
+        price_unit:
+          type: string
+          maxLength: 30
         capacity_quantity:
           type: string
           format: decimal
@@ -3512,16 +3543,6 @@ components:
         * `ready_for_matching` - Ready for matching
         * `information_required` - Information required
         * `not_currently_eligible` - Not currently eligible
-    RecordStatusEnum:
-      enum:
-      - draft
-      - complete
-      - archived
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `complete` - Complete
-        * `archived` - Archived
     RequirementStatusEnum:
       enum:
       - draft
@@ -3616,7 +3637,7 @@ components:
         industry_description:
           type: string
         record_status:
-          $ref: '#/components/schemas/RecordStatusEnum'
+          $ref: '#/components/schemas/SupplierRecordStatusEnum'
         version:
           type: integer
           maximum: 2147483647
@@ -3641,6 +3662,16 @@ components:
       - id
       - supplier_id
       - updated_at
+    SupplierRecordStatusEnum:
+      enum:
+      - draft
+      - complete
+      - archived
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `complete` - Complete
+        * `archived` - Archived
     SupplierRequest:
       type: object
       description: |-
@@ -3680,7 +3711,7 @@ components:
         industry_description:
           type: string
         record_status:
-          $ref: '#/components/schemas/RecordStatusEnum'
+          $ref: '#/components/schemas/SupplierRecordStatusEnum'
         version:
           type: integer
           maximum: 2147483647

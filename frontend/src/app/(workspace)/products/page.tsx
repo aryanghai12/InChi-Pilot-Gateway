@@ -14,6 +14,11 @@ import {
   Supplier,
   ApiError,
 } from "@/lib/api/types";
+import {
+  ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  PRODUCT_CATEGORIES,
+  PRODUCT_CATEGORY_OPTIONS,
+} from "@/lib/requirements/completeness";
 import { Button } from "@/components/forms/Button";
 import { FormField } from "@/components/forms/FormField";
 import { Input } from "@/components/forms/Input";
@@ -22,17 +27,6 @@ import { Textarea } from "@/components/forms/Textarea";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
-
-// 7 Top-Level Working Categories defined in Lean Field Dictionary / Buyer Dictionary v1.2
-const PRODUCT_CATEGORIES: ProductCategory[] = [
-  "Agriculture and Food",
-  "Textiles",
-  "Engineering Goods",
-  "Electronic Goods",
-  "Chemicals",
-  "Minerals & Metals",
-  "Marine Products",
-];
 
 export default function ProductsPage() {
   const queryClient = useQueryClient();
@@ -365,9 +359,9 @@ export default function ProductsPage() {
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
             <option value="All">All Categories</option>
-            {PRODUCT_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
+            {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -679,9 +673,9 @@ export default function ProductsPage() {
                       value={formData.product_category}
                       onChange={(e) => setFormData({ ...formData, product_category: e.target.value as ProductCategory })}
                     >
-                      {PRODUCT_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
+                      {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
                         </option>
                       ))}
                     </Select>

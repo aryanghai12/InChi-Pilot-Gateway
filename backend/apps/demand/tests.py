@@ -80,9 +80,12 @@ class BuyerRequirementSpecificationTests(TestCase):
     def test_update_audit_records_field_diff(self):
         requirement = self.make_requirement()
         response = self.client.patch(
-            f"{REQUIREMENTS}{requirement.pk}/", {"product_specifications": "Valve; brass; 50 mm"}, format="json"
+            f"{REQUIREMENTS}{requirement.pk}/",
+            {"product_specifications": "Valve; brass; 50 mm", "price_unit": "METRIC_TONNE"},
+            format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        self.assertEqual(response.json()["price_unit"], "METRIC_TONNE")
         event = AuditEvent.objects.get(action="update", object_id=str(requirement.pk))
         self.assertEqual(
             event.changes["product_specifications"],

@@ -10,16 +10,16 @@ Normalises the requirement and every candidate before the v2.2 rules run:
   performed (v2.2 AC-16, AC-17).
 * quality flags: missing values, missing units and unrecognised codes, used for
   missing-information warnings. Flags never decide eligibility.
-* embedding-ready records: a deterministic text per requirement and candidate.
-  Used only by the optional semantic module (v2.2 §3 "Could", out of MVP scope);
-  the rules engine never reads them.
+
+No text is prepared for embedding: semantic similarity is not approved (BNCS,
+8 Dec 2026, D-28; NEW-29).
 
 All functions are pure and deterministic. Rules are documented in
 docs/ai/PREPROCESSING.md.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0-proposed.
+Status: Contract 0.4.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # BNCS CFG-03 (approved): the canonical quantity units are PIECE, KILOGRAM,
@@ -37,7 +37,6 @@ NOTE ON ARCHITECTURE & DECISIONS:
 
 from __future__ import annotations
 
-import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -45,7 +44,6 @@ from datetime import date
 from decimal import Decimal
 
 from ai_matching.core.constants import (
-    EMBEDDING_TEXT_TEMPLATE_VERSION,
     EvidenceCondition,
     EvidenceVerification,
     QualityFlag,
@@ -62,31 +60,64 @@ from ai_matching.schemas.supplier import SupplierCandidateInput
 # KG and MT. BOXES and CONTAINERS are not canonical and a BOX is not a CARTON, so
 # they stay unrecognised. Every value must be in CANONICAL_QUANTITY_UNITS.
 QUANTITY_UNIT_ALIASES: dict[str, str] = {
-    "PIECE": "PIECE", "PIECES": "PIECE", "PCS": "PIECE", "PC": "PIECE",
-    "KILOGRAM": "KILOGRAM", "KILOGRAMS": "KILOGRAM", "KILOGRAMME": "KILOGRAM", "KILOGRAMMES": "KILOGRAM",
-    "KG": "KILOGRAM", "KGS": "KILOGRAM",
-    "METRIC_TONNE": "METRIC_TONNE", "METRIC_TONNES": "METRIC_TONNE", "METRIC_TON": "METRIC_TONNE",
-    "METRIC_TONS": "METRIC_TONNE", "TONNE": "METRIC_TONNE", "TONNES": "METRIC_TONNE", "MT": "METRIC_TONNE",
-    "LITRE": "LITRE", "LITRES": "LITRE", "LITER": "LITRE", "LITERS": "LITRE",
-    "CARTON": "CARTON", "CARTONS": "CARTON", "CTN": "CARTON", "CTNS": "CARTON",
+    "PIECE": "PIECE",
+    "PIECES": "PIECE",
+    "PCS": "PIECE",
+    "PC": "PIECE",
+    "KILOGRAM": "KILOGRAM",
+    "KILOGRAMS": "KILOGRAM",
+    "KILOGRAMME": "KILOGRAM",
+    "KILOGRAMMES": "KILOGRAM",
+    "KG": "KILOGRAM",
+    "KGS": "KILOGRAM",
+    "METRIC_TONNE": "METRIC_TONNE",
+    "METRIC_TONNES": "METRIC_TONNE",
+    "METRIC_TON": "METRIC_TONNE",
+    "METRIC_TONS": "METRIC_TONNE",
+    "TONNE": "METRIC_TONNE",
+    "TONNES": "METRIC_TONNE",
+    "MT": "METRIC_TONNE",
+    "LITRE": "LITRE",
+    "LITRES": "LITRE",
+    "LITER": "LITRE",
+    "LITERS": "LITRE",
+    "CARTON": "CARTON",
+    "CARTONS": "CARTON",
+    "CTN": "CARTON",
+    "CTNS": "CARTON",
 }
 
 # Recognised lead-time units (registry LeadTimeUnit; the demand seed stores "days").
 # Only DAYS is comparable (CFG-09): WEEKS and MONTHS are recognised so the user can
 # be told to correct them, and are never converted.
 LEAD_TIME_UNIT_ALIASES: dict[str, str] = {
-    "DAYS": "DAYS", "DAY": "DAYS", "D": "DAYS",
-    "WEEKS": "WEEKS", "WEEK": "WEEKS", "WK": "WEEKS", "WKS": "WEEKS",
-    "MONTHS": "MONTHS", "MONTH": "MONTHS",
+    "DAYS": "DAYS",
+    "DAY": "DAYS",
+    "D": "DAYS",
+    "WEEKS": "WEEKS",
+    "WEEK": "WEEKS",
+    "WK": "WEEKS",
+    "WKS": "WEEKS",
+    "MONTHS": "MONTHS",
+    "MONTH": "MONTHS",
 }
 
 # Recognised periods (registry CapacityPeriod, plus WEEK from v2.2 PRD-011). Only
 # MONTH is comparable (CFG-08); the others are never converted.
 CAPACITY_PERIOD_ALIASES: dict[str, str] = {
-    "WEEK": "WEEK", "WEEKLY": "WEEK", "PER_WEEK": "WEEK",
-    "MONTH": "MONTH", "MONTHLY": "MONTH", "PER_MONTH": "MONTH",
-    "QUARTER": "QUARTER", "QUARTERLY": "QUARTER", "PER_QUARTER": "QUARTER",
-    "YEAR": "YEAR", "YEARLY": "YEAR", "ANNUAL": "YEAR", "PER_YEAR": "YEAR",
+    "WEEK": "WEEK",
+    "WEEKLY": "WEEK",
+    "PER_WEEK": "WEEK",
+    "MONTH": "MONTH",
+    "MONTHLY": "MONTH",
+    "PER_MONTH": "MONTH",
+    "QUARTER": "QUARTER",
+    "QUARTERLY": "QUARTER",
+    "PER_QUARTER": "QUARTER",
+    "YEAR": "YEAR",
+    "YEARLY": "YEAR",
+    "ANNUAL": "YEAR",
+    "PER_YEAR": "YEAR",
 }
 
 # CFG-12: ISO 3166-1 alpha-2 shape only (IN = pilot supplier origin, CN = buyer
@@ -95,43 +126,65 @@ _COUNTRY_PATTERN = re.compile(r"^[A-Z]{2}$")
 
 # Two category reference lists exist (D-23 open). Each canonical code belongs to one list.
 # v2.2 §5.1 category_code values:
-V22_CATEGORY_CODES = frozenset({"ENG_COMPONENT", "INDUSTRIAL_INPUT", "SHELF_STABLE_FOOD"})
+V22_CATEGORY_CODES = frozenset(
+    {"ENG_COMPONENT", "INDUSTRIAL_INPUT", "SHELF_STABLE_FOOD"}
+)
 # "Field Dictionary v1.4" categories used by apps.demand, plus PETROLEUM_PRODUCTS, the one
 # D-02 shortlist category (BNCS, 19 Nov) that v1.4 does not list. The five D-02 categories
 # are AGRICULTURE_FOOD, MINERALS, MARINE, CHEMICALS and PETROLEUM_PRODUCTS. AGRICULTURE_FOOD
 # is the BNCS code confirmed in configuration v1.3 and the only active one; every other
 # code is Phase 2 for the MVP, so it must be recognised to be excluded with a reason (v1.3-C4).
-V14_CATEGORY_CODES = frozenset({
-    "AGRICULTURE_FOOD", "TEXTILES", "ENGINEERING", "ELECTRONICS", "CHEMICALS", "MINERALS", "MARINE",
-    "PETROLEUM_PRODUCTS",
-})
+V14_CATEGORY_CODES = frozenset(
+    {
+        "AGRICULTURE_FOOD",
+        "TEXTILES",
+        "ENGINEERING",
+        "ELECTRONICS",
+        "CHEMICALS",
+        "MINERALS",
+        "MARINE",
+        "PETROLEUM_PRODUCTS",
+    }
+)
 
 CATEGORY_ALIASES: dict[str, str] = {
     # v2.2 §5.1
-    "ENG_COMPONENT": "ENG_COMPONENT", "ENGINEERING_COMPONENT": "ENG_COMPONENT",
+    "ENG_COMPONENT": "ENG_COMPONENT",
+    "ENGINEERING_COMPONENT": "ENG_COMPONENT",
     "ENGINEERING_COMPONENTS": "ENG_COMPONENT",
-    "INDUSTRIAL_INPUT": "INDUSTRIAL_INPUT", "INDUSTRIAL_INPUTS": "INDUSTRIAL_INPUT",
-    "SHELF_STABLE_FOOD": "SHELF_STABLE_FOOD", "SHELF_STABLE_FOODS": "SHELF_STABLE_FOOD",
+    "INDUSTRIAL_INPUT": "INDUSTRIAL_INPUT",
+    "INDUSTRIAL_INPUTS": "INDUSTRIAL_INPUT",
+    "SHELF_STABLE_FOOD": "SHELF_STABLE_FOOD",
+    "SHELF_STABLE_FOODS": "SHELF_STABLE_FOOD",
     # Field Dictionary v1.4 (apps.demand ProductCategory)
     # "Agriculture & Food" tokenises to AGRICULTURE_FOOD; the demand display value is
     # "Agriculture and Food".
-    "AGRICULTURE_FOOD": "AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD": "AGRICULTURE_FOOD",
+    "AGRICULTURE_FOOD": "AGRICULTURE_FOOD",
+    "AGRICULTURE_AND_FOOD": "AGRICULTURE_FOOD",
     "AGRI_FOOD": "AGRICULTURE_FOOD",
     "TEXTILES": "TEXTILES",
-    "ENGINEERING": "ENGINEERING", "ENGINEERING_GOODS": "ENGINEERING",
-    "ELECTRONICS": "ELECTRONICS", "ELECTRONIC_GOODS": "ELECTRONICS",
+    "ENGINEERING": "ENGINEERING",
+    "ENGINEERING_GOODS": "ENGINEERING",
+    "ELECTRONICS": "ELECTRONICS",
+    "ELECTRONIC_GOODS": "ELECTRONICS",
     "CHEMICALS": "CHEMICALS",
     # Seed display name is "Minerals and Metals"; frontend type uses "Minerals & Metals".
-    "MINERALS": "MINERALS", "MINERALS_AND_METALS": "MINERALS", "MINERALS_METALS": "MINERALS",
-    "MARINE": "MARINE", "MARINE_PRODUCTS": "MARINE",
+    "MINERALS": "MINERALS",
+    "MINERALS_AND_METALS": "MINERALS",
+    "MINERALS_METALS": "MINERALS",
+    "MARINE": "MARINE",
+    "MARINE_PRODUCTS": "MARINE",
     # D-02 shortlist category not in the v1.4 dictionary (Phase 2 for the MVP)
-    "PETROLEUM_PRODUCTS": "PETROLEUM_PRODUCTS", "PETROLEUM_PRODUCT": "PETROLEUM_PRODUCTS",
+    "PETROLEUM_PRODUCTS": "PETROLEUM_PRODUCTS",
+    "PETROLEUM_PRODUCT": "PETROLEUM_PRODUCTS",
     "PETROLEUM": "PETROLEUM_PRODUCTS",
 }
 
 # v2.2 §7 evidence conditions, accepted in any case or separator style
 # (apps.readiness stores them lower-case, e.g. "document_received_unverified").
-EVIDENCE_CONDITION_ALIASES: dict[str, EvidenceCondition] = {c.value: c for c in EvidenceCondition}
+EVIDENCE_CONDITION_ALIASES: dict[str, EvidenceCondition] = {
+    c.value: c for c in EvidenceCondition
+}
 
 _CURRENCY_PATTERN = re.compile(r"^[A-Z]{3}$")
 _WHITESPACE = re.compile(r"\s+")
@@ -187,23 +240,13 @@ class NormalisedCode:
 
 
 @dataclass(frozen=True)
-class EmbeddingRecord:
-    """Deterministic text prepared for embedding, with its provenance hash."""
-
-    text: str
-    source_hash: str
-    template_version: str = EMBEDDING_TEXT_TEMPLATE_VERSION
-
-
-@dataclass(frozen=True)
 class PreparedCandidate:
-    """A candidate after Stage 1: normalised values, quality issues, embedding record."""
+    """A candidate after Stage 1: normalised values and quality issues."""
 
     candidate_id: str
     supplier_id: str
     values: dict[str, object]
     quality_issues: tuple[QualityIssue, ...]
-    embedding: EmbeddingRecord
 
 
 @dataclass(frozen=True)
@@ -214,7 +257,6 @@ class PreparedRequirement:
     requirement_version: int
     values: dict[str, object]
     quality_issues: tuple[QualityIssue, ...]
-    embedding: EmbeddingRecord
 
 
 @dataclass
@@ -235,7 +277,9 @@ def normalise_text(value: str | None) -> str:
     if not value:
         return ""
     text = unicodedata.normalize("NFKC", value)
-    text = "".join(" " if unicodedata.category(ch).startswith("C") else ch for ch in text)
+    text = "".join(
+        " " if unicodedata.category(ch).startswith("C") else ch for ch in text
+    )
     return _WHITESPACE.sub(" ", text).strip()
 
 
@@ -245,7 +289,9 @@ def _token(value: str) -> str:
     return _TOKEN_SEPARATORS.sub("_", text).strip("_")
 
 
-def _normalise_with_aliases(value: str | None, aliases: dict[str, str]) -> NormalisedCode:
+def _normalise_with_aliases(
+    value: str | None, aliases: dict[str, str]
+) -> NormalisedCode:
     raw = normalise_text(value)
     if not raw:
         return NormalisedCode(code=None, raw="")
@@ -270,7 +316,9 @@ def normalise_country(value: str | None) -> NormalisedCode:
     if not raw:
         return NormalisedCode(code=None, raw="")
     token = raw.upper()
-    return NormalisedCode(code=token if _COUNTRY_PATTERN.match(token) else None, raw=raw)
+    return NormalisedCode(
+        code=token if _COUNTRY_PATTERN.match(token) else None, raw=raw
+    )
 
 
 def normalise_category(value: str | None) -> NormalisedCode:
@@ -283,7 +331,9 @@ def normalise_currency(value: str | None) -> NormalisedCode:
     if not raw:
         return NormalisedCode(code=None, raw="")
     token = raw.upper()
-    return NormalisedCode(code=token if _CURRENCY_PATTERN.match(token) else None, raw=raw)
+    return NormalisedCode(
+        code=token if _CURRENCY_PATTERN.match(token) else None, raw=raw
+    )
 
 
 def category_list(code: str | None) -> str | None:
@@ -331,18 +381,27 @@ def _coded_field(
     if result.code is not None:
         return result.code
     if result.raw:
-        collector.add(unrecognised_flag, field_name, f"Value for '{field_name}' is not a recognised code.")
+        collector.add(
+            unrecognised_flag,
+            field_name,
+            f"Value for '{field_name}' is not a recognised code.",
+        )
     elif required_for_quality:
-        collector.add(QualityFlag.MISSING_VALUE, field_name, f"'{field_name}' is not provided.")
+        collector.add(
+            QualityFlag.MISSING_VALUE, field_name, f"'{field_name}' is not provided."
+        )
     return None
 
 
-def _country_field(collector: _IssueCollector, field_name: str, value: str | None) -> str | None:
+def _country_field(
+    collector: _IssueCollector, field_name: str, value: str | None
+) -> str | None:
     """CFG-12: an alpha-2 code, or None with a correction flag for legacy free text. Never mapped."""
     result = normalise_country(value)
     if result.code is None and result.raw:
         collector.add(
-            QualityFlag.LEGACY_FREE_TEXT_VALUE, field_name,
+            QualityFlag.LEGACY_FREE_TEXT_VALUE,
+            field_name,
             f"'{field_name}' is not an ISO 3166-1 alpha-2 code; correct it (e.g. IN, CN). It is not mapped.",
         )
     return result.code
@@ -357,7 +416,9 @@ def _measured_field(
 ) -> tuple[Decimal | int | None, str | None]:
     """A numeric value with a unit. Unknown stays None, never zero (M3-AC2)."""
     if value is None:
-        collector.add(QualityFlag.MISSING_VALUE, value_field, f"'{value_field}' is not provided.")
+        collector.add(
+            QualityFlag.MISSING_VALUE, value_field, f"'{value_field}' is not provided."
+        )
         return None, unit.code
     if unit.code is None:
         flag = QualityFlag.UNRECOGNISED_UNIT if unit.raw else QualityFlag.MISSING_UNIT
@@ -366,48 +427,21 @@ def _measured_field(
 
 
 def _range_field(
-    collector: _IssueCollector, range_name: str, low: Decimal | None, high: Decimal | None
+    collector: _IssueCollector,
+    range_name: str,
+    low: Decimal | None,
+    high: Decimal | None,
 ) -> None:
     if low is None and high is None:
-        collector.add(QualityFlag.MISSING_VALUE, range_name, f"'{range_name}' is not provided.")
+        collector.add(
+            QualityFlag.MISSING_VALUE, range_name, f"'{range_name}' is not provided."
+        )
     elif low is None or high is None:
-        collector.add(QualityFlag.INCOMPLETE_RANGE, range_name, f"'{range_name}' has only one bound.")
-
-
-# ---------------------------------------------------------------------------
-# Embedding-ready text (template documented in docs/ai/PREPROCESSING.md)
-# ---------------------------------------------------------------------------
-
-
-def _embedding_record(lines: list[tuple[str, str]]) -> EmbeddingRecord:
-    text = "\n".join(f"{label}: {value}" for label, value in lines if value)
-    digest = hashlib.sha256(f"{EMBEDDING_TEXT_TEMPLATE_VERSION}\n{text}".encode()).hexdigest()
-    return EmbeddingRecord(text=text, source_hash=digest)
-
-
-def build_candidate_embedding_record(candidate: SupplierCandidateInput) -> EmbeddingRecord:
-    """Capability text: descriptive fields only. Numbers are handled by rules, not semantics."""
-    category = normalise_category(candidate.product_category)
-    return _embedding_record(
-        [
-            ("Product", normalise_text(candidate.product_name)),
-            ("Category", category.code or category.raw),
-            ("Description", normalise_text(candidate.description)),
-            ("Specifications", normalise_text(candidate.specifications)),
-            ("Supplier capability", normalise_text(candidate.supplier_industry_description)),
-        ]
-    )
-
-
-def build_requirement_embedding_record(requirement: BuyerRequirementInput) -> EmbeddingRecord:
-    category = normalise_category(requirement.product_category)
-    return _embedding_record(
-        [
-            ("Requirement", normalise_text(requirement.title)),
-            ("Category", category.code or category.raw),
-            ("Specification", normalise_text(requirement.specification_text)),
-        ]
-    )
+        collector.add(
+            QualityFlag.INCOMPLETE_RANGE,
+            range_name,
+            f"'{range_name}' has only one bound.",
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -421,38 +455,59 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
     values: dict[str, object] = {
         "product_name": normalise_text(candidate.product_name),
         "product_category": _coded_field(
-            collector, "product_category", normalise_category(candidate.product_category),
+            collector,
+            "product_category",
+            normalise_category(candidate.product_category),
             QualityFlag.UNRECOGNISED_CATEGORY,
         ),
         "origin_country": _country_field(collector, "origin", candidate.origin),
-        "supplier_country": _country_field(collector, "supplier_country", candidate.supplier_country),
+        "supplier_country": _country_field(
+            collector, "supplier_country", candidate.supplier_country
+        ),
     }
 
     values["moq_value"], values["moq_unit"] = _measured_field(
-        collector, "moq_value", candidate.moq_value, "moq_unit", normalise_quantity_unit(candidate.moq_unit)
+        collector,
+        "moq_value",
+        candidate.moq_value,
+        "moq_unit",
+        normalise_quantity_unit(candidate.moq_unit),
     )
     values["capacity_quantity"], values["capacity_unit"] = _measured_field(
-        collector, "capacity_quantity", candidate.capacity_quantity,
-        "capacity_unit", normalise_quantity_unit(candidate.capacity_unit),
+        collector,
+        "capacity_quantity",
+        candidate.capacity_quantity,
+        "capacity_unit",
+        normalise_quantity_unit(candidate.capacity_unit),
     )
     values["capacity_period"] = (
         _coded_field(
-            collector, "capacity_period", normalise_capacity_period(candidate.capacity_period),
+            collector,
+            "capacity_period",
+            normalise_capacity_period(candidate.capacity_period),
             QualityFlag.UNRECOGNISED_UNIT,
         )
         if candidate.capacity_quantity is not None
         else None
     )
     values["lead_time_value"], values["lead_time_unit"] = _measured_field(
-        collector, "lead_time_value", candidate.lead_time_value,
-        "lead_time_unit", normalise_lead_time_unit(candidate.lead_time_unit),
+        collector,
+        "lead_time_value",
+        candidate.lead_time_value,
+        "lead_time_unit",
+        normalise_lead_time_unit(candidate.lead_time_unit),
     )
 
     _range_field(collector, "price_range", candidate.price_min, candidate.price_max)
     values["price_min"] = candidate.price_min
     values["price_max"] = candidate.price_max
     values["currency"] = (
-        _coded_field(collector, "currency", normalise_currency(candidate.currency), QualityFlag.UNRECOGNISED_CURRENCY)
+        _coded_field(
+            collector,
+            "currency",
+            normalise_currency(candidate.currency),
+            QualityFlag.UNRECOGNISED_CURRENCY,
+        )
         if candidate.price_min is not None or candidate.price_max is not None
         else normalise_currency(candidate.currency).code
     )
@@ -464,22 +519,33 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
         condition = normalise_evidence_condition(item.condition)
         if condition is None:
             collector.add(
-                QualityFlag.UNRECOGNISED_EVIDENCE_CONDITION, f"evidence[{index}].condition",
+                QualityFlag.UNRECOGNISED_EVIDENCE_CONDITION,
+                f"evidence[{index}].condition",
                 "Evidence condition is missing or not a v2.2 condition code; it cannot satisfy a criterion.",
             )
         failure = item.reviewer_confirmed_failure
-        evidence.append(PreparedEvidence(
-            normalise_evidence_type(item.evidence_type), condition, item.expiry_date,
-            (normalise_text(failure.reason), failure.audit_event_id) if failure else None,
-        ))
+        evidence.append(
+            PreparedEvidence(
+                normalise_evidence_type(item.evidence_type),
+                condition,
+                item.expiry_date,
+                (normalise_text(failure.reason), failure.audit_event_id)
+                if failure
+                else None,
+            )
+        )
     values["evidence"] = tuple(evidence)
     # Declared attributes are compared as given; keys are already bounded identifiers.
     values["declared_attributes"] = dict(candidate.declared_attributes)
 
-    if not (normalise_text(candidate.description) or normalise_text(candidate.specifications)):
+    if not (
+        normalise_text(candidate.description)
+        or normalise_text(candidate.specifications)
+    ):
         collector.add(
-            QualityFlag.NO_DESCRIPTIVE_TEXT, "description",
-            "No description or specifications; the semantic signal will rely on the name only.",
+            QualityFlag.NO_DESCRIPTIVE_TEXT,
+            "description",
+            "No description or specifications are provided.",
         )
 
     return PreparedCandidate(
@@ -487,7 +553,6 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
         supplier_id=candidate.supplier_id,
         values=values,
         quality_issues=tuple(collector.issues),
-        embedding=build_candidate_embedding_record(candidate),
     )
 
 
@@ -507,7 +572,9 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
         verification = item.verification
         if verification is None and item.declaration_permitted:
             verification = EvidenceVerification.PRESENCE
-        current = EvidenceRequirement(evidence_type, verification, item.declaration_permitted)
+        current = EvidenceRequirement(
+            evidence_type, verification, item.declaration_permitted
+        )
         previous = merged.get(evidence_type)
         if previous is not None:
             levels = (previous.verification, current.verification)
@@ -518,8 +585,10 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
             else:
                 verification = EvidenceVerification.PRESENCE
             current = EvidenceRequirement(
-                evidence_type, verification,
-                previous.declaration_permitted and current.declaration_permitted
+                evidence_type,
+                verification,
+                previous.declaration_permitted
+                and current.declaration_permitted
                 and verification != EvidenceVerification.SOURCE_CHECK,
             )
         merged[evidence_type] = current
@@ -534,21 +603,34 @@ def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequireme
         "title": normalise_text(requirement.title),
         "specification_text": normalise_text(requirement.specification_text),
         "product_category": _coded_field(
-            collector, "product_category", normalise_category(requirement.product_category),
+            collector,
+            "product_category",
+            normalise_category(requirement.product_category),
             QualityFlag.UNRECOGNISED_CATEGORY,
         ),
-        "target_market": _country_field(collector, "target_market", requirement.target_market),
+        "target_market": _country_field(
+            collector, "target_market", requirement.target_market
+        ),
     }
     values["quantity_value"], values["quantity_unit"] = _measured_field(
-        collector, "quantity_value", requirement.quantity_value,
-        "quantity_unit", normalise_quantity_unit(requirement.quantity_unit),
+        collector,
+        "quantity_value",
+        requirement.quantity_value,
+        "quantity_unit",
+        normalise_quantity_unit(requirement.quantity_unit),
     )
     values["required_lead_time_value"], values["required_lead_time_unit"] = (
-        (requirement.required_lead_time_value, normalise_lead_time_unit(requirement.required_lead_time_unit).code)
+        (
+            requirement.required_lead_time_value,
+            normalise_lead_time_unit(requirement.required_lead_time_unit).code,
+        )
         if requirement.required_lead_time_value is None
         else _measured_field(
-            collector, "required_lead_time_value", requirement.required_lead_time_value,
-            "required_lead_time_unit", normalise_lead_time_unit(requirement.required_lead_time_unit),
+            collector,
+            "required_lead_time_value",
+            requirement.required_lead_time_value,
+            "required_lead_time_unit",
+            normalise_lead_time_unit(requirement.required_lead_time_unit),
         )
     )
     values["target_price_min"] = requirement.target_price_min
@@ -558,21 +640,32 @@ def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequireme
     values["price_unit"] = normalise_quantity_unit(requirement.price_unit).code
     values["delivery_window_start"] = requirement.delivery_window_start
     values["delivery_window_end"] = requirement.delivery_window_end
-    mandatory = _evidence_requirements(item for item in requirement.evidence_criteria
-                                       if item.classification.strip().lower() == "mandatory")
+    mandatory = _evidence_requirements(
+        item
+        for item in requirement.evidence_criteria
+        if item.classification.strip().lower() == "mandatory"
+    )
     values["mandatory_evidence"] = mandatory
     # An evidence type listed as both mandatory and preferred is treated as mandatory only.
     mandatory_types = {e.evidence_type for e in mandatory}
     values["preferred_evidence"] = tuple(
-        e for e in _evidence_requirements(item for item in requirement.evidence_criteria
-                                          if item.classification.strip().lower() != "mandatory")
+        e
+        for e in _evidence_requirements(
+            item
+            for item in requirement.evidence_criteria
+            if item.classification.strip().lower() != "mandatory"
+        )
         if e.evidence_type not in mandatory_types
     )
 
-    if not (normalise_text(requirement.title) or normalise_text(requirement.specification_text)):
+    if not (
+        normalise_text(requirement.title)
+        or normalise_text(requirement.specification_text)
+    ):
         collector.add(
-            QualityFlag.NO_DESCRIPTIVE_TEXT, "specification_text",
-            "No title or specification text; a semantic signal cannot be computed meaningfully.",
+            QualityFlag.NO_DESCRIPTIVE_TEXT,
+            "specification_text",
+            "No title or specification text is provided.",
         )
 
     return PreparedRequirement(
@@ -580,5 +673,4 @@ def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequireme
         requirement_version=requirement.requirement_version,
         values=values,
         quality_issues=tuple(collector.issues),
-        embedding=build_requirement_embedding_record(requirement),
     )

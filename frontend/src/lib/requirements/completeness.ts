@@ -1,6 +1,26 @@
-import { ProductCategory, CompletenessStatus } from "@/lib/api/types";
+import {
+  CompletenessStatus,
+  ProductCategory,
+  RequiredEvidenceItem,
+} from "@/lib/api/types";
 
-// 7 Top-Level Working Categories defined in Buyer Requirement Field Dictionary v1.2
+// Keep wire values matching the live backend/OpenAPI enum (`apps/demand/models.py`).
+// Display labels show `Agriculture & Food (Active MVP)` (`AGRICULTURE_FOOD` under CR v1.3)
+// until the backend migration switches stored values to D-02 codes (NEW-04).
+export const ACTIVE_MVP_CATEGORY: ProductCategory = "Agriculture and Food";
+export const MVP_CATEGORY_CODE = "AGRICULTURE_FOOD" as const;
+
+export const MVP_PRODUCT_TYPES = [
+  { code: "CUMIN_SEEDS", label: "Cumin seeds" },
+  { code: "BLACK_PEPPER", label: "Black pepper" },
+] as const;
+
+export interface ProductCategoryOption {
+  value: ProductCategory;
+  label: string;
+  isActiveMvp: boolean;
+}
+
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
   "Agriculture and Food",
   "Textiles",
@@ -10,6 +30,71 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
   "Minerals & Metals",
   "Marine Products",
 ];
+
+export const PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] = PRODUCT_CATEGORIES.map((cat) =>
+  cat === ACTIVE_MVP_CATEGORY
+    ? { value: cat, label: "Agriculture & Food (Active MVP)", isActiveMvp: true }
+    : { value: cat, label: `${cat} (Phase 2 — inactive)`, isActiveMvp: false }
+);
+
+/**
+ * Only the active MVP category (`Agriculture & Food` / `AGRICULTURE_FOOD`)
+ * may be offered in create/edit forms per CR v1.3.
+ */
+export const ACTIVE_PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] =
+  PRODUCT_CATEGORY_OPTIONS.filter((opt) => opt.isActiveMvp);
+
+/**
+ * UNAPPROVED – DEP-13 (v1.3-C3 / CFG-01):
+ * Explicit assurance choice for a requirement's `required_evidence` entry.
+ * `""` means unset (no default assumed; blocked at Ready gate if `is_mandatory` is true).
+ */
+export type EvidenceAssuranceChoice =
+  | ""
+  | "presence"
+  | "source_check"
+  | "declaration_permitted";
+
+export function buildRequiredEvidenceItem(
+  id: string,
+  document_name: string,
+  is_mandatory: boolean,
+  assurance: EvidenceAssuranceChoice
+): RequiredEvidenceItem {
+  if (assurance === "presence" || assurance === "source_check") {
+    return { id, document_name, is_mandatory, verification: assurance };
+  }
+  if (assurance === "declaration_permitted") {
+    return { id, document_name, is_mandatory, declaration_permitted: true };
+  }
+  return { id, document_name, is_mandatory };
+}
+
+export function hasMissingMandatoryEvidenceAssurance(
+  items: RequiredEvidenceItem[]
+): boolean {
+  return items.some((item) => {
+    if (!item.is_mandatory) return false;
+    const hasVerification =
+      item.verification === "presence" || item.verification === "source_check";
+    const hasDeclaration = item.declaration_permitted === true;
+    // CFG-01: source_check + declaration_permitted=true is contradictory and rejected
+    if (item.verification === "source_check" && hasDeclaration) return true;
+    return !hasVerification && !hasDeclaration;
+  });
+}
+
+/**
+ * Checks whether a buyer requirement may start a match run (CR v1.3).
+ * Accepts the OpenAPI wire value `"ready_for_matching"` and requires `matching_ready === true`.
+ */
+export function isRequirementEligibleForMatchRun(
+  req: { requirement_status?: string; matching_ready?: boolean } | null | undefined
+): boolean {
+  if (!req) return false;
+  const normalizedStatus = (req.requirement_status || "").toLowerCase().replace(/\s+/g, "_");
+  return normalizedStatus === "ready_for_matching" && req.matching_ready === true;
+}
 
 export interface RequirementFormData {
   buyer_organisation_name: string;
