@@ -54,9 +54,15 @@ docker compose exec backend python -m pytest ai_matching/tests
 ```bash
 # From the repository root, in a Python 3.12 venv with backend, database and ai_matching dev requirements
 python e2e/scripts/week5-6-qa.py              # in-memory SQLite
-python e2e/scripts/week5-6-qa.py --postgres   # needs an isolated DATABASE_URL with CREATEDB
+python e2e/scripts/week5-6-qa.py --postgres   # requires PostgreSQL 17 + pgvector and initdb/pg_ctl on PATH
 ```
-Raw logs and JUnit go to the ignored `.cache/qa-week5-6/<timestamp>/`. See the [December 11 retest](retest-2026-12-11.md) for current results and historical evidence links.
+PostgreSQL mode starts and removes a fresh loopback-only cluster with random credentials. Run it as a non-root
+user on Linux or macOS (WSL on Windows). It ignores inherited database settings.
+The runner uses the same four pytest invocations and working directories as CI.
+Redacted console logs, sanitized JUnit statuses and a per-suite summary are kept
+under the ignored `.cache/qa-week5-6/<timestamp>/`. The console logs include skip
+reasons. Uploaded backend JUnit evidence omits captured output and failure text.
+See the [December 11 retest](retest-2026-12-11.md) for historical evidence.
 
 ### Frontend Tests (Vitest & TypeScript)
 ```bash

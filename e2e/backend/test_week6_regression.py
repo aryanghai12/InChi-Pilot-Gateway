@@ -856,7 +856,7 @@ def test_w6_r7_unimplemented_apis_return_json_404(people, path):
         "M9 UI reconciliation against the seeded API: live browser assertions pending",
         "M10 UI role-scoped history: live browser assertions pending",
         "Five-role permission matrix (D-22): Contributor/Viewer roles absent",
-        "Seeded-volume reconciliation (>=15 suppliers, >=30 products): backend seed_demo absent (ISSUE-029)",
+        "Seeded-volume reconciliation (>=15 suppliers, >=30 products): requires a live seeded dashboard run, separate from ISSUE-029 command idempotency",
     ],
 )
 def test_w6_blocked_contracts(reason):

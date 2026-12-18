@@ -10,12 +10,15 @@ from __future__ import annotations
 import json
 import re
 import socket
+import subprocess
+import sys
 import threading
 import time
 import uuid
 from datetime import date
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -711,12 +714,6 @@ def test_w5_tampered_engine_success_becomes_failed_run(
     )
 
 
-def _free_port():
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
 FAILURES = {
     "unreachable": lambda s: None,
     "timeout": lambda s: (setattr(s, "delay", 1.0), setattr(s, "reply", (200, b"{}"))),
@@ -753,14 +750,21 @@ def test_w5_failure_becomes_failed_run_with_no_results_and_audit(
     market, stub_engine, failure
 ):
     FAILURES[failure](stub_engine)
-    port = _free_port() if failure == "unreachable" else stub_engine.server_port
     timeout = 0.3 if failure in ("timeout", "unreachable") else 5
-    client = AIEngineClient(f"http://127.0.0.1:{port}", timeout_seconds=timeout)
     persister = RecordingPersister()
-    outcome = _match(market, client, persister, correlation_id=f"qa-w5-{failure}")
+    # Keep the port reserved without listening, so connections are refused.
+    with socket.socket() as unreachable_socket:
+        port = stub_engine.server_port
+        if failure == "unreachable":
+            unreachable_socket.bind(("127.0.0.1", 0))
+            port = unreachable_socket.getsockname()[1]
+        client = AIEngineClient(f"http://127.0.0.1:{port}", timeout_seconds=timeout)
+        outcome = _match(market, client, persister, correlation_id=f"qa-w5-{failure}")
 
     assert outcome.status == "failed" and outcome.response is None
     assert outcome.error_code and outcome.error_message
+    if failure == "unreachable":
+        assert outcome.error_code == "matching_engine_unavailable"
     if failure == "stage_not_available_503":
         assert outcome.error_reference == "MER-TEST-503"
     else:
@@ -845,20 +849,49 @@ def test_w5_failure_in_second_candidate_returns_no_partial_results(
     assert "Traceback" not in response.text
 
 
-def test_w5_d21_matching_completes_without_loading_semantic_provider(
-    engine_api, monkeypatch
-):
-    import sys
+def test_w5_d21_matching_completes_without_loading_semantic_provider():
+    # Test import, ASGI lifespan and request handling in a fresh interpreter.
+    # pytest collection has already imported the app in this interpreter.
+    script = """
+import json
+import sys
 
-    monkeypatch.setitem(sys.modules, "sentence_transformers", None)
+attempts = []
+blocked = ("ai_matching.providers", "sentence_transformers")
 
-    response = engine_api.post("/match", json=match_request_payload())
+
+class RejectSemanticImports:
+    def find_spec(self, fullname, path=None, target=None):
+        if any(fullname == name or fullname.startswith(name + ".") for name in blocked):
+            attempts.append(fullname)
+            raise ImportError(f"D-21: attempted semantic import: {fullname}")
+
+
+sys.meta_path.insert(0, RejectSemanticImports())
+
+from fastapi.testclient import TestClient
+from ai_matching.main import app
+
+with TestClient(app) as client:
+    response = client.post("/match", json=json.load(sys.stdin))
     assert response.status_code == 200, response.text
-
     body = response.json()
     assert body["engine"] == "deterministic_rules"
     assert body["results"]
-    assert all(result["eligibility_result"] == "ELIGIBLE" for result in body["results"])
+    assert all(row["eligibility_result"] == "ELIGIBLE" for row in body["results"])
+
+assert not attempts, f"D-21: attempted semantic imports: {attempts}"
+"""
+    run = subprocess.run(
+        [sys.executable, "-E", "-c", script],
+        cwd=Path(__file__).resolve().parents[2] / "backend",
+        input=json.dumps(match_request_payload()),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
 
 
 @pytest.fixture
@@ -929,7 +962,7 @@ def test_w5_human_no_match_run_or_disposition_api_is_exposed(market):
 @pytest.mark.parametrize(
     "reason",
     [
-        "M6-AC5/D-26: MatchRun model absent - a failed run cannot be stored with status Failed in the database",
+        "M6-AC5/D-26: persisted Failed status through the match-run API awaits that endpoint",
         "D-26: authorised-retry permission cannot be tested without the match-run API (policy 'match_run' unused)",
         "M7-AC1..AC5: disposition API and models absent - no human decision can be recorded or denied",
         "M7-AC5: 'Accepted' for an ineligible candidate cannot be tested without the disposition API",

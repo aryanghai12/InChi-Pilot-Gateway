@@ -140,13 +140,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -m pytest --ds=config.settings apps/demand/tests --junitxml=test-results/database.xml
         working-directory: database
+      - name: Sanitize backend JUnit evidence
+        if: always()
+        run: python ../e2e/scripts/week5-6-qa.py --sanitize-ci-junit
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: backend-results
-          path: |
-            backend/test-results/
-            database/test-results/
+          path: backend/test-results/sanitized/
           retention-days: 14
 
   e2e:
