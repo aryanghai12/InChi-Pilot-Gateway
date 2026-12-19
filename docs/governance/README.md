@@ -7,8 +7,9 @@
 
 | Document | Purpose | Last updated |
 |---|---|---|
-| [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), risks, issues, dependencies, interface contracts, change-request log (`CRQ-###`, v2.2 §15.3), gate register and source discrepancies DS-17+. Includes the v1.3 confirmation conditions (§1.1b). | 14 Dec 2026 |
+| [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), risks, issues, dependencies, interface contracts, change-request log (`CRQ-###`, v2.2 §15.3; CRQ-002 and CRQ-003 approved 17 Dec), gate register and source discrepancies DS-17+. Includes the v1.3 confirmation conditions (§1.1b). | 17 Dec 2026 |
 | [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md) | Components, the eight interface contracts with their verified endpoints and wiring status, gate content, the Week 6 integration sequence (replanned after Week 5), the Week 7 sequence and the Week 8 sequence after the v1.3 confirmation. | 14 Dec 2026 |
+| [`BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md`](BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md) | Decision and gate closure (reviewer Aryan Ghai). It logs Adrika's 17 Dec *BNCS Decision & Gate Closure* draft in full and closes the decisions that were built but not logged, as BNCS decisions from meetings or calls: D-22 (three roles, build manual; CRQ-002), D-09, D-23, D-27 and D-14 (as built; CRQ-003), D-16, D-20 and the D-03 CR-05 point. It closes D-24 (M8 to Phase 2, later source governs) and defers D-07. It also records the source-document audit, corrections to the draft, the CFG and gate status on `main` at `19e0e7b`, and the merged-main regression. | 17 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md`](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md) | BNCS confirmation of Configuration Request v1.3, **confirmed with comments** by Mohan Das (reference `CFG-v1.3-CONF-01`). Active category Agriculture & Food (`AGRICULTURE_FOOD`) with `CUMIN_SEEDS` and `BLACK_PEPPER`; v1.3 §5 readings confirmed with amendments; final conditions v1.3-C1 to C8; closure status, code check, actions and closure package. | 14 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md`](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md) | BNCS directions on the v1.2 matching configuration request: CFG-01 to CFG-12, D-25 (approver of record) and the corrections required in v1.3. Message text, changes against the earlier record, code check, team readings, actions and evidence for v1.3. **Followed by the 14 Dec confirmation.** | 11 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-08_MATCHING.md`](BNCS_DECISIONS_2026-12-08_MATCHING.md) | BNCS response on AI matching, recorded 8 Dec 2026: D-04 (Reviewer-confirmed failure), D-05 (neutral ordering), D-21/D-26 reconfirmed, AI boundary (D-28), attribute configuration (D-29). **Amended 11 Dec 2026.** Message text, changes against the earlier record, verification against the code and actions. | 8 Dec 2026 |
@@ -33,8 +34,9 @@
 ## Still to add
 
 - Gate 1 and Gate 2 review records (outcome, approver, conditions, evidence links).
-- Gate 3 feature-freeze decision record, once BNCS answers D-22, D-23, D-24 and D-27 (freeze not declared on 11 Dec 2026).
+- Gate 3 feature-freeze decision record. The decisions it waited for (D-22, D-23, D-24, D-27) were decided on 17 Dec 2026; the freeze itself is still to be recorded with an approver.
 - Gate 4 review record (11 Dec 2026) and Gate 5 record (18 Dec 2026).
-- The final controlled copy of the configuration request with the 14 Dec comments, approval date and reference (NEW-32), and the closure package (v1.3-C7): the original D-02/CRQ-001 approval source, a standalone test report and the fixed technical documents after PR #130 merges.
+- The final controlled copy of the configuration request with the 14 Dec comments, approval date and reference (NEW-32), and the closure package (v1.3-C7): the original D-02/CRQ-001 approval source, the test report (now [`docs/ai/TEST_REPORT_v1.3.md`](../ai/TEST_REPORT_v1.3.md), with the merged-main re-run in the 17 Dec record) and the fixed technical documents (PRs #130 and #140 merged).
 - BNCS approval of the cumin seeds and black pepper attribute dictionary (D-29, v1.3-C6).
+- BNCS answer to the 17 Dec closure draft §9 (confirm the decision directions, the items that can be formally closed, and the remaining owners), and final BNCS acceptance at Gate 5.
 - Weekly BNCS report copies or links.

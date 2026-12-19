@@ -44,19 +44,19 @@ Wiring status: **Live** = verified on 21 Nov through the Next.js origin. **Parti
 - `/api/v1/suppliers/` CRUD, `POST {id}/complete/`, `POST {id}/archive/`. States: draft, complete, archived. `version` for optimistic concurrency (409 on conflict).
 - `/api/v1/products/` CRUD, linked to a supplier (AC-02).
 - `/api/v1/evidence/` evidence metadata only (D-10).
-- **To align:** units, lead time, countries and price unit under CFG-03, 07, 09 and 12 (NEW-04); categories to the five approved under D-02; supplier type under D-23.
+- **To align:** units, lead time, countries and price unit under CFG-03, 07, 09 and 12 (NEW-04); categories to the five approved under D-02; supplier type stays as built (D-23, 17 Dec 2026).
 
 ### IF-03 China-readiness assessment — Live
 
 - `GET /api/v1/assessments/criteria/` (CR-01–CR-18 definitions).
 - `/api/v1/assessments/` CRUD; `GET {id}/submission-gate/`; `POST {id}/submit/`; `POST {id}/request-information/`; `POST {id}/complete-review/` (outcome + reason; reviewer cannot review own submission).
 - `/api/v1/assessment-evidence/` evidence conditions per criterion (nine v2.2 codes).
-- **Since PR #118 (8 Dec):** `criteria/` serves the 18 v2.2 §6 questions verbatim (checked against Adrika's CR wording sheet); PATCH/PUT only in Draft and Information Required; a changed evidence condition needs `change_reason` and is audited; tests are collected by `pytest apps`. **Open:** CI wiring (ISSUE-045); role checks under D-22; the CR-05 gate question (D-03 note).
+- **Since PR #118 (8 Dec):** `criteria/` serves the 18 v2.2 §6 questions verbatim (checked against Adrika's CR wording sheet); PATCH/PUT only in Draft and Information Required; a changed evidence condition needs `change_reason` and is audited; tests are collected by `pytest apps`. **Open:** CI wiring (ISSUE-045); role checks follow the three decided roles (D-22, 17 Dec 2026); the CR-05 gate question (D-03 note).
 
 ### IF-04 Buyer requirement — Live
 
 - `/api/v1/requirements/` CRUD; `POST {id}/mark-ready/` (completeness gate, AC-11); `POST {id}/close/`. States: draft, ready_for_matching, closed (v2.2 §8.2).
-- **Since PR #118 (8 Dec):** a PATCH that changes `requirement_status` returns 400 `invalid_transition` (ISSUE-007 closed); clients use `mark-ready/` and `close/`. **Open:** approved unit, day and country codes (NEW-04); Buyer Organisation entity (D-23, D-27); categories (CFG-04); requirement version history for match inputs (ISSUE-008, AC-18).
+- **Since PR #118 (8 Dec):** a PATCH that changes `requirement_status` returns 400 `invalid_transition` (ISSUE-007 closed); clients use `mark-ready/` and `close/`. **Open:** approved unit, day and country codes (NEW-04); Buyer Organisation stays a name field (D-23, D-27, 17 Dec 2026); categories (CFG-04); requirement version history for match inputs (ISSUE-008, AC-18).
 
 ### IF-05 Django ↔ matching engine — Partial
 
@@ -92,8 +92,8 @@ Wiring status: **Live** = verified on 21 Nov through the Next.js origin. **Parti
 | Gate | Date | Integration content | Status |
 |---|---|---|---|
 | Gate 1 | 6 Nov | IF-01, IF-02, IF-06 (write), single-origin proxy | Demonstrated; gate record to be added |
-| Gate 2 | 20 Nov | IF-03, IF-04 live; rule baseline (v2.2) available before AI integration | Review held; **outcome not recorded**. Since then: D-21 and D-26 decided, AUD-01 fixed; D-25 decided; D-22 to D-24 open |
-| Gate 3 | 4 Dec | IF-05, IF-07, IF-08 live; audit read API; full journey on seeded synthetic data; feature freeze | **Freeze not declared; decisions awaited from BNCS** (D-22, D-23, D-24, D-27). IF-07 and IF-06 live in API and UI; IF-05 engine re-based; IF-08 provider and run storage missing (8 Dec) |
+| Gate 2 | 20 Nov | IF-03, IF-04 live; rule baseline (v2.2) available before AI integration | Review held; **outcome not recorded**. Since then: D-21 and D-26 decided, AUD-01 fixed; D-25 decided; D-22 to D-24 decided 17 Dec 2026 |
+| Gate 3 | 4 Dec | IF-05, IF-07, IF-08 live; audit read API; full journey on seeded synthetic data; feature freeze | **Freeze not declared.** The decisions it waited for (D-22, D-23, D-24, D-27) were decided on 17 Dec 2026; M8 is Phase 2. IF-07 and IF-06 live in API and UI; IF-05 engine re-based; IF-08 provider and run storage missing (8 Dec) |
 | Gate 4 | 11 Dec | No critical access-control defect; regression and UAT evidence | Outcome not recorded. No Critical issue open (11 Dec) |
 | Gate 5 | 18 Dec | Repeatable demo and handover | Scheduled |
 
@@ -177,3 +177,17 @@ Anything not finished for Gate 5 (Fri 18 Dec) is stated as a limitation in the h
 | 5 | Finalise the rules and contract versions; record configuration closure and implementation acceptance | Alok, Abhishek, Aryan | BNCS approves the dictionary; row 4 |
 
 Until the dictionary is approved and built, every specification criterion is Unknown, so no candidate can be ELIGIBLE. The Gate 5 demo states this as a limitation (RSK-12).
+
+**Status on 17 Dec 2026** ([decision and gate closure record](BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md); `main` at `19e0e7b`):
+
+| Row | Status |
+|---|---|
+| Rework and merge PR #130 | **Done.** Merged 14 Dec. |
+| Finalise rules and contract versions | **Done.** PR #140, merged 17 Dec: `v2.2-rules-r2`, `0.4.0`. |
+| Post-merge regression | **Done.** Alok's [`TEST_REPORT_v1.3.md`](../ai/TEST_REPORT_v1.3.md) (16 Dec) and Aryan's re-run on 17 Dec: backend 294 passed / 1 skipped, engine 158 passed. UAT not run. |
+| Closure package | Test report on file. The original D-02 approval source is still missing. |
+| Dictionary approval | Open. |
+| Implementation acceptance | Pending with BNCS. |
+| Ready gate (NEW-33), codes (NEW-04), models and APIs (DEP-04, IF-08), `seed_demo` | Open. |
+
+**Decisions closed on 17 Dec:** D-22, D-23, D-24 and D-27. **M8 is Phase 2**, so no opportunity API work remains in the MVP.
