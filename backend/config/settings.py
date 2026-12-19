@@ -168,6 +168,18 @@ REST_FRAMEWORK = {
     },
 }
 
+# Shared cache for the login throttle (TD-04 §3.4, NEW-06). The default LocMemCache is per
+# process, so 3 Gunicorn workers allowed up to 15 failed logins/minute. DatabaseCache keeps
+# the attempt history in the existing database, so every worker shares one 5/minute limit.
+# No new service. The table is created by `migrate` (post_migrate hook in AccountsConfig),
+# by `createcachetable` in docker-entrypoint.sh, and automatically for test databases.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+    }
+}
+
 # drf-spectacular OpenAPI Settings
 SPECTACULAR_SETTINGS = {
     "TITLE": "InChi Pilot Gateway API",

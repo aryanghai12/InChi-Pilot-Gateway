@@ -3,7 +3,8 @@
 #
 # 1. Wait for PostgreSQL to accept connections (Compose also waits on the db
 #    healthcheck; this covers restarts and slow first initialisation).
-# 2. Apply migrations and collect admin static files.
+# 2. Apply migrations, create the DatabaseCache table (login throttle, TD-04) and
+#    collect admin static files.
 # 3. Optionally create the first platform administrator through the existing
 #    create_platform_admin command (TD-08), only when both INITIAL_ADMIN_EMAIL
 #    and INITIAL_ADMIN_PASSWORD are set and no platform_admin exists yet.
@@ -44,6 +45,10 @@ log "Database is available."
 
 log "Applying migrations..."
 python manage.py migrate --noinput
+
+# Shared DatabaseCache table for the login throttle (TD-04, NEW-06). Idempotent.
+log "Ensuring the cache table exists..."
+python manage.py createcachetable
 
 log "Collecting static files..."
 python manage.py collectstatic --noinput --verbosity 0

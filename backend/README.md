@@ -100,6 +100,8 @@ Apply database migrations to create all database tables (custom user model, RBAC
 python manage.py migrate
 ```
 
+`migrate` also creates the `django_cache` table that the login throttle uses (Django `DatabaseCache`, TD-04, NEW-06), so all Gunicorn workers share one failed-login limit. If you ever restore a database without it, run `python manage.py createcachetable` (it is safe to run again). The Docker entrypoint runs it on every start.
+
 ---
 
 ## 5. Provisioning Initial Users (Decision D-12)
