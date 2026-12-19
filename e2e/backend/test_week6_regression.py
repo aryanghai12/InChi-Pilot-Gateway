@@ -840,7 +840,7 @@ def test_w6_retest_issue016_orphan_evidence_rejected(people):
 
 @pytest.mark.parametrize(
     "path",
-    ["/opportunities/", "/matching/runs/", "/match-runs/", "/dispositions/"],
+    ["/opportunities/", "/match-runs/", "/dispositions/"],
 )
 def test_w6_r7_unimplemented_apis_return_json_404(people, path):
     response = as_user(people["analyst"]).get(f"{API}{path}")
@@ -852,7 +852,7 @@ def test_w6_r7_unimplemented_apis_return_json_404(people, path):
     "reason",
     [
         "M8-AC1..AC5: opportunity API/models absent (no create-from-accepted-disposition, stages, history)",
-        "M6/M7 journey steps 5-8 via API: no match-run or disposition endpoint; engine only reachable at service level",
+        "M6/M7 journey steps 5-8 via API: no disposition endpoint (match-run API added in #148)",
         "M9 UI reconciliation against the seeded API: live browser assertions pending",
         "M10 UI role-scoped history: live browser assertions pending",
         "Five-role permission matrix (D-22): Contributor/Viewer roles absent",
