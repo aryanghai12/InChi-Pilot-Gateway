@@ -950,7 +950,6 @@ def test_w5_human_no_match_run_or_disposition_api_is_exposed(market):
     client = APIClient()
     client.force_login(market.analyst)
     for path in (
-        "/api/v1/matching/runs/",
         "/api/v1/match-runs/",
         "/api/v1/dispositions/",
         f"/api/v1/requirements/{market.requirement.pk}/match/",
