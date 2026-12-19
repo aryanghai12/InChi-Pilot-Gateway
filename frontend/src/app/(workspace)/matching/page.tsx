@@ -4,10 +4,12 @@ import React, { useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./matching.module.css";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, fetchAllPages } from "@/lib/api/client";
 import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import { isRequirementEligibleForMatchRun } from "@/lib/requirements/completeness";
+import { normalizeApiMatchRun, toDispositionCode } from "@/lib/matching/adapter";
 import {
+  ApiMatchRun,
   MatchRun,
   RankedCandidate,
   BuyerRequirement,
@@ -336,8 +338,8 @@ function MatchingDeskContent() {
   // Active Target Requirement
   const [selectedReqId, setSelectedReqId] = useState<string>(queryParamReqId || "");
 
-  // Active Tab: "eligible" | "insufficient_data" | "excluded"
-  const [activeTab, setActiveTab] = useState<"eligible" | "insufficient_data" | "excluded">("eligible");
+  // Active Tab: "eligible" | "insufficient_data" | "excluded" | "not_included"
+  const [activeTab, setActiveTab] = useState<"eligible" | "insufficient_data" | "excluded" | "not_included">("eligible");
 
   // Selected Candidate for Breakdown Drawer
   const [activeCandidate, setActiveCandidate] = useState<RankedCandidate | null>(null);
@@ -378,6 +380,8 @@ function MatchingDeskContent() {
   });
 
   const canRecordDisposition = currentUser?.role === "reviewer";
+  const canRunMatching =
+    currentUser?.role === "commercial_analyst" || currentUser?.role === "reviewer";
 
   // ==========================================================================
   // Fetch Requirements List (real empty, error, and 403 states)
@@ -389,12 +393,7 @@ function MatchingDeskContent() {
     error: reqError,
   } = useQuery<BuyerRequirement[]>({
     queryKey: ["requirements"],
-    queryFn: async () => {
-      const res = await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>(
-        "/api/v1/requirements/"
-      );
-      return unwrapPaginated(res);
-    },
+    queryFn: () => fetchAllPages<BuyerRequirement>("/api/v1/requirements/"),
     staleTime: 60 * 1000,
     retry: false,
   });
@@ -423,9 +422,14 @@ function MatchingDeskContent() {
     enabled: Boolean(effectiveReqId) && !isDemoPreview,
     queryFn: async () => {
       try {
-        return await apiFetch<MatchRun>(
+        const res = await apiFetch<ApiMatchRun[] | PaginatedResponse<ApiMatchRun>>(
           `/api/v1/matching/runs/?requirement_id=${encodeURIComponent(effectiveReqId)}`
         );
+        const runs = unwrapPaginated(res);
+        if (runs.length > 0) {
+          return normalizeApiMatchRun(runs[0]);
+        }
+        return null;
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           return null;
@@ -445,12 +449,13 @@ function MatchingDeskContent() {
     [isDemoPreview, lastExecutedRun, remoteMatchRun]
   );
 
-  // Filter candidates by active tab
+  // Filter candidates by active tab (preserving neutral backend order, D-21)
   const candidatesForTab = useMemo(() => {
     if (!currentMatchRun) return [];
     if (activeTab === "eligible") return currentMatchRun.ranked;
     if (activeTab === "insufficient_data") return currentMatchRun.insufficient_data;
-    return currentMatchRun.excluded;
+    if (activeTab === "excluded") return currentMatchRun.excluded;
+    return [];
   }, [currentMatchRun, activeTab]);
 
   // Synchronize active candidate details if updated
@@ -485,31 +490,99 @@ function MatchingDeskContent() {
     setNotification(null);
 
     try {
-      const res = await apiFetch<MatchRun>("/api/v1/matching/runs/", {
+      const apiRes = await apiFetch<ApiMatchRun>("/api/v1/matching/runs/", {
         method: "POST",
         body: JSON.stringify({
           requirement_id: activeRequirement.requirement_id,
           version: activeRequirement.version,
         }),
       });
+      const res = normalizeApiMatchRun(apiRes);
       setLastExecutedRun(res);
       queryClient.invalidateQueries({ queryKey: ["matchRun", activeRequirement.requirement_id] });
-      setNotification({
-        type: "success",
-        title: "Match Run Completed",
-        message: `Evaluation completed against criteria ${res.criteria_version}. Found ${res.eligible_count} eligible candidates.`,
-      });
+      if (res.status === "failed") {
+        setNotification({
+          type: "error",
+          title: "Matching Run Failed (D-26)",
+          message: `${res.error_message || "Evaluation could not be completed."} (Ref: ${res.error_reference || "N/A"})`,
+          correlationId: apiRes.correlation_id,
+        });
+      } else {
+        setNotification({
+          type: "success",
+          title: "Match Run Completed",
+          message: `Evaluation completed against rules ${res.criteria_version}. Found ${res.eligible_count} eligible candidate(s).`,
+        });
+      }
     } catch (err) {
       setActiveCandidate(null);
       const isNotAvailable = err instanceof ApiError && err.status === 404;
+      const isConflict = err instanceof ApiError && err.status === 409;
+      const fieldMsg =
+        err instanceof ApiError && err.fieldErrors?.requirement_id
+          ? err.fieldErrors.requirement_id.join(" ")
+          : "";
       setNotification({
         type: "error",
-        title: isNotAvailable ? "Matching API Not Yet Available" : "Matching Run Failed (D-21)",
-        message: isNotAvailable
-          ? "Not yet available: backend M6 matching endpoint (/api/v1/matching/runs/) is pending."
+        title: isConflict
+          ? "Requirement Version Changed (409)"
+          : isNotAvailable
+            ? "Matching API Not Yet Available"
+            : "Matching Run Failed (D-21)",
+        message: isConflict
+          ? "Requirement was modified since you loaded it. Refresh requirements and try again."
+          : isNotAvailable
+            ? "Not yet available: backend M6 matching endpoint (/api/v1/matching/runs/) is pending."
+            : fieldMsg ||
+              (err instanceof ApiError
+                ? err.message
+                : "Deterministic matching evaluation could not be completed. No fallback results were generated."),
+        correlationId: err instanceof ApiError ? err.correlationId : undefined,
+      });
+    } finally {
+      setIsRunningEvaluation(false);
+    }
+  };
+
+  const handleRetryMatchRun = async () => {
+    if (!currentMatchRun || !activeRequirement || isDemoPreview) return;
+    setIsRunningEvaluation(true);
+    setNotification(null);
+    try {
+      const apiRes = await apiFetch<ApiMatchRun>(
+        `/api/v1/matching/runs/${encodeURIComponent(currentMatchRun.run_id)}/retry/`,
+        {
+          method: "POST",
+          body: JSON.stringify({ version: activeRequirement.version }),
+        }
+      );
+      const res = normalizeApiMatchRun(apiRes);
+      setLastExecutedRun(res);
+      queryClient.invalidateQueries({ queryKey: ["matchRun", activeRequirement.requirement_id] });
+      if (res.status === "failed") {
+        setNotification({
+          type: "error",
+          title: "Retry Failed (D-26)",
+          message: `${res.error_message || "Retry did not complete."} (Ref: ${res.error_reference || "N/A"})`,
+          correlationId: apiRes.correlation_id,
+        });
+      } else {
+        setNotification({
+          type: "success",
+          title: "Match Run Retry Completed",
+          message: `New run ${res.run_id} completed against rules ${res.criteria_version}.`,
+        });
+      }
+    } catch (err) {
+      const isConflict = err instanceof ApiError && err.status === 409;
+      setNotification({
+        type: "error",
+        title: isConflict ? "Requirement Version Changed (409)" : "Retry Failed",
+        message: isConflict
+          ? "Requirement was modified since you loaded it. Refresh requirements and try again."
           : err instanceof ApiError
             ? err.message
-            : "Deterministic matching evaluation could not be completed. No fallback results were generated.",
+            : "Failed to retry matching run.",
         correlationId: err instanceof ApiError ? err.correlationId : undefined,
       });
     } finally {
@@ -556,7 +629,7 @@ function MatchingDeskContent() {
     const payload: DispositionRequest = {
       match_run_id: currentMatchRun.run_id,
       candidate_id: currentActiveCandidate.candidate_id,
-      outcome: selectedDisposition,
+      outcome: toDispositionCode(selectedDisposition),
       rationale: rationale.trim(),
     };
 
@@ -604,7 +677,14 @@ function MatchingDeskContent() {
         <Button
           variant="primary"
           onClick={handleExecuteMatchRun}
-          disabled={isRunningEvaluation || isDemoPreview || !isRequirementReadyForMatching}
+          disabled={isRunningEvaluation || isDemoPreview || !isRequirementReadyForMatching || !canRunMatching}
+          title={
+            !canRunMatching
+              ? "Only Commercial Analysts or Reviewers may execute matching runs."
+              : !isRequirementReadyForMatching
+                ? "Requirement must be Ready for Matching before running evaluation."
+                : undefined
+          }
         >
           {isRunningEvaluation ? "Evaluating Hard Gates..." : "Execute Candidate Match Run"}
         </Button>
@@ -753,6 +833,14 @@ function MatchingDeskContent() {
         ) : null
       ) : (
         <>
+          {!isDemoPreview && currentMatchRun.engine === "issue_029_synthetic_fixture" && (
+            <AlertBanner
+              type="warning"
+              title="Synthetic Demo Fixture (ISSUE-029)"
+              message="This stored run was generated from seeded synthetic fixture data for walkthrough purposes."
+            />
+          )}
+
           {/* Matching Run Summary Header */}
           <section className={styles.runBanner} aria-label="Active Run Summary">
         <div className={styles.runInfoGroup}>
@@ -807,6 +895,12 @@ function MatchingDeskContent() {
             </span>
             <span className={styles.metricPillLabel}>Not Eligible</span>
           </div>
+          <div className={styles.metricPill}>
+            <span className={styles.metricPillNumber}>
+              {currentMatchRun.candidates_not_included ?? currentMatchRun.excluded_candidates?.length ?? 0}
+            </span>
+            <span className={styles.metricPillLabel}>Not Included</span>
+          </div>
         </div>
       </section>
 
@@ -825,8 +919,8 @@ function MatchingDeskContent() {
               <div>
                 <Button
                   variant="primary"
-                  onClick={handleExecuteMatchRun}
-                  disabled={isRunningEvaluation || !activeRequirement?.matching_ready}
+                  onClick={handleRetryMatchRun}
+                  disabled={isRunningEvaluation || !isRequirementReadyForMatching || !canRunMatching}
                 >
                   {isRunningEvaluation ? "Retrying Match Run..." : "Retry Match Run"}
                 </Button>
@@ -870,6 +964,19 @@ function MatchingDeskContent() {
                 <span>Not Eligible</span>
                 <span className={`${styles.tabBadge} ${styles.tabBadgeDanger}`}>{currentMatchRun.excluded_count}</span>
               </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "not_included"}
+                className={`${styles.tabButton} ${activeTab === "not_included" ? styles.tabActive : ""}`}
+                onClick={() => setActiveTab("not_included")}
+              >
+                <span>Not Included (Prefilter)</span>
+                <span className={styles.tabBadge}>
+                  {currentMatchRun.candidates_not_included ?? currentMatchRun.excluded_candidates?.length ?? 0}
+                </span>
+              </button>
             </div>
 
             {/* Candidates Roster Grid */}
@@ -877,6 +984,33 @@ function MatchingDeskContent() {
               <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
                 <LoadingSpinner label="Loading match evaluation results..." />
               </div>
+            ) : activeTab === "not_included" ? (
+              (currentMatchRun.excluded_candidates?.length || 0) === 0 ? (
+                <EmptyState
+                  title="No Prefilter Exclusions"
+                  guidance="All active candidates were submitted to deterministic rule evaluation."
+                />
+              ) : (
+                <div className={styles.candidatesGrid}>
+                  {currentMatchRun.excluded_candidates!.map((excl) => (
+                    <article key={excl.candidate_id} className={styles.candidateCard}>
+                      <div className={styles.cardHeader}>
+                        <div>
+                          <h3 className={styles.supplierName}>Supplier {excl.supplier_id}</h3>
+                          <span className={styles.productName}>Candidate {excl.candidate_id}</span>
+                        </div>
+                        <StatusBadge status="Not Included (Not Evaluated)" variant="neutral" />
+                      </div>
+                      <div className={styles.cardMetaRow}>
+                        <span className={styles.metaChip}>Reason: {excl.reason_code}</span>
+                      </div>
+                      <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
+                        {excl.detail}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )
             ) : candidatesForTab.length === 0 ? (
               <EmptyState
                 title={`No Candidates in ${activeTab.replace(/_/g, " ").toUpperCase()}`}
