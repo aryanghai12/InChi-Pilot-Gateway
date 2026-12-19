@@ -1,5 +1,73 @@
 # Requirements-to-test traceability (M11-AC2)
 
+> **December 3 baseline.** These results describe the earlier implementation. See the [current retest](retest-2026-12-11.md) for results on merged main.
+
+**Week 5–6 update, executed 3 December 2026** on `main` `0432d31`: see the [Week 5 matching](execution-2026-12-03-week5-matching.md) and [Week 6 regression](execution-2026-12-03-week6-regression.md) reports and the [feature-freeze baseline](feature-freeze-baseline-2026-12-03.md). The new files are `e2e/backend/test_week5_matching.py` (114 cases), `e2e/backend/test_week6_regression.py` (61) and `frontend/src/app/(workspace)/workspace-states.qa.test.tsx` (7). Totals on SQLite / PostgreSQL 17.12: Django 428/17/22 and 430/17/20, engine 148/0/2 (passed / failed / Blocked). Week 5 work was executed late, on 3 Dec, not during 23–27 Nov. The rows below supersede the "planned / Blocked" M6–M10 rows further down. Week 1–4 rows remain the historical record.
+
+| Requirement | Week 5–6 automation (test-name prefix) | Executed status / remaining dependency |
+|---|---|---|
+| M6-AC1 (mandatory before similarity; ineligible never ranked) | `test_w5_false_*`, `test_w5_tampered_*`, `test_w5_manipulated_instruction_text_*` | Engine guarantees Pass. Category fit with no explicit rule **Fail (NEW-01)**. Django accepts a ranked candidate with a failed or Unknown rule: **Fail (W5-02)** |
+| M6-AC2 (Unknown is not a pass) | `test_w5_missing_*`, `test_w5_false_unit_currency_period_*` | Pass (engine); Django defence-in-depth **Fail (W5-02)** |
+| M6-AC3 (explanation and warnings match the results) | `test_w5_explain_*` (8) | Pass. The explanation still shows a hybrid score, which v2.2 withdraws (NEW-01, NEW-02) |
+| M6-AC4 (no promotion; honest empty result) | `test_w5_missed_no_threshold_*`, `test_w5_missing_empty_candidate_pool_*` | Pass |
+| M6-AC5 / D-26 (explicit failure, no partial results, no fallback) | `test_w5_failure_*` (13), `test_w5_human_no_fallback_mode_exists` | Transport, contract and engine failures give a failed run with no results and an audit event: Pass. Malformed list fields: **Fail (W5-04)**. AI disabled (D-21): **Fail (NEW-01)**. `MatchRun` storage and retry permission: **Blocked** (no model or API) |
+| M6-AC6 (run traceable to requirement, criteria and model versions) | `test_w5_integration_*` | Versions preserved: Pass. Response for another requirement or an unsubmitted candidate accepted: **Fail (W5-03)** |
+| M6-AC7 (results UI) | `test_w5_blocked_contracts` | **Blocked**: no results UI |
+| M7-AC1..AC5 (human disposition) | `test_w5_human_*`, `test_w6_r7_*`, Blocked cases | No AI decision field: Pass. Disposition API absent (JSON 404). M7 **Blocked** |
+| M8-AC1..AC5 (opportunities) | `test_w6_r7_unimplemented_apis_return_json_404`, Blocked | **Blocked**: module empty |
+| M9-AC1/AC3 (figures reconcile with stored records) | `test_w6_r1_priority_journey_end_to_end`, `test_w6_r4_dashboard_excludes_archived_*` | API Pass on both databases. UI not using the API (ISSUE-025): not re-executed |
+| M9-AC2/AC4 (definitions, scoped, no forbidden metrics) | `test_w6_r4_*`, `test_w6_r2_read_access_matrix` | Pass for the API. Definitions remain UNAPPROVED (D-08) |
+| M10-AC1 (material actions traceable) | `test_w6_r1_*` audit trail; `test_w5_failure_*` audit events | Pass: create, complete, submit, start review, review, mark ready and match run. The UI does not show events: **Fail (W6-F01)** |
+| M10-AC2 (immutable) | `test_w6_r3_audit_api_is_read_only`, `test_controls.py` trigger cases | Pass. The trigger was run on PostgreSQL only. |
+| M10-AC3/AC4 (role-scoped) | `test_w6_r3_login_events_hidden_*`, R1 admin-only login check | Pass (current UNAPPROVED scoping, D-09) |
+| M1-AC1..AC3 regression | `test_w6_r1_*` (real CSRF login and logout), `test_w6_r2_*`, `test_w6_retest_qa005_*`, `test_w6_retest_issue011_*` | Pass, except authenticated CSRF code: **Fail (ISSUE-011)** |
+| M2/M3 regression | `test_w6_r5_*`, `test_w6_retest_qa003_*`, `test_w6_retest_issue009_*`, `test_w6_retest_issue016_*` | Pass, except **ISSUE-009** and **ISSUE-016** (Fail) |
+| M4 regression | `test_w6_r1_*`, Week 4 file (113 / 0 / 8), `test_w6_retest_new24_*`, `test_w6_retest_new26_*` | Pass, except **NEW-24** (×3) and **NEW-26** (Fail) |
+| M5 regression | `test_w6_r1_*`, `test_w6_r5_stale_*`, `test_w6_retest_issue007_*` | Pass |
+| v2.2 AC-13..AC-18 (rules engine), worked examples A–C | `test_w5_blocked_contracts` | **Blocked** on NEW-01. Full v2.2 mapping: see the next table. |
+
+### v2.2 acceptance and security criteria (NEW-22, mapped 3 December 2026)
+
+IDs and wording were checked against `docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`: §12 (AC-01–AC-25, pages 21–22) and §14.3 (SEC-01–SEC-06, page 24). v2.2 defines no SEC-07 or higher; mentions of SEC-07–SEC-09 elsewhere in the repository are not v2.2 IDs. The `R-xx` column is v2.2 §13.
+
+Coverage values: **Covered** means every condition in the criterion is asserted by an executed test that passes. **Partially covered** means some conditions are asserted, or they are asserted only under the current UNAPPROVED three-role model. **Not covered** means no test exists. **Blocked** means the feature or decision the test needs is absent. **Fail** means the test was executed and the product does not meet it (for example, Covered (Fail)). Results are from the 3 Dec runs on SQLite and on PostgreSQL 17.12.
+
+| v2.2 ID | Criterion (short) | v2.2 R / MVP AC | Tests | Coverage (3 Dec) |
+|---|---|---|---|---|
+| AC-01 | Valid supplier save gives a unique ID and an audit event | R-01 / M2-AC1, M2-AC6 | `test_w6_r1_priority_journey_end_to_end`; registry `test_create_draft_supplier_success` | **Covered**, Pass ("contributor" is the current Analyst role, D-22) |
+| AC-02 | Product linked to supplier; cannot exist without it | R-02 / M3-AC1 | registry product tests (missing/invalid supplier), `test_w6_r5_product_cannot_be_moved_to_archived_supplier` | **Covered**, Pass |
+| AC-03 | Invalid email, negative capacity, zero MOQ, negative lead time are blocked | R-01/02 / M2-AC2, M3-AC2 | `test_w6_r5_supplier_invalid_email_is_field_specific`, `test_w6_r5_product_validation_is_field_specific` (MOQ 0, capacity −5, lead time −3) | **Covered**, Pass |
+| AC-04 | Incomplete draft assessment cannot be submitted; every blocking item listed | R-03 / M4-AC1 | `test_m4_ac1_each_missing_submission_answer_is_rejected` (16 cases), `blank_required_response_is_rejected` | **Covered**, Pass |
+| AC-05 | New document reference defaults to Document Received Unverified | R-04 / M2-AC5 | `test_m4_evidence_defaults_unverified` | **Covered**, Pass |
+| AC-06 | A Contributor cannot select Official Source Checked; the attempt is denied and logged | R-04, R-09 / M1-AC3, M2-AC5 | — | **Blocked**: the Contributor role does not exist (D-22). Evidence verify is Reviewer-only (NEW-27). |
+| AC-07 | An expired mandatory document blocks Ready for Matching | R-03 / M4-AC2/AC3 | `unresolved_mandatory_evidence_blocks_ready` (Week 4) | **Blocked**: the mandatory-evidence applicability contract (W4-04) |
+| AC-08 | A discrepancy is carried into the outcome or resolved with a reason | R-03 / M4-AC3 | as AC-07 | **Blocked** (W4-04) |
+| AC-09 | A third-party report never labels a supplier or factory Verified | R-04 / M2-AC5 | — | **Not covered**. Overlaps NEW-02 (UI "Verified" labels, open); no QA test yet. |
+| AC-10 | A material change to a completed assessment creates a new version; the old one is unchanged | R-03 / M4-AC4, M4-AC6 | `test_w6_retest_new24_locked_assessment_cannot_be_edited` (×3) | **Covered (Fail)**: NEW-24, edited in place with 200 |
+| AC-11 | Incomplete requirement cannot become Ready; missing fields identified | R-05 / M5-AC2 | Week 4 `ready_gate_cannot_be_bypassed`, R1 journey | **Covered**, Pass |
+| AC-12 | Requirement not Ready: no match run is created | R-05 / M5-AC2 | `test_w5_integration_requirement_not_ready_is_refused_before_any_run` | **Partially covered**: Pass at service level; no match-run API (GAP-M6) |
+| AC-13 | A confirmed mandatory failure gives Not Eligible; preferences cannot override it | R-06/07 / M6-AC1 | `test_w5_false_mandatory_failure_not_ranked_*`, `test_w5_false_category_mismatch_*` | **Partially covered**: an explicit rule failure gives `excluded` (Pass). Category fit is not evaluated by default (Fail, NEW-01). The v2.2 result vocabulary is absent (NEW-01). |
+| AC-14 | No failure but Unknown mandatory value gives Information Required | R-06 / M6-AC2 | `test_w5_missing_candidate_value_is_unknown_not_zero`, `..._missing_evidence_*` | **Partially covered**: Pass as `insufficient_data`; v2.2 label absent (NEW-01) |
+| AC-15 | All mandatory pass gives Eligible, with preferences shown separately | R-06/07 / M6-AC1, M6-AC3 | `test_w5_explain_*`, `test_w5_missed_*` | **Partially covered**: Pass, but preferences are weighted into a hybrid score, which v2.2 withdraws (NEW-01) |
+| AC-16 | Incompatible quantity units give Unknown, not a guess | R-06 / M6-AC2 | `test_w5_false_unit_currency_period_mismatch_is_not_a_pass[moq_unit-…]` and `[capacity_period-…]` | **Covered**, Pass (engine level) |
+| AC-17 | Incompatible currency or basis gives Unknown; no invented conversion | R-06 / M6-AC2 | `…[currency-EUR-…]` | **Partially covered**: currency Pass; price basis not asserted |
+| AC-18 | A completed run retains exact input versions, rules version, timestamp and findings | R-06 / M6-AC6 | `test_w5_integration_db_records_through_real_engine`, `…_response_for_another_requirement_*` | **Partially covered (Fail)**: versions are kept when they agree, but the response's versions are trusted (W5-03). Storage is Blocked (no MatchRun). |
+| AC-19 | A disposition without a reason is blocked | R-08 / M7-AC2 | `test_w5_blocked_contracts` | **Blocked**: no disposition API (GAP-M7) |
+| AC-20 | Rejection for one requirement leaves the supplier active for others | R-08 / M7 | — | **Blocked** (GAP-M7) |
+| AC-21 | A material edit after a run preserves the old run and requires a new one | R-08 / M5-AC3 | — | **Blocked**: no MatchRun storage; requirement versioning is ISSUE-008 |
+| AC-22 | A Viewer is denied every create, edit, match and decision action | R-09 / M1-AC3 | `test_w6_r2_role_denied_write_*` (Reviewer/Admin analogue) | **Blocked**: the Viewer role does not exist (D-22). The analogous denials pass. |
+| AC-23 | Every material action is audited with actor, UTC time, object, action and summary | R-10 / M10-AC1, M2-AC6, M5-AC5 | R1 audit trail, `test_w5_failure_becomes_failed_run_*` (actor, reason, correlation) | **Partially covered**: event existence and actor Pass; the UTC and summary content of every event is not asserted |
+| AC-24 | Unknown, Not Provided, Expired and Discrepancy states are shown as text, not colour alone | R-11 / M6-AC3, M3-AC2 | — | **Not covered** (no UI test; browser accessibility not executed) |
+| AC-25 | The demo dataset shows Eligible, Information Required and Not Eligible without database edits | R-12 / M11-AC4 | `test_w6_issue029_backend_seed_demo_runs_and_is_idempotent` | **Blocked / Fail**: no backend `seed_demo` (ISSUE-029, test fails); no match UI (GAP-M6) |
+| SEC-01 | A Viewer cannot call create or update endpoints | R-09 / M1-AC3 | `test_w6_r2_role_denied_write_*` | **Blocked** (Viewer role absent, D-22). Analogous denials: 6/6 Pass. |
+| SEC-02 | A Contributor cannot mark evidence Official Source Checked | R-04, R-09 / M2-AC5 | registry verify-permission tests | **Blocked** (Contributor absent, D-22; NEW-27) |
+| SEC-03 | A user cannot alter another record by changing a URL or ID | R-09 / M1-AC3 | `week4_blocked_contracts` (SEC-03 entry) | **Blocked**: the record-ownership boundary is undefined (D-09) |
+| SEC-04 | Unsupported or oversized uploads are rejected (if upload is implemented) | — | — | **Not covered (not applicable)**: no file upload exists; evidence is metadata only (D-10) |
+| SEC-05 | Sensitive values are absent from console, error messages and source control | M1-AC5/AC6, M10-AC3 | `test_w5_manipulated_values_are_not_echoed_*`, `test_w5_failure_engine_internal_error_is_safe_envelope`, `test_w6_r3_login_events_*` (no password), QA-002 check | **Partially covered**: Pass for API and audit; browser console not asserted; repository secret scan is Ajendra's gitleaks job |
+| SEC-06 | Audit records cannot be edited through normal application functions | R-10 / M10-AC2 | `test_w6_r3_audit_api_is_read_only` (×4), `test_controls.py` raw-SQL trigger | **Covered**, Pass (trigger on PostgreSQL only) |
+
+Totals for the 31 IDs: **Covered 9** (AC-10 among them executes and fails, NEW-24), **Partially covered 8** (AC-18 partly failing, W5-03), **Not covered 3**, **Blocked 11** (AC-25 also has a failing seed check, ISSUE-029).
+
 **Week 4 update - executed 23 November 2026, retested 30 November 2026:** [execution and retest](execution-2026-11-23-week4.md), sanitized per-case evidence: [23 Nov](evidence/week4/summary.json), [30 Nov SQLite](evidence/week4/retest-2026-11-30-sqlite.json), [30 Nov PostgreSQL](evidence/week4/retest-2026-11-30-postgres.json). New tests: `e2e/backend/test_week4_workflows.py` on `qa/week4-demand-readiness-boundaries`. 23 Nov on main `e4e320d`: 90 passed / 17 failed / 8 Blocked (116 / 17 / 10 including existing regression). **30 Nov, after merging main `61d99ae`, with assertions tightened in PR review (`e7dfcee`): 107 passed / 6 failed (W4-06) / 8 Blocked; including existing regression and main's readiness/demand unit tests, 179 / 6 / 10 on SQLite and 181 / 6 / 8 on PostgreSQL, 0 errors.** Statuses below are the 30 Nov retest results. This update supersedes the old M4/M5 dependency/status rows below; Week 1-3 evidence remains historical. D-03/04/05/09/15 are decided by v2.2; implementation alignment (D-21/22/23) and Gate 2 acceptance remain open.
 
 | Requirement | Week 4 automation (test names in the file above) | Executed status / remaining dependency |
