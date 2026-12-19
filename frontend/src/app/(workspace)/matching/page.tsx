@@ -4,7 +4,7 @@ import React, { useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./matching.module.css";
-import { apiFetch, fetchAllPages } from "@/lib/api/client";
+import { apiFetch } from "@/lib/api/client";
 import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import { isRequirementEligibleForMatchRun } from "@/lib/requirements/completeness";
 import { normalizeApiMatchRun, toDispositionCode } from "@/lib/matching/adapter";
@@ -393,14 +393,37 @@ function MatchingDeskContent() {
     error: reqError,
   } = useQuery<BuyerRequirement[]>({
     queryKey: ["requirements"],
-    queryFn: async () => {
-      if (typeof fetchAllPages === "function") {
-        return fetchAllPages<BuyerRequirement>("/api/v1/requirements/");
+    queryFn: async (): Promise<BuyerRequirement[]> => {
+      const collected: BuyerRequirement[] = [];
+      const visited = new Set<string>();
+      let nextPath: string | null = "/api/v1/requirements/";
+      let pageCount = 0;
+
+      while (nextPath && !visited.has(nextPath) && pageCount < 50) {
+        visited.add(nextPath);
+        pageCount += 1;
+        const res: BuyerRequirement[] | PaginatedResponse<BuyerRequirement> =
+          await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>(nextPath);
+        if (Array.isArray(res)) {
+          collected.push(...res);
+          break;
+        }
+        collected.push(...unwrapPaginated(res));
+        const nextRaw: string | null = res?.next || null;
+        if (!nextRaw) {
+          nextPath = null;
+        } else if (nextRaw.startsWith("/")) {
+          nextPath = nextRaw;
+        } else {
+          try {
+            const parsed: URL = new URL(nextRaw);
+            nextPath = `${parsed.pathname}${parsed.search}`;
+          } catch {
+            nextPath = null;
+          }
+        }
       }
-      const res = await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>(
-        "/api/v1/requirements/"
-      );
-      return unwrapPaginated(res);
+      return collected;
     },
     staleTime: 60 * 1000,
     retry: false,
