@@ -34,8 +34,7 @@ export interface paths {
         /** @description CRUD ViewSet for AssessmentEvidence items. */
         put: operations["v1_assessment_evidence_update"];
         post?: never;
-        /** @description CRUD ViewSet for AssessmentEvidence items. */
-        delete: operations["v1_assessment_evidence_destroy"];
+        delete?: never;
         options?: never;
         head?: never;
         /** @description CRUD ViewSet for AssessmentEvidence items. */
@@ -81,11 +80,7 @@ export interface paths {
          *     information requests, and reviewer dispositions with strict RBAC.
          */
         get: operations["v1_assessments_retrieve"];
-        /**
-         * @description M4: China Readiness Assessment ViewSet.
-         *     Manages assessment questionnaires, submission gate validation,
-         *     information requests, and reviewer dispositions with strict RBAC.
-         */
+        /** @description PUT/PATCH an assessment. Allowed only in Draft or Information Required (400 invalid_transition otherwise). */
         put: operations["v1_assessments_update"];
         post?: never;
         /**
@@ -533,9 +528,73 @@ export interface paths {
         put?: never;
         /**
          * Verify Evidence Item
-         * @description Restricted action for Reviewers to record an evidence condition with a mandatory reason (v2.2 §7.1, AC-06). The status change and its audit event commit together.
+         * @description Records an evidence condition (default Official Source Checked) with a mandatory reason. Commercial Analyst and Platform Admin only (v2.2 §4.2, §7.1; UNAPPROVED, D-09); Reviewers are denied. The status change and its audit event commit together.
          */
         post: operations["v1_evidence_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matching/runs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List match runs
+         * @description Stored match runs, newest first, paginated. Read-only for every role.
+         */
+        get: operations["v1_matching_runs_list"];
+        put?: never;
+        /**
+         * Start a match run
+         * @description Runs the Baseline v2.2 deterministic rules engine (D-21) for one Ready for Matching requirement against every candidate product. Candidates the CFG-05 prefilter leaves out, or in a Phase 2 category, are listed in excluded_candidates with a reason and get no eligibility result (NEW-31, v1.3-C4). An engine failure is stored as a failed run with an error reference and no results (D-26); there is no fallback engine.
+         */
+        post: operations["v1_matching_runs_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matching/runs/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a match run
+         * @description One stored match run with its results.
+         */
+        get: operations["v1_matching_runs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matching/runs/{id}/retry/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry a match run
+         * @description Authorised retry (D-26): runs the same requirement again as a new, independent run with the same preconditions. The original run is not changed.
+         */
+        post: operations["v1_matching_runs_retry_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -677,7 +736,7 @@ export interface paths {
         put?: never;
         /**
          * Close Requirement
-         * @description Closes an active requirement, removing it from candidate matching runs.
+         * @description Closes a Ready for Matching requirement (v2.2 §8.2), removing it from candidate matching runs. A closed requirement cannot be reopened.
          */
         post: operations["v1_requirements_close_create"];
         delete?: never;
@@ -697,7 +756,7 @@ export interface paths {
         put?: never;
         /**
          * Mark Requirement Ready for Matching
-         * @description Validates all mandatory eligibility criteria (BUY-032) and transitions requirement to Ready for Matching.
+         * @description Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when the full gate passes: the BUY-032 completeness checks plus the BNCS configuration v1.3 conditions (NEW-33). v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD) is active; a requirement in any other category is blocked, and the block is recorded as a denied audit event with its reason. v1.3-C3: every mandatory required_evidence entry must state its accepted assurance level, 'verification' ('presence' or 'source_check') or 'declaration_permitted': true, and a source check cannot also permit a declaration (CFG-01). No default level is assumed. UNAPPROVED (DEP-13): assurance-level wording and the block reason text.
          */
         post: operations["v1_requirements_mark_ready_create"];
         delete?: never;
@@ -857,6 +916,8 @@ export interface components {
             /** Format: date */
             expiry_date?: string | null;
             notes?: string;
+            /** @description Required when evidence_condition changes on update; recorded in the audit event. */
+            change_reason?: string;
         };
         /** @description Readiness assessments per workflow_state, excluding archived suppliers. */
         AssessmentsByState: {
@@ -936,12 +997,12 @@ export interface components {
             target_price_max?: string | null;
             currency_code?: string;
             price_basis?: string;
+            price_unit?: string;
             delivery_location?: string;
             /** Format: date */
             delivery_window_start?: string | null;
             /** Format: date */
             delivery_window_end?: string | null;
-            /** Format: int64 */
             required_lead_time_value?: number | null;
             required_lead_time_unit?: string;
             /** @description Hard eligibility rules candidates must pass before scoring. */
@@ -957,10 +1018,7 @@ export interface components {
             readonly completeness_status: string;
             readonly matching_ready: string;
             readonly blocking_reasons: string;
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
             /** Format: uuid */
             readonly created_by: string | null;
@@ -994,12 +1052,12 @@ export interface components {
             target_price_max?: string | null;
             currency_code?: string;
             price_basis?: string;
+            price_unit?: string;
             delivery_location?: string;
             /** Format: date */
             delivery_window_start?: string | null;
             /** Format: date */
             delivery_window_end?: string | null;
-            /** Format: int64 */
             required_lead_time_value?: number | null;
             required_lead_time_unit?: string;
             /** @description Hard eligibility rules candidates must pass before scoring. */
@@ -1012,10 +1070,7 @@ export interface components {
             buyer_preferences?: unknown;
             requirement_notes?: string;
             requirement_status?: components["schemas"]["RequirementStatusEnum"];
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /**
@@ -1064,6 +1119,13 @@ export interface components {
             /** @description Up to 20 open items (assessments of non-archived suppliers and open requirements), most recently updated first. */
             work_queue: components["schemas"]["WorkQueueItem"][];
         };
+        /**
+         * @description * `ELIGIBLE` - Eligible
+         *     * `INFORMATION_REQUIRED` - Information required
+         *     * `NOT_ELIGIBLE` - Not eligible
+         * @enum {string}
+         */
+        EligibilityResultEnum: "ELIGIBLE" | "INFORMATION_REQUIRED" | "NOT_ELIGIBLE";
         /**
          * @description * `not_provided` - Not Provided
          *     * `self_declared` - Self Declared
@@ -1134,6 +1196,23 @@ export interface components {
             condition?: components["schemas"]["EvidenceConditionEnum"];
             evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
         };
+        /** @description A candidate that was not evaluated, with the reason (CFG-05 prefilter, v1.3-C4; NEW-31). */
+        ExcludedCandidate: {
+            readonly candidate_id: string;
+            readonly supplier_id: string;
+            /** @description For example supplier_not_active, product_archived, no_review_complete_assessment, assessment_not_ready_for_matching or category_not_active. */
+            readonly reason_code: string;
+            readonly detail: string;
+        };
+        /** @description The exact inputs one candidate was evaluated from (v2.2 AC-18). */
+        InputVersion: {
+            readonly candidate_id: string;
+            readonly supplier_id: string;
+            readonly supplier_version: number | null;
+            readonly product_version: number | null;
+            readonly assessment_id: string | null;
+            readonly assessment_version: number | null;
+        };
         /**
          * @description * `DAYS` - Days
          *     * `WEEKS` - Weeks
@@ -1146,6 +1225,85 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+        };
+        /** @description One mandatory-rule finding (v2.2 §9.2): PASS, UNKNOWN or FAIL with its explanation. */
+        MandatoryFinding: {
+            readonly rule: string;
+            readonly criterion_key: string;
+            /** @description PASS, UNKNOWN or FAIL. */
+            readonly outcome: string;
+            readonly detail: string;
+        };
+        /** @description One evaluated candidate. It has an eligibility result; it carries no score. */
+        MatchResult: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly candidate_id: string;
+            readonly supplier_id: string;
+            readonly supplier_version: number | null;
+            readonly product_version: number | null;
+            readonly assessment_id: string | null;
+            readonly assessment_version: number | null;
+            readonly readiness_outcome: string | null;
+            readonly eligibility_result: components["schemas"]["EligibilityResultEnum"];
+            readonly mandatory_findings: components["schemas"]["MandatoryFinding"][];
+            readonly preferences_evaluated: boolean;
+            readonly preference_findings: components["schemas"]["PreferenceFinding"][];
+            readonly preferences_met: number;
+            readonly preferences_total: number;
+            readonly explanation: string[];
+            readonly warnings: components["schemas"]["ResultWarning"][];
+        };
+        /**
+         * @description A stored match run (completed or failed). A failed run (D-26) has no results, keeps its
+         *     input and rules versions, and shows only the safe message and the error reference.
+         */
+        MatchRun: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly run_id: string;
+            /** Format: uuid */
+            readonly requirement_id: string;
+            readonly requirement_title: string;
+            readonly requirement_version: number;
+            readonly status: components["schemas"]["StatusEnum"];
+            readonly engine: string;
+            readonly rules_version: string;
+            /** Format: date */
+            readonly evaluation_date: string;
+            readonly supplier_status_mapping_version: string;
+            /** Format: uuid */
+            readonly actor: string | null;
+            readonly correlation_id: string;
+            /** Format: date-time */
+            readonly started_at: string;
+            /** Format: date-time */
+            readonly finished_at: string;
+            readonly candidates_submitted: number;
+            readonly candidates_eligible: number;
+            readonly candidates_information_required: number;
+            readonly candidates_not_eligible: number;
+            readonly candidates_not_included: number;
+            readonly input_versions: components["schemas"]["InputVersion"][];
+            readonly excluded_candidates: components["schemas"]["ExcludedCandidate"][];
+            readonly run_warnings: string[];
+            readonly error_code: string;
+            readonly error_message: string;
+            readonly error_reference: string;
+            readonly results: components["schemas"]["MatchResult"][];
+        };
+        /** @description Start a match run for one buyer requirement (Ready for Matching only, v2.2 AC-12). */
+        MatchRunCreateRequest: {
+            /** Format: uuid */
+            requirement_id: string;
+            /** @description Optional: the requirement version the user saw. A different current version gives 409. */
+            version?: number;
+        };
+        /** @description Authorised retry (D-26): a new, independent run for the same requirement. */
+        MatchRunRetryRequest: {
+            /** @description Optional: the requirement version the user saw. A different current version gives 409. */
+            version?: number;
         };
         /**
          * @description * `MT` - Metric Tonnes
@@ -1226,6 +1384,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["EvidenceItem"][];
         };
+        PaginatedMatchRunList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["MatchRun"][];
+        };
         PaginatedProductList: {
             /** @example 123 */
             count: number;
@@ -1300,6 +1473,8 @@ export interface components {
             /** Format: date */
             expiry_date?: string | null;
             notes?: string;
+            /** @description Required when evidence_condition changes on update; recorded in the audit event. */
+            change_reason?: string;
         };
         /**
          * @description M5: Serializer for Buyer Procurement Requirements.
@@ -1326,12 +1501,12 @@ export interface components {
             target_price_max?: string | null;
             currency_code?: string;
             price_basis?: string;
+            price_unit?: string;
             delivery_location?: string;
             /** Format: date */
             delivery_window_start?: string | null;
             /** Format: date */
             delivery_window_end?: string | null;
-            /** Format: int64 */
             required_lead_time_value?: number | null;
             required_lead_time_unit?: string;
             /** @description Hard eligibility rules candidates must pass before scoring. */
@@ -1344,10 +1519,7 @@ export interface components {
             buyer_preferences?: unknown;
             requirement_notes?: string;
             requirement_status?: components["schemas"]["RequirementStatusEnum"];
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /**
@@ -1393,17 +1565,14 @@ export interface components {
             price_max?: string | null;
             currency?: components["schemas"]["CurrencyEnum"];
             price_basis?: string;
+            price_unit?: string;
             /** Format: decimal */
             capacity_quantity?: string | null;
             capacity_unit?: components["schemas"]["CapacityUnitEnum"] | components["schemas"]["BlankEnum"];
             capacity_period?: components["schemas"]["CapacityPeriodEnum"] | components["schemas"]["BlankEnum"];
-            /** Format: int64 */
             lead_time_value?: number | null;
             lead_time_unit?: components["schemas"]["LeadTimeUnitEnum"] | components["schemas"]["BlankEnum"];
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /**
@@ -1426,10 +1595,7 @@ export interface components {
             submission_notes?: string;
             reviewer_notes?: string;
             information_request_notes?: string;
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /**
@@ -1447,11 +1613,8 @@ export interface components {
             contact_email?: string;
             contact_phone?: string;
             industry_description?: string;
-            record_status?: components["schemas"]["RecordStatusEnum"];
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            record_status?: components["schemas"]["SupplierRecordStatusEnum"];
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /** @description Serializer for Platform Administrators to update user role or status. */
@@ -1470,11 +1633,14 @@ export interface components {
             is_verified?: boolean;
             first_name?: string;
             last_name?: string;
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
+        };
+        /** @description One preference finding, reported as Met / Not Met / Unknown and never weighted (D-05). */
+        PreferenceFinding: {
+            readonly preference_key: string;
+            readonly outcome: string;
+            readonly detail: string;
         };
         /**
          * @description M3: Serializer for Product Catalogue.
@@ -1491,6 +1657,7 @@ export interface components {
             readonly supplier_name: string;
             product_name: string;
             product_category: string;
+            readonly record_status: components["schemas"]["ProductRecordStatusEnum"];
             description?: string;
             product_name_zh?: string;
             short_description_zh?: string;
@@ -1506,17 +1673,14 @@ export interface components {
             price_max?: string | null;
             currency?: components["schemas"]["CurrencyEnum"];
             price_basis?: string;
+            price_unit?: string;
             /** Format: decimal */
             capacity_quantity?: string | null;
             capacity_unit?: components["schemas"]["CapacityUnitEnum"] | components["schemas"]["BlankEnum"];
             capacity_period?: components["schemas"]["CapacityPeriodEnum"] | components["schemas"]["BlankEnum"];
-            /** Format: int64 */
             lead_time_value?: number | null;
             lead_time_unit?: components["schemas"]["LeadTimeUnitEnum"] | components["schemas"]["BlankEnum"];
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
             /** Format: uuid */
             readonly created_by: string | null;
@@ -1536,6 +1700,12 @@ export interface components {
          * @enum {string}
          */
         ProductCategoryEnum: "Agriculture and Food" | "Textiles" | "Engineering Goods" | "Electronic Goods" | "Chemicals" | "Minerals & Metals" | "Marine Products";
+        /**
+         * @description * `active` - Active
+         *     * `archived` - Archived
+         * @enum {string}
+         */
+        ProductRecordStatusEnum: "active" | "archived";
         /**
          * @description M3: Serializer for Product Catalogue.
          *     Enforces mandatory units, numeric bounds, Mandarin consistency, and version concurrency.
@@ -1561,17 +1731,14 @@ export interface components {
             price_max?: string | null;
             currency?: components["schemas"]["CurrencyEnum"];
             price_basis?: string;
+            price_unit?: string;
             /** Format: decimal */
             capacity_quantity?: string | null;
             capacity_unit?: components["schemas"]["CapacityUnitEnum"] | components["schemas"]["BlankEnum"];
             capacity_period?: components["schemas"]["CapacityPeriodEnum"] | components["schemas"]["BlankEnum"];
-            /** Format: int64 */
             lead_time_value?: number | null;
             lead_time_unit?: components["schemas"]["LeadTimeUnitEnum"] | components["schemas"]["BlankEnum"];
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /**
@@ -1613,10 +1780,7 @@ export interface components {
             submission_notes?: string;
             reviewer_notes?: string;
             information_request_notes?: string;
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
             readonly completeness: number;
             readonly evidence_items: components["schemas"]["AssessmentEvidence"][];
@@ -1647,10 +1811,7 @@ export interface components {
             submission_notes?: string;
             reviewer_notes?: string;
             information_request_notes?: string;
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /** @description Assessments per reviewer-recorded readiness_outcome, excluding archived suppliers. Categorical counts only; no percentage or score. */
@@ -1671,13 +1832,6 @@ export interface components {
         ReadinessOutcomeEnum: "ready_for_matching" | "information_required" | "not_currently_eligible";
         /**
          * @description * `draft` - Draft
-         *     * `complete` - Complete
-         *     * `archived` - Archived
-         * @enum {string}
-         */
-        RecordStatusEnum: "draft" | "complete" | "archived";
-        /**
-         * @description * `draft` - Draft
          *     * `ready_for_matching` - Ready for matching
          *     * `closed` - Closed
          * @enum {string}
@@ -1692,6 +1846,12 @@ export interface components {
             /** @description Count of 'Closed'. */
             closed: number;
         };
+        /** @description A missing-information or data-quality warning on one candidate (v2.2 §9.4). */
+        ResultWarning: {
+            readonly flag: string;
+            readonly field: string;
+            readonly message: string;
+        };
         /**
          * @description * `platform_admin` - Platform Administrator
          *     * `commercial_analyst` - Commercial Analyst
@@ -1705,6 +1865,12 @@ export interface components {
          * @enum {string}
          */
         RouteEnum: "/readiness" | "/requirements";
+        /**
+         * @description * `completed` - Completed
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        StatusEnum: "completed" | "failed";
         /**
          * @description M2: Serializer for Supplier Registry.
          *     Supports partial draft save, complete transition validation, and version concurrency.
@@ -1724,11 +1890,8 @@ export interface components {
             contact_email?: string;
             contact_phone?: string;
             industry_description?: string;
-            record_status?: components["schemas"]["RecordStatusEnum"];
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            record_status?: components["schemas"]["SupplierRecordStatusEnum"];
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
             /** Format: uuid */
             readonly created_by: string | null;
@@ -1737,6 +1900,13 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `draft` - Draft
+         *     * `complete` - Complete
+         *     * `archived` - Archived
+         * @enum {string}
+         */
+        SupplierRecordStatusEnum: "draft" | "complete" | "archived";
         /**
          * @description M2: Serializer for Supplier Registry.
          *     Supports partial draft save, complete transition validation, and version concurrency.
@@ -1752,11 +1922,8 @@ export interface components {
             contact_email?: string;
             contact_phone?: string;
             industry_description?: string;
-            record_status?: components["schemas"]["RecordStatusEnum"];
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            record_status?: components["schemas"]["SupplierRecordStatusEnum"];
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /**
@@ -1834,10 +2001,7 @@ export interface components {
             is_verified?: boolean;
             first_name?: string;
             last_name?: string;
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /** @description Serializer for Platform Administrators to update user role or status. */
@@ -1856,10 +2020,7 @@ export interface components {
             is_verified?: boolean;
             first_name?: string;
             last_name?: string;
-            /**
-             * Format: int64
-             * @description Optimistic concurrency tracking version.
-             */
+            /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
         /** @description Serializer for Platform Administrators to provision new users per D-12. */
@@ -2059,27 +2220,6 @@ export interface operations {
             };
         };
     };
-    v1_assessment_evidence_destroy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description A UUID string identifying this Assessment Evidence. */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     v1_assessment_evidence_partial_update: {
         parameters: {
             query?: never;
@@ -2204,6 +2344,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReadinessAssessment"];
                 };
+            };
+            /** @description invalid_transition: assessment is locked in its current state. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2520,6 +2667,13 @@ export interface operations {
             };
             /** @description Invalid credentials or inactive account. */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many failed login attempts. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2959,6 +3113,151 @@ export interface operations {
             };
         };
     };
+    v1_matching_runs_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Runs for one buyer requirement. */
+                requirement_id?: string;
+                /** @description completed or failed (case-insensitive). */
+                status?: "completed" | "failed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMatchRunList"];
+                };
+            };
+        };
+    };
+    v1_matching_runs_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchRunCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MatchRunCreateRequest"];
+                "multipart/form-data": components["schemas"]["MatchRunCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The stored run. status is 'completed' with results, or 'failed' (D-26) with no results, the safe error_message and an error_reference. Both are audited. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRun"];
+                };
+            };
+            /** @description validation_error: invalid input, or the requirement cannot be matched (not Ready for Matching, readiness blockers, or a Phase 2 category). No run is created. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found: unknown requirement or run. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: the requirement version changed since the user loaded it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_matching_runs_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this match run. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRun"];
+                };
+            };
+        };
+    };
+    v1_matching_runs_retry_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this match run. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MatchRunRetryRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MatchRunRetryRequest"];
+                "multipart/form-data": components["schemas"]["MatchRunRetryRequest"];
+            };
+        };
+        responses: {
+            /** @description The stored run. status is 'completed' with results, or 'failed' (D-26) with no results, the safe error_message and an error_reference. Both are audited. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchRun"];
+                };
+            };
+            /** @description validation_error: invalid input, or the requirement cannot be matched (not Ready for Matching, readiness blockers, or a Phase 2 category). No run is created. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found: unknown requirement or run. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: the requirement version changed since the user loaded it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     v1_products_list: {
         parameters: {
             query?: {
@@ -3275,6 +3574,13 @@ export interface operations {
                     "application/json": components["schemas"]["BuyerRequirement"];
                 };
             };
+            /** @description invalid_transition: requirement is not Ready for Matching. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     v1_requirements_mark_ready_create: {
@@ -3297,7 +3603,7 @@ export interface operations {
                     "application/json": components["schemas"]["BuyerRequirement"];
                 };
             };
-            /** @description Requirement missing mandatory matching fields. */
+            /** @description validation_error: field_errors.blocking_reasons lists every reason, with v1.3 details under product_category (inactive category) and required_evidence (assurance level); status and version are unchanged. invalid_transition: requirement is not Draft. */
             400: {
                 headers: {
                     [name: string]: unknown;
