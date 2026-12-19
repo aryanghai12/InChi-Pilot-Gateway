@@ -393,7 +393,15 @@ function MatchingDeskContent() {
     error: reqError,
   } = useQuery<BuyerRequirement[]>({
     queryKey: ["requirements"],
-    queryFn: () => fetchAllPages<BuyerRequirement>("/api/v1/requirements/"),
+    queryFn: async () => {
+      if (typeof fetchAllPages === "function") {
+        return fetchAllPages<BuyerRequirement>("/api/v1/requirements/");
+      }
+      const res = await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>(
+        "/api/v1/requirements/"
+      );
+      return unwrapPaginated(res);
+    },
     staleTime: 60 * 1000,
     retry: false,
   });
