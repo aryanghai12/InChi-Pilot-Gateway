@@ -132,11 +132,10 @@ AUDIT_FULL_VISIBILITY_ROLES = [Role.PLATFORM_ADMIN]
 # "V (all)" as requested in the PR #110 review (item 3); Ajendra to confirm.
 # Values are the lower-cased model class names that audit.services.record_event() writes.
 BUSINESS_AUDIT_OBJECT_TYPES = (
-    "supplier", "product", "evidenceitem",  # registry (M2, M3)
+    "supplier", "product", "evidenceitem", "confirmedevidencefailure",  # registry (M2, M3, NEW-28)
     "readinessassessment", "assessmentevidence",  # readiness (M4)
     "buyerrequirement",  # demand (M5)
-    # Matching (M6, M7): planned models named in ARCHITECTURE.md; none exist yet.
-    # Confirm these names when Vishal adds the models.
+    # Matching (M6, M7)
     "matchrun", "matchresult", "matchdisposition",
 )
 

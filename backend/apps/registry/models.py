@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -224,6 +225,64 @@ class EvidenceItem(models.Model):
         verbose_name = "Evidence Item"
         verbose_name_plural = "Evidence Items"
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(supplier__isnull=False, product__isnull=True)
+                    | models.Q(supplier__isnull=True, product__isnull=False)
+                ),
+                name="registry_evidence_exactly_one_parent",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.document_type} ({self.evidence_reference})"
+
+
+class ConfirmedEvidenceFailure(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    evidence_item = models.ForeignKey(
+        EvidenceItem,
+        on_delete=models.PROTECT,
+        related_name="confirmed_failures",
+    )
+    criterion_id = models.CharField(max_length=100)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="confirmed_evidence_failures",
+    )
+    reason = models.TextField()
+    audit_event = models.OneToOneField(
+        "audit.AuditEvent",
+        on_delete=models.PROTECT,
+        related_name="confirmed_evidence_failure",
+    )
+    confirmed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-confirmed_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(criterion_id__regex=r"\S"),
+                name="registry_confirmed_failure_criterion_nonempty",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reason__regex=r"\S"),
+                name="registry_confirmed_failure_reason_nonempty",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and ConfirmedEvidenceFailure.objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Confirmed evidence failures are append-only.",
+                code="immutable_confirmed_evidence_failure",
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Confirmed evidence failures cannot be deleted.",
+            code="immutable_confirmed_evidence_failure",
+        )

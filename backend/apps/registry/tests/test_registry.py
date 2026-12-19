@@ -1,20 +1,23 @@
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.db import DatabaseError
+from django.core.exceptions import ValidationError
+from django.db import DatabaseError, IntegrityError, transaction
 from django.test import TestCase
-from rest_framework.test import APIClient
 from rest_framework import status
-from apps.accounts.models import User, Role
+from rest_framework.test import APIClient
+
+from apps.accounts.models import Role, User
+from apps.audit.models import AuditEvent
 from apps.registry.models import (
+    ConfirmedEvidenceFailure,
+    EvidenceItem,
+    Product,
     Supplier,
     SupplierStatus,
     SupplierType,
-    Product,
     TranslationStatus,
-    EvidenceItem,
 )
-from apps.audit.models import AuditEvent
 from apps.registry.views import EvidenceItemViewSet
 
 
@@ -42,6 +45,86 @@ class SupplierRegistryTests(TestCase):
             role=Role.REVIEWER,
             is_verified=True,
         )
+
+    def test_evidence_item_requires_exactly_one_parent_in_database(self):
+        supplier = Supplier.objects.create(
+            legal_name="Synthetic Evidence Supplier",
+            country_of_registration="IN",
+        )
+        product = Product.objects.create(
+            supplier=supplier,
+            product_name="Synthetic Evidence Product",
+            product_category="Agriculture & Food",
+        )
+
+        invalid_parents = (
+            {"supplier": None, "product": None},
+            {"supplier": supplier, "product": product},
+        )
+        for index, parents in enumerate(invalid_parents):
+            with (
+                self.subTest(parents=parents),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                EvidenceItem.objects.create(
+                    document_type="CERTIFICATE",
+                    evidence_reference=f"SYNTHETIC-INVALID-{index}",
+                    **parents,
+                )
+
+    def test_confirmed_evidence_failure_links_reviewer_criterion_and_audit(self):
+        supplier = Supplier.objects.create(
+            legal_name="Synthetic Failure Supplier",
+            country_of_registration="IN",
+        )
+        evidence = EvidenceItem.objects.create(
+            supplier=supplier,
+            document_type="CERTIFICATE",
+            evidence_reference="SYNTHETIC-FAILURE-001",
+        )
+        audit_event = AuditEvent.objects.create(
+            actor=self.reviewer,
+            action="confirm_evidence_failure",
+            object_type="evidenceitem",
+            object_id=str(evidence.pk),
+            reason="Synthetic objective failure.",
+        )
+
+        failure = ConfirmedEvidenceFailure.objects.create(
+            evidence_item=evidence,
+            criterion_id="BUY-022",
+            reviewer=self.reviewer,
+            reason="Synthetic objective failure.",
+            audit_event=audit_event,
+        )
+
+        self.assertEqual(failure.evidence_item, evidence)
+        self.assertEqual(failure.criterion_id, "BUY-022")
+        self.assertEqual(failure.reviewer, self.reviewer)
+        self.assertEqual(failure.audit_event_id, audit_event.pk)
+        self.assertIsNotNone(failure.confirmed_at)
+
+        failure.reason = "Edited synthetic failure."
+        with self.assertRaises(ValidationError):
+            failure.save()
+        with self.assertRaises(ValidationError):
+            failure.delete()
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            ConfirmedEvidenceFailure.objects.create(
+                evidence_item=evidence,
+                criterion_id=" ",
+                reviewer=self.reviewer,
+                reason=" ",
+                audit_event=AuditEvent.objects.create(
+                    actor=self.reviewer,
+                    action="confirm_evidence_failure",
+                    object_type="evidenceitem",
+                    object_id=str(evidence.pk),
+                    reason="",
+                ),
+            )
 
     def test_create_draft_supplier_success(self):
         """M2-AC1: Analyst can save a draft supplier with partial/draft-minimum fields."""

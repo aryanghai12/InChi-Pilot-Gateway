@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.demand.models import BuyerRequirement
@@ -86,3 +87,73 @@ class MatchResult(models.Model):
 
     def __str__(self):
         return f"{self.candidate_id}: {self.eligibility_result}"
+
+
+class MatchDisposition(models.Model):
+    class Outcome(models.TextChoices):
+        ACCEPT_FOR_FOLLOW_UP = "ACCEPT_FOR_FOLLOW_UP", "Accept for Follow-up"
+        HOLD_FOR_INFORMATION = "HOLD_FOR_INFORMATION", "Hold for Information"
+        REJECT = "REJECT", "Reject"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    match_result = models.ForeignKey(
+        MatchResult,
+        on_delete=models.CASCADE,
+        related_name="dispositions",
+    )
+    outcome = models.CharField(
+        max_length=32,
+        choices=Outcome.choices,
+        help_text="Provisional D-06 choices; confirm before treating as approved.",
+    )
+    reason = models.TextField()
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="match_dispositions",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    version = models.PositiveIntegerField(default=1)
+    supersedes = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="superseded_by",
+    )
+
+    class Meta:
+        ordering = ["match_result", "version"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(reason__regex=r"\S"),
+                name="matching_disposition_reason_nonempty",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(version__gt=0),
+                name="matching_disposition_version_positive",
+            ),
+            models.UniqueConstraint(
+                fields=["match_result", "version"],
+                name="matching_disposition_result_version_unique",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and MatchDisposition.objects.filter(pk=self.pk).exists():
+            raise ValidationError(
+                "Match dispositions are append-only.",
+                code="immutable_match_disposition",
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Match dispositions cannot be deleted.",
+            code="immutable_match_disposition",
+        )
+
+    def __str__(self):
+        return f"{self.outcome} for {self.match_result_id} (v{self.version})"
