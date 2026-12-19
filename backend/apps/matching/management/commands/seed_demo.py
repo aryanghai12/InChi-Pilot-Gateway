@@ -398,7 +398,7 @@ class Command(BaseCommand):
             EvidenceItem.objects.update_or_create(
                 id=evidence_id,
                 defaults={
-                    "supplier": product.supplier,
+                    "supplier": None,
                     "product": product,
                     "document_type": document_type,
                     "evidence_reference": f"DEMO-{evidence_id[-4:]}",
