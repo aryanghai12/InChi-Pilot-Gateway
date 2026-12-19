@@ -58,7 +58,8 @@ class SharedLoginThrottleTests(TestCase):
 
     def cache_rows(self):
         with connection.cursor() as cursor:
-            cursor.execute(f"SELECT cache_key FROM {CACHE_TABLE}")
+            # A fixed literal query (no string building), so Bandit B608 does not apply.
+            cursor.execute("SELECT cache_key FROM django_cache")
             return [row[0] for row in cursor.fetchall()]
 
     def test_failed_attempts_are_stored_in_the_database_table(self):
