@@ -4,12 +4,16 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./suppliers.module.css";
 import { apiFetch, fetchAllPages } from "@/lib/api/client";
+import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import {
   Supplier,
   SupplierStatus,
   SupplierType,
   Product,
   EvidenceMetadata,
+  ConfirmedEvidenceFailure,
+  ConfirmEvidenceFailureRequest,
+  CurrentUser,
   TranslationStatus,
   ApiError,
   unwrapPaginated,
@@ -42,6 +46,27 @@ export default function SuppliersPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [isAddEvidenceOpen, setIsAddEvidenceOpen] = useState(false);
+  const [selectedEvidenceForFailure, setSelectedEvidenceForFailure] = useState<EvidenceMetadata | null>(null);
+  const [failureCriterionId, setFailureCriterionId] = useState("");
+  const [failureReason, setFailureReason] = useState("");
+  const [failureError, setFailureError] = useState<string | null>(null);
+
+  useEscapeKey(Boolean(selectedEvidenceForFailure), () => setSelectedEvidenceForFailure(null));
+
+  const { data: currentUser } = useQuery<CurrentUser | null>({
+    queryKey: ["currentUser"],
+    queryFn: async () => {
+      try {
+        return await apiFetch<CurrentUser>("/api/v1/auth/me/");
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const canConfirmFailure = currentUser?.role === "reviewer";
 
   // Notification Banner
   const [notification, setNotification] = useState<{
@@ -521,6 +546,74 @@ export default function SuppliersPage() {
       expiry_date: evidenceFormData.expiry_date || null,
       presence_status: "Provided",
       review_status: "Pending Review",
+    });
+  };
+
+  const selectedEvidenceId =
+    selectedEvidenceForFailure?.id || selectedEvidenceForFailure?.evidence_id || "";
+
+  const { data: confirmedFailures = [], isLoading: isLoadingFailures } = useQuery<ConfirmedEvidenceFailure[]>({
+    queryKey: ["confirmedFailures", selectedEvidenceId],
+    enabled: Boolean(selectedEvidenceId),
+    queryFn: () =>
+      apiFetch<ConfirmedEvidenceFailure[]>(
+        `/api/v1/evidence/${encodeURIComponent(selectedEvidenceId)}/confirmed-failures/`
+      ),
+    staleTime: 15 * 1000,
+    retry: false,
+  });
+
+  const confirmFailureMutation = useMutation({
+    mutationFn: ({ evidenceId, payload }: { evidenceId: string; payload: ConfirmEvidenceFailureRequest }) =>
+      apiFetch<ConfirmedEvidenceFailure>(
+        `/api/v1/evidence/${encodeURIComponent(evidenceId)}/confirm-failure/`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["confirmedFailures", selectedEvidenceId] });
+      setFailureCriterionId("");
+      setFailureReason("");
+      setFailureError(null);
+      setNotification({
+        type: "success",
+        title: "Confirmed Failure Recorded (NEW-28)",
+        message: "Confirmed evidence failure recorded. It will take effect on the next match run.",
+      });
+    },
+    onError: (err) => {
+      const fieldMsg =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.criterion_id || []),
+              ...(err.fieldErrors.reason || []),
+            ].join(" ")
+          : "";
+      setFailureError(
+        fieldMsg || (err instanceof ApiError ? err.message : "Failed to record confirmed failure.")
+      );
+    },
+  });
+
+  const handleConfirmFailureSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEvidenceId || !canConfirmFailure) return;
+    const trimmedCrit = failureCriterionId.trim();
+    const trimmedReason = failureReason.trim();
+    if (!/^[A-Za-z0-9_.:-]{1,100}$/.test(trimmedCrit)) {
+      setFailureError("criterion_id must use letters, digits, _ . : - (no spaces, max 100 chars).");
+      return;
+    }
+    if (!trimmedReason || trimmedReason.length > 255) {
+      setFailureError("Reason is required (max 255 characters).");
+      return;
+    }
+    setFailureError(null);
+    confirmFailureMutation.mutate({
+      evidenceId: selectedEvidenceId,
+      payload: { criterion_id: trimmedCrit, reason: trimmedReason },
     });
   };
 
@@ -1170,6 +1263,19 @@ export default function SuppliersPage() {
                             )}
                             <StatusBadge status={evd.presence_status} />
                             <StatusBadge status={evd.review_status} />
+                            {(evd.id || evd.evidence_id) && (
+                              <Button
+                                variant="secondary"
+                                onClick={() => {
+                                  setSelectedEvidenceForFailure(evd);
+                                  setFailureCriterionId("");
+                                  setFailureReason("");
+                                  setFailureError(null);
+                                }}
+                              >
+                                {canConfirmFailure ? "Confirm Failure" : "Failures"}
+                              </Button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1525,6 +1631,101 @@ export default function SuppliersPage() {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: NEW-28 Confirmed Evidence Failure */}
+      {selectedEvidenceForFailure && (
+        <div className={styles.modalOverlay} onClick={() => setSelectedEvidenceForFailure(null)}>
+          <div
+            className={styles.modalDialog}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirmed Evidence Failures (NEW-28)"
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h2 className={styles.modalTitle}>Confirmed Evidence Failures (NEW-28)</h2>
+                <p className={styles.modalSubtitle}>
+                  {selectedEvidenceForFailure.document_type} — {selectedEvidenceForFailure.document_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.closeButton}
+                onClick={() => setSelectedEvidenceForFailure(null)}
+                aria-label="Close"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className={styles.modalBody} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              {isLoadingFailures ? (
+                <LoadingSpinner label="Loading confirmed failures..." />
+              ) : confirmedFailures.length === 0 ? (
+                <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
+                  No confirmed evidence failures recorded for this evidence item.
+                </p>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                  {confirmedFailures.map((cf) => (
+                    <div key={cf.id} className={styles.evidenceRow}>
+                      <div className={styles.evidenceLeft}>
+                        <span className={styles.evidenceDocType}>{cf.criterion_id}</span>
+                        <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
+                          {cf.reason}
+                        </span>
+                        {cf.actor_email && (
+                          <span className={styles.evidenceRef}>
+                            Confirmed by {cf.actor_email}{" "}
+                            {cf.created_at ? `(${new Date(cf.created_at).toLocaleString()})` : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {canConfirmFailure && (
+                <form onSubmit={handleConfirmFailureSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.75rem", borderTop: "1px solid var(--color-border)", paddingTop: "0.75rem" }}>
+                  <FormField label="Criterion ID" htmlFor="cf_criterion_id" required>
+                    <Input
+                      id="cf_criterion_id"
+                      placeholder="e.g. BUY-022"
+                      value={failureCriterionId}
+                      onChange={(e) => setFailureCriterionId(e.target.value)}
+                      required
+                    />
+                  </FormField>
+                  <FormField label="Confirmed Failure Reason (max 255 chars)" htmlFor="cf_reason" required>
+                    <Textarea
+                      id="cf_reason"
+                      rows={2}
+                      maxLength={255}
+                      placeholder="Objective failure established by Reviewer..."
+                      value={failureReason}
+                      onChange={(e) => setFailureReason(e.target.value)}
+                      required
+                    />
+                  </FormField>
+                  {failureError && (
+                    <AlertBanner type="error" title="Validation Error" message={failureError} />
+                  )}
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+                    <Button type="button" variant="outline" onClick={() => setSelectedEvidenceForFailure(null)}>
+                      Close
+                    </Button>
+                    <Button type="submit" variant="primary" isLoading={confirmFailureMutation.isPending}>
+                      Confirm Failure
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       )}

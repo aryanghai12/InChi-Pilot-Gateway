@@ -41,6 +41,16 @@ function mapCriterionOutcome(value: string): CriterionGateOutcome {
 }
 
 /**
+ * Maps decided D-06 canonical API codes to UI disposition labels.
+ */
+export function fromDispositionCode(code: DispositionCode | string | null | undefined): ReviewerDisposition {
+  if (code === "ACCEPT_FOR_FOLLOW_UP") return "Accept for Follow-up";
+  if (code === "HOLD_FOR_INFORMATION") return "Hold for Information";
+  if (code === "REJECT") return "Reject";
+  return "Pending Review";
+}
+
+/**
  * Normalizes a live backend M6 MatchRun response (`FRONTEND_INTEGRATION_M6_MATCHING.md`)
  * into the UI `MatchRun` shape while preserving neutral backend order (D-21).
  */
@@ -68,8 +78,10 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
       supplier_capability: p.detail || p.outcome,
     }));
 
+    const currentDisp = r.current_disposition || null;
     const candidate: RankedCandidate = {
       candidate_id: r.candidate_id,
+      match_result_id: r.id,
       supplier_id: r.supplier_id,
       supplier_name: r.supplier_name || `Supplier ${r.supplier_id.slice(0, 8)}`,
       product_id: r.candidate_id,
@@ -87,7 +99,12 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
         message: w.message,
       })),
       explanation: r.explanation || [],
-      disposition: "Pending Review",
+      disposition: fromDispositionCode(currentDisp?.outcome),
+      disposition_rationale: currentDisp?.reason,
+      disposition_actor: currentDisp?.actor_email,
+      disposition_timestamp: currentDisp?.created_at,
+      disposition_version: currentDisp?.version,
+      disposition_count: r.disposition_count ?? 0,
       history: [],
     };
 

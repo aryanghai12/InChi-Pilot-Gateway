@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiMatchRun } from "@/lib/api/types";
-import { normalizeApiMatchRun, toDispositionCode } from "./adapter";
+import { fromDispositionCode, normalizeApiMatchRun, toDispositionCode } from "./adapter";
 
 describe("normalizeApiMatchRun (M6 live contract)", () => {
   it("maps completed M6 run results, neutral order, and NEW-31 excluded_candidates", () => {
@@ -49,6 +49,15 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
           preferences_total: 1,
           explanation: ["Result ELIGIBLE"],
           warnings: [],
+          current_disposition: {
+            id: "disp-1",
+            outcome: "ACCEPT_FOR_FOLLOW_UP",
+            reason: "Meets all buyer specifications.",
+            version: 1,
+            actor_email: "reviewer@bncs.local",
+            created_at: "2026-12-20T10:00:00Z",
+          },
+          disposition_count: 1,
         },
         {
           id: "res-2",
@@ -90,6 +99,10 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
     expect(normalized.excluded_candidates).toHaveLength(1);
     expect(normalized.ranked[0].eligibility).toBe("eligible");
     expect(normalized.ranked[0].rank).toBeNull();
+    expect(normalized.ranked[0].match_result_id).toBe("res-1");
+    expect(normalized.ranked[0].disposition).toBe("Accept for Follow-up");
+    expect(normalized.ranked[0].disposition_rationale).toBe("Meets all buyer specifications.");
+    expect(normalized.ranked[0].disposition_count).toBe(1);
     expect(normalized.insufficient_data[0].eligibility).toBe("insufficient_data");
     expect(normalized.excluded[0].eligibility).toBe("excluded");
   });
@@ -126,9 +139,13 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
     expect(normalized.ranked).toEqual([]);
   });
 
-  it("maps UI disposition labels to decided D-06 canonical codes", () => {
+  it("maps UI disposition labels to and from decided D-06 canonical codes", () => {
     expect(toDispositionCode("Accept for Follow-up")).toBe("ACCEPT_FOR_FOLLOW_UP");
     expect(toDispositionCode("Hold for Information")).toBe("HOLD_FOR_INFORMATION");
     expect(toDispositionCode("Reject")).toBe("REJECT");
+    expect(fromDispositionCode("ACCEPT_FOR_FOLLOW_UP")).toBe("Accept for Follow-up");
+    expect(fromDispositionCode("HOLD_FOR_INFORMATION")).toBe("Hold for Information");
+    expect(fromDispositionCode("REJECT")).toBe("Reject");
+    expect(fromDispositionCode(null)).toBe("Pending Review");
   });
 });

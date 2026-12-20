@@ -515,8 +515,34 @@ export interface DispositionHistoryEntry {
   timestamp: string;
 }
 
+export interface ApiDispositionRecord {
+  id: string;
+  match_result?: string;
+  outcome: DispositionCode;
+  reason: string;
+  version?: number;
+  supersedes?: string | null;
+  actor_email?: string;
+  created_at?: string;
+}
+
+export interface ConfirmedEvidenceFailure {
+  id: string;
+  evidence_item?: string;
+  criterion_id: string;
+  reason: string;
+  actor_email?: string;
+  created_at?: string;
+}
+
+export interface ConfirmEvidenceFailureRequest {
+  criterion_id: string;
+  reason: string;
+}
+
 export interface RankedCandidate {
   candidate_id: string;
+  match_result_id?: string;
   supplier_id: string;
   supplier_name: string;
   product_id?: string;
@@ -538,6 +564,8 @@ export interface RankedCandidate {
   disposition_rationale?: string;
   disposition_actor?: string;
   disposition_timestamp?: string;
+  disposition_version?: number;
+  disposition_count?: number;
   history?: DispositionHistoryEntry[];
 }
 
@@ -580,6 +608,8 @@ export interface ApiMatchRunResult {
   preferences_total: number;
   explanation: string[];
   warnings: Array<{ flag: string; field: string; message: string }>;
+  current_disposition?: ApiDispositionRecord | null;
+  disposition_count?: number;
 }
 
 export interface ApiMatchRun {
@@ -634,11 +664,9 @@ export interface MatchRun {
 }
 
 export interface DispositionRequest {
-  match_run_id: string;
-  candidate_id: string;
+  match_result: string;
   outcome: DispositionCode;
-  rationale: string;
-  actor?: string;
+  reason: string;
 }
 
 /**

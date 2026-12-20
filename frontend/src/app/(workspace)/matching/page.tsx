@@ -7,8 +7,9 @@ import styles from "./matching.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import { isRequirementEligibleForMatchRun } from "@/lib/requirements/completeness";
-import { normalizeApiMatchRun, toDispositionCode } from "@/lib/matching/adapter";
+import { fromDispositionCode, normalizeApiMatchRun, toDispositionCode } from "@/lib/matching/adapter";
 import {
+  ApiDispositionRecord,
   ApiMatchRun,
   MatchRun,
   RankedCandidate,
@@ -500,6 +501,25 @@ function MatchingDeskContent() {
     return all.find((c) => c.candidate_id === activeCandidate.candidate_id) || activeCandidate;
   }, [currentMatchRun, activeCandidate]);
 
+  const activeResultId = currentActiveCandidate?.match_result_id || "";
+  const { data: remoteDispositionHistory = [] } = useQuery<ApiDispositionRecord[]>({
+    queryKey: ["dispositionHistory", activeResultId],
+    enabled: Boolean(activeResultId) && !isDemoPreview,
+    queryFn: async () => {
+      try {
+        const res = await apiFetch<ApiDispositionRecord[] | PaginatedResponse<ApiDispositionRecord>>(
+          `/api/v1/matching/dispositions/?match_result_id=${encodeURIComponent(activeResultId)}`
+        );
+        return unwrapPaginated(res);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return [];
+        throw err;
+      }
+    },
+    staleTime: 15 * 1000,
+    retry: false,
+  });
+
   // ==========================================================================
   // Trigger Match Run (no client-invented IDs or fake fallback results)
   // ==========================================================================
@@ -654,14 +674,19 @@ function MatchingDeskContent() {
       return;
     }
 
+    const matchResultId = currentActiveCandidate.match_result_id;
+    if (!matchResultId) {
+      setDispositionError("Missing server match_result ID. Refresh the match run and try again.");
+      return;
+    }
+
     setIsSubmittingDisposition(true);
     setDispositionError(null);
 
     const payload: DispositionRequest = {
-      match_run_id: currentMatchRun.run_id,
-      candidate_id: currentActiveCandidate.candidate_id,
+      match_result: matchResultId,
       outcome: toDispositionCode(selectedDisposition),
-      rationale: rationale.trim(),
+      reason: rationale.trim(),
     };
 
     try {
@@ -669,7 +694,10 @@ function MatchingDeskContent() {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      await queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] }),
+        queryClient.invalidateQueries({ queryKey: ["dispositionHistory", matchResultId] }),
+      ]);
       setRationale("");
       setNotification({
         type: "success",
@@ -677,12 +705,24 @@ function MatchingDeskContent() {
         message: `Successfully recorded disposition "${selectedDisposition}" for ${currentActiveCandidate.supplier_name}.`,
       });
     } catch (err) {
-      const msg =
-        err instanceof ApiError && err.status === 404
+      const isConflict = err instanceof ApiError && err.status === 409;
+      if (isConflict) {
+        queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] });
+      }
+      const fieldMsg =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.outcome || []),
+              ...(err.fieldErrors.reason || []),
+              ...(err.fieldErrors.match_result || []),
+            ].join(" ")
+          : "";
+      const msg = isConflict
+        ? "A disposition was recorded concurrently. Refreshing latest match run."
+        : err instanceof ApiError && err.status === 404
           ? "Not yet available: backend M7 disposition endpoint (/api/v1/matching/dispositions/) is pending."
-          : err instanceof ApiError
-            ? err.message
-            : "Failed to record disposition on the server.";
+          : fieldMsg ||
+            (err instanceof ApiError ? err.message : "Failed to record disposition on the server.");
       setDispositionError(msg);
       setNotification({
         type: "error",
@@ -1440,14 +1480,25 @@ function MatchingDeskContent() {
                           </Button>
 
                           {/* Audit Trail Log of Previous Dispositions */}
-                          {currentActiveCandidate.history && currentActiveCandidate.history.length > 0 && (
-                            <div style={{ marginTop: "0.5rem" }}>
-                              <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase" }}>
-                                Disposition Audit Trail
-                              </span>
-                              <div className={styles.historyTimeline} style={{ marginTop: "0.4rem" }}>
-                                {currentActiveCandidate.history.map((h) => (
-                                  <div key={h.id} className={styles.historyItem}>
+                          {(() => {
+                            const historyEntries = isDemoPreview
+                              ? currentActiveCandidate.history || []
+                              : remoteDispositionHistory.map((d) => ({
+                                  id: d.id,
+                                  outcome: fromDispositionCode(d.outcome),
+                                  rationale: d.reason,
+                                  actor: d.actor_email || "Reviewer",
+                                  timestamp: d.created_at || "",
+                                }));
+                            if (historyEntries.length === 0) return null;
+                            return (
+                              <div style={{ marginTop: "0.5rem" }}>
+                                <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase" }}>
+                                  Disposition Audit Trail
+                                </span>
+                                <div className={styles.historyTimeline} style={{ marginTop: "0.4rem" }}>
+                                  {historyEntries.map((h) => (
+                                    <div key={h.id} className={styles.historyItem}>
                                     <div className={styles.historyMeta}>
                                       <strong>{h.outcome}</strong>
                                       <span>{new Date(h.timestamp).toLocaleString()}</span>
@@ -1458,7 +1509,8 @@ function MatchingDeskContent() {
                                 ))}
                               </div>
                             </div>
-                          )}
+                            );
+                          })()}
                         </section>
                       </div>
                     </div>
