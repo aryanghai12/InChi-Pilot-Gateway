@@ -479,10 +479,9 @@ export interface BuyerRequirement {
 export type MatchingEligibility = "eligible" | "insufficient_data" | "excluded";
 export type CriterionGateOutcome = "pass" | "fail" | "insufficient_data";
 /**
- * UNAPPROVED – D-06: Disposition vocabulary ("Accept for Follow-up" | "Hold for Information" |
- * "Reject" vs. Accepted / Rejected / On hold) is pending BNCS approval and alignment with
- * the backend disposition API once published.
+ * D-06 (Decided, REGISTERS.md): Canonical disposition codes for M7 API payloads.
  */
+export type DispositionCode = "ACCEPT_FOR_FOLLOW_UP" | "HOLD_FOR_INFORMATION" | "REJECT";
 export type ReviewerDisposition = "Accept for Follow-up" | "Hold for Information" | "Reject" | "Pending Review";
 
 export interface CriterionEvaluation {
@@ -542,6 +541,75 @@ export interface RankedCandidate {
   history?: DispositionHistoryEntry[];
 }
 
+export interface ApiMandatoryFinding {
+  rule: string;
+  criterion_key: string;
+  outcome: "PASS" | "FAIL" | "UNKNOWN" | string;
+  detail: string;
+}
+
+export interface ApiPreferenceFinding {
+  preference_key: string;
+  outcome: "PASS" | "FAIL" | "UNKNOWN" | string;
+  detail: string;
+}
+
+export interface ApiExcludedCandidate {
+  candidate_id: string;
+  supplier_id: string;
+  reason_code: string;
+  detail: string;
+}
+
+export interface ApiMatchRunResult {
+  id: string;
+  candidate_id: string;
+  supplier_id: string;
+  supplier_name?: string;
+  product_name?: string;
+  supplier_version?: number;
+  product_version?: number;
+  assessment_id?: string;
+  assessment_version?: number;
+  readiness_outcome: string;
+  eligibility_result: "ELIGIBLE" | "INFORMATION_REQUIRED" | "NOT_ELIGIBLE";
+  mandatory_findings: ApiMandatoryFinding[];
+  preferences_evaluated?: boolean;
+  preference_findings: ApiPreferenceFinding[];
+  preferences_met: number;
+  preferences_total: number;
+  explanation: string[];
+  warnings: Array<{ flag: string; field: string; message: string }>;
+}
+
+export interface ApiMatchRun {
+  id: string;
+  run_id: string;
+  requirement_id: string;
+  requirement_title: string;
+  requirement_version: number;
+  status: "completed" | "failed";
+  engine: string;
+  rules_version: string;
+  evaluation_date?: string;
+  supplier_status_mapping_version?: string;
+  actor?: string;
+  correlation_id?: string;
+  started_at: string;
+  finished_at?: string;
+  candidates_submitted: number;
+  candidates_eligible: number;
+  candidates_information_required: number;
+  candidates_not_eligible: number;
+  candidates_not_included: number;
+  excluded_candidates: ApiExcludedCandidate[];
+  run_warnings: Array<Record<string, unknown>>;
+  error_code: string;
+  error_message: string;
+  error_reference: string;
+  results: ApiMatchRunResult[];
+}
+
 export interface MatchRun {
   run_id: string;
   requirement_id: string;
@@ -549,6 +617,7 @@ export interface MatchRun {
   requirement_version: number;
   criteria_version: string;
   status: "completed" | "in_progress" | "failed";
+  engine?: string;
   error_reference?: string;
   error_message?: string;
   created_at: string;
@@ -556,6 +625,9 @@ export interface MatchRun {
   eligible_count: number;
   insufficient_data_count: number;
   excluded_count: number;
+  candidates_not_included?: number;
+  excluded_candidates?: ApiExcludedCandidate[];
+  run_warnings?: Array<Record<string, unknown>>;
   ranked: RankedCandidate[];
   insufficient_data: RankedCandidate[];
   excluded: RankedCandidate[];
@@ -564,7 +636,7 @@ export interface MatchRun {
 export interface DispositionRequest {
   match_run_id: string;
   candidate_id: string;
-  outcome: ReviewerDisposition;
+  outcome: DispositionCode;
   rationale: string;
   actor?: string;
 }
