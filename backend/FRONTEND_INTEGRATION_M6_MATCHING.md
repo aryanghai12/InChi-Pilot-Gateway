@@ -16,7 +16,7 @@
 - Candidates that may not be evaluated are listed in `excluded_candidates` with a reason. They get **no** eligibility result (CFG-05 prefilter, v1.3-C1/C4, NEW-31).
 - If the engine fails, the run is **stored as `failed`** (D-26): no results, a safe message and an error reference. There is no fallback engine and nothing is decided. An authorised user can **retry**, which creates a new, independent run.
 - Runs are immutable snapshots (AC-21). There is no edit or delete.
-- Dispositions (M7) are **not** part of this API yet. `/api/v1/matching/dispositions/` waits for the disposition model (DEP-04, NEW-28).
+- Dispositions (M7) have their own endpoint, `/api/v1/matching/dispositions/` ([FRONTEND_INTEGRATION_M7_DISPOSITIONS_NEW28.md](FRONTEND_INTEGRATION_M7_DISPOSITIONS_NEW28.md)). Each result in a run shows its latest one as `current_disposition` (null until a Reviewer decides) and `disposition_count`.
 
 ## 2. Endpoints
 
@@ -115,7 +115,9 @@ X-CSRFToken: <token>
       "preferences_met": 0,
       "preferences_total": 1,
       "explanation": ["Result ELIGIBLE: all 2 mandatory criteria passed."],
-      "warnings": [ { "flag": "missing_value", "field": "lead_time_days", "message": "..." } ]
+      "warnings": [ { "flag": "missing_value", "field": "lead_time_days", "message": "..." } ],
+      "current_disposition": null,
+      "disposition_count": 0
     }
   ]
 }

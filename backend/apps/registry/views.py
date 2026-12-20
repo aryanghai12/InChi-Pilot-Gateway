@@ -8,14 +8,17 @@ from apps.accounts.permissions import RolePermission
 from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.registry.models import (
+    ConfirmedEvidenceFailure,
     Supplier,
     SupplierStatus,
     Product,
     EvidenceItem,
 )
 from apps.registry.serializers import (
+    ConfirmedEvidenceFailureSerializer,
     SupplierSerializer,
     ProductSerializer,
+    EvidenceConfirmFailureSerializer,
     EvidenceItemSerializer,
     EvidenceVerifySerializer,
 )
@@ -313,3 +316,78 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
         locked.refresh_from_db()
         return Response(EvidenceItemSerializer(locked).data)
+
+    @extend_schema(
+        summary="Confirm an evidence failure",
+        description=(
+            "NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory "
+            "evidence for one structured evidence criterion, with a mandatory reason. Reviewer only "
+            "(UNAPPROVED, D-09). Free-text or non-evidence criteria (category, MOQ, capacity, lead "
+            "time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit "
+            "event and the record commit together; the record is append-only. Later match runs "
+            "send it to the engine, which then gives Fail instead of Unknown for that evidence type "
+            "unless the evidence satisfies the criterion."
+        ),
+        request=EvidenceConfirmFailureSerializer,
+        responses={
+            201: ConfirmedEvidenceFailureSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "validation_error: blank or free-text criterion_id, a non-evidence criterion, "
+                    "blank or over-long reason, or evidence without a usable document type."
+                )
+            ),
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="confirm-failure")
+    def confirm_failure(self, request, pk=None):
+        evidence = self.get_object()
+        data = EvidenceConfirmFailureSerializer(data=request.data, context={"evidence": evidence})
+        data.is_valid(raise_exception=True)
+        criterion_id = data.validated_data["criterion_id"]
+        reason = data.validated_data["reason"]
+
+        with transaction.atomic():
+            locked = EvidenceItem.objects.select_for_update().get(pk=evidence.pk)
+            # The audit event comes first: the record must point at it (NOT NULL), and both
+            # roll back together if either write fails (ISSUE-006).
+            audit_event = record_event(
+                actor=request.user,
+                action="confirm_evidence_failure",
+                obj=locked,
+                outcome="success",
+                reason=reason,
+                changes={
+                    "criterion_id": {"before": None, "after": criterion_id},
+                    "document_type": {"before": None, "after": locked.document_type},
+                },
+                correlation_id=getattr(request, "correlation_id", ""),
+                raise_on_error=True,
+            )
+            failure = ConfirmedEvidenceFailure.objects.create(
+                evidence_item=locked,
+                criterion_id=criterion_id,
+                reviewer=request.user,
+                reason=reason,
+                audit_event=audit_event,
+            )
+
+        failure = ConfirmedEvidenceFailure.objects.select_related("reviewer").get(pk=failure.pk)
+        return Response(
+            ConfirmedEvidenceFailureSerializer(failure).data, status=status.HTTP_201_CREATED
+        )
+
+    @extend_schema(
+        summary="List confirmed evidence failures",
+        description="Reviewer-confirmed failures recorded for this evidence item, newest first (NEW-28).",
+        responses={200: ConfirmedEvidenceFailureSerializer(many=True)},
+    )
+    @action(detail=True, methods=["get"], url_path="confirmed-failures")
+    def confirmed_failures(self, request, pk=None):
+        evidence = self.get_object()
+        failures = (
+            ConfirmedEvidenceFailure.objects.filter(evidence_item=evidence)
+            .select_related("reviewer")
+            .order_by("-confirmed_at", "-id")
+        )
+        return Response(ConfirmedEvidenceFailureSerializer(failures, many=True).data)

@@ -60,6 +60,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from apps.matching.schemas.matching_request import (
+    ConfirmedEvidenceFailurePayload,
     EvidencePayload,
     SupplierCandidatePayload,
 )
@@ -224,11 +225,26 @@ def evidence_condition(item) -> str:
     return review if review in V22_EVIDENCE_CONDITIONS else DEFAULT_RECORDED_CONDITION
 
 
+def _confirmed_failure(item) -> ConfirmedEvidenceFailurePayload | None:
+    """The latest Reviewer-confirmed failure of this evidence (NEW-28, CFG-01), or None."""
+    failures = getattr(item, "confirmed_failures", None)
+    if failures is None:
+        return None
+    records = list(failures.all()) if hasattr(failures, "all") else list(failures)
+    if not records:
+        return None
+    latest = max(records, key=lambda f: (f.confirmed_at, str(f.id)))
+    return ConfirmedEvidenceFailurePayload(
+        reason=latest.reason, audit_event_id=str(latest.audit_event_id)
+    )
+
+
 def _evidence_payload(item) -> EvidencePayload:
     return EvidencePayload(
         evidence_type=item.document_type or "",
         condition=evidence_condition(item),
         expiry_date=item.expiry_date.isoformat() if item.expiry_date else None,
+        reviewer_confirmed_failure=_confirmed_failure(item),
     )
 
 

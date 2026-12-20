@@ -5,11 +5,16 @@ Match runs are immutable snapshots (v2.2 AC-18, AC-21): every output field is re
 the only inputs are the requirement to run and an optional optimistic-concurrency version.
 Result and finding codes are the engine's canonical values (D-21): ELIGIBLE,
 INFORMATION_REQUIRED, NOT_ELIGIBLE and PASS / UNKNOWN / FAIL. There are no scores or ranks.
+
+M7 dispositions (DEP-04): a Reviewer's human decision on one evaluated candidate. History is
+append-only (v2.2 AC-21): a change is a new version that supersedes the previous one. The
+outcome choices are provisional D-06 values (UNAPPROVED).
 """
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.matching.models import MatchResult, MatchRun
+from apps.matching.models import MatchDisposition, MatchResult, MatchRun
 
 
 class MandatoryFindingSerializer(serializers.Serializer):
@@ -63,6 +68,53 @@ class ExcludedCandidateSerializer(serializers.Serializer):
     detail = serializers.CharField(read_only=True)
 
 
+class MatchDispositionSerializer(serializers.ModelSerializer):
+    """One recorded disposition (M7-AC2): who decided what, when, why, on which run and result."""
+
+    match_result = serializers.UUIDField(source="match_result_id", read_only=True)
+    match_run_id = serializers.UUIDField(source="match_result.run_id", read_only=True)
+    candidate_id = serializers.CharField(source="match_result.candidate_id", read_only=True)
+    requirement_id = serializers.UUIDField(
+        source="match_result.run.requirement_id", read_only=True
+    )
+    outcome_label = serializers.CharField(source="get_outcome_display", read_only=True)
+    actor = serializers.UUIDField(source="actor_id", read_only=True, allow_null=True)
+    actor_email = serializers.SerializerMethodField()
+    supersedes = serializers.UUIDField(
+        source="supersedes_id",
+        read_only=True,
+        allow_null=True,
+        help_text="The previous disposition of the same result, or null for the first one.",
+    )
+
+    class Meta:
+        model = MatchDisposition
+        fields = (
+            "id",
+            "match_result",
+            "match_run_id",
+            "candidate_id",
+            "requirement_id",
+            "outcome",
+            "outcome_label",
+            "reason",
+            "actor",
+            "actor_email",
+            "version",
+            "supersedes",
+            "created_at",
+        )
+        read_only_fields = fields
+
+    def get_actor_email(self, obj) -> str | None:
+        return obj.actor.email if obj.actor_id else None
+
+
+def current_disposition(result):
+    """The latest disposition of a result by version, or None (M7-AC4: never set automatically)."""
+    return max(result.dispositions.all(), key=lambda d: d.version, default=None)
+
+
 class MatchResultSerializer(serializers.ModelSerializer):
     """One evaluated candidate. It has an eligibility result; it carries no score."""
 
@@ -70,6 +122,13 @@ class MatchResultSerializer(serializers.ModelSerializer):
     preference_findings = PreferenceFindingSerializer(many=True, read_only=True)
     explanation = serializers.ListField(child=serializers.CharField(), read_only=True)
     warnings = ResultWarningSerializer(many=True, read_only=True)
+    current_disposition = serializers.SerializerMethodField(
+        help_text=(
+            "The latest disposition (highest version), or null when no person has decided yet. "
+            "The system never sets one (M7-AC4)."
+        )
+    )
+    disposition_count = serializers.SerializerMethodField()
 
     class Meta:
         model = MatchResult
@@ -90,8 +149,18 @@ class MatchResultSerializer(serializers.ModelSerializer):
             "preferences_total",
             "explanation",
             "warnings",
+            "current_disposition",
+            "disposition_count",
         )
         read_only_fields = fields
+
+    @extend_schema_field(MatchDispositionSerializer(allow_null=True))
+    def get_current_disposition(self, obj):
+        latest = current_disposition(obj)
+        return MatchDispositionSerializer(latest).data if latest is not None else None
+
+    def get_disposition_count(self, obj) -> int:
+        return len(obj.dispositions.all())
 
 
 class MatchRunSerializer(serializers.ModelSerializer):
@@ -167,3 +236,55 @@ class MatchRunRetrySerializer(serializers.Serializer):
         required=False,
         help_text="Optional: the requirement version the user saw. A different current version gives 409.",
     )
+
+
+class MatchDispositionCreateSerializer(serializers.Serializer):
+    """
+    Record a disposition on one evaluated candidate (M7). The run must be completed (D-26: a
+    failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs an ELIGIBLE result
+    (M7-AC5). HOLD_FOR_INFORMATION and REJECT are allowed for any result.
+    """
+
+    match_result = serializers.PrimaryKeyRelatedField(
+        queryset=MatchResult.objects.select_related("run"),
+        help_text="ID of the MatchResult (one candidate in one run).",
+    )
+    outcome = serializers.ChoiceField(
+        choices=MatchDisposition.Outcome.choices,
+        help_text="Provisional D-06 values (UNAPPROVED).",
+    )
+    reason = serializers.CharField(
+        allow_blank=False,
+        trim_whitespace=True,
+        help_text="Mandatory; blank or whitespace only is rejected.",
+    )
+
+    def validate(self, attrs):
+        result = attrs["match_result"]
+        if result.run.status != MatchRun.Status.COMPLETED:
+            raise serializers.ValidationError(
+                {
+                    "match_result": [
+                        (
+                            "This result belongs to a run that did not complete; a failed run "
+                            "cannot have a disposition (D-26)."
+                        )
+                    ]
+                }
+            )
+        if (
+            attrs["outcome"] == MatchDisposition.Outcome.ACCEPT_FOR_FOLLOW_UP
+            and result.eligibility_result != MatchResult.EligibilityResult.ELIGIBLE
+        ):
+            raise serializers.ValidationError(
+                {
+                    "outcome": [
+                        (
+                            "Accept for Follow-up is allowed only for an ELIGIBLE candidate "
+                            f"(M7-AC5). This candidate is {result.eligibility_result}; use Hold "
+                            "for Information or Reject."
+                        )
+                    ]
+                }
+            )
+        return attrs

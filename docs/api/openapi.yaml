@@ -1103,6 +1103,84 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/evidence/{id}/confirm-failure/:
+    post:
+      operationId: v1_evidence_confirm_failure_create
+      description: 'NEW-28 / CFG-01: a Reviewer records an objective confirmed failure
+        of this mandatory evidence for one structured evidence criterion, with a mandatory
+        reason. Reviewer only (UNAPPROVED, D-09). Free-text or non-evidence criteria
+        (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*)
+        are refused (CFG-02). The audit event and the record commit together; the
+        record is append-only. Later match runs send it to the engine, which then
+        gives Fail instead of Unknown for that evidence type unless the evidence satisfies
+        the criterion.'
+      summary: Confirm an evidence failure
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Evidence Item.
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceConfirmFailureRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EvidenceConfirmFailureRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EvidenceConfirmFailureRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmedEvidenceFailure'
+          description: ''
+        '400':
+          description: 'validation_error: blank or free-text criterion_id, a non-evidence
+            criterion, blank or over-long reason, or evidence without a usable document
+            type.'
+  /api/v1/evidence/{id}/confirmed-failures/:
+    get:
+      operationId: v1_evidence_confirmed_failures_list
+      description: Reviewer-confirmed failures recorded for this evidence item, newest
+        first (NEW-28).
+      summary: List confirmed evidence failures
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this Evidence Item.
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConfirmedEvidenceFailureList'
+          description: ''
   /api/v1/evidence/{id}/verify/:
     post:
       operationId: v1_evidence_verify_create
@@ -1144,6 +1222,121 @@ paths:
           description: ''
         '400':
           description: Validation error.
+  /api/v1/matching/dispositions/:
+    get:
+      operationId: v1_matching_dispositions_list
+      description: Recorded dispositions, newest first, paginated. Read-only for every
+        role. Filter by result, run, requirement or outcome.
+      summary: List dispositions
+      parameters:
+      - in: query
+        name: match_result_id
+        schema:
+          type: string
+          format: uuid
+        description: One evaluated candidate.
+      - in: query
+        name: match_run_id
+        schema:
+          type: string
+          format: uuid
+        description: One match run.
+      - in: query
+        name: outcome
+        schema:
+          type: string
+          enum:
+          - ACCEPT_FOR_FOLLOW_UP
+          - HOLD_FOR_INFORMATION
+          - REJECT
+        description: Disposition outcome (case-insensitive).
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: requirement_id
+        schema:
+          type: string
+          format: uuid
+        description: One buyer requirement.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMatchDispositionList'
+          description: ''
+    post:
+      operationId: v1_matching_dispositions_create
+      description: A Reviewer records a human decision with a mandatory reason on
+        one evaluated candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP
+        is allowed only for an ELIGIBLE result (M7-AC5); HOLD_FOR_INFORMATION and
+        REJECT for any result. A later disposition on the same result is a new version
+        that supersedes the previous one; nothing is overwritten. The disposition
+        and its audit event commit together.
+      summary: Record a disposition
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchDispositionCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MatchDispositionCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MatchDispositionCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDisposition'
+          description: ''
+        '400':
+          description: 'validation_error: unknown result, blank reason, unknown outcome,
+            a failed run (D-26), or Accept for a candidate that is not ELIGIBLE (M7-AC5).'
+        '409':
+          description: 'conflict: another disposition for the same result was saved
+            at the same time.'
+  /api/v1/matching/dispositions/{id}/:
+    get:
+      operationId: v1_matching_dispositions_retrieve
+      description: |-
+        M7 dispositions (DEP-04). Policy resource "disposition" (UNAPPROVED, D-09): every role
+        reads; only the Reviewer records (M7-AC1).
+      summary: Read a disposition
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this match disposition.
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatchDisposition'
+          description: ''
   /api/v1/matching/runs/:
     get:
       operationId: v1_matching_runs_list
@@ -2443,6 +2636,49 @@ components:
         * `PIECES` - Pieces
         * `BOXES` - Boxes
         * `CONTAINERS` - Containers
+    ConfirmedEvidenceFailure:
+      type: object
+      description: A stored Reviewer-confirmed evidence failure (append-only; NEW-28).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        evidence_item:
+          type: string
+          format: uuid
+          readOnly: true
+        criterion_id:
+          type: string
+          readOnly: true
+        reviewer:
+          type: string
+          format: uuid
+          readOnly: true
+        reviewer_email:
+          type: string
+          format: email
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        audit_event_id:
+          type: string
+          format: uuid
+          readOnly: true
+        confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - audit_event_id
+      - confirmed_at
+      - criterion_id
+      - evidence_item
+      - id
+      - reason
+      - reviewer
+      - reviewer_email
     CurrencyEnum:
       enum:
       - USD
@@ -2537,6 +2773,30 @@ components:
         * `expired` - Expired
         * `discrepancy` - Discrepancy
         * `not_applicable` - Not Applicable
+    EvidenceConfirmFailureRequest:
+      type: object
+      description: |-
+        Input for POST /api/v1/evidence/{id}/confirm-failure/ (NEW-28, CFG-01, CFG-02).
+
+        A Reviewer records an objective failure of this mandatory evidence for one structured
+        evidence criterion, with a mandatory reason. UNAPPROVED (D-09): Reviewer only.
+      properties:
+        criterion_id:
+          type: string
+          minLength: 1
+          description: 'Structured evidence criterion ID: letters, digits and _ .
+            : - only, no spaces, at most 100 characters (e.g. BUY-022, CR-07, ISO_9001,
+            REQUIRED_EVIDENCE:ISO_9001). Non-evidence criteria (category, MOQ, capacity,
+            lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02).'
+          maxLength: 100
+        reason:
+          type: string
+          minLength: 1
+          description: Mandatory objective reason, at most 255 characters.
+          maxLength: 255
+      required:
+      - criterion_id
+      - reason
     EvidenceItem:
       type: object
       description: |-
@@ -2761,6 +3021,111 @@ components:
       - detail
       - outcome
       - rule
+    MatchDisposition:
+      type: object
+      description: 'One recorded disposition (M7-AC2): who decided what, when, why,
+        on which run and result.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        match_result:
+          type: string
+          format: uuid
+          readOnly: true
+        match_run_id:
+          type: string
+          format: uuid
+          readOnly: true
+        candidate_id:
+          type: string
+          readOnly: true
+        requirement_id:
+          type: string
+          format: uuid
+          readOnly: true
+        outcome:
+          allOf:
+          - $ref: '#/components/schemas/OutcomeEnum'
+          readOnly: true
+          description: |-
+            Provisional D-06 choices; confirm before treating as approved.
+
+            * `ACCEPT_FOR_FOLLOW_UP` - Accept for Follow-up
+            * `HOLD_FOR_INFORMATION` - Hold for Information
+            * `REJECT` - Reject
+        outcome_label:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        actor_email:
+          type: string
+          nullable: true
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        supersedes:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: The previous disposition of the same result, or null for the
+            first one.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor
+      - actor_email
+      - candidate_id
+      - created_at
+      - id
+      - match_result
+      - match_run_id
+      - outcome
+      - outcome_label
+      - reason
+      - requirement_id
+      - supersedes
+      - version
+    MatchDispositionCreateRequest:
+      type: object
+      description: |-
+        Record a disposition on one evaluated candidate (M7). The run must be completed (D-26: a
+        failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs an ELIGIBLE result
+        (M7-AC5). HOLD_FOR_INFORMATION and REJECT are allowed for any result.
+      properties:
+        match_result:
+          type: string
+          format: uuid
+          description: ID of the MatchResult (one candidate in one run).
+        outcome:
+          allOf:
+          - $ref: '#/components/schemas/OutcomeEnum'
+          description: |-
+            Provisional D-06 values (UNAPPROVED).
+
+            * `ACCEPT_FOR_FOLLOW_UP` - Accept for Follow-up
+            * `HOLD_FOR_INFORMATION` - Hold for Information
+            * `REJECT` - Reject
+        reason:
+          type: string
+          minLength: 1
+          description: Mandatory; blank or whitespace only is rejected.
+      required:
+      - match_result
+      - outcome
+      - reason
     MatchResult:
       type: object
       description: One evaluated candidate. It has an eligibility result; it carries
@@ -2829,10 +3194,22 @@ components:
           items:
             $ref: '#/components/schemas/ResultWarning'
           readOnly: true
+        current_disposition:
+          allOf:
+          - $ref: '#/components/schemas/MatchDisposition'
+          nullable: true
+          readOnly: true
+          description: The latest disposition (highest version), or null when no person
+            has decided yet. The system never sets one (M7-AC4).
+        disposition_count:
+          type: integer
+          readOnly: true
       required:
       - assessment_id
       - assessment_version
       - candidate_id
+      - current_disposition
+      - disposition_count
       - eligibility_result
       - explanation
       - id
@@ -3027,6 +3404,16 @@ components:
         * `monthly` - Monthly
         * `quarterly` - Quarterly
         * `annual` - Annual
+    OutcomeEnum:
+      enum:
+      - ACCEPT_FOR_FOLLOW_UP
+      - HOLD_FOR_INFORMATION
+      - REJECT
+      type: string
+      description: |-
+        * `ACCEPT_FOR_FOLLOW_UP` - Accept for Follow-up
+        * `HOLD_FOR_INFORMATION` - Hold for Information
+        * `REJECT` - Reject
     PaginatedAssessmentEvidenceList:
       type: object
       required:
@@ -3096,6 +3483,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BuyerRequirement'
+    PaginatedConfirmedEvidenceFailureList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfirmedEvidenceFailure'
     PaginatedEvidenceItemList:
       type: object
       required:
@@ -3119,6 +3529,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EvidenceItem'
+    PaginatedMatchDispositionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchDisposition'
     PaginatedMatchRunList:
       type: object
       required:

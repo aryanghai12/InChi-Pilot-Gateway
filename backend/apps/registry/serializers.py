@@ -1,7 +1,9 @@
+import re
 from decimal import Decimal
 from rest_framework import serializers
 from config.exceptions import ensure_version_current
 from apps.registry.models import (
+    ConfirmedEvidenceFailure,
     Supplier,
     SupplierStatus,
     SupplierType,
@@ -456,3 +458,124 @@ class EvidenceVerifySerializer(serializers.Serializer):
             attrs.get("condition") or attrs.get("evidence_condition") or EvidenceCondition.OFFICIAL_SOURCE_CHECKED
         )
         return attrs
+
+
+# NEW-28 / CFG-01 / CFG-02: Reviewer-confirmed evidence failures.
+#
+# A criterion ID is a structured identifier: letters, digits and _ . : - only, starting and
+# ending with a letter or digit, at most 100 characters (the engine's identifier limit), with no
+# spaces. Examples: BUY-022, CR-07, ISO_9001, REQUIRED_EVIDENCE:ISO_9001. Free-text sentences
+# are refused.
+CRITERION_ID_PATTERN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9_.:-]{0,98}[A-Za-z0-9])?$")
+
+# CFG-02: these are the engine's structured, non-evidence criteria (docs/ai/MATCHING_CONTRACT.md
+# §6). A contradiction there already gives an automatic Fail; missing data, free text and
+# incompatible units there stay Unknown. None of them may become a Reviewer-confirmed evidence
+# failure. Compared case-insensitively.
+NON_EVIDENCE_CRITERION_KEYS = frozenset(
+    {
+        "product_category",
+        "category_code",
+        "origin_country",
+        "supplier_country",
+        "moq",
+        "capacity",
+        "lead_time",
+        "price_min",
+        "price_max",
+        "requested_quantity_vs_capacity",
+        "requested_quantity_vs_moq",
+        "max_lead_time",
+        "target_price_max",
+    }
+)
+NON_EVIDENCE_CRITERION_PREFIXES = ("spec.", "export.", "language.")
+
+# The engine accepts a confirmed-failure reason of at most 255 characters (contract 0.4.0,
+# ShortText); a longer one would make every later run fail validation.
+CONFIRMED_FAILURE_REASON_MAX_LENGTH = 255
+# The engine's identifier limit for evidence types.
+EVIDENCE_TYPE_MAX_LENGTH = 100
+
+
+class EvidenceConfirmFailureSerializer(serializers.Serializer):
+    """
+    Input for POST /api/v1/evidence/{id}/confirm-failure/ (NEW-28, CFG-01, CFG-02).
+
+    A Reviewer records an objective failure of this mandatory evidence for one structured
+    evidence criterion, with a mandatory reason. UNAPPROVED (D-09): Reviewer only.
+    """
+
+    criterion_id = StrictCharField(
+        max_length=100,
+        allow_blank=False,
+        trim_whitespace=True,
+        help_text=(
+            "Structured evidence criterion ID: letters, digits and _ . : - only, no spaces, "
+            "at most 100 characters (e.g. BUY-022, CR-07, ISO_9001, REQUIRED_EVIDENCE:ISO_9001). "
+            "Non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, "
+            "export.*, language.*) are refused (CFG-02)."
+        ),
+    )
+    reason = StrictCharField(
+        max_length=CONFIRMED_FAILURE_REASON_MAX_LENGTH,
+        allow_blank=False,
+        trim_whitespace=True,
+        help_text="Mandatory objective reason, at most 255 characters.",
+    )
+
+    def validate_criterion_id(self, value):
+        if not CRITERION_ID_PATTERN.match(value):
+            raise serializers.ValidationError(
+                "Enter a structured criterion ID (letters, digits and _ . : - only, no spaces), "
+                "for example BUY-022 or ISO_9001. Free text cannot be a confirmed failure (CFG-02)."
+            )
+        lowered = value.lower()
+        if lowered in NON_EVIDENCE_CRITERION_KEYS or lowered.startswith(
+            NON_EVIDENCE_CRITERION_PREFIXES
+        ):
+            raise serializers.ValidationError(
+                "This is not an evidence criterion. Structured contradictions there fail "
+                "automatically, and missing data, free text or incompatible units stay Unknown; "
+                "they cannot become a Reviewer-confirmed failure (CFG-02)."
+            )
+        return value
+
+    def validate(self, attrs):
+        evidence = self.context["evidence"]
+        document_type = (evidence.document_type or "").strip()
+        if not document_type or len(document_type) > EVIDENCE_TYPE_MAX_LENGTH:
+            raise serializers.ValidationError(
+                {
+                    "document_type": [
+                        (
+                            "This evidence has no usable document type, so the engine cannot "
+                            "match it to a criterion; record the document type first (CFG-02)."
+                        )
+                    ]
+                }
+            )
+        return attrs
+
+
+class ConfirmedEvidenceFailureSerializer(serializers.ModelSerializer):
+    """A stored Reviewer-confirmed evidence failure (append-only; NEW-28)."""
+
+    evidence_item = serializers.UUIDField(source="evidence_item_id", read_only=True)
+    reviewer = serializers.UUIDField(source="reviewer_id", read_only=True)
+    reviewer_email = serializers.EmailField(source="reviewer.email", read_only=True)
+    audit_event_id = serializers.UUIDField(read_only=True)
+
+    class Meta:
+        model = ConfirmedEvidenceFailure
+        fields = (
+            "id",
+            "evidence_item",
+            "criterion_id",
+            "reviewer",
+            "reviewer_email",
+            "reason",
+            "audit_event_id",
+            "confirmed_at",
+        )
+        read_only_fields = fields

@@ -12,6 +12,15 @@ M6 match-run API (IF-08): start, list, read and retry match runs.
   for the same requirement. The original run is never changed.
 * Runs are immutable snapshots (v2.2 AC-21): PUT, PATCH and DELETE return 405.
 
+M7 dispositions (DEP-04), /api/v1/matching/dispositions/:
+
+* Only a Reviewer records a disposition (M7-AC1; policy "disposition", UNAPPROVED D-09/D-06);
+  every role reads them. The run must be completed (D-26) and ACCEPT_FOR_FOLLOW_UP needs an
+  ELIGIBLE result (M7-AC5). The system never records one itself (M7-AC4).
+* History is append-only (v2.2 AC-21): a new disposition on the same result gets the next
+  version and supersedes the previous one; PUT, PATCH and DELETE return 405. The disposition
+  and its audit event commit together (M7-AC2, ISSUE-006).
+
 The engine, request building, prefilter and persistence belong to apps.matching.services
 (Alok, C7) and apps.matching.models (Vishal, C6); this module only authorises, validates and
 calls them.
@@ -19,6 +28,7 @@ calls them.
 
 import uuid
 
+from django.db import IntegrityError, transaction
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -32,10 +42,13 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.permissions import RolePermission
+from apps.audit.services import record_event
 from apps.demand.models import BuyerRequirement
 from apps.matching.exceptions.matching_exceptions import InvalidMatchingPayloadError
-from apps.matching.models import MatchRun
+from apps.matching.models import MatchDisposition, MatchResult, MatchRun
 from apps.matching.serializers import (
+    MatchDispositionCreateSerializer,
+    MatchDispositionSerializer,
     MatchRunCreateSerializer,
     MatchRunRetrySerializer,
     MatchRunSerializer,
@@ -47,6 +60,7 @@ from apps.registry.models import Product
 from config.exceptions import ConflictError
 
 RUN_STATUSES = {choice.value for choice in MatchRun.Status}
+DISPOSITION_OUTCOMES = {choice.value for choice in MatchDisposition.Outcome}
 
 _RUN_RESPONSES = {
     201: OpenApiResponse(
@@ -87,7 +101,9 @@ def _candidate_products():
         Product.objects.select_related("supplier")
         .prefetch_related(
             "evidence_items",
+            "evidence_items__confirmed_failures",
             "supplier__evidence_items",
+            "supplier__evidence_items__confirmed_failures",
             "readiness_assessments",
             "readiness_assessments__linked_products",
         )
@@ -131,6 +147,68 @@ def start_match_run(requirement, *, version, actor, correlation_id):
         # A caller error, not a run (v2.2 AC-12): nothing was stored or audited.
         raise ValidationError({"requirement_id": [str(exc)]}) from None
     return persister.saved
+
+
+def _runs_with_results():
+    """Runs with their results and each result's dispositions, in a fixed number of queries."""
+    return MatchRun.objects.select_related("requirement", "actor").prefetch_related(
+        "results",
+        "results__dispositions",
+        "results__dispositions__actor",
+    )
+
+
+def record_disposition(result, *, outcome, reason, actor, correlation_id):
+    """
+    Store a new disposition version for ``result`` and its audit event in one transaction.
+
+    The result row is locked so concurrent decisions get strictly increasing versions; the
+    unique (match_result, version) constraint is the backstop, answered as 409.
+    """
+    try:
+        with transaction.atomic():
+            locked = MatchResult.objects.select_for_update().get(pk=result.pk)
+            latest = locked.dispositions.order_by("-version").first()
+            disposition = MatchDisposition.objects.create(
+                match_result=locked,
+                outcome=outcome,
+                reason=reason,
+                actor=actor,
+                version=latest.version + 1 if latest else 1,
+                supersedes=latest,
+            )
+            record_event(
+                actor=actor,
+                action="create",
+                obj=disposition,
+                outcome="success",
+                reason=reason,
+                changes={
+                    "outcome": {
+                        "before": latest.outcome if latest else None,
+                        "after": outcome,
+                    },
+                    "version": {
+                        "before": latest.version if latest else None,
+                        "after": disposition.version,
+                    },
+                    "match_result_id": {"before": None, "after": str(locked.pk)},
+                    "match_run_id": {"before": None, "after": str(locked.run_id)},
+                    "candidate_id": {"before": None, "after": locked.candidate_id},
+                    "eligibility_result": {
+                        "before": None,
+                        "after": locked.eligibility_result,
+                    },
+                },
+                correlation_id=correlation_id,
+                raise_on_error=True,
+            )
+    except IntegrityError:
+        raise ConflictError(
+            "Another disposition was recorded for this candidate at the same time. "
+            "Reload and try again."
+        ) from None
+    return disposition
 
 
 def _uuid_param(params, name):
@@ -182,11 +260,7 @@ class MatchRunViewSet(
     http_method_names = ("get", "post", "head", "options")
 
     def get_queryset(self):
-        qs = (
-            MatchRun.objects.select_related("requirement", "actor")
-            .prefetch_related("results")
-            .order_by("-started_at", "-id")
-        )
+        qs = _runs_with_results().order_by("-started_at", "-id")
         params = self.request.query_params
         requirement_id = _uuid_param(params, "requirement_id")
         if requirement_id is not None:
@@ -202,6 +276,8 @@ class MatchRunViewSet(
         return qs
 
     def _respond(self, run):
+        # Reload with the result and disposition prefetches so the response has no N+1 queries.
+        run = _runs_with_results().get(pk=run.pk)
         return Response(MatchRunSerializer(run).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -254,3 +330,109 @@ class MatchRunViewSet(
             correlation_id=getattr(request, "correlation_id", ""),
         )
         return self._respond(run)
+
+
+@extend_schema_view(
+    list=extend_schema(
+        summary="List dispositions",
+        description=(
+            "Recorded dispositions, newest first, paginated. Read-only for every role. "
+            "Filter by result, run, requirement or outcome."
+        ),
+        parameters=[
+            OpenApiParameter(
+                "match_result_id", OpenApiTypes.UUID, description="One evaluated candidate."
+            ),
+            OpenApiParameter("match_run_id", OpenApiTypes.UUID, description="One match run."),
+            OpenApiParameter(
+                "requirement_id", OpenApiTypes.UUID, description="One buyer requirement."
+            ),
+            OpenApiParameter(
+                "outcome",
+                OpenApiTypes.STR,
+                enum=sorted(DISPOSITION_OUTCOMES),
+                description="Disposition outcome (case-insensitive).",
+            ),
+        ],
+    ),
+    retrieve=extend_schema(summary="Read a disposition"),
+)
+class MatchDispositionViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """
+    M7 dispositions (DEP-04). Policy resource "disposition" (UNAPPROVED, D-09): every role
+    reads; only the Reviewer records (M7-AC1).
+    """
+
+    serializer_class = MatchDispositionSerializer
+    permission_classes = (RolePermission,)
+    policy_resource = "disposition"
+    # Append-only history (v2.2 AC-21): PUT, PATCH and DELETE give 405.
+    http_method_names = ("get", "post", "head", "options")
+
+    def get_queryset(self):
+        qs = MatchDisposition.objects.select_related("match_result__run", "actor").order_by(
+            "-created_at", "-version", "-id"
+        )
+        params = self.request.query_params
+        for name, lookup in (
+            ("match_result_id", "match_result_id"),
+            ("match_run_id", "match_result__run_id"),
+            ("requirement_id", "match_result__run__requirement_id"),
+        ):
+            value = _uuid_param(params, name)
+            if value is not None:
+                qs = qs.filter(**{lookup: value})
+        outcome = params.get("outcome")
+        if outcome not in (None, ""):
+            outcome = outcome.strip().upper()
+            if outcome not in DISPOSITION_OUTCOMES:
+                raise ValidationError(
+                    {"outcome": [f"Must be one of: {', '.join(sorted(DISPOSITION_OUTCOMES))}."]}
+                )
+            qs = qs.filter(outcome=outcome)
+        return qs
+
+    @extend_schema(
+        summary="Record a disposition",
+        description=(
+            "A Reviewer records a human decision with a mandatory reason on one evaluated "
+            "candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP is allowed "
+            "only for an ELIGIBLE result (M7-AC5); HOLD_FOR_INFORMATION and REJECT for any "
+            "result. A later disposition on the same result is a new version that supersedes "
+            "the previous one; nothing is overwritten. The disposition and its audit event "
+            "commit together."
+        ),
+        request=MatchDispositionCreateSerializer,
+        responses={
+            201: MatchDispositionSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "validation_error: unknown result, blank reason, unknown outcome, a failed "
+                    "run (D-26), or Accept for a candidate that is not ELIGIBLE (M7-AC5)."
+                )
+            ),
+            409: OpenApiResponse(
+                description="conflict: another disposition for the same result was saved at the same time."
+            ),
+        },
+    )
+    def create(self, request, *args, **kwargs):
+        data = MatchDispositionCreateSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        disposition = record_disposition(
+            data.validated_data["match_result"],
+            outcome=data.validated_data["outcome"],
+            reason=data.validated_data["reason"],
+            actor=request.user,
+            correlation_id=getattr(request, "correlation_id", ""),
+        )
+        disposition = MatchDisposition.objects.select_related(
+            "match_result__run", "actor"
+        ).get(pk=disposition.pk)
+        return Response(
+            MatchDispositionSerializer(disposition).data, status=status.HTTP_201_CREATED
+        )
