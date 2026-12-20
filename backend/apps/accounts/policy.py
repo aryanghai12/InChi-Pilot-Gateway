@@ -52,6 +52,12 @@ PERMISSIONS = {
         # condition such as Official Source Checked; the Reviewer only reviews. UNAPPROVED
         # (D-09); full five-role alignment (Contributor vs Analyst, SEC-02) waits for D-22 / NEW-05.
         "verify": [Role.COMMERCIAL_ANALYST, Role.PLATFORM_ADMIN],
+        # NEW-28 / CFG-01: only an authorised Reviewer may record an objective confirmed failure
+        # of mandatory evidence, with a reason and an audit event (POST /evidence/{id}/confirm-failure/).
+        # UNAPPROVED (D-09); the deciding role is re-confirmed with the five roles (D-22 / NEW-05).
+        "confirm_failure": [Role.REVIEWER],
+        # GET /evidence/{id}/confirmed-failures/: everyone who may read the evidence item.
+        "confirmed_failures": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
     },
 
     # China Readiness Assessment (M4)
@@ -89,6 +95,8 @@ PERMISSIONS = {
     },
 
     # Dispositions (M7)
+    # UNAPPROVED (D-09, D-06): /api/v1/matching/dispositions/. Only the Reviewer records a
+    # disposition (M7-AC1); every role reads. History is append-only: a change is a new version.
     "disposition": {
         "create": [Role.REVIEWER],
         "list": [Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER],
