@@ -1,18 +1,19 @@
 import uuid
-from rest_framework.views import exception_handler
+
+from django.http import JsonResponse
+from rest_framework import status
 from rest_framework.exceptions import (
     APIException,
     AuthenticationFailed,
-    NotAuthenticated,
-    PermissionDenied,
-    ValidationError,
-    NotFound,
     MethodNotAllowed,
+    NotAuthenticated,
+    NotFound,
+    PermissionDenied,
     Throttled,
+    ValidationError,
 )
 from rest_framework.response import Response
-from rest_framework import status
-from django.http import JsonResponse
+from rest_framework.views import exception_handler
 
 from config.authentication import CsrfFailed
 
@@ -71,7 +72,9 @@ def custom_404_handler(request, exception=None):
     Non-API requests retain standard HTML error page.
     """
     correlation_id = getattr(request, "correlation_id", str(uuid.uuid4()))
-    if request.path.startswith("/api/") or "application/json" in request.headers.get("Accept", ""):
+    if request.path.startswith("/api/") or "application/json" in request.headers.get(
+        "Accept", ""
+    ):
         return JsonResponse(
             {
                 "code": "not_found",
@@ -83,6 +86,7 @@ def custom_404_handler(request, exception=None):
             content_type="application/json",
         )
     from django.views.defaults import page_not_found
+
     return page_not_found(request, exception)
 
 
@@ -151,12 +155,20 @@ def custom_exception_handler(exc, context):
 
     elif isinstance(exc, PermissionDenied):
         error_code = "permission_denied"
-        message = getattr(exc, "detail", "You do not have permission to perform this action.")
+        message = getattr(
+            exc, "detail", "You do not have permission to perform this action."
+        )
         response.status_code = status.HTTP_403_FORBIDDEN
 
-    elif isinstance(exc, ConflictError) or getattr(response, "status_code", None) == 409:
+    elif (
+        isinstance(exc, ConflictError) or getattr(response, "status_code", None) == 409
+    ):
         error_code = "conflict"
-        message = getattr(exc, "detail", "This record has been modified by another process. Please refresh and try again.")
+        message = getattr(
+            exc,
+            "detail",
+            "This record has been modified by another process. Please refresh and try again.",
+        )
         response.status_code = status.HTTP_409_CONFLICT
 
     elif isinstance(exc, ValidationError):
@@ -174,9 +186,9 @@ def custom_exception_handler(exc, context):
             field_errors["non_field_errors"] = [str(item) for item in response.data]
 
         # Preserve non_field_errors or detail as primary descriptive message
-        if "non_field_errors" in field_errors and field_errors["non_field_errors"]:
+        if field_errors.get("non_field_errors"):
             message = field_errors["non_field_errors"][0]
-        elif "detail" in field_errors and field_errors["detail"]:
+        elif field_errors.get("detail"):
             message = field_errors["detail"][0]
 
     elif isinstance(exc, NotFound):

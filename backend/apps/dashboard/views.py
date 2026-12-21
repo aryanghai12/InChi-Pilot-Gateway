@@ -52,7 +52,10 @@ WORK_QUEUE_LIMIT = 20  # UNAPPROVED (D-08): queue size pending SCR-01 confirmati
 
 NEEDS_REVIEW_STATES = (WorkflowState.SUBMITTED, WorkflowState.UNDER_REVIEW)
 OPEN_ASSESSMENT_STATES = (*NEEDS_REVIEW_STATES, WorkflowState.INFORMATION_REQUIRED)
-OPEN_REQUIREMENT_STATES = (RequirementStatus.DRAFT, RequirementStatus.READY_FOR_MATCHING)
+OPEN_REQUIREMENT_STATES = (
+    RequirementStatus.DRAFT,
+    RequirementStatus.READY_FOR_MATCHING,
+)
 
 # Suggested next step per state (SCR-01 "Action" column). UNAPPROVED (D-08).
 ASSESSMENT_ACTIONS = {
@@ -79,7 +82,9 @@ def _email(user):
     return user.email if user is not None else None
 
 
-def _queue_item(*, record, record_type, title, state, state_display, owner, action, route, now):
+def _queue_item(
+    *, record, record_type, title, state, state_display, owner, action, route, now
+):
     return {
         "record_id": record.pk,
         "type": record_type,
@@ -96,7 +101,9 @@ def _queue_item(*, record, record_type, title, state, state_display, owner, acti
 
 def active_assessments():
     """Assessments whose supplier is not archived: the base for every assessment figure."""
-    return ReadinessAssessment.objects.exclude(supplier__record_status=SupplierStatus.ARCHIVED)
+    return ReadinessAssessment.objects.exclude(
+        supplier__record_status=SupplierStatus.ARCHIVED
+    )
 
 
 def build_work_queue(now, limit=WORK_QUEUE_LIMIT):
@@ -104,7 +111,9 @@ def build_work_queue(now, limit=WORK_QUEUE_LIMIT):
     assessments = (
         active_assessments()
         .filter(workflow_state__in=OPEN_ASSESSMENT_STATES)
-        .select_related("supplier", "assigned_analyst", "submitted_by", "reviewer", "created_by")
+        .select_related(
+            "supplier", "assigned_analyst", "submitted_by", "reviewer", "created_by"
+        )
         .order_by("-updated_at")[:limit]
     )
     requirements = (
@@ -121,7 +130,9 @@ def build_work_queue(now, limit=WORK_QUEUE_LIMIT):
             state=a.workflow_state,
             state_display=a.get_workflow_state_display(),
             # Under review, the reviewer holds the item; otherwise the analyst who owns it.
-            owner=(a.reviewer if a.workflow_state == WorkflowState.UNDER_REVIEW else None)
+            owner=(
+                a.reviewer if a.workflow_state == WorkflowState.UNDER_REVIEW else None
+            )
             or a.assigned_analyst
             or a.created_by,
             action=ASSESSMENT_ACTIONS[a.workflow_state],
@@ -156,16 +167,32 @@ def build_dashboard_summary(now=None):
 
     return {
         "generated_at": now,
-        "total_suppliers": Supplier.objects.exclude(record_status=SupplierStatus.ARCHIVED).count(),
-        "suppliers_by_status": counts_by(Supplier.objects.all(), "record_status", SupplierStatus.choices),
-        "total_products": Product.objects.exclude(supplier__record_status=SupplierStatus.ARCHIVED).count(),
-        "assessments_needing_review": assessments.filter(workflow_state__in=NEEDS_REVIEW_STATES).count(),
-        "assessments_by_state": counts_by(assessments, "workflow_state", WorkflowState.choices),
-        "readiness_outcomes": counts_by(
-            assessments.exclude(readiness_outcome__isnull=True), "readiness_outcome", ReadinessOutcome.choices
+        "total_suppliers": Supplier.objects.exclude(
+            record_status=SupplierStatus.ARCHIVED
+        ).count(),
+        "suppliers_by_status": counts_by(
+            Supplier.objects.all(), "record_status", SupplierStatus.choices
         ),
-        "open_requirements": requirements.filter(requirement_status__in=OPEN_REQUIREMENT_STATES).count(),
-        "requirements_by_status": counts_by(requirements, "requirement_status", RequirementStatus.choices),
+        "total_products": Product.objects.exclude(
+            supplier__record_status=SupplierStatus.ARCHIVED
+        ).count(),
+        "assessments_needing_review": assessments.filter(
+            workflow_state__in=NEEDS_REVIEW_STATES
+        ).count(),
+        "assessments_by_state": counts_by(
+            assessments, "workflow_state", WorkflowState.choices
+        ),
+        "readiness_outcomes": counts_by(
+            assessments.exclude(readiness_outcome__isnull=True),
+            "readiness_outcome",
+            ReadinessOutcome.choices,
+        ),
+        "open_requirements": requirements.filter(
+            requirement_status__in=OPEN_REQUIREMENT_STATES
+        ).count(),
+        "requirements_by_status": counts_by(
+            requirements, "requirement_status", RequirementStatus.choices
+        ),
         "work_queue": build_work_queue(now),
     }
 
@@ -173,10 +200,10 @@ def build_dashboard_summary(now=None):
 class DashboardSummaryView(APIView):
     """GET /api/v1/dashboard/summary/: read-only operational counts and work queue (M9, SCR-01)."""
 
-    permission_classes = [RolePermission]
+    permission_classes = (RolePermission,)
     policy_resource = "dashboard"
     action = "view"  # RolePermission policy action ("dashboard.view")
-    http_method_names = ["get", "head", "options"]
+    http_method_names = ("get", "head", "options")
 
     @extend_schema(
         summary="Dashboard Summary",
@@ -188,7 +215,9 @@ class DashboardSummaryView(APIView):
         responses={
             200: DashboardSummarySerializer,
             401: OpenApiResponse(description="Not authenticated."),
-            403: OpenApiResponse(description="Role not permitted by policy 'dashboard.view'."),
+            403: OpenApiResponse(
+                description="Role not permitted by policy 'dashboard.view'."
+            ),
         },
     )
     def get(self, request):

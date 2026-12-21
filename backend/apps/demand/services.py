@@ -27,7 +27,9 @@ from config.exceptions import InvalidTransition
 # ProductCategory value is "Agriculture and Food"). Must equal
 # apps.matching.schemas.matching_request.ACTIVE_CATEGORY_TOKENS (test_new33 checks it), so
 # the Ready gate and the match-run precondition agree.
-ACTIVE_CATEGORY_TOKENS = frozenset({"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"})
+ACTIVE_CATEGORY_TOKENS = frozenset(
+    {"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"}
+)
 _CATEGORY_SEPARATORS = re.compile(r"[\s\-/&]+")
 
 # UNAPPROVED (DEP-13, Adrika): reason text for an inactive-category block, pending the
@@ -84,14 +86,25 @@ def _evidence_entry_errors(entry):
         ]
 
     problems = []
-    if not any(isinstance(entry.get(key), str) and entry[key].strip() for key in EVIDENCE_TYPE_KEYS):
-        problems.append("must name the evidence type (evidence_type, document_type or document_name).")
+    if not any(
+        isinstance(entry.get(key), str) and entry[key].strip()
+        for key in EVIDENCE_TYPE_KEYS
+    ):
+        problems.append(
+            "must name the evidence type (evidence_type, document_type or document_name)."
+        )
 
-    if "classification" in entry and entry["classification"] not in EVIDENCE_CLASSIFICATIONS:
+    if (
+        "classification" in entry
+        and entry["classification"] not in EVIDENCE_CLASSIFICATIONS
+    ):
         problems.append("classification must be 'mandatory' or 'preferred'.")
     if "is_mandatory" in entry and not isinstance(entry["is_mandatory"], bool):
         problems.append("is_mandatory must be true or false.")
-    if entry.get("classification") == "mandatory" and entry.get("is_mandatory") is False:
+    if (
+        entry.get("classification") == "mandatory"
+        and entry.get("is_mandatory") is False
+    ):
         problems.append("classification 'mandatory' contradicts is_mandatory false.")
     if entry.get("classification") == "preferred" and entry.get("is_mandatory") is True:
         problems.append("classification 'preferred' contradicts is_mandatory true.")
@@ -99,7 +112,11 @@ def _evidence_entry_errors(entry):
     verification = entry.get("verification")
     level = None
     if verification is not None:
-        level = _normalised_verification(verification) if isinstance(verification, str) else None
+        level = (
+            _normalised_verification(verification)
+            if isinstance(verification, str)
+            else None
+        )
         if level not in EVIDENCE_ASSURANCE_LEVELS:
             problems.append("verification must be 'presence' or 'source_check'.")
             level = None
@@ -108,10 +125,15 @@ def _evidence_entry_errors(entry):
     if declaration is not None and not isinstance(declaration, bool):
         problems.append("declaration_permitted must be true or false.")
     if declaration is True and level == EVIDENCE_SOURCE_CHECK:
-        problems.append("a source-check criterion cannot also permit a self-declaration (CFG-01).")
+        problems.append(
+            "a source-check criterion cannot also permit a self-declaration (CFG-01)."
+        )
 
     # Same reading as request_builder._evidence: mandatory unless explicitly preferred.
-    mandatory = entry.get("classification") != "preferred" and entry.get("is_mandatory") is not False
+    mandatory = (
+        entry.get("classification") != "preferred"
+        and entry.get("is_mandatory") is not False
+    )
     if mandatory and level is None and declaration is not True and not problems:
         problems.append(
             "mandatory evidence must state its accepted assurance level: 'verification' "
@@ -167,14 +189,19 @@ def check_ready_gate(requirement):
     reason in ``blocking_reasons`` and the v1.3 field errors alongside.
     """
     _, reasons = requirement.evaluate_readiness()
-    errors = ready_gate_errors(requirement.product_category, requirement.required_evidence)
+    errors = ready_gate_errors(
+        requirement.product_category, requirement.required_evidence
+    )
     if reasons or errors:
-        blocking = list(reasons) + [message for messages in errors.values() for message in messages]
+        blocking = list(reasons) + [
+            message for messages in errors.values() for message in messages
+        ]
         raise ReadyGateBlocked(
             {"blocking_reasons": blocking, **errors},
             inactive_reason=inactive_category_reason(requirement.product_category),
             category=requirement.product_category,
         )
+
 
 # v2.2 §8.2. "Ready for Matching -> Draft" (material edit creates a new version) is not
 # offered yet: it needs requirement version history (ISSUE-008, Vishal). Closing a Draft
@@ -197,7 +224,9 @@ def _check_allowed(requirement, target):
         )
 
 
-def transition_requirement(requirement, target, *, actor, action, reason, correlation_id="", gate=None):
+def transition_requirement(
+    requirement, target, *, actor, action, reason, correlation_id="", gate=None
+):
     """
     Move ``requirement`` to ``target`` if the table allows it.
 
@@ -257,7 +286,10 @@ def mark_requirement_ready(requirement, *, actor, correlation_id=""):
                 changes={
                     # The category the gate read on the locked row, not the pre-lock copy.
                     "product_category": blocked.category,
-                    "requirement_status": {"before": requirement.requirement_status, "after": requirement.requirement_status},
+                    "requirement_status": {
+                        "before": requirement.requirement_status,
+                        "after": requirement.requirement_status,
+                    },
                 },
                 correlation_id=correlation_id,
                 raise_on_error=True,

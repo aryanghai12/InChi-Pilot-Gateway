@@ -22,7 +22,10 @@ REQUIREMENTS = "/api/v1/requirements/"
 class BuyerRequirementSpecificationTests(TestCase):
     def setUp(self):
         self.analyst = User.objects.create_user(
-            email="analyst-m5@example.test", password="Synthetic-Pass-3!", role=Role.COMMERCIAL_ANALYST, is_verified=True
+            email="analyst-m5@example.test",
+            password="Synthetic-Pass-3!",
+            role=Role.COMMERCIAL_ANALYST,
+            is_verified=True,
         )
         self.client = APIClient()
         self.client.force_login(self.analyst)
@@ -48,11 +51,16 @@ class BuyerRequirementSpecificationTests(TestCase):
                 requirement = self.make_requirement(product_specifications=blank)
                 is_ready, reasons = requirement.evaluate_readiness()
                 self.assertFalse(is_ready)
-                self.assertIn("Product specifications are required for matching readiness.", reasons)
+                self.assertIn(
+                    "Product specifications are required for matching readiness.",
+                    reasons,
+                )
 
     def test_mark_ready_blocked_without_specifications(self):
         requirement = self.make_requirement(product_specifications="")
-        response = self.client.post(f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json")
+        response = self.client.post(
+            f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("Product specifications", str(response.json()))
         requirement.refresh_from_db()
@@ -64,7 +72,10 @@ class BuyerRequirementSpecificationTests(TestCase):
         requirement = self.make_requirement()
         response = self.client.patch(
             f"{REQUIREMENTS}{requirement.pk}/",
-            {"requirement_status": "ready_for_matching", "product_specifications": "  "},
+            {
+                "requirement_status": "ready_for_matching",
+                "product_specifications": "  ",
+            },
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -74,14 +85,19 @@ class BuyerRequirementSpecificationTests(TestCase):
 
     def test_mark_ready_succeeds_with_specifications(self):
         requirement = self.make_requirement()
-        response = self.client.post(f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json")
+        response = self.client.post(
+            f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
 
     def test_update_audit_records_field_diff(self):
         requirement = self.make_requirement()
         response = self.client.patch(
             f"{REQUIREMENTS}{requirement.pk}/",
-            {"product_specifications": "Valve; brass; 50 mm", "price_unit": "METRIC_TONNE"},
+            {
+                "product_specifications": "Valve; brass; 50 mm",
+                "price_unit": "METRIC_TONNE",
+            },
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
@@ -96,23 +112,49 @@ class BuyerRequirementSpecificationTests(TestCase):
 # ---------------------------------------------------------------------------------------
 # NEW-33: BNCS configuration v1.3 (14 Dec 2026) conditions on the Ready-for-Matching gate.
 
-PRESENCE = {"document_name": "Phytosanitary certificate", "is_mandatory": True, "verification": "presence"}
-SOURCE_CHECK = {"evidence_type": "FSSAI_LICENCE", "classification": "mandatory", "verification": "Source-Check"}
-DECLARATION = {"document_name": "Origin declaration", "is_mandatory": True, "declaration_permitted": True}
+PRESENCE = {
+    "document_name": "Phytosanitary certificate",
+    "is_mandatory": True,
+    "verification": "presence",
+}
+SOURCE_CHECK = {
+    "evidence_type": "FSSAI_LICENCE",
+    "classification": "mandatory",
+    "verification": "Source-Check",
+}
+DECLARATION = {
+    "document_name": "Origin declaration",
+    "is_mandatory": True,
+    "declaration_permitted": True,
+}
 PREFERRED_NO_LEVEL = {"document_name": "Organic certificate", "is_mandatory": False}
 
 INVALID_MANDATORY_EVIDENCE = {
-    "missing assurance level": [{"document_name": "Phytosanitary certificate", "is_mandatory": True}],
+    "missing assurance level": [
+        {"document_name": "Phytosanitary certificate", "is_mandatory": True}
+    ],
     "null verification": [{"evidence_type": "LAB_REPORT", "verification": None}],
-    "unrecognised verification": [{"document_name": "Lab report", "verification": "audited"}],
-    "declaration not true": [{"document_name": "Lab report", "declaration_permitted": "yes"}],
+    "unrecognised verification": [
+        {"document_name": "Lab report", "verification": "audited"}
+    ],
+    "declaration not true": [
+        {"document_name": "Lab report", "declaration_permitted": "yes"}
+    ],
     "plain string item": ["Phytosanitary certificate"],
     "source check plus declaration": [
-        {"document_name": "Lab report", "verification": "source_check", "declaration_permitted": True}
+        {
+            "document_name": "Lab report",
+            "verification": "source_check",
+            "declaration_permitted": True,
+        }
     ],
     "no evidence type": [{"verification": "presence"}],
     "contradictory classification": [
-        {"document_name": "Lab report", "classification": "mandatory", "is_mandatory": False}
+        {
+            "document_name": "Lab report",
+            "classification": "mandatory",
+            "is_mandatory": False,
+        }
     ],
     "not a list": {"document_name": "Lab report", "verification": "presence"},
 }
@@ -121,7 +163,9 @@ INVALID_MANDATORY_EVIDENCE = {
 class ReadyGateV13Base(TestCase):
     def setUp(self):
         self.analyst = User.objects.create_user(
-            email="analyst-new33@example.test", password="Synthetic-Pass-33!", role=Role.COMMERCIAL_ANALYST,
+            email="analyst-new33@example.test",
+            password="Synthetic-Pass-33!",
+            role=Role.COMMERCIAL_ANALYST,
             is_verified=True,
         )
         self.client = APIClient()
@@ -144,11 +188,15 @@ class ReadyGateV13Base(TestCase):
         return BuyerRequirement.objects.create(**values)
 
     def mark_ready(self, requirement):
-        return self.client.post(f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json")
+        return self.client.post(
+            f"{REQUIREMENTS}{requirement.pk}/mark-ready/", {}, format="json"
+        )
 
     def assert_unchanged(self, requirement, expected_status=RequirementStatus.DRAFT):
         requirement.refresh_from_db()
-        self.assertEqual((requirement.requirement_status, requirement.version), (expected_status, 1))
+        self.assertEqual(
+            (requirement.requirement_status, requirement.version), (expected_status, 1)
+        )
 
     def create_payload(self, **overrides):
         payload = {
@@ -173,7 +221,9 @@ class MarkReadyEvidenceAssuranceTests(ReadyGateV13Base):
             with self.subTest(case=case):
                 requirement = self.make_requirement(required_evidence=evidence)
                 response = self.mark_ready(requirement)
-                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.content)
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST, response.content
+                )
                 body = response.json()
                 self.assertEqual(body["code"], "validation_error")
                 self.assertTrue(body["field_errors"]["required_evidence"])
@@ -185,27 +235,46 @@ class MarkReadyEvidenceAssuranceTests(ReadyGateV13Base):
             "presence": [PRESENCE],
             "source check (normalised spelling)": [SOURCE_CHECK],
             "declaration permitted": [DECLARATION],
-            "mixed with a preferred entry that has no level": [PRESENCE, DECLARATION, PREFERRED_NO_LEVEL],
+            "mixed with a preferred entry that has no level": [
+                PRESENCE,
+                DECLARATION,
+                PREFERRED_NO_LEVEL,
+            ],
             "no evidence criteria": [],
         }
         for case, evidence in cases.items():
             with self.subTest(case=case):
                 requirement = self.make_requirement(required_evidence=evidence)
                 response = self.mark_ready(requirement)
-                self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+                self.assertEqual(
+                    response.status_code, status.HTTP_200_OK, response.content
+                )
                 requirement.refresh_from_db()
-                self.assertEqual((requirement.requirement_status, requirement.version), ("ready_for_matching", 2))
+                self.assertEqual(
+                    (requirement.requirement_status, requirement.version),
+                    ("ready_for_matching", 2),
+                )
 
     def test_malformed_preferred_entry_is_still_blocked(self):
-        requirement = self.make_requirement(required_evidence=[
-            {"document_name": "Lab report", "is_mandatory": False, "verification": "source_check",
-             "declaration_permitted": True},
-        ])
-        self.assertEqual(self.mark_ready(requirement).status_code, status.HTTP_400_BAD_REQUEST)
+        requirement = self.make_requirement(
+            required_evidence=[
+                {
+                    "document_name": "Lab report",
+                    "is_mandatory": False,
+                    "verification": "source_check",
+                    "declaration_permitted": True,
+                },
+            ]
+        )
+        self.assertEqual(
+            self.mark_ready(requirement).status_code, status.HTTP_400_BAD_REQUEST
+        )
         self.assert_unchanged(requirement)
 
     def test_no_default_level_is_written_back(self):
-        evidence = [{"document_name": "Phytosanitary certificate", "is_mandatory": True}]
+        evidence = [
+            {"document_name": "Phytosanitary certificate", "is_mandatory": True}
+        ]
         requirement = self.make_requirement(required_evidence=evidence)
         self.mark_ready(requirement)
         requirement.refresh_from_db()
@@ -216,49 +285,80 @@ class MarkReadyInactiveCategoryTests(ReadyGateV13Base):
     """v1.3-C4 / CFG-04: only AGRICULTURE_FOOD reaches Ready; a block is recorded with its reason."""
 
     def test_inactive_category_is_blocked_and_the_denial_is_audited(self):
-        for category in (ProductCategory.CHEMICALS, ProductCategory.TEXTILES, ProductCategory.ENGINEERING_GOODS):
+        for category in (
+            ProductCategory.CHEMICALS,
+            ProductCategory.TEXTILES,
+            ProductCategory.ENGINEERING_GOODS,
+        ):
             with self.subTest(category=category):
                 requirement = self.make_requirement(product_category=category)
                 response = self.mark_ready(requirement)
-                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.content)
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST, response.content
+                )
                 body = response.json()
                 self.assertEqual(body["code"], "validation_error")
-                self.assertIn("not active for the MVP", body["field_errors"]["product_category"][0])
-                self.assertIn("not active for the MVP", " ".join(body["field_errors"]["blocking_reasons"]))
+                self.assertIn(
+                    "not active for the MVP",
+                    body["field_errors"]["product_category"][0],
+                )
+                self.assertIn(
+                    "not active for the MVP",
+                    " ".join(body["field_errors"]["blocking_reasons"]),
+                )
                 self.assert_unchanged(requirement)
 
                 # The denied event survives the rolled-back transition.
-                event = AuditEvent.objects.get(object_id=str(requirement.pk), action="mark_ready")
-                self.assertEqual((event.outcome, event.object_type), ("denied", "buyerrequirement"))
+                event = AuditEvent.objects.get(
+                    object_id=str(requirement.pk), action="mark_ready"
+                )
+                self.assertEqual(
+                    (event.outcome, event.object_type), ("denied", "buyerrequirement")
+                )
                 self.assertIn(category, event.reason)
                 self.assertIn("v1.3-C4", event.reason)
                 self.assertEqual(event.actor, self.analyst)
                 self.assertEqual(event.changes["product_category"], category)
 
-    def test_closed_or_ready_inactive_requirement_gets_invalid_transition_without_block_audit(self):
+    def test_closed_or_ready_inactive_requirement_gets_invalid_transition_without_block_audit(
+        self,
+    ):
         for start in (RequirementStatus.CLOSED, RequirementStatus.READY_FOR_MATCHING):
             with self.subTest(start=start):
-                requirement = self.make_requirement(start, product_category=ProductCategory.CHEMICALS)
+                requirement = self.make_requirement(
+                    start, product_category=ProductCategory.CHEMICALS
+                )
                 response = self.mark_ready(requirement)
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertEqual(response.json()["code"], "invalid_transition")
                 self.assert_unchanged(requirement, start)
-                self.assertFalse(AuditEvent.objects.filter(object_id=str(requirement.pk)).exists())
+                self.assertFalse(
+                    AuditEvent.objects.filter(object_id=str(requirement.pk)).exists()
+                )
 
     def test_evidence_only_block_writes_no_audit_event(self):
-        requirement = self.make_requirement(required_evidence=["Phytosanitary certificate"])
-        self.assertEqual(self.mark_ready(requirement).status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertFalse(AuditEvent.objects.filter(object_id=str(requirement.pk)).exists())
+        requirement = self.make_requirement(
+            required_evidence=["Phytosanitary certificate"]
+        )
+        self.assertEqual(
+            self.mark_ready(requirement).status_code, status.HTTP_400_BAD_REQUEST
+        )
+        self.assertFalse(
+            AuditEvent.objects.filter(object_id=str(requirement.pk)).exists()
+        )
 
     def test_active_category_passes(self):
         requirement = self.make_requirement()
         self.assertEqual(self.mark_ready(requirement).status_code, status.HTTP_200_OK)
-        event = AuditEvent.objects.get(object_id=str(requirement.pk), action="mark_ready")
+        event = AuditEvent.objects.get(
+            object_id=str(requirement.pk), action="mark_ready"
+        )
         self.assertEqual(event.outcome, "success")
 
     def test_blocking_reasons_on_read_include_the_v13_conditions(self):
         requirement = self.make_requirement(
-            product_category=ProductCategory.TEXTILES, required_evidence=[{"document_name": "Lab report"}]
+            product_category=ProductCategory.TEXTILES,
+            required_evidence=[{"document_name": "Lab report"}],
         )
         data = self.client.get(f"{REQUIREMENTS}{requirement.pk}/").json()
         self.assertEqual(data["completeness_status"], "Incomplete")
@@ -272,50 +372,91 @@ class SerializerReadyPathTests(ReadyGateV13Base):
 
     def test_create_as_ready_enforces_c3_and_c4(self):
         cases = {
-            "inactive category": ({"product_category": "Chemicals"}, "product_category"),
+            "inactive category": (
+                {"product_category": "Chemicals"},
+                "product_category",
+            ),
             "missing assurance level": (
-                {"required_evidence": [{"document_name": "Lab report", "is_mandatory": True}]}, "required_evidence"
+                {
+                    "required_evidence": [
+                        {"document_name": "Lab report", "is_mandatory": True}
+                    ]
+                },
+                "required_evidence",
             ),
         }
         for case, (overrides, field) in cases.items():
             with self.subTest(case=case):
-                response = self.client.post(REQUIREMENTS, self.create_payload(**overrides), format="json")
-                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.content)
+                response = self.client.post(
+                    REQUIREMENTS, self.create_payload(**overrides), format="json"
+                )
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST, response.content
+                )
                 self.assertIn(field, response.json()["field_errors"])
         self.assertEqual(BuyerRequirement.objects.count(), 0)
-        self.assertFalse(AuditEvent.objects.filter(object_type="buyerrequirement").exists())
+        self.assertFalse(
+            AuditEvent.objects.filter(object_type="buyerrequirement").exists()
+        )
 
     def test_create_as_ready_in_active_category_with_levels_succeeds(self):
         response = self.client.post(
-            REQUIREMENTS, self.create_payload(required_evidence=[PRESENCE, DECLARATION]), format="json"
+            REQUIREMENTS,
+            self.create_payload(required_evidence=[PRESENCE, DECLARATION]),
+            format="json",
         )
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.content)
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
         self.assertEqual(response.json()["requirement_status"], "ready_for_matching")
 
     def test_draft_in_inactive_category_can_still_be_saved(self):
-        payload = self.create_payload(product_category="Textiles", requirement_status="draft",
-                                      required_evidence=["Lab report"])
+        payload = self.create_payload(
+            product_category="Textiles",
+            requirement_status="draft",
+            required_evidence=["Lab report"],
+        )
         response = self.client.post(REQUIREMENTS, payload, format="json")
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.content)
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
         self.assertEqual(response.json()["requirement_status"], "draft")
 
     def test_patch_of_ready_requirement_enforces_c3_and_c4(self):
-        requirement = self.make_requirement(RequirementStatus.READY_FOR_MATCHING, required_evidence=[PRESENCE])
+        requirement = self.make_requirement(
+            RequirementStatus.READY_FOR_MATCHING, required_evidence=[PRESENCE]
+        )
         url = f"{REQUIREMENTS}{requirement.pk}/"
         for case, payload, field in (
-            ("inactive category", {"product_category": "Chemicals"}, "product_category"),
-            ("evidence without level", {"required_evidence": [{"document_name": "Lab report"}]}, "required_evidence"),
+            (
+                "inactive category",
+                {"product_category": "Chemicals"},
+                "product_category",
+            ),
+            (
+                "evidence without level",
+                {"required_evidence": [{"document_name": "Lab report"}]},
+                "required_evidence",
+            ),
         ):
             with self.subTest(case=case):
                 response = self.client.patch(url, payload, format="json")
-                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.content)
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST, response.content
+                )
                 self.assertIn(field, response.json()["field_errors"])
                 requirement.refresh_from_db()
                 self.assertEqual(
-                    (requirement.product_category, requirement.required_evidence, requirement.version),
+                    (
+                        requirement.product_category,
+                        requirement.required_evidence,
+                        requirement.version,
+                    ),
                     (ProductCategory.AGRICULTURE_AND_FOOD, [PRESENCE], 1),
                 )
-        ok = self.client.patch(url, {"requirement_notes": "Buyer confirmed sample size"}, format="json")
+        ok = self.client.patch(
+            url, {"requirement_notes": "Buyer confirmed sample size"}, format="json"
+        )
         self.assertEqual(ok.status_code, status.HTTP_200_OK, ok.content)
 
 
@@ -331,11 +472,19 @@ class ReadyGateAlignmentTests(SimpleTestCase):
         from apps.matching.services.matching_service import category_is_active
 
         spellings = [c.value for c in ProductCategory] + [
-            "AGRICULTURE_FOOD", "Agriculture & Food", "agri-food", "", None, "Agriculture",
+            "AGRICULTURE_FOOD",
+            "Agriculture & Food",
+            "agri-food",
+            "",
+            None,
+            "Agriculture",
         ]
         for spelling in spellings:
             with self.subTest(spelling=spelling):
-                self.assertEqual(services.category_is_active(spelling), category_is_active(spelling))
+                self.assertEqual(
+                    services.category_is_active(spelling), category_is_active(spelling)
+                )
         self.assertEqual(
-            [c.value for c in ProductCategory if services.category_is_active(c.value)], ["Agriculture and Food"]
+            [c.value for c in ProductCategory if services.category_is_active(c.value)],
+            ["Agriculture and Food"],
         )

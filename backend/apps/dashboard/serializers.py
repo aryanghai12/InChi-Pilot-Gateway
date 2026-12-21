@@ -20,16 +20,23 @@ from apps.registry.models import SupplierStatus
 
 def _choice_count_serializer(name, choices, doc):
     """Build a serializer with one non-negative integer field per choice value."""
-    fields = {value: serializers.IntegerField(min_value=0, help_text=f"Count of '{label}'.") for value, label in choices}
+    fields = {
+        value: serializers.IntegerField(min_value=0, help_text=f"Count of '{label}'.")
+        for value, label in choices
+    }
     fields["__doc__"] = doc
     return type(name, (serializers.Serializer,), fields)
 
 
 SuppliersByStatusSerializer = _choice_count_serializer(
-    "SuppliersByStatus", SupplierStatus.choices, "Supplier records per record_status, including archived."
+    "SuppliersByStatus",
+    SupplierStatus.choices,
+    "Supplier records per record_status, including archived.",
 )
 AssessmentsByStateSerializer = _choice_count_serializer(
-    "AssessmentsByState", WorkflowState.choices, "Readiness assessments per workflow_state, excluding archived suppliers."
+    "AssessmentsByState",
+    WorkflowState.choices,
+    "Readiness assessments per workflow_state, excluding archived suppliers.",
 )
 ReadinessOutcomesSerializer = _choice_count_serializer(
     "ReadinessOutcomeCounts",
@@ -38,7 +45,9 @@ ReadinessOutcomesSerializer = _choice_count_serializer(
     "Categorical counts only; no percentage or score.",
 )
 RequirementsByStatusSerializer = _choice_count_serializer(
-    "RequirementsByStatus", RequirementStatus.choices, "Buyer requirements per requirement_status."
+    "RequirementsByStatus",
+    RequirementStatus.choices,
+    "Buyer requirements per requirement_status.",
 )
 
 
@@ -46,34 +55,56 @@ class WorkQueueItemSerializer(serializers.Serializer):
     """One SCR-01 work-queue row: Record ID | Type | State | Owner | Age | Action."""
 
     record_id = serializers.UUIDField()
-    type = serializers.ChoiceField(choices=["readiness_assessment", "buyer_requirement"])
+    type = serializers.ChoiceField(
+        choices=["readiness_assessment", "buyer_requirement"]
+    )
     title = serializers.CharField()
-    state = serializers.CharField(help_text="Machine state code (workflow_state or requirement_status).")
+    state = serializers.CharField(
+        help_text="Machine state code (workflow_state or requirement_status)."
+    )
     state_display = serializers.CharField()
-    owner = serializers.CharField(allow_null=True, help_text="Owner email, or null when unassigned.")
-    age_days = serializers.IntegerField(min_value=0, help_text="Whole days since the record was last updated (UTC).")
+    owner = serializers.CharField(
+        allow_null=True, help_text="Owner email, or null when unassigned."
+    )
+    age_days = serializers.IntegerField(
+        min_value=0, help_text="Whole days since the record was last updated (UTC)."
+    )
     updated_at = serializers.DateTimeField()
     action = serializers.ChoiceField(
-        choices=["start_review", "complete_review", "submit_assessment", "mark_ready", "ready_for_matching"],
+        choices=[
+            "start_review",
+            "complete_review",
+            "submit_assessment",
+            "mark_ready",
+            "ready_for_matching",
+        ],
         help_text=(
             "Suggested next step. 'ready_for_matching' means the requirement is waiting for a match run; "
             "no matching endpoint exists yet (M6)."
         ),
     )
-    route = serializers.ChoiceField(choices=["/readiness", "/requirements"], help_text="Frontend route for the record.")
+    route = serializers.ChoiceField(
+        choices=["/readiness", "/requirements"],
+        help_text="Frontend route for the record.",
+    )
 
 
 class DashboardSummarySerializer(serializers.Serializer):
     """GET /api/v1/dashboard/summary/ response."""
 
-    generated_at = serializers.DateTimeField(help_text="UTC time the counts were computed.")
-    total_suppliers = serializers.IntegerField(min_value=0, help_text="Suppliers whose record_status is not archived.")
+    generated_at = serializers.DateTimeField(
+        help_text="UTC time the counts were computed."
+    )
+    total_suppliers = serializers.IntegerField(
+        min_value=0, help_text="Suppliers whose record_status is not archived."
+    )
     suppliers_by_status = SuppliersByStatusSerializer()
     total_products = serializers.IntegerField(
         min_value=0, help_text="Products whose parent supplier is not archived."
     )
     assessments_needing_review = serializers.IntegerField(
-        min_value=0, help_text="Assessments in submitted or under_review whose supplier is not archived."
+        min_value=0,
+        help_text="Assessments in submitted or under_review whose supplier is not archived.",
     )
     assessments_by_state = AssessmentsByStateSerializer()
     readiness_outcomes = ReadinessOutcomesSerializer()
@@ -81,4 +112,7 @@ class DashboardSummarySerializer(serializers.Serializer):
         min_value=0, help_text="Buyer requirements in draft or ready_for_matching."
     )
     requirements_by_status = RequirementsByStatusSerializer()
-    work_queue = WorkQueueItemSerializer(many=True, help_text="Up to 20 open items (assessments of non-archived suppliers and open requirements), most recently updated first.")
+    work_queue = WorkQueueItemSerializer(
+        many=True,
+        help_text="Up to 20 open items (assessments of non-archived suppliers and open requirements), most recently updated first.",
+    )

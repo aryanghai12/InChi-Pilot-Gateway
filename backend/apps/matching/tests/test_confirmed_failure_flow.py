@@ -54,7 +54,8 @@ class _InProcessRulesEngine:
 
 
 @unittest.skipUnless(
-    ENGINE_AVAILABLE or REQUIRE_ENGINE_TESTS, "FastAPI engine dependencies are not installed."
+    ENGINE_AVAILABLE or REQUIRE_ENGINE_TESTS,
+    "FastAPI engine dependencies are not installed.",
 )
 class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
     def setUp(self):
@@ -63,7 +64,11 @@ class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
         self.reviewer = self.users[Role.REVIEWER]
         # A source check is required, so a received-but-unverified document cannot pass (CFG-01).
         self.requirement.required_evidence = [
-            {"document_name": EVIDENCE_TYPE, "is_mandatory": True, "verification": "source_check"}
+            {
+                "document_name": EVIDENCE_TYPE,
+                "is_mandatory": True,
+                "verification": "source_check",
+            }
         ]
         self.requirement.save()
 
@@ -82,7 +87,9 @@ class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
         self.assertEqual(body["status"], MatchRun.Status.COMPLETED, body)
         [result] = body["results"]
         [finding] = [
-            f for f in result["mandatory_findings"] if EVIDENCE_TYPE in f["detail"].upper()
+            f
+            for f in result["mandatory_findings"]
+            if EVIDENCE_TYPE in f["detail"].upper()
         ]
         return result, finding
 
@@ -100,7 +107,10 @@ class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
         self.assertEqual(finding["outcome"], "UNKNOWN", finding)
         self.assertNotEqual(result["eligibility_result"], "NOT_ELIGIBLE", result)
         self.assertIsNone(
-            self.engine.requests[-1].candidates[0].evidence[0].reviewer_confirmed_failure
+            self.engine.requests[-1]
+            .candidates[0]
+            .evidence[0]
+            .reviewer_confirmed_failure
         )
 
         confirmed = self.confirm(evidence)
@@ -162,7 +172,9 @@ class EvidencePayloadConfirmedFailureTests(SimpleTestCase):
     def test_items_without_the_relation_or_without_failures_send_none(self):
         self.assertIsNone(_evidence_payload(self.item()).reviewer_confirmed_failure)
         self.assertIsNone(
-            _evidence_payload(self.item(confirmed_failures=[])).reviewer_confirmed_failure
+            _evidence_payload(
+                self.item(confirmed_failures=[])
+            ).reviewer_confirmed_failure
         )
 
     def test_the_latest_failure_is_sent(self):

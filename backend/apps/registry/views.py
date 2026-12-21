@@ -1,26 +1,26 @@
 from django.db import transaction
-from rest_framework import viewsets, status, filters
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
 from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
+    EvidenceItem,
+    Product,
     Supplier,
     SupplierStatus,
-    Product,
-    EvidenceItem,
 )
 from apps.registry.serializers import (
     ConfirmedEvidenceFailureSerializer,
-    SupplierSerializer,
-    ProductSerializer,
     EvidenceConfirmFailureSerializer,
     EvidenceItemSerializer,
     EvidenceVerifySerializer,
+    ProductSerializer,
+    SupplierSerializer,
 )
 
 
@@ -33,11 +33,11 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
     queryset = Supplier.objects.all().order_by("-created_at")
     serializer_class = SupplierSerializer
-    permission_classes = [RolePermission]
+    permission_classes = (RolePermission,)
     policy_resource = "supplier"
 
-    filter_backends = [filters.SearchFilter]
-    search_fields = ["legal_name", "trade_name", "contact_name", "industry_description"]
+    filter_backends = (filters.SearchFilter,)
+    search_fields = ("legal_name", "trade_name", "contact_name", "industry_description")
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -86,7 +86,10 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         summary="Mark Supplier Complete",
         description="Transitions a supplier from Draft to Complete after verifying all mandatory fields.",
         request=None,
-        responses={200: SupplierSerializer, 400: OpenApiResponse(description="Validation failed.")},
+        responses={
+            200: SupplierSerializer,
+            400: OpenApiResponse(description="Validation failed."),
+        },
     )
     @action(detail=True, methods=["post"], url_path="complete")
     @transaction.atomic
@@ -96,11 +99,20 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         # Validate complete gate fields
         errors = {}
         if not supplier.legal_name or not supplier.legal_name.strip():
-            errors["legal_name"] = ["Legal / registered business name is required to mark supplier as Complete."]
-        if not supplier.country_of_registration or not supplier.country_of_registration.strip():
-            errors["country_of_registration"] = ["Country of registration is required to mark supplier as Complete."]
+            errors["legal_name"] = [
+                "Legal / registered business name is required to mark supplier as Complete."
+            ]
+        if (
+            not supplier.country_of_registration
+            or not supplier.country_of_registration.strip()
+        ):
+            errors["country_of_registration"] = [
+                "Country of registration is required to mark supplier as Complete."
+            ]
         if not supplier.supplier_type or not supplier.supplier_type.strip():
-            errors["supplier_type"] = ["Supplier type classification is required to mark supplier as Complete."]
+            errors["supplier_type"] = [
+                "Supplier type classification is required to mark supplier as Complete."
+            ]
 
         if errors:
             return Response(
@@ -173,11 +185,16 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
     queryset = Product.objects.select_related("supplier").all().order_by("-created_at")
     serializer_class = ProductSerializer
-    permission_classes = [RolePermission]
+    permission_classes = (RolePermission,)
     policy_resource = "product"
 
-    filter_backends = [filters.SearchFilter]
-    search_fields = ["product_name", "product_category", "description", "product_name_zh"]
+    filter_backends = (filters.SearchFilter,)
+    search_fields = (
+        "product_name",
+        "product_category",
+        "description",
+        "product_name_zh",
+    )
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -222,6 +239,7 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             correlation_id=correlation_id,
         )
 
+
 class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     Evidence metadata viewset (EVD-01 to EVD-10).
@@ -231,7 +249,7 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
     queryset = EvidenceItem.objects.all().order_by("-created_at")
     serializer_class = EvidenceItemSerializer
-    permission_classes = [RolePermission]
+    permission_classes = (RolePermission,)
     policy_resource = "evidence"
 
     def get_queryset(self):
@@ -256,7 +274,9 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             obj=evidence,
             outcome="success",
             reason=f"Evidence item {evidence.document_name} created.",
-            changes={"document_type": {"before": None, "after": evidence.document_type}},
+            changes={
+                "document_type": {"before": None, "after": evidence.document_type}
+            },
             correlation_id=correlation_id,
         )
 
@@ -285,7 +305,10 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             "The status change and its audit event commit together."
         ),
         request=EvidenceVerifySerializer,
-        responses={200: EvidenceItemSerializer, 400: OpenApiResponse(description="Validation error.")},
+        responses={
+            200: EvidenceItemSerializer,
+            400: OpenApiResponse(description="Validation error."),
+        },
     )
     @action(detail=True, methods=["post"], url_path="verify")
     def verify(self, request, pk=None):
@@ -342,7 +365,9 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="confirm-failure")
     def confirm_failure(self, request, pk=None):
         evidence = self.get_object()
-        data = EvidenceConfirmFailureSerializer(data=request.data, context={"evidence": evidence})
+        data = EvidenceConfirmFailureSerializer(
+            data=request.data, context={"evidence": evidence}
+        )
         data.is_valid(raise_exception=True)
         criterion_id = data.validated_data["criterion_id"]
         reason = data.validated_data["reason"]
@@ -372,9 +397,12 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
                 audit_event=audit_event,
             )
 
-        failure = ConfirmedEvidenceFailure.objects.select_related("reviewer").get(pk=failure.pk)
+        failure = ConfirmedEvidenceFailure.objects.select_related("reviewer").get(
+            pk=failure.pk
+        )
         return Response(
-            ConfirmedEvidenceFailureSerializer(failure).data, status=status.HTTP_201_CREATED
+            ConfirmedEvidenceFailureSerializer(failure).data,
+            status=status.HTTP_201_CREATED,
         )
 
     @extend_schema(

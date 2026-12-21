@@ -63,13 +63,21 @@ class DispositionApiBase(MatchRunApiBase):
             error_reference="ERR-SYNTHETIC",
         )
 
-    def decide(self, result=None, outcome=ACCEPT, reason="Synthetic decision reason.", user=None):
+    def decide(
+        self,
+        result=None,
+        outcome=ACCEPT,
+        reason="Synthetic decision reason.",
+        user=None,
+    ):
         payload = {
             "match_result": str((result or self.eligible).pk),
             "outcome": outcome,
             "reason": reason,
         }
-        return self.client_as(user or self.reviewer).post(DISPOSITIONS, payload, format="json")
+        return self.client_as(user or self.reviewer).post(
+            DISPOSITIONS, payload, format="json"
+        )
 
 
 class DispositionAccessTests(DispositionApiBase):
@@ -78,7 +86,9 @@ class DispositionAccessTests(DispositionApiBase):
     def test_anonymous_gets_401(self):
         disposition_id = self.decide().json()["id"]
         anonymous = self.client_as(None)
-        self.assertEqual(anonymous.get(DISPOSITIONS).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(
+            anonymous.get(DISPOSITIONS).status_code, status.HTTP_401_UNAUTHORIZED
+        )
         self.assertEqual(
             anonymous.get(f"{DISPOSITIONS}{disposition_id}/").status_code,
             status.HTTP_401_UNAUTHORIZED,
@@ -122,7 +132,9 @@ class DispositionAccessTests(DispositionApiBase):
                     response = getattr(client, method)(
                         url, {"outcome": REJECT, "reason": "Overwrite"}, format="json"
                     )
-                    self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+                    self.assertEqual(
+                        response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+                    )
         stored = MatchDisposition.objects.get()
         self.assertEqual(stored.outcome, ACCEPT)
         self.assertEqual(stored.reason, "Synthetic decision reason.")
@@ -153,15 +165,21 @@ class DispositionCreateTests(DispositionApiBase):
 
         stored = MatchDisposition.objects.get(pk=body["id"])
         self.assertEqual(stored.actor, self.reviewer)
-        event = AuditEvent.objects.get(object_type="matchdisposition", object_id=str(stored.pk))
+        event = AuditEvent.objects.get(
+            object_type="matchdisposition", object_id=str(stored.pk)
+        )
         self.assertEqual(event.action, "create")
         self.assertEqual(event.outcome, "success")
         self.assertEqual(event.actor, self.reviewer)
         self.assertEqual(event.reason, "Meets every mandatory rule.")
         self.assertEqual(event.changes["outcome"], {"before": None, "after": ACCEPT})
-        self.assertEqual(event.changes["match_result_id"]["after"], str(self.eligible.pk))
+        self.assertEqual(
+            event.changes["match_result_id"]["after"], str(self.eligible.pk)
+        )
         self.assertEqual(event.changes["match_run_id"]["after"], str(self.run.pk))
-        self.assertEqual(event.changes["candidate_id"]["after"], self.eligible.candidate_id)
+        self.assertEqual(
+            event.changes["candidate_id"]["after"], self.eligible.candidate_id
+        )
 
     def test_accept_only_for_eligible_hold_and_reject_for_any_result(self):
         """M7-AC5."""
@@ -176,12 +194,14 @@ class DispositionCreateTests(DispositionApiBase):
             for outcome in (HOLD, REJECT):
                 with self.subTest(eligibility=eligibility, outcome=outcome):
                     self.assertEqual(
-                        self.decide(result, outcome).status_code, status.HTTP_201_CREATED
+                        self.decide(result, outcome).status_code,
+                        status.HTTP_201_CREATED,
                     )
         for outcome in (ACCEPT, HOLD, REJECT):
             with self.subTest(eligibility=ELIGIBLE, outcome=outcome):
                 self.assertEqual(
-                    self.decide(self.eligible, outcome).status_code, status.HTTP_201_CREATED
+                    self.decide(self.eligible, outcome).status_code,
+                    status.HTTP_201_CREATED,
                 )
 
     def test_result_of_a_failed_run_cannot_have_a_disposition(self):
@@ -218,14 +238,18 @@ class DispositionCreateTests(DispositionApiBase):
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(field, response.json()["field_errors"])
         self.assertFalse(MatchDisposition.objects.exists())
-        self.assertFalse(AuditEvent.objects.filter(object_type="matchdisposition").exists())
+        self.assertFalse(
+            AuditEvent.objects.filter(object_type="matchdisposition").exists()
+        )
 
     def test_a_change_is_a_new_version_that_supersedes_the_previous_one(self):
         first = self.decide(outcome=HOLD, reason="Need the latest certificate.").json()
         second = self.decide(outcome=ACCEPT, reason="Certificate received.").json()
         third = self.decide(outcome=REJECT, reason="Buyer withdrew interest.").json()
 
-        self.assertEqual([first["version"], second["version"], third["version"]], [1, 2, 3])
+        self.assertEqual(
+            [first["version"], second["version"], third["version"]], [1, 2, 3]
+        )
         self.assertIsNone(first["supersedes"])
         self.assertEqual(second["supersedes"], first["id"])
         self.assertEqual(third["supersedes"], second["id"])
@@ -241,13 +265,17 @@ class DispositionCreateTests(DispositionApiBase):
 
     def test_audit_failure_rolls_back_the_disposition(self):
         """ISSUE-006: no disposition without its audit event."""
-        with patch("apps.matching.views.record_event", side_effect=RuntimeError("audit down")):
+        with patch(
+            "apps.matching.views.record_event", side_effect=RuntimeError("audit down")
+        ):
             response = self.decide()
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.assertEqual(response.json()["code"], "internal_error")
         self.assertNotIn("audit down", response.content.decode())
         self.assertFalse(MatchDisposition.objects.exists())
-        self.assertFalse(AuditEvent.objects.filter(object_type="matchdisposition").exists())
+        self.assertFalse(
+            AuditEvent.objects.filter(object_type="matchdisposition").exists()
+        )
 
     def test_concurrent_version_clash_is_409_conflict(self):
         with patch(
@@ -257,14 +285,20 @@ class DispositionCreateTests(DispositionApiBase):
             response = self.decide()
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(response.json()["code"], "conflict")
-        self.assertFalse(AuditEvent.objects.filter(object_type="matchdisposition").exists())
+        self.assertFalse(
+            AuditEvent.objects.filter(object_type="matchdisposition").exists()
+        )
 
 
 class DispositionListTests(DispositionApiBase):
     def setUp(self):
         super().setUp()
-        self.other_requirement = self.make_requirement(requirement_title="Synthetic black pepper")
-        other_run = MatchRun.objects.get(pk=self.start(self.other_requirement).json()["id"])
+        self.other_requirement = self.make_requirement(
+            requirement_title="Synthetic black pepper"
+        )
+        other_run = MatchRun.objects.get(
+            pk=self.start(self.other_requirement).json()["id"]
+        )
         self.other_result = other_run.results.get()
         self.first = self.decide(outcome=HOLD, reason="First").json()
         self.second = self.decide(outcome=ACCEPT, reason="Second").json()
@@ -289,7 +323,9 @@ class DispositionListTests(DispositionApiBase):
             self.ids(f"?match_result_id={self.eligible.pk}"),
             [self.second["id"], self.first["id"]],
         )
-        self.assertEqual(self.ids(f"?match_run_id={self.other_result.run_id}"), [self.third["id"]])
+        self.assertEqual(
+            self.ids(f"?match_run_id={self.other_result.run_id}"), [self.third["id"]]
+        )
         self.assertEqual(
             self.ids(f"?requirement_id={self.requirement.pk}"),
             [self.second["id"], self.first["id"]],
@@ -318,7 +354,9 @@ class DispositionListTests(DispositionApiBase):
 
         def list_queries():
             with CaptureQueriesContext(connection) as ctx:
-                self.assertEqual(client.get(DISPOSITIONS).status_code, status.HTTP_200_OK)
+                self.assertEqual(
+                    client.get(DISPOSITIONS).status_code, status.HTTP_200_OK
+                )
             return len(ctx)
 
         baseline = list_queries()
@@ -329,7 +367,9 @@ class DispositionListTests(DispositionApiBase):
 
 class CurrentDispositionOnRunsTests(DispositionApiBase):
     def result_in_run(self, run_id=None):
-        body = self.client_as(self.analyst).get(f"{RUNS}{run_id or self.run.pk}/").json()
+        body = (
+            self.client_as(self.analyst).get(f"{RUNS}{run_id or self.run.pk}/").json()
+        )
         return next(r for r in body["results"] if r["id"] == str(self.eligible.pk))
 
     def test_no_disposition_is_ever_set_automatically(self):
@@ -348,7 +388,9 @@ class CurrentDispositionOnRunsTests(DispositionApiBase):
         self.assertEqual(result["current_disposition"]["id"], latest["id"])
         self.assertEqual(result["current_disposition"]["version"], 2)
         self.assertEqual(result["current_disposition"]["outcome"], ACCEPT)
-        self.assertEqual(result["current_disposition"]["match_run_id"], str(self.run.pk))
+        self.assertEqual(
+            result["current_disposition"]["match_run_id"], str(self.run.pk)
+        )
         # The M6 fields are unchanged.
         self.assertEqual(result["eligibility_result"], ELIGIBLE)
         self.assertIn("mandatory_findings", result)

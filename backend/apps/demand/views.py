@@ -1,7 +1,7 @@
-from rest_framework import viewsets, status, filters
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
 from apps.audit.mixins import AtomicMutationMixin
@@ -24,17 +24,17 @@ class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
     queryset = BuyerRequirement.objects.all().order_by("-created_at")
     serializer_class = BuyerRequirementSerializer
-    permission_classes = [RolePermission]
+    permission_classes = (RolePermission,)
     policy_resource = "requirement"
 
-    filter_backends = [filters.SearchFilter]
-    search_fields = [
+    filter_backends = (filters.SearchFilter,)
+    search_fields = (
         "buyer_organisation_name",
         "requirement_title",
         "buyer_reference",
         "delivery_location",
         "product_category",
-    ]
+    )
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -126,7 +126,9 @@ class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         request=None,
         responses={
             200: BuyerRequirementSerializer,
-            400: OpenApiResponse(description="invalid_transition: requirement is not Ready for Matching."),
+            400: OpenApiResponse(
+                description="invalid_transition: requirement is not Ready for Matching."
+            ),
         },
     )
     @action(detail=True, methods=["post"], url_path="close")
