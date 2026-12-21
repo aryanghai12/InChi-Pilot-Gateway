@@ -1,17 +1,30 @@
-import os
 import getpass
-from django.core.management.base import BaseCommand, CommandError
+import os
+
 from django.contrib.auth.password_validation import validate_password
-from apps.accounts.models import User, Role
+from django.core.management.base import BaseCommand, CommandError
+
+from apps.accounts.models import Role, User
 
 
 class Command(BaseCommand):
     help = "Safely creates the initial Platform Administrator user with least-privilege credentials."
 
     def add_arguments(self, parser):
-        parser.add_argument("--email", type=str, required=True, help="Administrator email address")
-        parser.add_argument("--password", type=str, required=False, help="Administrator password (optional, reads from env or prompt)")
-        parser.add_argument("--allow-additional", action="store_true", help="Allow creating additional platform administrators")
+        parser.add_argument(
+            "--email", type=str, required=True, help="Administrator email address"
+        )
+        parser.add_argument(
+            "--password",
+            type=str,
+            required=False,
+            help="Administrator password (optional, reads from env or prompt)",
+        )
+        parser.add_argument(
+            "--allow-additional",
+            action="store_true",
+            help="Allow creating additional platform administrators",
+        )
 
     def handle(self, *args, **options):
         email = options["email"].strip().lower()
@@ -43,7 +56,7 @@ class Command(BaseCommand):
         # Validate password strength
         try:
             validate_password(password)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - any validator error must become a CommandError (unchanged behaviour)
             raise CommandError(f"Password validation failed: {e}")
 
         # Create user
@@ -58,5 +71,7 @@ class Command(BaseCommand):
         )
 
         self.stdout.write(
-            self.style.SUCCESS(f"Successfully created Platform Administrator: {user.email} (ID: {user.id})")
+            self.style.SUCCESS(
+                f"Successfully created Platform Administrator: {user.email} (ID: {user.id})"
+            )
         )

@@ -80,7 +80,9 @@ class ConfirmFailureAccessTests(ConfirmFailureApiBase):
     def test_anonymous_gets_401(self):
         self.assertEqual(
             self.client_as(None)
-            .post(self.url(), {"criterion_id": "BUY-022", "reason": REASON}, format="json")
+            .post(
+                self.url(), {"criterion_id": "BUY-022", "reason": REASON}, format="json"
+            )
             .status_code,
             status.HTTP_401_UNAUTHORIZED,
         )
@@ -153,7 +155,9 @@ class ConfirmFailureCreateTests(ConfirmFailureApiBase):
         ):
             with self.subTest(criterion_id=criterion_id):
                 response = self.confirm(criterion_id=criterion_id)
-                self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+                self.assertEqual(
+                    response.status_code, status.HTTP_201_CREATED, response.json()
+                )
                 self.assertEqual(response.json()["criterion_id"], criterion_id)
 
     def test_free_text_and_non_evidence_criteria_are_refused(self):
@@ -201,11 +205,15 @@ class ConfirmFailureCreateTests(ConfirmFailureApiBase):
                 response = self.confirm(**override)
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(field, response.json()["field_errors"])
-        self.assertEqual(self.confirm(reason="x" * 255).status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            self.confirm(reason="x" * 255).status_code, status.HTTP_201_CREATED
+        )
 
     def test_evidence_without_a_usable_document_type_is_refused(self):
         evidence = EvidenceItem.objects.create(
-            supplier=self.supplier, document_type="   ", evidence_reference="SYNTHETIC-NO-TYPE"
+            supplier=self.supplier,
+            document_type="   ",
+            evidence_reference="SYNTHETIC-NO-TYPE",
         )
         response = self.confirm(evidence=evidence)
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -213,7 +221,9 @@ class ConfirmFailureCreateTests(ConfirmFailureApiBase):
         self.assertFalse(ConfirmedEvidenceFailure.objects.exists())
 
     def test_audit_failure_rolls_back_and_stores_nothing(self):
-        with patch("apps.registry.views.record_event", side_effect=RuntimeError("audit down")):
+        with patch(
+            "apps.registry.views.record_event", side_effect=RuntimeError("audit down")
+        ):
             response = self.confirm()
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.assertFalse(ConfirmedEvidenceFailure.objects.exists())
@@ -235,15 +245,20 @@ class ConfirmedFailureReadTests(ConfirmFailureApiBase):
         first = self.confirm(criterion_id="BUY-022").json()
         second = self.confirm(criterion_id="CR-07").json()
         other = EvidenceItem.objects.create(
-            supplier=self.supplier, document_type="ISO_9001", evidence_reference="SYNTHETIC-ISO"
+            supplier=self.supplier,
+            document_type="ISO_9001",
+            evidence_reference="SYNTHETIC-ISO",
         )
         self.confirm(evidence=other)
         for role, user in self.users.items():
             with self.subTest(role=role):
-                response = self.client_as(user).get(self.url(suffix="confirmed-failures"))
+                response = self.client_as(user).get(
+                    self.url(suffix="confirmed-failures")
+                )
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.assertEqual(
-                    [item["id"] for item in response.json()], [second["id"], first["id"]]
+                    [item["id"] for item in response.json()],
+                    [second["id"], first["id"]],
                 )
 
     def test_confirmation_is_visible_in_the_audit_history_of_business_roles(self):
@@ -263,9 +278,12 @@ class NonEvidenceCriteriaAgreeWithEngineTests(SimpleTestCase):
     """The CFG-02 refusal list covers every structured, non-evidence engine criterion."""
 
     def test_every_engine_field_criterion_is_refused(self):
-        self.assertLessEqual(set(engine_eligibility.FIELD_REGISTRY), NON_EVIDENCE_CRITERION_KEYS)
+        self.assertLessEqual(
+            set(engine_eligibility.FIELD_REGISTRY), NON_EVIDENCE_CRITERION_KEYS
+        )
 
     def test_every_engine_attribute_prefix_is_refused(self):
         self.assertEqual(
-            set(engine_eligibility.ATTRIBUTE_PREFIXES), set(NON_EVIDENCE_CRITERION_PREFIXES)
+            set(engine_eligibility.ATTRIBUTE_PREFIXES),
+            set(NON_EVIDENCE_CRITERION_PREFIXES),
         )

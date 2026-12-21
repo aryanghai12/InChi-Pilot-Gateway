@@ -17,15 +17,21 @@ class AuditEventSerializer(serializers.ModelSerializer):
     event_type = "<object_type>.<action>", summary = reason.
     """
 
-    actor_email = serializers.EmailField(source="actor.email", read_only=True, allow_null=True)
-    actor_role = serializers.CharField(source="actor.role", read_only=True, allow_null=True)
-    user_email = serializers.EmailField(source="actor.email", read_only=True, allow_null=True)
+    actor_email = serializers.EmailField(
+        source="actor.email", read_only=True, allow_null=True
+    )
+    actor_role = serializers.CharField(
+        source="actor.role", read_only=True, allow_null=True
+    )
+    user_email = serializers.EmailField(
+        source="actor.email", read_only=True, allow_null=True
+    )
     event_type = serializers.SerializerMethodField()
     summary = serializers.CharField(source="reason", read_only=True)
 
     class Meta:
         model = AuditEvent
-        fields = [
+        fields = (
             "id",
             "timestamp",
             "actor",
@@ -41,7 +47,7 @@ class AuditEventSerializer(serializers.ModelSerializer):
             "user_email",
             "event_type",
             "summary",
-        ]
+        )
         read_only_fields = fields
 
     def get_event_type(self, obj) -> str:

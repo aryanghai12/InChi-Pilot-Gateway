@@ -1,4 +1,4 @@
-Django>=5.1,<5.3
+Django>=5.2,<5.3
 djangorestframework>=3.18.2,<4.0.0
 drf-spectacular>=0.28.0
 python-dotenv>=1.0.1

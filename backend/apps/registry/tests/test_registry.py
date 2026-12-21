@@ -1,4 +1,3 @@
-from decimal import Decimal
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
@@ -142,7 +141,9 @@ class SupplierRegistryTests(TestCase):
         self.assertEqual(data["version"], 1)
 
         # Verify audit event emitted
-        self.assertTrue(AuditEvent.objects.filter(object_id=data["id"], action="create").exists())
+        self.assertTrue(
+            AuditEvent.objects.filter(object_id=data["id"], action="create").exists()
+        )
 
     def test_complete_supplier_validation_failure(self):
         """M2-AC2: Marking Complete fails with field errors if mandatory fields are missing."""
@@ -183,7 +184,11 @@ class SupplierRegistryTests(TestCase):
         self.assertEqual(supplier.version, 2)
 
         # Verify audit event for complete
-        self.assertTrue(AuditEvent.objects.filter(object_id=str(supplier.id), action="complete").exists())
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                object_id=str(supplier.id), action="complete"
+            ).exists()
+        )
 
     def test_archive_supplier_success(self):
         """Analyst can archive a supplier record."""
@@ -219,7 +224,9 @@ class SupplierRegistryTests(TestCase):
             "legal_name": "Concurrency Corp Updated",
             "version": 1,
         }
-        response = self.client.patch(f"/api/v1/suppliers/{supplier.id}/", update_payload, format="json")
+        response = self.client.patch(
+            f"/api/v1/suppliers/{supplier.id}/", update_payload, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         data = response.json()
         self.assertEqual(data["code"], "conflict")
@@ -345,7 +352,9 @@ class ProductCatalogueTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         data = response.json()
         self.assertEqual(data["product_name_zh"], "有机黑胡椒")
-        self.assertEqual(data["translation_status"], TranslationStatus.PROVIDED_UNREVIEWED)
+        self.assertEqual(
+            data["translation_status"], TranslationStatus.PROVIDED_UNREVIEWED
+        )
 
     def test_product_validation_errors(self):
         """M3-AC2: Validate positive numeric values, units, and price bounds."""
@@ -358,7 +367,7 @@ class ProductCatalogueTests(TestCase):
             "moq_value": "-5.00",  # Negative MOQ
             "price_min": "1000.00",
             "price_max": "800.00",  # Max < Min
-            "lead_time_value": 0,    # Zero lead time
+            "lead_time_value": 0,  # Zero lead time
         }
         response = self.client.post("/api/v1/products/", payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -383,7 +392,9 @@ class ProductCatalogueTests(TestCase):
             "product_name": "Updated Concurrency Rice",
             "version": 1,  # Stale version
         }
-        response = self.client.patch(f"/api/v1/products/{product.id}/", update_payload, format="json")
+        response = self.client.patch(
+            f"/api/v1/products/{product.id}/", update_payload, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(response.json()["code"], "conflict")
 
@@ -404,7 +415,9 @@ class ProductCatalogueTests(TestCase):
             "industry_description": "Agricultural commodities",
             "record_status": "Draft",  # Title Case
         }
-        response = self.client.post("/api/v1/suppliers/", frontend_payload, format="json")
+        response = self.client.post(
+            "/api/v1/suppliers/", frontend_payload, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         data = response.json()
 
@@ -434,7 +447,9 @@ class ProductCatalogueTests(TestCase):
             "price_basis": "FOB",
             "translation_status": "Not provided",
         }
-        response = self.client.post("/api/v1/products/", frontend_payload, format="json")
+        response = self.client.post(
+            "/api/v1/products/", frontend_payload, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         data = response.json()
 
@@ -448,7 +463,6 @@ class ProductCatalogueTests(TestCase):
         self.assertEqual(data["indicative_price_min"], 750.0)
 
 
-
 class EvidenceVerifyAndAuditDiffTests(TestCase):
     """
     PR #109 review (M3, CodeRabbit #5-#9): verify input validation, atomic save + audit,
@@ -458,12 +472,20 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.analyst = User.objects.create_user(
-            email="analyst-evd@bncs.local", password="Password123!", role=Role.COMMERCIAL_ANALYST, is_verified=True
+            email="analyst-evd@bncs.local",
+            password="Password123!",
+            role=Role.COMMERCIAL_ANALYST,
+            is_verified=True,
         )
         self.reviewer = User.objects.create_user(
-            email="reviewer-evd@bncs.local", password="Password123!", role=Role.REVIEWER, is_verified=True
+            email="reviewer-evd@bncs.local",
+            password="Password123!",
+            role=Role.REVIEWER,
+            is_verified=True,
         )
-        self.supplier = Supplier.objects.create(legal_name="Evidence Supplier", country_of_registration="IN")
+        self.supplier = Supplier.objects.create(
+            legal_name="Evidence Supplier", country_of_registration="IN"
+        )
         self.evidence = EvidenceItem.objects.create(
             supplier=self.supplier,
             document_type="test_report",
@@ -479,7 +501,14 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         return self.client.post(self.url, payload, format="json")
 
     def test_invalid_reason_values_return_400(self):
-        for payload in ({"reason": None}, {"reason": ""}, {"reason": "   "}, {"reason": 123}, {"reason": ["x"]}, {}):
+        for payload in (
+            {"reason": None},
+            {"reason": ""},
+            {"reason": "   "},
+            {"reason": 123},
+            {"reason": ["x"]},
+            {},
+        ):
             with self.subTest(payload=payload):
                 response = self.verify(payload)
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -504,11 +533,22 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         self.assertEqual(response.json()["review_status"], "official_source_checked")
         event = AuditEvent.objects.get(action="verify", object_id=str(self.evidence.id))
         self.assertEqual(event.reason, "Checked GACC registry")
-        self.assertEqual(event.changes["review_status"], {"before": "unreviewed", "after": "official_source_checked"})
+        self.assertEqual(
+            event.changes["review_status"],
+            {"before": "unreviewed", "after": "official_source_checked"},
+        )
 
-        response = self.verify({"reason": "Expired", "condition": "expired", "evidence_condition": "discrepancy"})
+        response = self.verify(
+            {
+                "reason": "Expired",
+                "condition": "expired",
+                "evidence_condition": "discrepancy",
+            }
+        )
         self.assertEqual(response.json()["review_status"], "expired")
-        response = self.verify({"reason": "Conflict", "evidence_condition": "discrepancy"})
+        response = self.verify(
+            {"reason": "Conflict", "evidence_condition": "discrepancy"}
+        )
         self.assertEqual(response.json()["review_status"], "discrepancy")
 
     def test_verify_writes_only_review_status(self):
@@ -518,10 +558,14 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
 
         def get_object_then_concurrent_edit(view):
             obj = original_get_object(view)
-            EvidenceItem.objects.filter(pk=obj.pk).update(evidence_reference="REF-EDITED")
+            EvidenceItem.objects.filter(pk=obj.pk).update(
+                evidence_reference="REF-EDITED"
+            )
             return obj
 
-        with patch.object(EvidenceItemViewSet, "get_object", get_object_then_concurrent_edit):
+        with patch.object(
+            EvidenceItemViewSet, "get_object", get_object_then_concurrent_edit
+        ):
             response = self.verify({"reason": "Checked"})
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         self.evidence.refresh_from_db()
@@ -529,7 +573,11 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         self.assertEqual(response.json()["evidence_reference"], "REF-EDITED")
 
     def test_verify_rolls_back_when_audit_write_fails(self):
-        with patch.object(AuditEvent.objects, "create", side_effect=DatabaseError("synthetic audit failure")):
+        with patch.object(
+            AuditEvent.objects,
+            "create",
+            side_effect=DatabaseError("synthetic audit failure"),
+        ):
             response = self.verify({"reason": "Checked"})
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.evidence.refresh_from_db()
@@ -538,16 +586,23 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
     def test_reviewer_denied_and_admin_allowed(self):
         # NEW-27: Reviewers only review evidence; Analyst and Admin record the condition.
         self.client.force_login(self.reviewer)
-        response = self.client.post(self.url, {"reason": "Reviewer check"}, format="json")
+        response = self.client.post(
+            self.url, {"reason": "Reviewer check"}, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.evidence.refresh_from_db()
         self.assertEqual(self.evidence.review_status, "unreviewed")
 
         admin = User.objects.create_user(
-            email="admin-evd@bncs.local", password="Password123!", role=Role.PLATFORM_ADMIN, is_verified=True
+            email="admin-evd@bncs.local",
+            password="Password123!",
+            role=Role.PLATFORM_ADMIN,
+            is_verified=True,
         )
         self.client.force_login(admin)
-        response = self.client.post(self.url, {"reason": "Admin checked GACC registry"}, format="json")
+        response = self.client.post(
+            self.url, {"reason": "Admin checked GACC registry"}, format="json"
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         event = AuditEvent.objects.get(action="verify", object_id=str(self.evidence.id))
         self.assertEqual(event.actor, admin)
@@ -555,13 +610,24 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
 
     def test_foreign_key_diff_records_primary_keys(self):
         # Two suppliers with the same display name must still give a distinguishable diff.
-        twin_a = Supplier.objects.create(legal_name="Twin Supplier", country_of_registration="IN")
-        twin_b = Supplier.objects.create(legal_name="Twin Supplier", country_of_registration="IN")
+        twin_a = Supplier.objects.create(
+            legal_name="Twin Supplier", country_of_registration="IN"
+        )
+        twin_b = Supplier.objects.create(
+            legal_name="Twin Supplier", country_of_registration="IN"
+        )
         evidence = EvidenceItem.objects.create(
-            supplier=twin_a, document_type="certificate", document_name="Cert", evidence_reference="REF-T"
+            supplier=twin_a,
+            document_type="certificate",
+            document_name="Cert",
+            evidence_reference="REF-T",
         )
         self.client.force_login(self.analyst)
-        response = self.client.patch(f"/api/v1/evidence/{evidence.id}/", {"supplier": str(twin_b.id)}, format="json")
+        response = self.client.patch(
+            f"/api/v1/evidence/{evidence.id}/",
+            {"supplier": str(twin_b.id)},
+            format="json",
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         event = AuditEvent.objects.get(action="update", object_id=str(evidence.id))
         diff = event.changes["supplier"]

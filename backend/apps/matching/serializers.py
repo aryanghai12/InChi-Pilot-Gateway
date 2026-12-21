@@ -73,7 +73,9 @@ class MatchDispositionSerializer(serializers.ModelSerializer):
 
     match_result = serializers.UUIDField(source="match_result_id", read_only=True)
     match_run_id = serializers.UUIDField(source="match_result.run_id", read_only=True)
-    candidate_id = serializers.CharField(source="match_result.candidate_id", read_only=True)
+    candidate_id = serializers.CharField(
+        source="match_result.candidate_id", read_only=True
+    )
     requirement_id = serializers.UUIDField(
         source="match_result.run.requirement_id", read_only=True
     )

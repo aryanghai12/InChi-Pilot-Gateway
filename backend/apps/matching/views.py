@@ -341,11 +341,17 @@ class MatchRunViewSet(
         ),
         parameters=[
             OpenApiParameter(
-                "match_result_id", OpenApiTypes.UUID, description="One evaluated candidate."
+                "match_result_id",
+                OpenApiTypes.UUID,
+                description="One evaluated candidate.",
             ),
-            OpenApiParameter("match_run_id", OpenApiTypes.UUID, description="One match run."),
             OpenApiParameter(
-                "requirement_id", OpenApiTypes.UUID, description="One buyer requirement."
+                "match_run_id", OpenApiTypes.UUID, description="One match run."
+            ),
+            OpenApiParameter(
+                "requirement_id",
+                OpenApiTypes.UUID,
+                description="One buyer requirement.",
             ),
             OpenApiParameter(
                 "outcome",
@@ -374,9 +380,9 @@ class MatchDispositionViewSet(
     http_method_names = ("get", "post", "head", "options")
 
     def get_queryset(self):
-        qs = MatchDisposition.objects.select_related("match_result__run", "actor").order_by(
-            "-created_at", "-version", "-id"
-        )
+        qs = MatchDisposition.objects.select_related(
+            "match_result__run", "actor"
+        ).order_by("-created_at", "-version", "-id")
         params = self.request.query_params
         for name, lookup in (
             ("match_result_id", "match_result_id"),
@@ -391,7 +397,11 @@ class MatchDispositionViewSet(
             outcome = outcome.strip().upper()
             if outcome not in DISPOSITION_OUTCOMES:
                 raise ValidationError(
-                    {"outcome": [f"Must be one of: {', '.join(sorted(DISPOSITION_OUTCOMES))}."]}
+                    {
+                        "outcome": [
+                            f"Must be one of: {', '.join(sorted(DISPOSITION_OUTCOMES))}."
+                        ]
+                    }
                 )
             qs = qs.filter(outcome=outcome)
         return qs

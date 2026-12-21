@@ -32,13 +32,37 @@ _DATE_HELP = (
 )
 
 AUDIT_LIST_PARAMETERS = [
-    OpenApiParameter("object_type", OpenApiTypes.STR, description="Exact object type, case-insensitive (e.g. readinessassessment)."),
+    OpenApiParameter(
+        "object_type",
+        OpenApiTypes.STR,
+        description="Exact object type, case-insensitive (e.g. readinessassessment).",
+    ),
     OpenApiParameter("object_id", OpenApiTypes.STR, description="Exact object id."),
-    OpenApiParameter("action", OpenApiTypes.STR, description="Exact action, case-insensitive (e.g. submit, verify, denied)."),
-    OpenApiParameter("outcome", OpenApiTypes.STR, description="Exact outcome, case-insensitive (success, failure, denied)."),
-    OpenApiParameter("actor", OpenApiTypes.STR, description="Actor user id (UUID) or email (case-insensitive)."),
-    OpenApiParameter("date_from", OpenApiTypes.STR, description=f"Events at or after this point. {_DATE_HELP}"),
-    OpenApiParameter("date_to", OpenApiTypes.STR, description=f"Events at or before this point. {_DATE_HELP}"),
+    OpenApiParameter(
+        "action",
+        OpenApiTypes.STR,
+        description="Exact action, case-insensitive (e.g. submit, verify, denied).",
+    ),
+    OpenApiParameter(
+        "outcome",
+        OpenApiTypes.STR,
+        description="Exact outcome, case-insensitive (success, failure, denied).",
+    ),
+    OpenApiParameter(
+        "actor",
+        OpenApiTypes.STR,
+        description="Actor user id (UUID) or email (case-insensitive).",
+    ),
+    OpenApiParameter(
+        "date_from",
+        OpenApiTypes.STR,
+        description=f"Events at or after this point. {_DATE_HELP}",
+    ),
+    OpenApiParameter(
+        "date_to",
+        OpenApiTypes.STR,
+        description=f"Events at or before this point. {_DATE_HELP}",
+    ),
 ]
 
 
@@ -61,7 +85,9 @@ def parse_date_bound(value, param, *, end_of_day):
     except ValueError:  # well-formed but impossible, e.g. 2026-02-30
         parsed = None
     if parsed is None:
-        raise ValidationError({param: [f"Enter a valid ISO 8601 date or datetime. {_DATE_HELP}"]})
+        raise ValidationError(
+            {param: [f"Enter a valid ISO 8601 date or datetime. {_DATE_HELP}"]}
+        )
     if timezone.is_naive(parsed):
         parsed = timezone.make_aware(parsed, UTC)
     return parsed
@@ -91,17 +117,19 @@ class AuditEventViewSet(viewsets.ReadOnlyModelViewSet):
     # "-id" breaks timestamp ties so pages never overlap or skip events.
     queryset = AuditEvent.objects.select_related("actor").order_by("-timestamp", "-id")
     serializer_class = AuditEventSerializer
-    permission_classes = [RolePermission]
+    permission_classes = (RolePermission,)
     policy_resource = "audit_event"
     # Read-only: any other method is answered 405 (RolePermission defers unsupported methods).
-    http_method_names = ["get", "head", "options"]
+    http_method_names = ("get", "head", "options")
 
-    filter_backends = [filters.SearchFilter]
-    search_fields = ["reason", "object_type", "object_id", "action", "actor__email"]
+    filter_backends = (filters.SearchFilter,)
+    search_fields = ("reason", "object_type", "object_id", "action", "actor__email")
 
     def get_queryset(self):
         qs = super().get_queryset()
-        if getattr(self, "swagger_fake_view", False):  # OpenAPI generation: no real user
+        if getattr(
+            self, "swagger_fake_view", False
+        ):  # OpenAPI generation: no real user
             return qs
         # Role scoping first: list and retrieve both use this queryset, so a hidden event is
         # absent from every filter result and returns 404 by id.
@@ -127,10 +155,16 @@ class AuditEventViewSet(viewsets.ReadOnlyModelViewSet):
 
         date_from = params.get("date_from", "").strip()
         date_to = params.get("date_to", "").strip()
-        start = parse_date_bound(date_from, "date_from", end_of_day=False) if date_from else None
+        start = (
+            parse_date_bound(date_from, "date_from", end_of_day=False)
+            if date_from
+            else None
+        )
         end = parse_date_bound(date_to, "date_to", end_of_day=True) if date_to else None
         if start and end and start > end:
-            raise ValidationError({"date_to": ["date_to must not be earlier than date_from."]})
+            raise ValidationError(
+                {"date_to": ["date_to must not be earlier than date_from."]}
+            )
         if start:
             qs = qs.filter(timestamp__gte=start)
         if end:
