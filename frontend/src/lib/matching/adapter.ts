@@ -14,7 +14,7 @@ import {
 /**
  * Maps UI disposition labels to decided D-06 canonical API codes (REGISTERS.md).
  */
-export function toDispositionCode(disposition: ReviewerDisposition): DispositionCode {
+export function toDispositionCode(disposition: Exclude<ReviewerDisposition, "Pending Review">): DispositionCode {
   if (disposition === "Accept for Follow-up") return "ACCEPT_FOR_FOLLOW_UP";
   if (disposition === "Hold for Information") return "HOLD_FOR_INFORMATION";
   return "REJECT";
@@ -26,7 +26,7 @@ function mapEligibility(value: ApiMatchRun["results"][number]["eligibility_resul
   return "excluded";
 }
 
-function mapReadinessOutcome(value: string): AssessmentOutcome {
+function mapReadinessOutcome(value: string | null | undefined): AssessmentOutcome {
   if (value === "ready_for_matching") return "Ready for Matching";
   if (value === "information_required") return "Information Required";
   if (value === "not_currently_eligible") return "Not Currently Eligible";
@@ -73,7 +73,7 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
     const preferences: PreferenceEvaluation[] = (r.preference_findings || []).map((p, idx) => ({
       preference_key: p.preference_key || `PREF-${idx + 1}`,
       preference_name: p.preference_key || `Preference ${idx + 1}`,
-      is_met: p.outcome.toUpperCase() === "PASS",
+      is_met: p.outcome.toUpperCase() === "MET",
       preferred_condition: p.preference_key || "Commercial preference",
       supplier_capability: p.detail || p.outcome,
     }));

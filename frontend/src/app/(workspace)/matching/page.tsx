@@ -347,7 +347,7 @@ function MatchingDeskContent() {
   useEscapeKey(Boolean(activeCandidate), () => setActiveCandidate(null));
 
   // Disposition Review Form State
-  const [selectedDisposition, setSelectedDisposition] = useState<ReviewerDisposition>("Accept for Follow-up");
+  const [selectedDisposition, setSelectedDisposition] = useState<Exclude<ReviewerDisposition, "Pending Review">>("Accept for Follow-up");
   const [rationale, setRationale] = useState("");
   const [dispositionError, setDispositionError] = useState<string | null>(null);
   const [isSubmittingDisposition, setIsSubmittingDisposition] = useState(false);

@@ -578,7 +578,7 @@ export interface ApiMandatoryFinding {
 
 export interface ApiPreferenceFinding {
   preference_key: string;
-  outcome: "PASS" | "FAIL" | "UNKNOWN" | string;
+  outcome: "MET" | "NOT_MET" | "UNKNOWN" | string;
   detail: string;
 }
 
@@ -599,7 +599,7 @@ export interface ApiMatchRunResult {
   product_version?: number;
   assessment_id?: string;
   assessment_version?: number;
-  readiness_outcome: string;
+  readiness_outcome: string | null;
   eligibility_result: "ELIGIBLE" | "INFORMATION_REQUIRED" | "NOT_ELIGIBLE";
   mandatory_findings: ApiMandatoryFinding[];
   preferences_evaluated?: boolean;
@@ -633,7 +633,7 @@ export interface ApiMatchRun {
   candidates_not_eligible: number;
   candidates_not_included: number;
   excluded_candidates: ApiExcludedCandidate[];
-  run_warnings: Array<Record<string, unknown>>;
+  run_warnings: string[];
   error_code: string;
   error_message: string;
   error_reference: string;
@@ -657,7 +657,7 @@ export interface MatchRun {
   excluded_count: number;
   candidates_not_included?: number;
   excluded_candidates?: ApiExcludedCandidate[];
-  run_warnings?: Array<Record<string, unknown>>;
+  run_warnings?: string[];
   ranked: RankedCandidate[];
   insufficient_data: RankedCandidate[];
   excluded: RankedCandidate[];
