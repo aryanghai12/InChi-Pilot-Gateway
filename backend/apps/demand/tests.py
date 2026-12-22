@@ -7,6 +7,7 @@ All users and records are synthetic.
 
 from decimal import Decimal
 
+from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -15,6 +16,7 @@ from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand import services
 from apps.demand.models import BuyerRequirement, ProductCategory, RequirementStatus
+from apps.registry.models import ProductTypeCode
 
 REQUIREMENTS = "/api/v1/requirements/"
 
@@ -41,6 +43,20 @@ class BuyerRequirementSpecificationTests(TestCase):
         }
         values.update(overrides)
         return BuyerRequirement.objects.create(**values)
+
+    def test_requirement_accepts_bncs_product_type_codes(self):
+        self.assertEqual(
+            set(dict(ProductTypeCode.choices)),
+            {"CUMIN_SEEDS", "BLACK_PEPPER"},
+        )
+        for product_type_code in ProductTypeCode.values:
+            with self.subTest(product_type_code=product_type_code):
+                requirement = self.make_requirement(product_type_code=product_type_code)
+                self.assertEqual(requirement.product_type_code, product_type_code)
+
+    def test_database_rejects_unapproved_requirement_product_type_code(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.make_requirement(product_type_code="TURMERIC")
 
     def test_model_readiness_gate_requires_specifications(self):
         for blank in ("", "   "):
