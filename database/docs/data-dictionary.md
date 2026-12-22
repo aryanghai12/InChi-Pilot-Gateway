@@ -437,3 +437,30 @@ positive product-value checks are also defined in the models. Update this
 section alongside model migrations. JSON payload keys are governed by their
 associated schema/questionnaire/contract versions rather than by PostgreSQL
 column definitions alone.
+
+## Live backend contract — PR #159
+
+The schema above describes the separate `database/` Django package. The
+following entries document the runtime models and migrations in
+`backend/apps/`; they do not imply that these fields exist in the separate
+package.
+
+| Runtime model field | Stored values / behavior |
+|---|---|
+| `registry.Product.product_type_code` | `CUMIN_SEEDS` or `BLACK_PEPPER`; blank remains valid for legacy rows. |
+| `demand.BuyerRequirement.product_type_code` | `CUMIN_SEEDS` or `BLACK_PEPPER`; blank remains valid for legacy rows. |
+| `registry.EvidenceItem.subject_type` / `subject_id` | Lowercase `supplier` or `product` plus the subject UUID. The uppercase `SUPPLIER` / `PRODUCT` labels in field dictionary v0.6.2 are display labels; lowercase values are canonical for storage and the API contract. Existing evidence is backfilled from its parent foreign key; IDs and associations are preserved. Legacy parent foreign keys remain synchronized during the API transition. |
+
+### Migration impact
+
+- The migrations add schema fields and constraints; product and requirement
+  type codes are not backfilled, so existing rows remain blank until an
+  intentional data update.
+- The serializers, API responses, and OpenAPI contract do not change in this
+  PR. Product type is not sent to the matching engine yet.
+- Once the API and matching rule are cut over, a blank product type is
+  `PRODUCT_TYPE_MISSING` and produces `NOT_ELIGIBLE`; a different product and
+  requirement code produces `PRODUCT_TYPE_MISMATCH` and `NOT_ELIGIBLE`.
+- The evidence backfill uses `RunPython.noop` as its reverse operation. A
+  reverse migration removes the new subject columns but does not reverse the
+  data update; the legacy parent foreign keys remain available.

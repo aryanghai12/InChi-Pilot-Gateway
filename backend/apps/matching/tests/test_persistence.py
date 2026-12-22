@@ -29,7 +29,38 @@ class SeedDemoCommandTests(TestCase):
                 set(Product.objects.values_list("product_category", flat=True)),
                 {"Agriculture & Food"},
             )
+            self.assertEqual(
+                {
+                    str(product_id): code
+                    for product_id, code in Product.objects.values_list(
+                        "id",
+                        "product_type_code",
+                    )
+                },
+                {
+                    "20000000-0000-4000-8000-000000000001": "CUMIN_SEEDS",
+                    "20000000-0000-4000-8000-000000000002": "BLACK_PEPPER",
+                    "20000000-0000-4000-8000-000000000003": "CUMIN_SEEDS",
+                    "20000000-0000-4000-8000-000000000004": "BLACK_PEPPER",
+                    "20000000-0000-4000-8000-000000000005": "CUMIN_SEEDS",
+                    "20000000-0000-4000-8000-000000000006": "BLACK_PEPPER",
+                },
+            )
             self.assertEqual(BuyerRequirement.objects.count(), 3)
+            self.assertEqual(
+                {
+                    str(requirement_id): code
+                    for requirement_id, code in BuyerRequirement.objects.values_list(
+                        "id",
+                        "product_type_code",
+                    )
+                },
+                {
+                    "30000000-0000-4000-8000-000000000001": "CUMIN_SEEDS",
+                    "30000000-0000-4000-8000-000000000002": "BLACK_PEPPER",
+                    "30000000-0000-4000-8000-000000000003": "CUMIN_SEEDS",
+                },
+            )
             self.assertEqual(MatchRun.objects.count(), 6)
             self.assertEqual(MatchResult.objects.count(), 6)
             self.assertTrue(
@@ -49,6 +80,18 @@ class SeedDemoCommandTests(TestCase):
             self.assertEqual(
                 set(MatchResult.objects.values_list("eligibility_result", flat=True)),
                 {"ELIGIBLE", "INFORMATION_REQUIRED", "NOT_ELIGIBLE"},
+            )
+            mismatch_run = MatchRun.objects.get(
+                pk="50000000-0000-4000-8000-000000000003",
+            )
+            mismatch_result = mismatch_run.results.get(
+                candidate_id="20000000-0000-4000-8000-000000000006",
+            )
+            self.assertEqual(mismatch_run.requirement.product_type_code, "CUMIN_SEEDS")
+            self.assertEqual(mismatch_result.eligibility_result, "NOT_ELIGIBLE")
+            self.assertEqual(
+                mismatch_result.mandatory_findings[0]["rule"],
+                "PRODUCT_TYPE_MISMATCH",
             )
             self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 6)
             self.assertEqual(AssessmentEvidence.objects.count(), 2)
