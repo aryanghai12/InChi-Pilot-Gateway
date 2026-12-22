@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record_event
 from apps.demand.models import BuyerRequirement, RequirementStatus
+from apps.registry.models import ProductTypeCode
 from config.exceptions import InvalidTransition
 
 # ---------------------------------------------------------------------------------------
@@ -52,6 +53,21 @@ EVIDENCE_SOURCE_CHECK = "source_check"
 EVIDENCE_ASSURANCE_LEVELS = (EVIDENCE_PRESENCE, EVIDENCE_SOURCE_CHECK)
 EVIDENCE_CLASSIFICATIONS = ("mandatory", "preferred")
 EVIDENCE_TYPE_KEYS = ("evidence_type", "document_type", "document_name")
+
+
+# ---------------------------------------------------------------------------------------
+# CFG-04 (BNCS v1.3 confirmation, 14 Dec 2026): the active product types are CUMIN_SEEDS and
+# BLACK_PEPPER (registry.ProductTypeCode, PR #159). A requirement must name one before it can
+# reach Ready for Matching. The model allows "" only for legacy rows; the API requires the
+# code on create and full update, and this gate keeps legacy blank rows out of matching.
+PRODUCT_TYPE_REQUIRED_REASON = "Product type is required for matching: choose CUMIN_SEEDS or BLACK_PEPPER (CFG-04)."
+
+
+def product_type_code_errors(product_type_code):
+    """CFG-04: messages when the requirement names no active product type (empty when valid)."""
+    if product_type_code in ProductTypeCode.values:
+        return []
+    return [PRODUCT_TYPE_REQUIRED_REASON]
 
 
 def category_token(category):
@@ -155,15 +171,19 @@ def required_evidence_errors(required_evidence):
     ]
 
 
-def ready_gate_errors(product_category, required_evidence):
+def ready_gate_errors(product_category, required_evidence, product_type_code):
     """
     The v1.3 Ready-for-Matching conditions as field errors: C4 (active category) under
-    ``product_category`` and C3 (evidence assurance level) under ``required_evidence``.
+    ``product_category``, CFG-04 (active product type) under ``product_type_code`` and C3
+    (evidence assurance level) under ``required_evidence``.
     """
     errors = {}
     reason = inactive_category_reason(product_category)
     if reason:
         errors["product_category"] = [reason]
+    product_type = product_type_code_errors(product_type_code)
+    if product_type:
+        errors["product_type_code"] = product_type
     evidence = required_evidence_errors(required_evidence)
     if evidence:
         errors["required_evidence"] = evidence
@@ -185,12 +205,14 @@ class ReadyGateBlocked(ValidationError):
 def check_ready_gate(requirement):
     """
     Full Ready-for-Matching gate on a saved row: the BUY-032 completeness checks
-    (``evaluate_readiness``) plus v1.3-C3 and C4. Raises ``ReadyGateBlocked`` with every
+    (``evaluate_readiness``) plus v1.3-C3, C4 and the CFG-04 product type. Raises ``ReadyGateBlocked`` with every
     reason in ``blocking_reasons`` and the v1.3 field errors alongside.
     """
     _, reasons = requirement.evaluate_readiness()
     errors = ready_gate_errors(
-        requirement.product_category, requirement.required_evidence
+        requirement.product_category,
+        requirement.required_evidence,
+        requirement.product_type_code,
     )
     if reasons or errors:
         blocking = list(reasons) + [

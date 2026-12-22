@@ -37,6 +37,7 @@ class BuyerRequirementSpecificationTests(TestCase):
             "buyer_organisation_name": "Synthetic China Buyer",
             "target_market": "China",
             "product_category": ProductCategory.AGRICULTURE_AND_FOOD,
+            "product_type_code": ProductTypeCode.CUMIN_SEEDS,
             "product_specifications": "Valve; stainless steel; 40 mm",
             "quantity_value": Decimal("100.00"),
             "quantity_unit": "PIECES",
@@ -192,6 +193,7 @@ class ReadyGateV13Base(TestCase):
             "buyer_organisation_name": "Synthetic Spice Buyer",
             "target_market": "China",
             "product_category": ProductCategory.AGRICULTURE_AND_FOOD,
+            "product_type_code": ProductTypeCode.CUMIN_SEEDS,
             "product_specifications": "Cumin seeds; whole; machine cleaned",
             "quantity_value": Decimal("20.00"),
             "quantity_unit": "MT",
@@ -218,6 +220,7 @@ class ReadyGateV13Base(TestCase):
         payload = {
             "buyer_organisation_name": "Synthetic Spice Buyer",
             "product_category": "Agriculture and Food",
+            "product_type_code": "BLACK_PEPPER",
             "product_specifications": "Black pepper; 550 g/l",
             "quantity_value": "10.00",
             "quantity_unit": "MT",

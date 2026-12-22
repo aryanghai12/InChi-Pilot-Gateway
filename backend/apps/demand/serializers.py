@@ -8,7 +8,8 @@ from apps.demand.models import (
     ProductCategory,
     RequirementStatus,
 )
-from apps.demand.services import ready_gate_errors
+from apps.demand.services import product_type_code_errors, ready_gate_errors
+from apps.registry.models import ProductTypeCode
 from config.exceptions import InvalidTransition, ensure_version_current
 
 
@@ -22,6 +23,14 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
     requirement_id = serializers.UUIDField(source="id", read_only=True)
     product_category_id = serializers.CharField(
         source="product_category", required=False
+    )
+    # CFG-04 (BNCS v1.3 confirmation, 14 Dec 2026). Required on create and full update; a
+    # partial update validates it only when sent. Legacy rows stored with "" (PR #159) are
+    # blocked from Ready for Matching by services.ready_gate_errors.
+    product_type_code = serializers.ChoiceField(
+        choices=ProductTypeCode.choices,
+        allow_blank=False,
+        help_text="CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).",
     )
     completeness_status = serializers.SerializerMethodField()
     matching_ready = serializers.SerializerMethodField()
@@ -39,6 +48,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "target_market",
             "product_category",
             "product_category_id",
+            "product_type_code",
             "product_specifications",
             "quantity_value",
             "quantity_unit",
@@ -86,7 +96,9 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
         cached = getattr(obj, "_ready_gate_reasons", None)
         if cached is None:
             _, reasons = obj.evaluate_readiness()
-            gate = ready_gate_errors(obj.product_category, obj.required_evidence)
+            gate = ready_gate_errors(
+                obj.product_category, obj.required_evidence, obj.product_type_code
+            )
             cached = list(reasons) + [
                 message for messages in gate.values() for message in messages
             ]
@@ -97,7 +109,10 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
         return "Incomplete" if self._all_blocking_reasons(obj) else "Complete"
 
     def get_matching_ready(self, obj):
-        return obj.requirement_status == RequirementStatus.READY_FOR_MATCHING
+        # A legacy Ready row without a product type (PR #159) cannot be matched (CFG-04).
+        return obj.requirement_status == RequirementStatus.READY_FOR_MATCHING and not (
+            product_type_code_errors(obj.product_type_code)
+        )
 
     def get_blocking_reasons(self, obj):
         return self._all_blocking_reasons(obj)
@@ -292,7 +307,12 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             evidence = attrs.get(
                 "required_evidence", getattr(self.instance, "required_evidence", [])
             )
-            for field, messages in ready_gate_errors(category, evidence).items():
+            product_type_code = attrs.get(
+                "product_type_code", getattr(self.instance, "product_type_code", "")
+            )
+            for field, messages in ready_gate_errors(
+                category, evidence, product_type_code
+            ).items():
                 errors.setdefault(field, []).extend(messages)
 
         if errors:

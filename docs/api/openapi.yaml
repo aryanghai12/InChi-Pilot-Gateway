@@ -943,6 +943,20 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: subject_id
+        schema:
+          type: string
+          format: uuid
+        description: Evidence of this supplier or product.
+      - in: query
+        name: subject_type
+        schema:
+          type: string
+          enum:
+          - product
+          - supplier
+        description: 'Canonical link type: supplier or product.'
       tags:
       - v1
       security:
@@ -1503,6 +1517,14 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: product_type_code
+        schema:
+          type: string
+          enum:
+          - BLACK_PEPPER
+          - CUMIN_SEEDS
+        description: Only records of this product type (case-insensitive).
       - name: search
         required: false
         in: query
@@ -1679,6 +1701,14 @@ paths:
         description: A page number within the paginated result set.
         schema:
           type: integer
+      - in: query
+        name: product_type_code
+        schema:
+          type: string
+          enum:
+          - BLACK_PEPPER
+          - CUMIN_SEEDS
+        description: Only records of this product type (case-insensitive).
       - name: search
         required: false
         in: query
@@ -2411,6 +2441,14 @@ components:
           $ref: '#/components/schemas/ProductCategoryEnum'
         product_category_id:
           type: string
+        product_type_code:
+          allOf:
+          - $ref: '#/components/schemas/ProductTypeCodeEnum'
+          description: |-
+            CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+
+            * `CUMIN_SEEDS` - Cumin seeds
+            * `BLACK_PEPPER` - Black pepper
         product_specifications:
           type: string
         quantity_value:
@@ -2509,6 +2547,7 @@ components:
       - id
       - matching_ready
       - product_category
+      - product_type_code
       - requirement_id
       - updated_at
     BuyerRequirementRequest:
@@ -2541,6 +2580,14 @@ components:
         product_category_id:
           type: string
           minLength: 1
+        product_type_code:
+          allOf:
+          - $ref: '#/components/schemas/ProductTypeCodeEnum'
+          description: |-
+            CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+
+            * `CUMIN_SEEDS` - Cumin seeds
+            * `BLACK_PEPPER` - Black pepper
         product_specifications:
           type: string
         quantity_value:
@@ -2612,6 +2659,7 @@ components:
       required:
       - buyer_organisation_name
       - product_category
+      - product_type_code
     CapacityPeriodEnum:
       enum:
       - MONTH
@@ -2801,7 +2849,11 @@ components:
       type: object
       description: |-
         Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-        Dual compatible with frontend entity_type and entity_id format.
+
+        The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+        (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+        are still accepted during the cutover and are kept in sync; when both forms are sent
+        they must name the same record. Every response carries both forms.
       properties:
         id:
           type: string
@@ -2811,6 +2863,18 @@ components:
           type: string
           format: uuid
           readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/SubjectTypeEnum'
+          description: |-
+            Canonical link: supplier or product. Send together with subject_id.
+
+            * `supplier` - Supplier
+            * `product` - Product
+        subject_id:
+          type: string
+          format: uuid
+          description: ID of the supplier or product named by subject_type.
         supplier:
           type: string
           format: uuid
@@ -2862,8 +2926,24 @@ components:
       type: object
       description: |-
         Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-        Dual compatible with frontend entity_type and entity_id format.
+
+        The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+        (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+        are still accepted during the cutover and are kept in sync; when both forms are sent
+        they must name the same record. Every response carries both forms.
       properties:
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/SubjectTypeEnum'
+          description: |-
+            Canonical link: supplier or product. Send together with subject_id.
+
+            * `supplier` - Supplier
+            * `product` - Product
+        subject_id:
+          type: string
+          format: uuid
+          description: ID of the supplier or product named by subject_type.
         supplier:
           type: string
           format: uuid
@@ -3735,6 +3815,14 @@ components:
         product_category_id:
           type: string
           minLength: 1
+        product_type_code:
+          allOf:
+          - $ref: '#/components/schemas/ProductTypeCodeEnum'
+          description: |-
+            CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+
+            * `CUMIN_SEEDS` - Cumin seeds
+            * `BLACK_PEPPER` - Black pepper
         product_specifications:
           type: string
         quantity_value:
@@ -3807,8 +3895,24 @@ components:
       type: object
       description: |-
         Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-        Dual compatible with frontend entity_type and entity_id format.
+
+        The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+        (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+        are still accepted during the cutover and are kept in sync; when both forms are sent
+        they must name the same record. Every response carries both forms.
       properties:
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/SubjectTypeEnum'
+          description: |-
+            Canonical link: supplier or product. Send together with subject_id.
+
+            * `supplier` - Supplier
+            * `product` - Product
+        subject_id:
+          type: string
+          format: uuid
+          description: ID of the supplier or product named by subject_type.
         supplier:
           type: string
           format: uuid
@@ -3858,6 +3962,14 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        product_type_code:
+          allOf:
+          - $ref: '#/components/schemas/ProductTypeCodeEnum'
+          description: |-
+            CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+
+            * `CUMIN_SEEDS` - Cumin seeds
+            * `BLACK_PEPPER` - Black pepper
         description:
           type: string
         product_name_zh:
@@ -4087,6 +4199,14 @@ components:
         product_category:
           type: string
           maxLength: 100
+        product_type_code:
+          allOf:
+          - $ref: '#/components/schemas/ProductTypeCodeEnum'
+          description: |-
+            CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+
+            * `CUMIN_SEEDS` - Cumin seeds
+            * `BLACK_PEPPER` - Black pepper
         record_status:
           allOf:
           - $ref: '#/components/schemas/ProductRecordStatusEnum'
@@ -4179,6 +4299,7 @@ components:
       - product_category
       - product_id
       - product_name
+      - product_type_code
       - record_status
       - supplier
       - supplier_name
@@ -4227,6 +4348,14 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        product_type_code:
+          allOf:
+          - $ref: '#/components/schemas/ProductTypeCodeEnum'
+          description: |-
+            CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+
+            * `CUMIN_SEEDS` - Cumin seeds
+            * `BLACK_PEPPER` - Black pepper
         description:
           type: string
         product_name_zh:
@@ -4298,7 +4427,16 @@ components:
       required:
       - product_category
       - product_name
+      - product_type_code
       - supplier
+    ProductTypeCodeEnum:
+      enum:
+      - CUMIN_SEEDS
+      - BLACK_PEPPER
+      type: string
+      description: |-
+        * `CUMIN_SEEDS` - Cumin seeds
+        * `BLACK_PEPPER` - Black pepper
     ReadinessAssessment:
       type: object
       description: |-
@@ -4571,6 +4709,14 @@ components:
       description: |-
         * `completed` - Completed
         * `failed` - Failed
+    SubjectTypeEnum:
+      enum:
+      - supplier
+      - product
+      type: string
+      description: |-
+        * `supplier` - Supplier
+        * `product` - Product
     Supplier:
       type: object
       description: |-

@@ -1,7 +1,16 @@
+import uuid
+
 from django.db import transaction
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.permissions import RolePermission
@@ -10,7 +19,9 @@ from apps.audit.services import build_field_diff, capture_field_state, record_ev
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
     EvidenceItem,
+    EvidenceSubjectType,
     Product,
+    ProductTypeCode,
     Supplier,
     SupplierStatus,
 )
@@ -21,6 +32,31 @@ from apps.registry.serializers import (
     EvidenceVerifySerializer,
     ProductSerializer,
     SupplierSerializer,
+)
+
+
+def product_type_code_param(params):
+    """Validated ?product_type_code= (case-insensitive), or None when absent."""
+    value = (params.get("product_type_code") or "").strip()
+    if not value:
+        return None
+    code = value.upper()
+    if code not in ProductTypeCode.values:
+        raise ValidationError(
+            {
+                "product_type_code": [
+                    f"Must be one of: {', '.join(ProductTypeCode.values)}."
+                ]
+            }
+        )
+    return code
+
+
+PRODUCT_TYPE_CODE_PARAMETER = OpenApiParameter(
+    "product_type_code",
+    OpenApiTypes.STR,
+    enum=list(ProductTypeCode.values),
+    description="Only records of this product type (case-insensitive).",
 )
 
 
@@ -177,6 +213,7 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         )
 
 
+@extend_schema_view(list=extend_schema(parameters=[PRODUCT_TYPE_CODE_PARAMETER]))
 class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     M3: Product Catalogue ViewSet.
@@ -208,6 +245,9 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             qs = qs.filter(product_category__iexact=category.strip())
         if translation_status:
             qs = qs.filter(translation_status=translation_status.strip())
+        product_type_code = product_type_code_param(self.request.query_params)
+        if product_type_code:
+            qs = qs.filter(product_type_code=product_type_code)
 
         return qs
 
@@ -240,6 +280,23 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         )
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "subject_type",
+                OpenApiTypes.STR,
+                enum=list(EvidenceSubjectType.values),
+                description="Canonical link type: supplier or product.",
+            ),
+            OpenApiParameter(
+                "subject_id",
+                OpenApiTypes.UUID,
+                description="Evidence of this supplier or product.",
+            ),
+        ]
+    )
+)
 class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     Evidence metadata viewset (EVD-01 to EVD-10).
@@ -261,6 +318,21 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             qs = qs.filter(supplier__id=supplier_id)
         if product_id:
             qs = qs.filter(product__id=product_id)
+
+        params = self.request.query_params
+        subject_type = (params.get("subject_type") or "").strip().lower()
+        if subject_type:
+            if subject_type not in EvidenceSubjectType.values:
+                raise ValidationError(
+                    {"subject_type": ["Must be one of: supplier, product."]}
+                )
+            qs = qs.filter(subject_type=subject_type)
+        subject_id = (params.get("subject_id") or "").strip()
+        if subject_id:
+            try:
+                qs = qs.filter(subject_id=uuid.UUID(subject_id))
+            except ValueError:
+                raise ValidationError({"subject_id": ["Enter a valid UUID."]}) from None
 
         return qs
 

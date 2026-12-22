@@ -8,7 +8,9 @@ from apps.registry.models import (
     ConfirmedEvidenceFailure,
     CurrencyCode,
     EvidenceItem,
+    EvidenceSubjectType,
     Product,
+    ProductTypeCode,
     Supplier,
     SupplierStatus,
     SupplierType,
@@ -174,6 +176,14 @@ class ProductSerializer(serializers.ModelSerializer):
 
     product_id = serializers.UUIDField(source="id", read_only=True)
     supplier_name = serializers.CharField(source="supplier.legal_name", read_only=True)
+    # CFG-04 (BNCS v1.3 confirmation, 14 Dec 2026): the active product types are CUMIN_SEEDS
+    # and BLACK_PEPPER. Required on create and full update; a partial update validates it only
+    # when sent. The model still allows "" for legacy rows only (PR #159).
+    product_type_code = serializers.ChoiceField(
+        choices=ProductTypeCode.choices,
+        allow_blank=False,
+        help_text="CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).",
+    )
 
     class Meta:
         model = Product
@@ -184,6 +194,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "supplier_name",
             "product_name",
             "product_category",
+            "product_type_code",
             "record_status",
             "description",
             "product_name_zh",
@@ -444,19 +455,41 @@ class ProductSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+EXACTLY_ONE_PARENT = "Evidence must be linked to exactly one supplier or one product."
+SUBJECT_MISMATCH = (
+    "subject_type/subject_id and the legacy supplier, product or entity_type/entity_id "
+    "fields name different records. Send the subject pair only."
+)
+
+
 class EvidenceItemSerializer(serializers.ModelSerializer):
     """
     Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-    Dual compatible with frontend entity_type and entity_id format.
+
+    The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+    (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+    are still accepted during the cutover and are kept in sync; when both forms are sent
+    they must name the same record. Every response carries both forms.
     """
 
     evidence_id = serializers.UUIDField(source="id", read_only=True)
+    subject_type = serializers.ChoiceField(
+        choices=EvidenceSubjectType.choices,
+        required=False,
+        help_text="Canonical link: supplier or product. Send together with subject_id.",
+    )
+    subject_id = serializers.UUIDField(
+        required=False,
+        help_text="ID of the supplier or product named by subject_type.",
+    )
 
     class Meta:
         model = EvidenceItem
         fields = (
             "id",
             "evidence_id",
+            "subject_type",
+            "subject_id",
             "supplier",
             "product",
             "document_type",
@@ -490,19 +523,58 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
 
         return super().to_internal_value(data_copy)
 
+    def _subject_record(self, subject_type, subject_id):
+        """The Supplier or Product the subject pair names; 400 when it does not exist."""
+        model = Supplier if subject_type == EvidenceSubjectType.SUPPLIER else Product
+        record = model.objects.filter(pk=subject_id).first()
+        if record is None:
+            raise serializers.ValidationError(
+                {"subject_id": [f"No {subject_type} exists with this ID."]}
+            )
+        return record
+
     def validate(self, attrs):
-        # ISSUE-016: an evidence record supports exactly one parent, a supplier or a product.
-        # (A matching database CheckConstraint is Vishal's migration.)
+        has_type = "subject_type" in attrs
+        has_id = "subject_id" in attrs
+        if has_type != has_id:
+            missing = "subject_id" if has_type else "subject_type"
+            raise serializers.ValidationError(
+                {missing: ["subject_type and subject_id must be sent together."]}
+            )
+        legacy_sent = "supplier" in attrs or "product" in attrs
+
+        if has_type:
+            # Canonical subject pair (PR #159). Check the target exists before save(), so an
+            # unknown ID is a 400 and never a foreign-key error.
+            subject_type, subject_id = attrs["subject_type"], attrs["subject_id"]
+            record = self._subject_record(subject_type, subject_id)
+            is_supplier = subject_type == EvidenceSubjectType.SUPPLIER
+            expected = (record, None) if is_supplier else (None, record)
+            if legacy_sent:
+                sent = (attrs.get("supplier"), attrs.get("product"))
+                if sent != expected:
+                    raise serializers.ValidationError(
+                        {"non_field_errors": [SUBJECT_MISMATCH]}
+                    )
+            # Keep the transitional FK mirrors in step, so the model's sync and the audit
+            # field diff see one consistent change.
+            attrs["supplier"], attrs["product"] = expected
+            return attrs
+
+        # Legacy parent only. ISSUE-016: exactly one parent, a supplier or a product.
         supplier = attrs.get("supplier", getattr(self.instance, "supplier", None))
         product = attrs.get("product", getattr(self.instance, "product", None))
         if (supplier is None) == (product is None):
             raise serializers.ValidationError(
-                {
-                    "non_field_errors": [
-                        "Evidence must be linked to exactly one supplier or one product."
-                    ]
-                }
+                {"non_field_errors": [EXACTLY_ONE_PARENT]}
             )
+        if self.instance is None or legacy_sent:
+            attrs["subject_type"] = (
+                EvidenceSubjectType.SUPPLIER
+                if supplier
+                else EvidenceSubjectType.PRODUCT
+            )
+            attrs["subject_id"] = (supplier or product).pk
         return attrs
 
     def to_representation(self, instance):
