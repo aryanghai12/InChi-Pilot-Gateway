@@ -657,6 +657,7 @@ def test_m5_ac1_ac5_create_ready_close_persists_and_audits(records):
     payload = {
         "buyer_organisation_name": "Synthetic workflow buyer",
         "product_category": "Agriculture and Food",
+        "product_type_code": "CUMIN_SEEDS",
         "product_specifications": "Cumin seeds; whole; machine cleaned",
         "quantity_value": "100.00",
         "quantity_unit": "MT",
