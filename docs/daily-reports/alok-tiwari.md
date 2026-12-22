@@ -14,10 +14,10 @@ Only Alok Tiwari writes in this file. Newest entry first.
 
 ## Week 8 - 14-18 December 2026
 
-_In-progress draft, started with an AI coding agent on 2026-12-14 from the working tree of branch `fix/alok-week-7-bncs-alignment` (PR #130); updated 2026-12-16 from the working tree of branch `fix/alok-week8-implementation` (merged as PR #140), 2026-12-17 from the working tree of branch `chore/new-19-ruff-format`, and 2026-12-22 from the working tree of branch `fix/alok-ai-matching-integration-updates` (after the programme week, once the co-owners' storage and API had merged; not yet committed or reviewed); to be completed after the final review._
+_In-progress draft, started with an AI coding agent on 2026-12-14 from the working tree of branch `fix/alok-week-7-bncs-alignment` (PR #130); updated 2026-12-16 from the working tree of branch `fix/alok-week8-implementation` (merged as PR #140), 2026-12-17 from the working tree of branch `chore/new-19-ruff-format`, and 2026-12-22 from the working tree of branch `fix/alok-ai-matching-integration-updates` (after the programme week, once the co-owners' storage and API had merged; PR #157); to be completed after the final review._
 
 **Completed**
-- 2026-12-22, follow-up after the co-owners' work merged on `main` (`6f81990`). Done in the working tree; PR not yet raised.
+- 2026-12-22, follow-up after the co-owners' work merged on `main` (`6f81990`). PR #157, in review.
   - NEW-29 closed: the last `ai_matching/providers/` package deleted after Ajendra's `test_sec_19` stopped importing it and Abhishek removed the `EMBEDDING_*` lines; a test now fails if a provider, `sentence_transformers` or `trust_remote_code` comes back. Both acceptance boxes ticked. See [ISSUES.md](../../ISSUES.md#alok-tiwari).
   - Integration checked: Abhishek's match-run API (with retry, dispositions and the NEW-28 Reviewer action) and Vishal's storage and persister work with my matching services and the engine with no change to my code. Evidence in [TEST_REPORT_v1.3.md](../ai/TEST_REPORT_v1.3.md) §5.
   - NEW-28: the two co-owner acceptance boxes ticked from their passing tests; only Priyanka's UI control remains. NEW-30 and NEW-31 notes, my dependency list, `docs/ai/` (README, MATCHING_CONTRACT, BNCS_CFG_DIRECTIONS, EVALUATION_AND_FALLBACK_DESIGN, EMBEDDING_MODEL_SELECTION) and ARCHITECTURE §6 updated to what is now on `main`.
@@ -36,13 +36,13 @@ _In-progress draft, started with an AI coding agent on 2026-12-14 from the worki
 
 **Meetings, reviews and coordination**
 - Reviewed Adrika's attribute dictionary proposal v0.3 for cumin seeds and black pepper and the BNCS decision sheet against the engine contract (product codes confirmed in v1.3, built-in fields not dictionary attributes, reserved IDs AGF-C-002 to 006, built-in field citation), 2026-12-16 to 2026-12-17. Her final citation-corrected version of 17 Dec is ready for BNCS; not approved.
-- Matching Evaluation Pack draft (27 synthetic cases for cumin seeds and black pepper) reviewed by Harish and Aryan, 2026-12-17: cases and expected results consistent, four revisions requested (reference existing boundary and CFG-01 tests, shuffled-order EV-26, engine versus API level for EV-22/EV-23, reproducibility details). All four applied in a revised draft and re-run locally (14 tests, 56 subtests passed). Kept outside the repository for now (see In progress).
+- Matching Evaluation Pack draft (27 synthetic cases for cumin seeds and black pepper) reviewed by Harish and Aryan, 2026-12-17: cases and expected results consistent, four revisions requested (reference existing boundary and CFG-01 tests, shuffled-order EV-26, engine versus API level for EV-22/EV-23, reproducibility details). All four applied in a revised draft and re-run locally (14 tests, 56 subtests passed). BNCS then reviewed it and required changes; the revised pack and its tests are in the repository as interim engine-level evidence in PR #158 ([EVALUATION_PACK.md](../ai/EVALUATION_PACK.md)).
 - Reviewed Vishal's `DjangoMatchRunPersister` against my `MatchRunRecord` hand-off (every field stored) and Abhishek's match-run API against my services (linked assessments, persister, D-26 failed run and retry), 2026-12-18 to 2026-12-22. Abhishek raised a CFG-01 policy question (document-level versus per-criterion confirmed failure), recorded in ISSUES.md for Aryan.
 
 **In progress**
 - Attribute dictionary for cumin seeds and black pepper: awaiting BNCS decisions Q1 to Q7 (CFG-06/CFG-11, v1.3-C6); `docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md` is updated in a separate PR after BNCS answers
-- Matching Evaluation Pack: added to the repository (pack and test file) with the BNCS dictionary decision, because its ELIGIBLE cases depend on it
-- PR for the 2026-12-22 integration updates and NEW-29 closure, then the one-line formatting PR, to be raised
+- Matching Evaluation Pack: in the repository as interim engine-level evidence (PR #158, [EVALUATION_PACK.md](../ai/EVALUATION_PACK.md)); the ELIGIBLE and per-attribute cases are pending the dictionary approval (P-01, P-02)
+- PR #157 (2026-12-22 integration updates and NEW-29 closure) in review; the one-line formatting PR follows after it merges
 
 **Tests and validation**
 - 2026-12-14, PR #130 branch before merge: `pytest ai_matching/tests` -> 195 passed, 2 skipped; `apps/matching` -> 114 passed; `apps` -> 289 passed
