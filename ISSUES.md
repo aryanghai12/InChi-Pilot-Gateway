@@ -449,7 +449,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [Medium] NEW-28: No way for a Reviewer to confirm a mandatory-evidence failure
 
-**Status:** Partly resolved in PR #130 (2026-12-14): Alok's engine part is done. The engine accepts `reviewer_confirmed_failure {reason, audit_event_id}` on an evidence item; that criterion is Fail with it and Unknown without it, and the engine never creates one itself. Still open: Abhishek (Reviewer action, permission, audit), Vishal (storage), Priyanka (UI). Raised 8 Dec 2026; **re-scoped 11 Dec** after CFG-01 and CFG-02, severity High → Medium.
+**Status:** Partly resolved. Alok's engine part in PR #130 (2026-12-14): the engine accepts `reviewer_confirmed_failure {reason, audit_event_id}` on an evidence item; that criterion is Fail with it and Unknown without it, and the engine never creates one itself. **Checked 2026-12-22 on `main` at `6f81990`:** Abhishek's Reviewer action `POST /api/v1/evidence/{id}/confirm-failure/` (Reviewer only; policy UNAPPROVED, D-09, role re-confirmed with D-22) and Vishal's `registry.ConfirmedEvidenceFailure` storage are merged, and `supplier_selector._confirmed_failure()` sends the latest confirmation to the engine, end to end. **Still open:** the Reviewer control in the UI (Priyanka). **Policy check raised:** the confirmation applies to the whole evidence item (contract `0.4.0`), while the `criterion_id` is kept for audit; Aryan to check with Adrika and BNCS under CFG-01 whether it should apply only to that criterion (that would need `criterion_id` in `EvidencePayload` and a contract bump). Raised 8 Dec 2026; **re-scoped 11 Dec** after CFG-01 and CFG-02, severity High → Medium.
 **Labels:** `ai-matching` `M6` `M7` `v2.2` `severity:medium` `owner:alok` · **Co-owners:** Abhishek (API, permission, audit), Vishal (storage), Priyanka (UI) · **Reviewer:** Ajendra (permission) · **Refs:** D-04, CFG-01, CFG-02, v2.2 §9.2 rule 7, AC-19
 
 **Description.** This issue first said the engine must not return Fail on its own. BNCS decided otherwise on 11 Dec: structured, comparable contradictions may Fail automatically, which is what the engine does. What remains is mandatory **evidence**. Missing, expired or discrepant evidence stays Unknown unless an authorised Reviewer records an objective confirmed failure with a reason and an audit event, and no such action exists.
@@ -462,8 +462,8 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 **Acceptance**
 - [x] Missing, expired or discrepant evidence is Unknown without a confirmation and Fail with one. Engine level, PR #130: `test_reviewer_confirmed_failure_is_the_only_evidence_fail`, `test_engine_never_invents_a_confirmed_failure`; passed 2026-12-14.
-- [ ] A non-Reviewer gets 403; a missing reason gets 400; an audit event is written.
-- [ ] A criterion the engine cannot interpret cannot be turned into a confirmed failure.
+- [x] A non-Reviewer gets 403; a missing reason gets 400; an audit event is written. Abhishek's `apps/registry/tests/test_confirm_failure_api.py`: `test_analyst_and_admin_get_403`, `test_missing_criterion_or_blank_reason_is_400`, `test_reviewer_confirms_a_failure_with_its_audit_event`, `test_audit_failure_rolls_back_and_stores_nothing` → 14 passed, 2026-12-22 (SQLite).
+- [x] A criterion the engine cannot interpret cannot be turned into a confirmed failure. `test_free_text_and_non_evidence_criteria_are_refused`, and `NonEvidenceCriteriaAgreeWithEngineTests`, which keeps the refused keys equal to the engine's `FIELD_REGISTRY` and `ATTRIBUTE_PREFIXES` → passed in the same run. End to end with the real engine: `apps/matching/tests/test_confirmed_failure_flow.py` (UNKNOWN before the confirmation, FAIL with its reason and audit event ID after) → passed in the integration run (73 passed).
 
 ---
 
@@ -474,7 +474,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 - `AGRICULTURE_FOOD` is the code, and `AGRI_FOOD` is only an alias;
 - all five D-02 categories are recognised, so the four inactive ones are excluded rather than evaluated (v1.3-C4).
 
-**16 Dec (v1.3-C8):** post-merge regression run on `main`, then `-proposed` removed from both versions with no rule or field change ([TEST_REPORT_v1.3.md](docs/ai/TEST_REPORT_v1.3.md) §4). Still with others: Abhishek and Vishal confirm the finalised contract in review; BNCS gives final acceptance. Raised 11 Dec 2026.
+**16 Dec (v1.3-C8):** post-merge regression run on `main`, then `-proposed` removed from both versions with no rule or field change ([TEST_REPORT_v1.3.md](docs/ai/TEST_REPORT_v1.3.md) §4). **22 Dec:** Abhishek's match-run API and Vishal's storage, merged on `main`, are built on the finalised contract and pass end to end ([TEST_REPORT_v1.3.md](docs/ai/TEST_REPORT_v1.3.md) §5). Still with others: Aryan records the contract in the interface register (IF-05, IF-08); BNCS gives final acceptance. Raised 11 Dec 2026.
 **Labels:** `ai-matching` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Abhishek (contract), Harish (tests) · **Refs:** CFG-01, 03, 07, 08, 09, 12, v1.3-C3, v1.3-C8, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** The engine (`v2.2-rules-r1`) gives different results from the BNCS directions, and some are a **false Pass**:
@@ -513,7 +513,7 @@ Pre-merge report: `docs/ai/TEST_REPORT_v1.3.md`. Not run: PostgreSQL, Docker Com
 - Phase 2 categories are excluded as "not included" with `category_not_active`, and a Phase 2 requirement is blocked (v1.3-C4);
 - `SUPPLIER_STATUS_MAPPING` (`COMPLETE → ACTIVE`), version `mvp-supplier-status-v1`, is cited on every run record and audit event (v1.3-C5).
 
-The co-owners still hold their own parts: Vishal stores the report with the run (DEP-04) and adds a product archive state; Abhishek's endpoint loads assessments with `linked_products`. Raised 11 Dec 2026.
+The co-owners' parts are also done on `main` (checked 2026-12-22): Vishal stores the report with the run (`MatchRun.excluded_candidates`, DEP-04) and added the product archive state (`Product.record_status`); Abhishek's `POST /api/v1/matching/runs/` loads assessments with `linked_products` and its response lists the not-included candidates (`test_prefilter_report_lists_excluded_candidates`). Raised 11 Dec 2026.
 **Labels:** `ai-matching` `integration` `M6` `v2.2` `severity:high` `owner:alok` · **Co-owners:** Vishal (query, product archive state, storage), Abhishek (API), Priyanka (display), Harish (tests) · **Refs:** CFG-05, D-29, v1.3-C1, C4, C5, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** BNCS decided that only Active suppliers, non-archived products and the latest Review Complete assessment with a `READY_FOR_MATCHING` outcome may enter a run. `supplier_selector.py` maps every product it is given and filters nothing, and the readiness outcome does not affect the run. `registry.Product` has no status, so a product cannot be archived. The supplier status is `complete` rather than Active (DS-23 item 1).
@@ -521,7 +521,7 @@ The co-owners still hold their own parts: Vishal stores the report with the run 
 **Fix.** Filter in Django before the engine call. Record every candidate left out, with its reason, in a prefilter report stored with the run. Send only the rest to the engine. **14 Dec:** take the readiness outcome from the latest Review Complete assessment whose `linked_products` include the candidate product (C1). Exclude candidates outside `AGRICULTURE_FOOD` as "not included" with a reason (C4). Read "Active" as `complete` through an explicit, versioned mapping recorded with each run, for the MVP only (C5).
 
 **Acceptance**
-- [x] Draft or archived suppliers, archived products, and suppliers without a latest Review Complete and `READY_FOR_MATCHING` assessment never reach the engine (`test_draft_supplier_is_not_included`, `test_archived_supplier_is_not_included`, `test_archived_product_is_not_included`, `test_supplier_without_review_complete_assessment_is_not_included`; no product archive field exists yet, so the product case is tested with a stub).
+- [x] Draft or archived suppliers, archived products, and suppliers without a latest Review Complete and `READY_FOR_MATCHING` assessment never reach the engine (`test_draft_supplier_is_not_included`, `test_archived_supplier_is_not_included`, `test_archived_product_is_not_included`, `test_supplier_without_review_complete_assessment_is_not_included`; the archived product is also tested with the real `Product.record_status` field, `test_prefilter_excludes_archived_product_model`).
 - [x] Each one appears as "not included" with a reason and has no eligibility result (`_assert_not_included`: not sent to the engine, run record and audit counts).
 - [x] A later assessment that is not ready excludes a supplier that was ready before (`test_latest_review_complete_is_chosen_and_newer_drafts_are_ignored`, `test_review_complete_but_not_ready_is_not_included`).
 - [x] A product with no Ready assessment of its own is excluded even when another product of the same supplier is Ready (C1): `test_only_assessments_linked_to_the_product_count`, `test_assessment_cited_for_another_product_does_not_count`, `test_reads_linked_products_from_the_real_model`.
@@ -534,9 +534,7 @@ The co-owners still hold their own parts: Vishal stores the report with the run 
 
 ### [Medium] NEW-29: Unapproved semantic-similarity module still ships with the engine
 
-**Status:** Partly resolved in the PR from branch `fix/alok-week8-implementation` (2026-12-16). Removed from the engine: `services/semantic_matcher.py`, `services/similarity.py`, `providers/base.py`, `providers/download_model.py`, `requirements-semantic.txt`, the `EMBEDDING_*` settings in `core/config.py`, `EmbeddingGenerationError` and `SimilarityComputationError`, the embedding-ready text in preprocessing (and "semantic signal" wording in its warnings), the four semantic `/health` fields, and `test_embeddings.py`, `test_real_model.py`, `test_similarity.py`. `docs/ai/` and ARCHITECTURE §6 now say semantic similarity is not approved and removed. **Remaining, all outside Alok's files:**
-- **Ajendra:** `test_sec_19` (`apps/accounts/tests/test_security_posture.py`) imports `ai_matching.providers.embedding_provider._load_sentence_transformer`, so that one unused loader is kept until the test changes (for example, to assert that `ai_matching/providers/` does not exist). Alok then deletes `providers/`. `security.yml` and `test_sec_32` still list `requirements-semantic.txt`; the CI loop skips a missing file, so nothing fails.
-- **Abhishek:** the `EMBEDDING_*` and Hugging Face lines in `.env.example` and `docker-compose.yml` no longer affect the engine; remove them or mark them not approved, together with Ajendra's `test_sec_21` and `test_sec_33`, which assert them.
+**Status:** **Resolved in the PR from branch `fix/alok-ai-matching-integration-updates` (2026-12-22)**, after the co-owners' parts merged: Ajendra's `test_sec_19` no longer imports a provider and `security.yml` no longer lists `requirements-semantic.txt`; Abhishek removed the `EMBEDDING_*` lines from `.env.example` and `docker-compose.yml`. This PR deletes the whole `ai_matching/providers/` package, replaces the test that tolerated it with `test_engine_code_loads_no_embedding_provider_or_model`, and removes the "kept for `test_sec_19`" wording from `docs/ai/` and ARCHITECTURE §6. Earlier, in the PR from branch `fix/alok-week8-implementation` (PR #140, 2026-12-16), removed from the engine: `services/semantic_matcher.py`, `services/similarity.py`, `providers/base.py`, `providers/download_model.py`, `requirements-semantic.txt`, the `EMBEDDING_*` settings in `core/config.py`, `EmbeddingGenerationError` and `SimilarityComputationError`, the embedding-ready text in preprocessing (and "semantic signal" wording in its warnings), the four semantic `/health` fields, and `test_embeddings.py`, `test_real_model.py`, `test_similarity.py`. `docs/ai/` and ARCHITECTURE §6 now say semantic similarity is not approved and removed. **Optional follow-up, Ajendra's file:** `test_sec_19` still allows an existing `providers/` folder holding `embedding_provider.py`; now that the folder is gone, it can assert its absence (his "one-line follow-up"). `docs/security/MATCHING_THREAT_REVIEW.md` still cites `providers/embedding_provider.py`.
 
 Raised 8 Dec 2026.
 **Labels:** `ai-matching` `security` `v2.2` `severity:medium` `owner:alok` · **Reviewer:** Ajendra · **Refs:** D-05, D-11, D-28 (8 Dec)
@@ -546,8 +544,8 @@ Raised 8 Dec 2026.
 **Fix.** Remove the module, its settings, health fields, optional requirements file and tests, or, if you want to keep it for Phase 2, move it out of the deployed engine package and state in `docs/ai/` that it is not approved. Ajendra reviews. Do not add any other AI code; the only proposed experiment is draft Mandarin translation (D-28), which is not scheduled.
 
 **Acceptance**
-- [ ] The deployed engine has no embedding or similarity code path, setting or dependency. 2026-12-16: no code path, setting or dependency remains in use (`NoSemanticModuleTests`, `test_health_has_no_semantic_or_embedding_fields`, `test_settings_have_no_embedding_configuration`; `pytest ai_matching/tests` → 158 passed). Not ticked: the unused loader in `providers/embedding_provider.py` still ships until Ajendra's `test_sec_19` changes.
-- [ ] `docs/ai/` and `.env.example` say semantic similarity is not approved (D-28). `docs/ai/` done 2026-12-16; `.env.example` is Abhishek's.
+- [x] The deployed engine has no embedding or similarity code path, setting or dependency. 2026-12-22: `ai_matching/providers/` deleted; `NoSemanticModuleTests` (including `test_engine_code_loads_no_embedding_provider_or_model`), `test_health_has_no_semantic_or_embedding_fields`, `test_settings_have_no_embedding_configuration`: `pytest ai_matching/tests` → 158 passed; Ajendra's `test_sec_19`, `test_sec_21`, `test_sec_32`, `test_sec_33` → 4 passed. Negative check: a temporary `providers/` file importing `sentence_transformers` made `NoSemanticModuleTests` fail (2 failed), and it passed again once removed.
+- [x] `docs/ai/` and `.env.example` say semantic similarity is not approved (D-28). `docs/ai/` since 2026-12-16; `.env.example` section 3 ("Semantic similarity is not approved (BNCS, 8 Dec 2026; D-11 closed, NEW-29), so there are no embedding settings"), checked 2026-12-22.
 
 ---
 
@@ -566,6 +564,7 @@ Raised 8 Dec 2026.
 
 **Re-checked 2026-12-11:** `.env.example` lines 80–85 and `docker-compose.yml` lines 52–53 default to `EMBEDDING_PROVIDER=none` with an empty model name; `GET /health` reports `semantic_required: false` and `semantic_library_available` (`test_api.py` passes). The box stays unticked only because the service-auth decision (Ajendra, Abhishek; recorded by Aryan) is still not recorded. Alok's part is done; nothing more can be implemented until that decision exists.
 **Re-checked 2026-12-16:** with NEW-29 the engine no longer reads any `EMBEDDING_*` variable and `/health` has no semantic fields, so the first box stays met. Abhishek proposed the variable name `MATCHING_INTERNAL_TOKEN` for the shared secret (O-3 proposes the header `X-Engine-Token`). Code waits for Ajendra's and Abhishek's decision and Aryan's §9 record.
+**Re-checked 2026-12-22** on `main` at `6f81990`: `.env.example` and `docker-compose.yml` have no `EMBEDDING_*` lines, and `.env.example` states that semantic similarity is not approved, so the first box stays met. ARCHITECTURE §9 still has no service-authentication entry and neither side reads a token, so the second box stays open. Status unchanged: **Blocked — service-auth decision (Ajendra, Abhishek; recorded by Aryan).**
 
 ---
 
@@ -576,20 +575,17 @@ Raised 8 Dec 2026.
   - `ruff format --check ai_matching apps/matching` → 54 files already formatted; `ruff check ai_matching apps/matching` → All checks passed.
   - Tests unchanged before and after: `pytest ai_matching/tests` → 158 passed; `pytest --ds=config.settings apps/matching apps/accounts/tests/test_security_posture.py` → 177 passed; `pytest --ds=config.settings apps` → 295 passed (SQLite, `REQUIRE_ENGINE_TESTS=1`).
   - The rest of NEW-19 (the other backend apps and the `Django>=5.2,<5.3` pin) stays with Abhishek.
+  - **Re-checked 2026-12-22** on `main` at `6f81990` (Ruff 0.17.8): `ruff check` on Alok's matching code (`ai_matching`, `apps/matching/services`, `schemas`, `integrations`) → All checks passed. `ruff format --check ai_matching apps/matching` → 6 files would be reformatted: one is Alok's (`apps/matching/tests/test_services.py`, one line added with the `price_unit` change), the other five are Vishal's (`models.py`, `migrations/0001_initial.py`, `migrations/0002_matchdisposition.py`, `management/commands/seed_demo.py`, `tests/test_persistence.py`, which also carry the 17 lint findings). Alok's line goes in a separate formatting-only PR (AGENTS §G).
 
-**CFG and v1.3 dependencies (updated 2026-12-14), for the co-owners. Not Alok's code; listed so they are not lost:**
-- **Vishal:**
-  - a price-unit field on `Product` and `BuyerRequirement` (CFG-07; until then a target price is always Unknown);
-  - a product archive state (CFG-05). A supplier "Active" state is no longer needed for the MVP: v1.3 confirmed Complete = Active as a versioned mapping;
-  - canonical units and ISO country defaults at the source (CFG-03, CFG-12: `BOXES`, `CONTAINERS`, "India", "China");
-  - storage for a Reviewer-confirmed evidence failure (CFG-01);
-  - `MatchRun`/`MatchResult` storage including `excluded_candidates` and `supplier_status_mapping_version` (DEP-04).
-- **Abhishek:**
-  - the matching endpoint that loads each product's assessments with `linked_products` (v1.3: readiness per exact product) and calls `run_matching(assessments_by_product=…)`;
-  - the authorised retry;
-  - the demand readiness gate (`BuyerRequirement.evaluate_readiness` / mark-ready) must refuse a mandatory evidence criterion without an assurance level (v1.3; with Vishal);
-  - a Reviewer action that records a confirmed evidence failure with reason and audit event (CFG-01).
-- **Priyanka:** evidence `verification` (assurance level) and `declaration_permitted` inputs on the demand form (CFG-01, v1.3).
+**CFG and v1.3 dependencies (updated 2026-12-22), for the co-owners. Not Alok's code; listed so they are not lost:**
+- **Done on `main` (checked 2026-12-22 at `6f81990`, read in the code and covered by the passing suites in [TEST_REPORT_v1.3.md](docs/ai/TEST_REPORT_v1.3.md) §5):**
+  - Vishal: `price_unit` on `Product` and `BuyerRequirement` (CFG-07); the product archive state `record_status` (CFG-05); `ConfirmedEvidenceFailure` storage (CFG-01); `MatchRun`, `MatchResult` and `MatchDisposition` with `DjangoMatchRunPersister`, storing `excluded_candidates` and `supplier_status_mapping_version` (DEP-04); `seed_demo`.
+  - Abhishek: `POST /api/v1/matching/runs/`, which loads each product's assessments with `linked_products` and calls `run_matching(assessments_by_product=…, persister=…)`; the authorised retry `/{id}/retry/`; the disposition API; the demand Ready gate for evidence assurance levels (NEW-33); the Reviewer action `POST /api/v1/evidence/{id}/confirm-failure/` (CFG-01); the `EMBEDDING_*` lines removed from `.env.example` and `docker-compose.yml`.
+  - Priyanka: the assurance-level input on the demand form (CFG-01, v1.3).
+- **Still open:**
+  - **Vishal:** canonical units and ISO country defaults at the source (CFG-03, CFG-09, CFG-12: `BOXES`, `CONTAINERS`, `WEEKS`, `MONTHS`, "India", "China"; NEW-04).
+  - **Priyanka:** the Reviewer "confirm evidence failure" control in the UI (NEW-28); run the `/matching` page against the real API.
+  - **Aryan, with Adrika:** CFG-01 policy check: does a Reviewer-confirmed failure apply to the whole evidence item (as built, contract `0.4.0`) or only to the criterion it was confirmed for? Raised by Abhishek, 2026-12-22. No change until it is decided.
 - **Adrika:**
   - the final controlled copy of configuration v1.3;
   - the CFG-06/CFG-11 dictionary for cumin seeds and black pepper with Alok (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, stable-ID skeleton ready), submitted separately to BNCS;

@@ -31,8 +31,8 @@ Authorised humans record every disposition (v2.2 §8.3: Accept for Follow-up, Ho
 | The run is `Failed`, and **no** eligibility result is produced for **any** candidate | `matching_pipeline.run_pipeline` raises `RuleEvaluationError` and returns no partial results. `run_matching()` returns a failed outcome with `response=None`. |
 | The input and rules versions are preserved | `MatchRunOutcome` and `MatchRunRecord` keep `requirement_version`, `rules_version`, `evaluation_date` and each candidate's `input_versions` |
 | An audit event with an error reference is recorded | Every engine error envelope has a fresh `error_reference`. Django generates an `MRD-…` reference when the engine never answered. `persist_outcome()` writes the audit event, with its reference, in the same transaction as the run (`raise_on_error=True`). |
-| A safe failure message is shown | `matching_service.SAFE_FAILURE_MESSAGE`. It exposes no internals or payload values. Abhishek's API and Priyanka's UI display it with the reference. |
-| An authorised retry is allowed | A retry is a new, independent run. Nothing blocks it. Who may retry is the `match_run` policy (Abhishek). |
+| A safe failure message is shown | `matching_service.SAFE_FAILURE_MESSAGE`. It exposes no internals or payload values. `POST /api/v1/matching/runs/` returns the stored failed run (201) with that message and the reference (Abhishek, `test_engine_failure_is_a_stored_failed_run_with_a_safe_message`); Priyanka's UI displays them. |
+| An authorised retry is allowed | `POST /api/v1/matching/runs/{id}/retry/` starts a new, independent run and never changes the original (`test_retry_after_failure_is_a_new_independent_run`). Who may retry is the `match_run` policy (Abhishek; Commercial Analyst and Reviewer, UNAPPROVED D-09). |
 | No eligibility result, no mandatory-rule bypass, no alternative engine (semantic or otherwise), no disposition | Enforced by the pipeline, and checked again by Django's response parser (`engine` must be `deterministic_rules` and the rules version must match). Covered by tests. |
 
 **Failures covered by automated tests:**
@@ -51,7 +51,7 @@ Authorised humans record every disposition (v2.2 §8.3: Accept for Follow-up, Ho
 
 v2.2 §3 lists "semantic similarity suggestion with explicit human confirmation" as a ***Could***. **BNCS did not approve it** (8 Dec 2026, D-28), and D-11 is closed with no model selected.
 
-The semantic module was therefore removed from the engine (NEW-29, 16 Dec 2026): the similarity and provider code, the embedding settings, the semantic `/health` fields and the optional requirements file. Only one unused loader remains in `providers/embedding_provider.py`, because Ajendra's `test_sec_19` imports it; nothing in the engine imports it, and it is deleted once that test changes.
+The semantic module was therefore removed from the engine (NEW-29): the similarity and provider code, the embedding settings, the semantic `/health` fields and the optional requirements file on 16 Dec 2026, and the last provider package on 22 Dec 2026, once Ajendra's `test_sec_19` no longer imported it.
 
 There is nothing to fall back to and nothing to fall back from: the rules engine is the only engine (D-21, D-26).
 
@@ -77,5 +77,6 @@ Results record the contract version, rules version and evaluation date. No accur
 - **AC-12 to AC-18** (`AcceptanceCriteriaTests`): the requirement gate; confirmed failure beats preferences; unknown gives information required; eligible with separate preferences; incompatible units give Unknown; incompatible currency or basis gives Unknown with nothing converted; versions retained.
 - **Rule-level tests** (`test_eligibility.py`): category reference lists, units, evidence conditions and expiry dates, attribute comparisons, criterion validation.
 - **Django ↔ engine round trip** (`apps/matching/tests/test_contract.py`).
+- **End to end through the API** (22 Dec 2026, [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §5): `POST /api/v1/matching/runs/` with the real engine in-process stores the run and results, and a Reviewer-confirmed failure turns `UNKNOWN` evidence into `FAIL` (`apps/matching/tests/test_confirmed_failure_flow.py`).
 
-**Still to do with Harish:** the labelled evaluation set mapped to v2.2 AC IDs, plus the AC-25 demo dataset. That dataset depends on Vishal's `seed_demo` in `backend/` and on structured criteria at the source ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) O-1).
+**Still to do with Harish:** the labelled evaluation set mapped to v2.2 AC IDs. A draft evaluation pack for cumin seeds and black pepper was reviewed by Harish and Aryan on 17 Dec 2026; it is added to the repository together with the BNCS decision on the attribute dictionary, because its ELIGIBLE cases depend on it (v1.3-C6). Vishal's `seed_demo` now exists in `backend/` for the AC-25 demo dataset; structured criteria at the source are still open ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) O-1).

@@ -1,6 +1,6 @@
 # Embedding Model Selection (D-11): withdrawn, historical record only
 
-> **Withdrawn.** BNCS did not approve semantic similarity (8 Dec 2026, D-28), and D-11 is closed with no model selected. The semantic module this page describes was **removed from the engine on 16 Dec 2026** (NEW-29): the provider, similarity code, `download_model`, embedding settings, semantic `/health` fields and `requirements-semantic.txt` no longer exist. Everything below is kept only as the record of the earlier proposal. Do not install or configure any of it.
+> **Withdrawn.** BNCS did not approve semantic similarity (8 Dec 2026, D-28), and D-11 is closed with no model selected. The semantic module this page describes was **removed from the engine** (NEW-29): the provider, similarity code, `download_model`, embedding settings, semantic `/health` fields and `requirements-semantic.txt` on 16 Dec 2026, and the last `providers/` package on 22 Dec 2026. None of the files, settings or variables named below exists any more. Everything below is kept only as the record of the earlier proposal. Do not install or configure any of it.
 
 | | |
 |---|---|
@@ -9,7 +9,7 @@
 | **Owner** | Alok Tiwari (C7), with Ajendra (security and licence review). Aryan records any future decision in ARCHITECTURE.md §9. |
 | **Needed by** | Only if BNCS approves a §14.2 semantic experiment |
 
-## 0. Integration (historical: removed 16 Dec 2026, NEW-29)
+## 0. Integration (historical: removed 16 and 22 Dec 2026, NEW-29)
 
 | Aspect | Implementation |
 |---|---|

@@ -62,22 +62,25 @@ class NoSemanticModuleTests(unittest.TestCase):
         for relative in (
             "services/semantic_matcher.py",
             "services/similarity.py",
-            "providers/base.py",
-            "providers/download_model.py",
+            "providers",
             "requirements-semantic.txt",
         ):
             with self.subTest(path=relative):
                 self.assertFalse((self.ENGINE / relative).exists())
 
-    def test_engine_never_imports_the_remaining_provider_loader(self):
-        """providers/embedding_provider.py stays only for test_sec_19 until NEW-29 closes."""
+    def test_engine_code_loads_no_embedding_provider_or_model(self):
+        """The whole providers/ package is gone; nothing may bring a provider or model back."""
         for source in self.ENGINE.rglob("*.py"):
-            if "tests" in source.parts or "providers" in source.parts:
+            if "tests" in source.relative_to(self.ENGINE).parts:
                 continue
-            with self.subTest(file=source.name):
-                self.assertNotIn(
-                    "ai_matching.providers", source.read_text(encoding="utf-8")
-                )
+            text = source.read_text(encoding="utf-8")
+            for forbidden in (
+                "ai_matching.providers",
+                "sentence_transformers",
+                "trust_remote_code",
+            ):
+                with self.subTest(file=source.name, forbidden=forbidden):
+                    self.assertNotIn(forbidden, text)
 
     def test_engine_dependencies_name_no_embedding_library(self):
         lines = (
