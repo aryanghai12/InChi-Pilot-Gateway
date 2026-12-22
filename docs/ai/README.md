@@ -6,7 +6,7 @@
 | **Modules** | M6 (explainable matching), feeding M7 (human review and disposition) |
 | **Governing source** | [Baseline v2.2](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §9 (matching rules), §11 (worked examples), §12 (AC-12 to AC-18), §14.2 (AI boundary) |
 | **Decisions** | **D-21** (30 Nov 2026): the MVP engine is the v2.2 deterministic rules engine. **D-26**: on failure, the run fails with an error reference and no results; there is no alternative engine. D-04 and D-05 were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md), verbatim): confirmed with comments in Configuration Request v1.3 (14 Dec 2026, reference `CFG-v1.3-CONF-01`); D-25 names Mohan Das as approver of record. **D-28** (8 Dec 2026): semantic similarity not approved. |
-| **Status** | Engine and Django integration implemented to contract `0.4.0` and rules `v2.2-rules-r2`: the CFG directions as confirmed with comments in Configuration Request v1.3. PR #130 merged; versions finalised and post-merge regression run on `main` on 16 Dec 2026 ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §4). Semantic module removed from the engine (NEW-29). Waiting on: Abhishek's and Vishal's agreement to the finalised contract and BNCS's final acceptance (v1.3-C8); match-run storage (Vishal); the DRF endpoint (Abhishek); the demand readiness gate for evidence assurance levels (Abhishek/Vishal); structured criteria and attributes at the source; a price-unit field ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
+| **Status** | Engine and Django integration implemented to contract `0.4.0` and rules `v2.2-rules-r2`: the CFG directions as confirmed with comments in Configuration Request v1.3. PR #130 merged; versions finalised and post-merge regression run on `main` on 16 Dec 2026 ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §4). Semantic module fully removed (NEW-29, closed 22 Dec 2026). **Integrated on `main` (22 Dec 2026):** match-run storage and persister (Vishal), the match-run API with authorised retry, the disposition API and the Reviewer confirmed-failure action (Abhishek), the demand Ready gate for evidence assurance levels (NEW-33), and `price_unit` and the product archive state at the source ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §5). Waiting on: BNCS's final acceptance (v1.3-C8) and the cumin seeds and black pepper dictionary (v1.3-C6); the service-authentication decision (ISSUE-048); declared attributes at the source ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
 
 ## 1. Purpose and principles
 
@@ -43,7 +43,7 @@ backend/
 | `integrations/ai_engine_client.py` | Standard-library HTTP client with typed errors |
 | `schemas/` | Request and response dataclasses. The response parser re-checks v2.2 §9.3. |
 
-The DRF endpoints, serializers and permissions are Abhishek's. Models and migrations (`MatchRun`, `MatchResult`) are Vishal's.
+The DRF endpoints, serializers and permissions (`views.py`, `serializers.py`, `urls.py`: `/api/v1/matching/runs/`, `/retry/`, `/api/v1/matching/dispositions/`) are Abhishek's. Models, migrations, the persister and the demo seed (`models.py`, `migrations/`, `services/persister.py`, `management/commands/seed_demo.py`: `MatchRun`, `MatchResult`, `MatchDisposition`) are Vishal's.
 
 ### Component B: `backend/ai_matching/`
 
@@ -56,7 +56,6 @@ The DRF endpoints, serializers and permissions are Abhishek's. Models and migrat
 | `services/preprocessing.py` | Normalisation of codes, units and conditions, and quality flags. Nothing is converted. |
 | `schemas/` | Pydantic contract; `CandidateResult` enforces §9.3 and rule 10 |
 | `api/`, `main.py` | `POST /match`, `GET /health`, and the error envelope with `error_reference` |
-| `providers/embedding_provider.py` | **Not part of the engine.** One unused loader kept only because Ajendra's `test_sec_19` imports it; deleted once that test changes (§4, NEW-29) |
 
 ## 3. Pipeline (rules `v2.2-rules-r2`)
 
@@ -83,12 +82,13 @@ The rule-by-rule table and the configured-criterion vocabulary are in [MATCHING_
 
 ## 4. Semantic similarity: not approved, removed (NEW-29)
 
-**BNCS, 8 Dec 2026 (D-28): semantic similarity is not approved.** D-11 is closed with no model selected. The engine therefore contains no semantic module (NEW-29, 16 Dec 2026):
-- removed: `services/semantic_matcher.py`, `services/similarity.py`, `providers/base.py`, `providers/download_model.py`, `requirements-semantic.txt`, the embedding settings in `core/config.py`, the embedding exceptions, the embedding-ready text in preprocessing, the semantic fields of `GET /health`, and their tests;
+**BNCS, 8 Dec 2026 (D-28): semantic similarity is not approved.** D-11 is closed with no model selected. The engine therefore contains no semantic module (NEW-29):
+- removed on 16 Dec 2026: `services/semantic_matcher.py`, `services/similarity.py`, `providers/base.py`, `providers/download_model.py`, `requirements-semantic.txt`, the embedding settings in `core/config.py`, the embedding exceptions, the embedding-ready text in preprocessing, the semantic fields of `GET /health`, and their tests;
+- removed on 22 Dec 2026: the whole `providers/` package, after Ajendra's `test_sec_19` stopped importing its last loader;
 - `GET /health` reports only status, versions and the engine mode;
-- the engine reads no `EMBEDDING_*` variable, and its image installs no ML library.
+- the engine reads no `EMBEDDING_*` variable, and its image installs no ML library. `NoSemanticModuleTests` fails if a provider, `sentence_transformers` or `trust_remote_code` comes back.
 
-**Still to remove, outside C7's files:** `providers/embedding_provider.py` keeps one unused loader because Ajendra's `test_sec_19` imports it; it is deleted once that test changes. The `EMBEDDING_*` and Hugging Face lines in `.env.example` and `docker-compose.yml` (Abhishek) and the `requirements-semantic.txt` entry in `security.yml` (Ajendra) no longer have any effect on the engine.
+Outside C7's files, `.env.example` and `docker-compose.yml` no longer carry `EMBEDDING_*` settings (Abhishek), and `.env.example` states that semantic similarity is not approved.
 
 Any future AI experiment needs a new BNCS approval; the only one proposed is draft Mandarin translation (D-28), not scheduled. [EMBEDDING_MODEL_SELECTION.md](EMBEDDING_MODEL_SELECTION.md) is kept as the record of the withdrawn D-11 proposal.
 
@@ -96,12 +96,12 @@ Any future AI experiment needs a new BNCS approval; the only one proposed is dra
 
 | Partner | Boundary |
 |---|---|
-| **Abhishek (C5)** | DRF endpoint that calls `run_matching()`: `match_run` permission, the assessment to cite per supplier, and showing the safe failure message with its reference. Agrees the contract. |
-| **Vishal (C6)** | `MatchRun` / `MatchResult` models and the `MatchRunPersister`; candidate queries; attribute storage and v2.2 controlled values (D-23) |
+| **Abhishek (C5)** | The match-run API that calls `run_matching()` with each product's linked assessments and Vishal's persister, the authorised retry, the disposition API and the Reviewer confirmed-failure action (`match_run`, `disposition` policies, UNAPPROVED D-09). Built on contract `0.4.0`. |
+| **Vishal (C6)** | `MatchRun`, `MatchResult`, `MatchDisposition` and `ConfirmedEvidenceFailure` models and `DjangoMatchRunPersister`; candidate queries; `seed_demo`; attribute storage and v2.2 controlled values (D-23) |
 | **Adrika (C3)** | Structured criteria in the field dictionary. Issues configuration v1.3 for BNCS. With Alok, the CFG-06/CFG-11 attribute dictionary ([proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md)). Explanation wording. |
 | **Priyanka (C4)** | Shows results, findings, "Met X of Y" and explanations, with no scores or percentages, and failures with their reference |
 | **Harish (C8)** | Evaluation set and AC-25 demo dataset; runs `ai_matching` and `apps/matching` tests in CI with `REQUIRE_ENGINE_TESTS=1` |
-| **Ajendra (C2)** | Service-authentication decision (MATCHING_CONTRACT.md O-3); reviews NEW-29 and updates `test_sec_19` so the last provider file can go |
+| **Ajendra (C2)** | Service-authentication decision (MATCHING_CONTRACT.md O-3); reviews NEW-29 (`test_sec_19` no longer imports a provider, so the package was removed) |
 | **Aryan (C1)** | Records the contract, the rule interpretations and the service-authentication decision |
 
 ## 6. Decision status
