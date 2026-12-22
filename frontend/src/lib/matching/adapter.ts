@@ -7,6 +7,7 @@ import {
   MatchingEligibility,
   MatchRun,
   PreferenceEvaluation,
+  PreferenceOutcomeValue,
   RankedCandidate,
   ReviewerDisposition,
 } from "@/lib/api/types";
@@ -40,6 +41,13 @@ function mapCriterionOutcome(value: string): CriterionGateOutcome {
   return "insufficient_data";
 }
 
+function mapPreferenceOutcome(value: string): PreferenceOutcomeValue {
+  const upper = value.toUpperCase();
+  if (upper === "MET") return "MET";
+  if (upper === "NOT_MET") return "NOT_MET";
+  return "UNKNOWN";
+}
+
 /**
  * Maps decided D-06 canonical API codes to UI disposition labels.
  */
@@ -70,13 +78,17 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
       detail: f.detail || "",
     }));
 
-    const preferences: PreferenceEvaluation[] = (r.preference_findings || []).map((p, idx) => ({
-      preference_key: p.preference_key || `PREF-${idx + 1}`,
-      preference_name: p.preference_key || `Preference ${idx + 1}`,
-      is_met: p.outcome.toUpperCase() === "MET",
-      preferred_condition: p.preference_key || "Commercial preference",
-      supplier_capability: p.detail || p.outcome,
-    }));
+    const preferences: PreferenceEvaluation[] = (r.preference_findings || []).map((p, idx) => {
+      const outcome = mapPreferenceOutcome(p.outcome);
+      return {
+        preference_key: p.preference_key || `PREF-${idx + 1}`,
+        preference_name: p.preference_key || `Preference ${idx + 1}`,
+        outcome,
+        is_met: outcome === "MET",
+        preferred_condition: p.preference_key || "Commercial preference",
+        supplier_capability: p.detail || p.outcome,
+      };
+    });
 
     const currentDisp = r.current_disposition || null;
     const candidate: RankedCandidate = {

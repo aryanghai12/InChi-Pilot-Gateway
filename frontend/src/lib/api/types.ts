@@ -493,9 +493,12 @@ export interface CriterionEvaluation {
   detail: string;
 }
 
+export type PreferenceOutcomeValue = "MET" | "NOT_MET" | "UNKNOWN";
+
 export interface PreferenceEvaluation {
   preference_key: string;
   preference_name: string;
+  outcome: PreferenceOutcomeValue;
   is_met: boolean;
   preferred_condition: string;
   supplier_capability: string;
@@ -531,8 +534,8 @@ export interface ConfirmedEvidenceFailure {
   evidence_item?: string;
   criterion_id: string;
   reason: string;
-  actor_email?: string;
-  created_at?: string;
+  reviewer_email?: string;
+  confirmed_at?: string;
 }
 
 export interface ConfirmEvidenceFailureRequest {

@@ -44,10 +44,11 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
           ],
           preference_findings: [
             { preference_key: "lead_time_days", outcome: "MET", detail: "Meets preferred 14-day lead time" },
+            { preference_key: "cert_iso", outcome: "NOT_MET", detail: "No ISO certificate" },
             { preference_key: "free_text_1", outcome: "UNKNOWN", detail: "Not evaluated" },
           ],
           preferences_met: 1,
-          preferences_total: 2,
+          preferences_total: 3,
           explanation: ["Result ELIGIBLE"],
           warnings: [],
           current_disposition: {
@@ -104,8 +105,12 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
     expect(normalized.ranked[0].disposition).toBe("Accept for Follow-up");
     expect(normalized.ranked[0].disposition_rationale).toBe("Meets all buyer specifications.");
     expect(normalized.ranked[0].disposition_count).toBe(1);
+    expect(normalized.ranked[0].preferences[0].outcome).toBe("MET");
     expect(normalized.ranked[0].preferences[0].is_met).toBe(true);
+    expect(normalized.ranked[0].preferences[1].outcome).toBe("NOT_MET");
     expect(normalized.ranked[0].preferences[1].is_met).toBe(false);
+    expect(normalized.ranked[0].preferences[2].outcome).toBe("UNKNOWN");
+    expect(normalized.ranked[0].preferences[2].is_met).toBe(false);
     expect(normalized.ranked[0].preferences_met_count).toBe(1);
     expect(normalized.run_warnings).toEqual(["Synthetic fixture data; not a live matching evaluation."]);
     expect(normalized.insufficient_data[0].eligibility).toBe("insufficient_data");

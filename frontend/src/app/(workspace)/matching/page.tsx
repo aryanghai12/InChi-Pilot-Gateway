@@ -135,6 +135,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
         {
           preference_key: "PREF-01",
           preference_name: "Mandarin Technical Datasheet",
+          outcome: "MET",
           is_met: true,
           preferred_condition: "Mandarin documentation available",
           supplier_capability: "Draft Mandarin technical datasheet on record",
@@ -142,6 +143,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
         {
           preference_key: "PREF-02",
           preference_name: "ISO 9001:2015 Quality Certificate",
+          outcome: "MET",
           is_met: true,
           preferred_condition: "ISO 9001 certified manufacturer",
           supplier_capability: "ISO 9001:2015 Certificate uploaded (ISO-9001-2015-BPC.pdf)",
@@ -149,6 +151,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
         {
           preference_key: "PREF-03",
           preference_name: "Technical Drawings & Tolerances",
+          outcome: "MET",
           is_met: true,
           preferred_condition: "Dimensional CAD drawings provided",
           supplier_capability: "Dimensional test reports & CNC drawings on record",
@@ -156,6 +159,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
         {
           preference_key: "PREF-04",
           preference_name: "Delivery Lead Time <= 30 Days",
+          outcome: "MET",
           is_met: true,
           preferred_condition: "Lead time 30 calendar days or less",
           supplier_capability: "Declared lead time: 28 calendar days",
@@ -225,6 +229,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
         {
           preference_key: "PREF-01",
           preference_name: "Mandarin Packaging Specifications",
+          outcome: "NOT_MET",
           is_met: false,
           preferred_condition: "Mandarin labeling samples available",
           supplier_capability: "English only; no Mandarin draft available",
@@ -232,6 +237,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
         {
           preference_key: "PREF-02",
           preference_name: "FSSAI / APEDA Export Registration",
+          outcome: "MET",
           is_met: true,
           preferred_condition: "APEDA registered exporter",
           supplier_capability: "APEDA registration reference on record",
@@ -303,6 +309,7 @@ const CANONICAL_BASELINE_RUN: MatchRun = {
         {
           preference_key: "PREF-01",
           preference_name: "Phytosanitary Export Packaging",
+          outcome: "MET",
           is_met: true,
           preferred_condition: "Standard export packaging on record",
           supplier_capability: "Standard export packaging on record",
@@ -351,6 +358,7 @@ function MatchingDeskContent() {
   const [rationale, setRationale] = useState("");
   const [dispositionError, setDispositionError] = useState<string | null>(null);
   const [isSubmittingDisposition, setIsSubmittingDisposition] = useState(false);
+  const [pendingDispositionConfirm, setPendingDispositionConfirm] = useState(false);
 
   // Notifications
   const [notification, setNotification] = useState<{
@@ -502,7 +510,11 @@ function MatchingDeskContent() {
   }, [currentMatchRun, activeCandidate]);
 
   const activeResultId = currentActiveCandidate?.match_result_id || "";
-  const { data: remoteDispositionHistory = [] } = useQuery<ApiDispositionRecord[]>({
+  const {
+    data: remoteDispositionHistory = [],
+    isError: isDispositionHistoryError,
+    error: dispositionHistoryQueryError,
+  } = useQuery<ApiDispositionRecord[]>({
     queryKey: ["dispositionHistory", activeResultId],
     enabled: Boolean(activeResultId) && !isDemoPreview,
     queryFn: async () => {
@@ -680,6 +692,12 @@ function MatchingDeskContent() {
       return;
     }
 
+    if (!pendingDispositionConfirm) {
+      setDispositionError(null);
+      setPendingDispositionConfirm(true);
+      return;
+    }
+
     setIsSubmittingDisposition(true);
     setDispositionError(null);
 
@@ -698,6 +716,8 @@ function MatchingDeskContent() {
         queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] }),
         queryClient.invalidateQueries({ queryKey: ["dispositionHistory", matchResultId] }),
       ]);
+      setLastExecutedRun(null);
+      setPendingDispositionConfirm(false);
       setRationale("");
       setNotification({
         type: "success",
@@ -707,8 +727,10 @@ function MatchingDeskContent() {
     } catch (err) {
       const isConflict = err instanceof ApiError && err.status === 409;
       if (isConflict) {
-        queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] });
+        await queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] });
+        setLastExecutedRun(null);
       }
+      setPendingDispositionConfirm(false);
       const fieldMsg =
         err instanceof ApiError && err.fieldErrors
           ? [
@@ -1188,6 +1210,7 @@ function MatchingDeskContent() {
                               );
                               setRationale(candidate.disposition_rationale || "");
                               setDispositionError(null);
+                              setPendingDispositionConfirm(false);
                             }}
                           >
                             Inspect Breakdown &amp; Review
@@ -1324,10 +1347,15 @@ function MatchingDeskContent() {
                                   </span>
                                 </div>
                                 <span
-                                  className={`${styles.gateOutcomeBadge} ${pref.is_met ? styles.gatePass : styles.gateUnknown
-                                    }`}
+                                  className={`${styles.gateOutcomeBadge} ${
+                                    pref.outcome === "MET"
+                                      ? styles.gatePass
+                                      : pref.outcome === "NOT_MET"
+                                        ? styles.gateFail
+                                        : styles.gateUnknown
+                                  }`}
                                 >
-                                  {pref.is_met ? "MET" : "NOT MET"}
+                                  {pref.outcome === "MET" ? "MET" : pref.outcome === "NOT_MET" ? "NOT MET" : "UNKNOWN"}
                                 </span>
                               </div>
                             ))}
@@ -1392,6 +1420,7 @@ function MatchingDeskContent() {
                               onClick={() => {
                                 setSelectedDisposition("Accept for Follow-up");
                                 setDispositionError(null);
+                                setPendingDispositionConfirm(false);
                               }}
                               disabled={!canRecordDisposition || currentActiveCandidate.eligibility !== "eligible"}
                               title={
@@ -1413,6 +1442,7 @@ function MatchingDeskContent() {
                               onClick={() => {
                                 setSelectedDisposition("Hold for Information");
                                 setDispositionError(null);
+                                setPendingDispositionConfirm(false);
                               }}
                               disabled={!canRecordDisposition}
                             >
@@ -1427,6 +1457,7 @@ function MatchingDeskContent() {
                               onClick={() => {
                                 setSelectedDisposition("Reject");
                                 setDispositionError(null);
+                                setPendingDispositionConfirm(false);
                               }}
                               disabled={!canRecordDisposition}
                             >
@@ -1461,6 +1492,7 @@ function MatchingDeskContent() {
                               onChange={(e) => {
                                 setRationale(e.target.value);
                                 if (dispositionError) setDispositionError(null);
+                                if (pendingDispositionConfirm) setPendingDispositionConfirm(false);
                               }}
                             />
                           </div>
@@ -1471,16 +1503,54 @@ function MatchingDeskContent() {
                             </div>
                           )}
 
-                          <Button
-                            variant="primary"
-                            onClick={handleRecordDisposition}
-                            disabled={!canRecordDisposition || isSubmittingDisposition || !rationale.trim()}
-                          >
-                            {isSubmittingDisposition ? "Recording Disposition..." : "Save Reviewer Disposition"}
-                          </Button>
+                          {pendingDispositionConfirm ? (
+                            <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+                              <AlertBanner
+                                type="warning"
+                                title="Confirm Reviewer Disposition"
+                                message={`Save "${selectedDisposition}" for ${currentActiveCandidate.supplier_name} with reason: "${rationale.trim()}"?`}
+                              />
+                              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                                <Button
+                                  variant="outline"
+                                  onClick={() => setPendingDispositionConfirm(false)}
+                                  disabled={isSubmittingDisposition}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  variant="primary"
+                                  onClick={handleRecordDisposition}
+                                  disabled={!canRecordDisposition || isSubmittingDisposition}
+                                >
+                                  {isSubmittingDisposition ? "Recording Disposition..." : "Confirm & Save Disposition"}
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <Button
+                              variant="primary"
+                              onClick={handleRecordDisposition}
+                              disabled={!canRecordDisposition || isSubmittingDisposition || !rationale.trim()}
+                            >
+                              {isSubmittingDisposition ? "Recording Disposition..." : "Save Reviewer Disposition"}
+                            </Button>
+                          )}
 
                           {/* Audit Trail Log of Previous Dispositions */}
-                          {(() => {
+                          {!isDemoPreview && isDispositionHistoryError ? (
+                            <div style={{ marginTop: "0.5rem" }}>
+                              <AlertBanner
+                                type="error"
+                                title="Failed to Load Disposition History"
+                                message={
+                                  dispositionHistoryQueryError instanceof ApiError
+                                    ? dispositionHistoryQueryError.message
+                                    : "Could not load disposition audit trail."
+                                }
+                              />
+                            </div>
+                          ) : (() => {
                             const historyEntries = isDemoPreview
                               ? currentActiveCandidate.history || []
                               : remoteDispositionHistory.map((d) => ({

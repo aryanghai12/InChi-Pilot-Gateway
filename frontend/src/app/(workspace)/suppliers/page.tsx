@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./suppliers.module.css";
 import { apiFetch, fetchAllPages } from "@/lib/api/client";
@@ -50,8 +50,15 @@ export default function SuppliersPage() {
   const [failureCriterionId, setFailureCriterionId] = useState("");
   const [failureReason, setFailureReason] = useState("");
   const [failureError, setFailureError] = useState<string | null>(null);
+  const [pendingFailureConfirm, setPendingFailureConfirm] = useState(false);
 
-  useEscapeKey(Boolean(selectedEvidenceForFailure), () => setSelectedEvidenceForFailure(null));
+  const closeFailureModal = () => {
+    setSelectedEvidenceForFailure(null);
+    setPendingFailureConfirm(false);
+    setFailureError(null);
+  };
+
+  useEscapeKey(Boolean(selectedEvidenceForFailure), closeFailureModal);
 
   const { data: currentUser } = useQuery<CurrentUser | null>({
     queryKey: ["currentUser"],
@@ -109,7 +116,7 @@ export default function SuppliersPage() {
     queryFn: async () => {
       if (!selectedSupplierId) return [];
       try {
-        const res = await apiFetch<Product[] | PaginatedProductList>(`/api/v1/products/?supplier=${encodeURIComponent(selectedSupplierId)}`);
+        const res = await apiFetch<Product[] | PaginatedProductList>(`/api/v1/products/?supplier_id=${encodeURIComponent(selectedSupplierId)}`);
         return unwrapPaginated(res).map((p) => ({
           ...p,
           product_id: p.id || p.product_id || "",
@@ -129,26 +136,49 @@ export default function SuppliersPage() {
     retry: false,
   });
 
-  // Evidence Query for Selected Supplier
+  const productIds = useMemo(
+    () => products.map((p) => p.id || p.product_id || "").filter(Boolean),
+    [products]
+  );
+
+  // Evidence Query for Selected Supplier (supplier-linked + product-linked)
   const {
     data: evidence = [],
     isLoading: isLoadingEvidence,
   } = useQuery<EvidenceMetadata[]>({
-    queryKey: ["evidence", selectedSupplierId],
+    queryKey: ["evidence", selectedSupplierId, productIds],
     queryFn: async () => {
       if (!selectedSupplierId) return [];
-      try {
-        const res = await apiFetch<EvidenceMetadata[] | PaginatedEvidenceItemList>(`/api/v1/evidence/?supplier=${encodeURIComponent(selectedSupplierId)}`);
-        return unwrapPaginated(res).map((e) => ({
-          ...e,
-          evidence_id: e.id || e.evidence_id || "",
-        }));
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) return [];
-        throw err;
+      const fetchEvidenceList = async (url: string): Promise<EvidenceMetadata[]> => {
+        try {
+          const res = await apiFetch<EvidenceMetadata[] | PaginatedEvidenceItemList>(url);
+          return unwrapPaginated(res).map((e) => ({
+            ...e,
+            evidence_id: e.id || e.evidence_id || "",
+          }));
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 404) return [];
+          throw err;
+        }
+      };
+
+      const [supplierEvidence, ...productEvidenceLists] = await Promise.all([
+        fetchEvidenceList(`/api/v1/evidence/?supplier_id=${encodeURIComponent(selectedSupplierId)}`),
+        ...productIds.map((pid) =>
+          fetchEvidenceList(`/api/v1/evidence/?product_id=${encodeURIComponent(pid)}`)
+        ),
+      ]);
+
+      const merged = new Map<string, EvidenceMetadata>();
+      for (const item of [...supplierEvidence, ...productEvidenceLists.flat()]) {
+        const key = item.id || item.evidence_id;
+        if (key && !merged.has(key)) {
+          merged.set(key, item);
+        }
       }
+      return Array.from(merged.values());
     },
-    enabled: Boolean(selectedSupplierId),
+    enabled: Boolean(selectedSupplierId) && !isLoadingProducts,
     staleTime: 30 * 1000,
     retry: false,
   });
@@ -552,7 +582,12 @@ export default function SuppliersPage() {
   const selectedEvidenceId =
     selectedEvidenceForFailure?.id || selectedEvidenceForFailure?.evidence_id || "";
 
-  const { data: confirmedFailures = [], isLoading: isLoadingFailures } = useQuery<ConfirmedEvidenceFailure[]>({
+  const {
+    data: confirmedFailures = [],
+    isLoading: isLoadingFailures,
+    isError: isFailuresError,
+    error: failuresQueryError,
+  } = useQuery<ConfirmedEvidenceFailure[]>({
     queryKey: ["confirmedFailures", selectedEvidenceId],
     enabled: Boolean(selectedEvidenceId),
     queryFn: () =>
@@ -577,6 +612,7 @@ export default function SuppliersPage() {
       setFailureCriterionId("");
       setFailureReason("");
       setFailureError(null);
+      setPendingFailureConfirm(false);
       setNotification({
         type: "success",
         title: "Confirmed Failure Recorded (NEW-28)",
@@ -611,6 +647,10 @@ export default function SuppliersPage() {
       return;
     }
     setFailureError(null);
+    if (!pendingFailureConfirm) {
+      setPendingFailureConfirm(true);
+      return;
+    }
     confirmFailureMutation.mutate({
       evidenceId: selectedEvidenceId,
       payload: { criterion_id: trimmedCrit, reason: trimmedReason },
@@ -1637,7 +1677,7 @@ export default function SuppliersPage() {
 
       {/* Modal: NEW-28 Confirmed Evidence Failure */}
       {selectedEvidenceForFailure && (
-        <div className={styles.modalOverlay} onClick={() => setSelectedEvidenceForFailure(null)}>
+        <div className={styles.modalOverlay} onClick={closeFailureModal}>
           <div
             className={styles.modalDialog}
             onClick={(e) => e.stopPropagation()}
@@ -1655,7 +1695,7 @@ export default function SuppliersPage() {
               <button
                 type="button"
                 className={styles.closeButton}
-                onClick={() => setSelectedEvidenceForFailure(null)}
+                onClick={closeFailureModal}
                 aria-label="Close"
               >
                 &times;
@@ -1665,6 +1705,16 @@ export default function SuppliersPage() {
             <div className={styles.modalBody} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               {isLoadingFailures ? (
                 <LoadingSpinner label="Loading confirmed failures..." />
+              ) : isFailuresError ? (
+                <AlertBanner
+                  type="error"
+                  title="Failed to Load Confirmed Failures"
+                  message={
+                    failuresQueryError instanceof ApiError
+                      ? failuresQueryError.message
+                      : "Could not load confirmed evidence failures."
+                  }
+                />
               ) : confirmedFailures.length === 0 ? (
                 <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
                   No confirmed evidence failures recorded for this evidence item.
@@ -1678,10 +1728,10 @@ export default function SuppliersPage() {
                         <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
                           {cf.reason}
                         </span>
-                        {cf.actor_email && (
+                        {(cf.reviewer_email || cf.confirmed_at) && (
                           <span className={styles.evidenceRef}>
-                            Confirmed by {cf.actor_email}{" "}
-                            {cf.created_at ? `(${new Date(cf.created_at).toLocaleString()})` : ""}
+                            Confirmed by {cf.reviewer_email || "Reviewer"}{" "}
+                            {cf.confirmed_at ? `(${new Date(cf.confirmed_at).toLocaleString()})` : ""}
                           </span>
                         )}
                       </div>
@@ -1697,7 +1747,10 @@ export default function SuppliersPage() {
                       id="cf_criterion_id"
                       placeholder="e.g. BUY-022"
                       value={failureCriterionId}
-                      onChange={(e) => setFailureCriterionId(e.target.value)}
+                      onChange={(e) => {
+                        setFailureCriterionId(e.target.value);
+                        if (pendingFailureConfirm) setPendingFailureConfirm(false);
+                      }}
                       required
                     />
                   </FormField>
@@ -1708,20 +1761,48 @@ export default function SuppliersPage() {
                       maxLength={255}
                       placeholder="Objective failure established by Reviewer..."
                       value={failureReason}
-                      onChange={(e) => setFailureReason(e.target.value)}
+                      onChange={(e) => {
+                        setFailureReason(e.target.value);
+                        if (pendingFailureConfirm) setPendingFailureConfirm(false);
+                      }}
                       required
                     />
                   </FormField>
                   {failureError && (
                     <AlertBanner type="error" title="Validation Error" message={failureError} />
                   )}
+                  {pendingFailureConfirm && (
+                    <AlertBanner
+                      type="warning"
+                      title="Confirm Permanent Evidence Failure"
+                      message={`Record confirmed failure for "${selectedEvidenceForFailure.document_type} — ${selectedEvidenceForFailure.document_name}" on criterion ${failureCriterionId.trim()} ("${failureReason.trim()}")? This record is append-only and cannot be withdrawn.`}
+                    />
+                  )}
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
-                    <Button type="button" variant="outline" onClick={() => setSelectedEvidenceForFailure(null)}>
-                      Close
-                    </Button>
-                    <Button type="submit" variant="primary" isLoading={confirmFailureMutation.isPending}>
-                      Confirm Failure
-                    </Button>
+                    {pendingFailureConfirm ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setPendingFailureConfirm(false)}
+                          disabled={confirmFailureMutation.isPending}
+                        >
+                          Back
+                        </Button>
+                        <Button type="submit" variant="primary" isLoading={confirmFailureMutation.isPending}>
+                          Confirm &amp; Record Failure
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button type="button" variant="outline" onClick={closeFailureModal}>
+                          Close
+                        </Button>
+                        <Button type="submit" variant="primary" isLoading={confirmFailureMutation.isPending}>
+                          Confirm Failure
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </form>
               )}
