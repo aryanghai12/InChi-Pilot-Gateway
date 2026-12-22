@@ -1,7 +1,10 @@
 import uuid
 from decimal import Decimal
-from django.db import models
+
 from django.conf import settings
+from django.db import models
+
+from apps.registry.models import ProductTypeCode
 
 
 class RequirementStatus(models.TextChoices):
@@ -61,6 +64,12 @@ class BuyerRequirement(models.Model):
         choices=ProductCategory.choices,
         db_index=True,
     )
+    product_type_code = models.CharField(
+        max_length=32,
+        choices=ProductTypeCode.choices,
+        blank=True,
+        default="",
+    )
     product_specifications = models.TextField(blank=True, default="")
 
     # Volume & Frequency (BUY-009, BUY-010, BUY-011)
@@ -77,6 +86,7 @@ class BuyerRequirement(models.Model):
     target_price_max = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     currency_code = models.CharField(max_length=10, default="USD")
     price_basis = models.CharField(max_length=50, blank=True, default="FOB")
+    price_unit = models.CharField(max_length=30, blank=True, default="")
 
     # Delivery & Logistics (BUY-017, BUY-018, BUY-019, BUY-020, BUY-021)
     delivery_location = models.CharField(max_length=255, blank=True, default="")
@@ -132,6 +142,14 @@ class BuyerRequirement(models.Model):
         ordering = ["-created_at"]
         verbose_name = "Buyer Requirement"
         verbose_name_plural = "Buyer Requirements"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    product_type_code__in=["", *ProductTypeCode.values]
+                ),
+                name="demand_requirement_type_code_valid",
+            ),
+        ]
 
     def __str__(self):
         title = self.requirement_title or f"Requirement for {self.buyer_organisation_name}"
@@ -139,7 +157,7 @@ class BuyerRequirement(models.Model):
 
     def evaluate_readiness(self):
         """
-        Calculates matching readiness and blocking reasons per BUY-032.
+        Calculates BUY-032 completeness readiness and its blocking reasons.
         Returns: (is_ready: bool, blocking_reasons: list[str])
         """
         reasons = []
@@ -161,6 +179,9 @@ class BuyerRequirement(models.Model):
 
         if not self.delivery_location or not self.delivery_location.strip():
             reasons.append("Delivery destination port or city in China is required.")
+
+        if not self.product_specifications or not self.product_specifications.strip():
+            reasons.append("Product specifications are required for matching readiness.")
 
         # Conditional Pricing Gate
         has_min = self.target_price_min is not None

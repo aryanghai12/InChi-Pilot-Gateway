@@ -1,13 +1,717 @@
 """
-Unit Tests: Mandatory Eligibility Evaluation.
+Unit Tests: v2.2 mandatory rules (services/eligibility.py) and preferences (services/preferences.py).
 
-Tests mandatory criteria hard gates: all criteria pass, single criterion failure,
-missing criteria handling, and unverified data handling.
+Rule-by-rule checks of category fit, attribute comparison, quantity/capacity,
+MOQ, lead time, required evidence (conditions and expiry), commercial fit and
+configured-criterion validation. Unknown is never a pass; nothing is converted.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Structural Scaffolding (Pending Implementation Approval)
-
-NOTE: Test cases placeholder. No test implementations added here.
 """
 
+import unittest
+from datetime import date
+
+from ai_matching.core.constants import (
+    CriterionOutcome,
+    EvidenceVerification,
+    MatchingRule,
+    PreferenceOutcome,
+)
+from ai_matching.core.exceptions import InvalidRequestError
+from ai_matching.schemas.buyer import BuyerRequirementInput, PreferenceCriteriaInput
+from ai_matching.schemas.supplier import SupplierCandidateInput
+from ai_matching.services.eligibility import (
+    assess_evidence,
+    build_rule_plan,
+    evaluate_candidate,
+    evaluate_criterion,
+    parse_criterion,
+    window_shorter_than_a_month,
+)
+from ai_matching.services.preferences import evaluate_preferences, parse_preferences
+from ai_matching.services.preprocessing import (
+    EvidenceRequirement,
+    prepare_candidate,
+    prepare_requirement,
+)
+from ai_matching.tests.factories import candidate_payload, requirement_payload
+
+TODAY = date(2026, 12, 1)
+
+
+def _values(**overrides) -> dict:
+    return prepare_candidate(
+        SupplierCandidateInput(**candidate_payload(**overrides))
+    ).values
+
+
+def _findings(requirement: dict | None = None, **candidate_overrides):
+    req = BuyerRequirementInput(**(requirement or requirement_payload()))
+    plan = build_rule_plan(prepare_requirement(req), req.mandatory_criteria)
+    return evaluate_candidate(plan, _values(**candidate_overrides), TODAY)
+
+
+def _outcome(
+    rule: MatchingRule, requirement: dict | None = None, **candidate_overrides
+) -> CriterionOutcome:
+    found = [
+        f.outcome
+        for f in _findings(requirement, **candidate_overrides).findings
+        if f.rule == rule
+    ]
+    assert len(found) == 1, found
+    return found[0]
+
+
+class CategoryFitTests(unittest.TestCase):
+    """Rule 2 logic. Which categories may enter a run at all is decided earlier (pipeline, v1.3)."""
+
+    def test_same_code_passes(self):
+        self.assertEqual(
+            _outcome(MatchingRule.CATEGORY_FIT, product_category="AGRICULTURE_FOOD"),
+            CriterionOutcome.PASS,
+        )
+
+    def test_display_name_alias_passes(self):
+        self.assertEqual(
+            _outcome(
+                MatchingRule.CATEGORY_FIT, product_category="Agriculture and Food"
+            ),
+            CriterionOutcome.PASS,
+        )
+
+    def test_different_code_in_same_list_fails(self):
+        self.assertEqual(
+            _outcome(MatchingRule.CATEGORY_FIT, product_category="TEXTILES"),
+            CriterionOutcome.FAIL,
+        )
+
+    def test_code_from_another_reference_list_is_unknown_not_mapped(self):
+        """D-23: a v2.2 code is never mapped onto a v1.4 code."""
+        self.assertEqual(
+            _outcome(MatchingRule.CATEGORY_FIT, product_category="SHELF_STABLE_FOOD"),
+            CriterionOutcome.UNKNOWN,
+        )
+
+    def test_missing_or_unrecognised_category_is_unknown(self):
+        for raw in ("", "Spaceships"):
+            with self.subTest(raw=raw):
+                self.assertEqual(
+                    _outcome(MatchingRule.CATEGORY_FIT, product_category=raw),
+                    CriterionOutcome.UNKNOWN,
+                )
+
+
+class QuantityAndMoqTests(unittest.TestCase):
+    def test_capacity_meeting_quantity_passes_and_below_fails(self):
+        self.assertEqual(
+            _outcome(MatchingRule.QUANTITY_CAPACITY, capacity_quantity="8000"),
+            CriterionOutcome.PASS,
+        )
+        self.assertEqual(
+            _outcome(MatchingRule.QUANTITY_CAPACITY, capacity_quantity="7999"),
+            CriterionOutcome.FAIL,
+        )
+
+    def test_missing_capacity_or_unit_is_unknown(self):
+        self.assertEqual(
+            _outcome(MatchingRule.QUANTITY_CAPACITY, capacity_quantity=None),
+            CriterionOutcome.UNKNOWN,
+        )
+        self.assertEqual(
+            _outcome(MatchingRule.QUANTITY_CAPACITY, capacity_unit=""),
+            CriterionOutcome.UNKNOWN,
+        )
+
+    def test_v22_unit_spelling_matches_registry_code(self):
+        """CFG-03: PIECE (canonical) and PIECES (registry spelling) are the same unit, not a conversion."""
+        self.assertEqual(
+            _outcome(MatchingRule.MOQ, moq_unit="PIECE"), CriterionOutcome.PASS
+        )
+
+    def test_box_is_not_assumed_to_be_carton(self):
+        requirement = requirement_payload(quantity_unit="CARTON")
+        self.assertEqual(
+            _outcome(MatchingRule.MOQ, requirement, moq_unit="BOXES"),
+            CriterionOutcome.UNKNOWN,
+        )
+
+    def test_kilogram_and_tonne_are_not_converted(self):
+        """CFG-03: no unit or quantity conversion (8 MT is not compared with 8000 KG)."""
+        requirement = requirement_payload(
+            quantity_value="8", quantity_unit="METRIC_TONNE"
+        )
+        self.assertEqual(
+            _outcome(MatchingRule.QUANTITY_CAPACITY, requirement, capacity_unit="KG"),
+            CriterionOutcome.UNKNOWN,
+        )
+
+
+class MonthlyCapacityTests(unittest.TestCase):
+    """CFG-08: monthly capacity vs a one-month quantity; no period conversion."""
+
+    def test_monthly_capacity_is_compared(self):
+        self.assertEqual(
+            _outcome(MatchingRule.QUANTITY_CAPACITY, capacity_period="MONTH"),
+            CriterionOutcome.PASS,
+        )
+
+    def test_other_or_missing_period_is_unknown_not_converted(self):
+        for period in ("YEAR", "QUARTER", "WEEK", ""):
+            with self.subTest(period=period):
+                self.assertEqual(
+                    _outcome(MatchingRule.QUANTITY_CAPACITY, capacity_period=period),
+                    CriterionOutcome.UNKNOWN,
+                )
+
+    def test_yearly_capacity_far_above_quantity_is_still_unknown(self):
+        """A yearly figure is never divided into months."""
+        self.assertEqual(
+            _outcome(
+                MatchingRule.QUANTITY_CAPACITY,
+                capacity_quantity="999999",
+                capacity_period="YEAR",
+            ),
+            CriterionOutcome.UNKNOWN,
+        )
+
+    def test_fulfilment_window_shorter_than_a_month_is_unknown(self):
+        requirement = requirement_payload(
+            delivery_window_start="2026-12-01", delivery_window_end="2026-12-20"
+        )
+        finding = next(
+            f
+            for f in _findings(requirement).findings
+            if f.rule == MatchingRule.QUANTITY_CAPACITY
+        )
+        self.assertEqual(finding.outcome, CriterionOutcome.UNKNOWN)
+        self.assertIn("shorter than one month", finding.detail)
+
+    def test_full_month_window_is_compared(self):
+        requirement = requirement_payload(
+            delivery_window_start="2026-12-01", delivery_window_end="2026-12-31"
+        )
+        self.assertEqual(
+            _outcome(MatchingRule.QUANTITY_CAPACITY, requirement), CriterionOutcome.PASS
+        )
+
+    def test_window_boundaries(self):
+        self.assertFalse(window_shorter_than_a_month(None))
+        self.assertFalse(
+            window_shorter_than_a_month((date(2026, 1, 31), date(2027, 2, 27)))
+        )
+        self.assertFalse(
+            window_shorter_than_a_month((date(2026, 1, 31), date(2026, 2, 27)))
+        )  # clamped to 28 Feb
+        self.assertTrue(
+            window_shorter_than_a_month((date(2026, 1, 31), date(2026, 2, 26)))
+        )
+        self.assertTrue(
+            window_shorter_than_a_month((date(2026, 12, 1), date(2026, 12, 30)))
+        )
+
+    def test_moq_equal_to_quantity_passes(self):
+        self.assertEqual(
+            _outcome(MatchingRule.MOQ, moq_value="8000"), CriterionOutcome.PASS
+        )
+        self.assertEqual(
+            _outcome(MatchingRule.MOQ, moq_value="8001"), CriterionOutcome.FAIL
+        )
+        self.assertEqual(
+            _outcome(MatchingRule.MOQ, moq_value=None), CriterionOutcome.UNKNOWN
+        )
+
+
+class LeadTimeTests(unittest.TestCase):
+    def test_within_and_beyond_maximum(self):
+        self.assertEqual(
+            _outcome(MatchingRule.LEAD_TIME_DELIVERY, lead_time_value=45),
+            CriterionOutcome.PASS,
+        )
+        self.assertEqual(
+            _outcome(MatchingRule.LEAD_TIME_DELIVERY, lead_time_value=46),
+            CriterionOutcome.FAIL,
+        )
+
+    def test_different_unit_is_unknown_not_converted(self):
+        self.assertEqual(
+            _outcome(
+                MatchingRule.LEAD_TIME_DELIVERY,
+                lead_time_value=4,
+                lead_time_unit="WEEKS",
+            ),
+            CriterionOutcome.UNKNOWN,
+        )
+
+    def test_weeks_or_months_on_both_sides_are_unknown_not_compared(self):
+        """CFG-09: only whole calendar days are compared; the user corrects weeks or months."""
+        requirement = requirement_payload(
+            required_lead_time_value=6, required_lead_time_unit="WEEKS"
+        )
+        finding = next(
+            f
+            for f in _findings(
+                requirement, lead_time_value=4, lead_time_unit="WEEKS"
+            ).findings
+            if f.rule == MatchingRule.LEAD_TIME_DELIVERY
+        )
+        self.assertEqual(finding.outcome, CriterionOutcome.UNKNOWN)
+        self.assertIn("whole calendar days", finding.detail)
+        self.assertEqual(
+            _outcome(
+                MatchingRule.LEAD_TIME_DELIVERY,
+                lead_time_value=1,
+                lead_time_unit="MONTHS",
+            ),
+            CriterionOutcome.UNKNOWN,
+        )
+
+
+def _evidence_outcome(condition: str, **criterion) -> CriterionOutcome:
+    criterion.setdefault("verification", "presence")
+    requirement = requirement_payload(
+        evidence_criteria=[
+            {"evidence_type": "TEST_REPORT", "classification": "mandatory", **criterion}
+        ]
+    )
+    return _outcome(
+        MatchingRule.REQUIRED_EVIDENCE,
+        requirement,
+        evidence=[{"evidence_type": "TEST_REPORT", "condition": condition}],
+    )
+
+
+class RequiredEvidenceTests(unittest.TestCase):
+    def test_presence_criterion_accepts_received_and_source_checked_documents(self):
+        """CFG-01: an unverified document may satisfy a presence-only requirement; the condition is shown."""
+        for condition in (
+            "DOCUMENT_RECEIVED_UNVERIFIED",
+            "OFFICIAL_SOURCE_CHECKED",
+            "third_party_report_received_unverified",
+            "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+        ):
+            with self.subTest(condition=condition):
+                result = _findings(
+                    evidence=[{"evidence_type": "TEST_REPORT", "condition": condition}]
+                )
+                finding = next(
+                    f
+                    for f in result.findings
+                    if f.rule == MatchingRule.REQUIRED_EVIDENCE
+                )
+                self.assertEqual(finding.outcome, CriterionOutcome.PASS)
+                self.assertIn(condition.upper(), finding.detail)
+
+    def test_source_check_criterion_rejects_unverified_documents(self):
+        """CFG-01: an unverified document cannot satisfy a source-check requirement."""
+        for condition in (
+            "DOCUMENT_RECEIVED_UNVERIFIED",
+            "THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED",
+        ):
+            with self.subTest(condition=condition):
+                self.assertEqual(
+                    _evidence_outcome(condition, verification="source_check"),
+                    CriterionOutcome.UNKNOWN,
+                )
+        for condition in (
+            "OFFICIAL_SOURCE_CHECKED",
+            "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+        ):
+            with self.subTest(condition=condition):
+                self.assertEqual(
+                    _evidence_outcome(condition, verification="source_check"),
+                    CriterionOutcome.PASS,
+                )
+
+    def test_self_declaration_passes_only_where_explicitly_permitted(self):
+        """CFG-01: Self-Declared evidence may pass only where the buyer criterion permits a declaration."""
+        self.assertEqual(_evidence_outcome("SELF_DECLARED"), CriterionOutcome.UNKNOWN)
+        self.assertEqual(
+            _evidence_outcome("SELF_DECLARED", declaration_permitted=True),
+            CriterionOutcome.PASS,
+        )
+
+    def test_reviewer_confirmed_failure_is_the_only_evidence_fail(self):
+        """CFG-01: missing/expired/discrepant stays Unknown unless a Reviewer recorded a confirmed failure."""
+        confirmed = {
+            "reason": "Certificate number not on the issuer register",
+            "audit_event_id": "evt-42",
+        }
+        for condition in ("NOT_PROVIDED", "EXPIRED", "DISCREPANCY"):
+            with self.subTest(condition=condition):
+                item = {
+                    "evidence_type": "TEST_REPORT",
+                    "condition": condition,
+                    "reviewer_confirmed_failure": confirmed,
+                }
+                finding = next(
+                    f
+                    for f in _findings(evidence=[item]).findings
+                    if f.rule == MatchingRule.REQUIRED_EVIDENCE
+                )
+                self.assertEqual(finding.outcome, CriterionOutcome.FAIL)
+                self.assertIn("evt-42", finding.detail)
+
+    def test_satisfying_item_outweighs_a_confirmed_failure_on_another_item(self):
+        failed = {
+            "evidence_type": "TEST_REPORT",
+            "condition": "EXPIRED",
+            "reviewer_confirmed_failure": {
+                "reason": "Old certificate",
+                "audit_event_id": "evt-1",
+            },
+        }
+        current = {
+            "evidence_type": "TEST_REPORT",
+            "condition": "OFFICIAL_SOURCE_CHECKED",
+        }
+        self.assertEqual(
+            _outcome(MatchingRule.REQUIRED_EVIDENCE, evidence=[failed, current]),
+            CriterionOutcome.PASS,
+        )
+
+    def test_unusable_conditions_are_unknown_never_pass(self):
+        for condition in (
+            "NOT_PROVIDED",
+            "EXPIRED",
+            "DISCREPANCY",
+            "NOT_APPLICABLE",
+            "unreviewed",
+            "",
+        ):
+            with self.subTest(condition=condition):
+                self.assertEqual(
+                    _outcome(
+                        MatchingRule.REQUIRED_EVIDENCE,
+                        evidence=[
+                            {"evidence_type": "TEST_REPORT", "condition": condition}
+                        ],
+                    ),
+                    CriterionOutcome.UNKNOWN,
+                )
+
+    def test_document_past_its_expiry_date_is_expired_whatever_its_condition(self):
+        """v2.2 §7 EXPIRED, §9.2 rule 7: an expired document cannot satisfy a current requirement."""
+        expired = {
+            "evidence_type": "TEST_REPORT",
+            "condition": "OFFICIAL_SOURCE_CHECKED",
+            "expiry_date": "2026-11-30",
+        }
+        result = _findings(evidence=[expired])
+        finding = next(
+            f for f in result.findings if f.rule == MatchingRule.REQUIRED_EVIDENCE
+        )
+        self.assertEqual(finding.outcome, CriterionOutcome.UNKNOWN)
+        self.assertIn("expired", finding.detail)
+        self.assertEqual([n.condition for n in result.evidence_notes], ["EXPIRED"])
+
+    def test_document_valid_on_the_evaluation_date_passes(self):
+        current = {
+            "evidence_type": "TEST_REPORT",
+            "condition": "OFFICIAL_SOURCE_CHECKED",
+            "expiry_date": "2026-12-01",
+        }
+        self.assertEqual(
+            _outcome(MatchingRule.REQUIRED_EVIDENCE, evidence=[current]),
+            CriterionOutcome.PASS,
+        )
+
+    def test_one_usable_item_among_unusable_ones_passes(self):
+        items = [
+            {"evidence_type": "TEST_REPORT", "condition": "EXPIRED"},
+            {
+                "evidence_type": "TEST_REPORT",
+                "condition": "DOCUMENT_RECEIVED_UNVERIFIED",
+            },
+        ]
+        self.assertEqual(
+            _outcome(MatchingRule.REQUIRED_EVIDENCE, evidence=items),
+            CriterionOutcome.PASS,
+        )
+
+    def test_missing_evidence_is_unknown_not_proof_of_absence(self):
+        finding = next(
+            f
+            for f in _findings(evidence=[]).findings
+            if f.rule == MatchingRule.REQUIRED_EVIDENCE
+        )
+        self.assertEqual(finding.outcome, CriterionOutcome.UNKNOWN)
+        self.assertIn("not proof of absence", finding.detail)
+
+    def test_engine_never_invents_a_confirmed_failure(self):
+        """CFG-02: no input other than a Reviewer-confirmed failure can make evidence FAIL."""
+        for requirement in (
+            EvidenceRequirement("TEST_REPORT"),
+            EvidenceRequirement("TEST_REPORT", EvidenceVerification.SOURCE_CHECK),
+        ):
+            with self.subTest(requirement=requirement):
+                self.assertEqual(
+                    assess_evidence(requirement, (), TODAY).outcome,
+                    CriterionOutcome.UNKNOWN,
+                )
+
+
+class AttributeCriterionTests(unittest.TestCase):
+    def _eval(self, key, operator, value, declared):
+        criterion = parse_criterion(key, operator, value, "p")
+        return evaluate_criterion(
+            criterion, _values(declared_attributes=declared)
+        ).outcome
+
+    def test_text_equality_is_case_and_separator_insensitive(self):
+        self.assertEqual(
+            self._eval(
+                "spec.grade", "equals", {"value": "ss-316"}, {"spec.grade": "SS 316"}
+            ),
+            CriterionOutcome.PASS,
+        )
+
+    def test_numeric_comparisons(self):
+        declared = {"spec.brix": 15}
+        self.assertEqual(
+            self._eval("spec.brix", "between", {"value": [14, 16]}, declared),
+            CriterionOutcome.PASS,
+        )
+        self.assertEqual(
+            self._eval("spec.brix", "gte", {"value": 16}, declared),
+            CriterionOutcome.FAIL,
+        )
+        self.assertEqual(
+            self._eval("spec.brix", "lte", {"value": 15}, declared),
+            CriterionOutcome.PASS,
+        )
+
+    def test_undeclared_attribute_is_unknown(self):
+        self.assertEqual(
+            self._eval("spec.brix", "gte", {"value": 14}, {}), CriterionOutcome.UNKNOWN
+        )
+
+    def test_unit_mismatch_is_unknown(self):
+        declared = {"spec.bore": {"value": 4, "unit": "CM"}}
+        self.assertEqual(
+            self._eval("spec.bore", "equals", {"value": 40, "unit": "MM"}, declared),
+            CriterionOutcome.UNKNOWN,
+        )
+
+    def test_non_numeric_declared_value_is_unknown(self):
+        self.assertEqual(
+            self._eval("spec.brix", "gte", {"value": 14}, {"spec.brix": "high"}),
+            CriterionOutcome.UNKNOWN,
+        )
+
+    def test_export_and_language_attributes_are_rule_9(self):
+        criterion = parse_criterion(
+            "language.mandarin_label", "equals", {"value": True}, "p"
+        )
+        self.assertEqual(criterion.rule, MatchingRule.EXPORT_LANGUAGE)
+
+
+class CriterionValidationTests(unittest.TestCase):
+    def _invalid(self, key, operator, value):
+        with self.assertRaises(InvalidRequestError):
+            parse_criterion(key, operator, value, "requirement.mandatory_criteria.0")
+
+    def test_unknown_key_rejected(self):
+        self._invalid("colour", "equals", {"value": "red"})
+
+    def test_bare_prefix_rejected(self):
+        self._invalid("spec.", "equals", {"value": "x"})
+
+    def test_unsupported_operator_rejected(self):
+        self._invalid("spec.grade", "approximately", {"value": "x"})
+        self._invalid("origin_country", "gte", {"value": "IN"})
+
+    def test_bad_between_rejected(self):
+        self._invalid("spec.brix", "between", {"value": [16, 14]})
+        self._invalid("spec.brix", "between", {"value": 14})
+
+    def test_measured_criterion_needs_a_unit(self):
+        self._invalid("moq", "lte", {"value": 10})
+
+    def test_unrecognised_code_rejected(self):
+        self._invalid("origin_country", "equals", {"value": "Atlantis"})
+        self._invalid(
+            "origin_country", "equals", {"value": "India"}
+        )  # CFG-12: never mapped
+
+    def test_lead_time_criterion_must_be_in_days(self):
+        """CFG-09."""
+        self._invalid("lead_time", "lte", {"value": 4, "unit": "WEEKS"})
+        parse_criterion("lead_time", "lte", {"value": 30, "unit": "days"}, "p")
+
+    def test_capacity_criterion_is_monthly_only(self):
+        """CFG-08."""
+        self._invalid("capacity", "gte", {"value": 100, "unit": "KG", "period": "YEAR"})
+        self.assertEqual(
+            parse_criterion(
+                "capacity", "gte", {"value": 100, "unit": "KG"}, "p"
+            ).period,
+            "MONTH",
+        )
+
+    def test_price_criterion_needs_basis_and_price_unit(self):
+        """CFG-07: currency, unit and basis must all be stated so they can match exactly."""
+        self._invalid(
+            "price_max", "lte", {"value": 20, "currency": "USD", "price_unit": "PIECE"}
+        )
+        self._invalid(
+            "price_max", "lte", {"value": 20, "currency": "USD", "basis": "FOB"}
+        )
+
+    def test_export_and_language_criteria_are_never_mandatory(self):
+        """CFG-10: no export-market or language criterion is mandatory in the MVP."""
+        for criterion in (
+            {
+                "criterion_key": "origin_country",
+                "operator": "equals",
+                "value": {"value": "IN"},
+            },
+            {
+                "criterion_key": "language.mandarin_label",
+                "operator": "equals",
+                "value": {"value": True},
+            },
+            {
+                "criterion_key": "export.licence",
+                "operator": "equals",
+                "value": {"value": "yes"},
+            },
+        ):
+            with self.subTest(key=criterion["criterion_key"]):
+                requirement = BuyerRequirementInput(
+                    **requirement_payload(mandatory_criteria=[criterion])
+                )
+                with self.assertRaises(InvalidRequestError):
+                    build_rule_plan(
+                        prepare_requirement(requirement), requirement.mandatory_criteria
+                    )
+
+    def test_duplicate_keys_rejected(self):
+        requirement = BuyerRequirementInput(
+            **requirement_payload(
+                mandatory_criteria=[
+                    {
+                        "criterion_key": "spec.grade",
+                        "operator": "equals",
+                        "value": {"value": "a"},
+                    },
+                    {
+                        "criterion_key": "spec.grade",
+                        "operator": "equals",
+                        "value": {"value": "b"},
+                    },
+                ]
+            )
+        )
+        with self.assertRaises(InvalidRequestError):
+            build_rule_plan(
+                prepare_requirement(requirement), requirement.mandatory_criteria
+            )
+
+    def test_country_criterion_still_evaluates_as_a_preference_criterion(self):
+        criterion = parse_criterion("origin_country", "equals", {"value": "IN"}, "p")
+        finding = evaluate_criterion(criterion, _values())
+        self.assertEqual(
+            (finding.rule, finding.outcome),
+            (MatchingRule.EXPORT_LANGUAGE, CriterionOutcome.PASS),
+        )
+        self.assertEqual(
+            evaluate_criterion(criterion, _values(origin="India")).outcome,
+            CriterionOutcome.UNKNOWN,
+        )
+
+    def test_price_criterion_respects_basis_and_price_unit(self):
+        basis = parse_criterion(
+            "price_min",
+            "lte",
+            {"value": 20, "currency": "USD", "basis": "CIF", "price_unit": "PIECE"},
+            "p",
+        )
+        self.assertEqual(
+            evaluate_criterion(basis, _values()).outcome, CriterionOutcome.UNKNOWN
+        )
+        unit = parse_criterion(
+            "price_min",
+            "lte",
+            {"value": 20, "currency": "USD", "basis": "FOB", "price_unit": "KILOGRAM"},
+            "p",
+        )
+        self.assertEqual(
+            evaluate_criterion(unit, _values()).outcome, CriterionOutcome.UNKNOWN
+        )
+        same = parse_criterion(
+            "price_min",
+            "lte",
+            {"value": 20, "currency": "USD", "basis": "FOB", "price_unit": "PIECE"},
+            "p",
+        )
+        self.assertEqual(
+            evaluate_criterion(same, _values()).outcome, CriterionOutcome.PASS
+        )
+
+
+class PreferenceTests(unittest.TestCase):
+    def _prefs(self, preferences, preferred_evidence=()):
+        parsed = parse_preferences(
+            [PreferenceCriteriaInput(**p) for p in preferences], preferred_evidence
+        )
+        return evaluate_preferences(
+            parsed,
+            _values(
+                declared_attributes={"spec.finish": "polished"},
+                evidence=[{"evidence_type": "ISO", "condition": "EXPIRED"}],
+            ),
+            TODAY,
+        )
+
+    def test_structured_preference_met_and_not_met(self):
+        results = self._prefs(
+            [
+                {
+                    "preference_key": "spec.finish",
+                    "value": {"operator": "equals", "value": "polished"},
+                },
+                {
+                    "preference_key": "lead_time",
+                    "value": {"operator": "lte", "value": 20, "unit": "DAYS"},
+                },
+            ]
+        )
+        self.assertEqual(
+            [r.outcome for r in results],
+            [PreferenceOutcome.MET, PreferenceOutcome.NOT_MET],
+        )
+
+    def test_free_text_and_unusable_evidence_are_unknown(self):
+        results = self._prefs(
+            [{"preference_key": "free_text_1", "value": {"text": "Fast"}}],
+            (EvidenceRequirement("ISO"),),
+        )
+        self.assertEqual(
+            [r.outcome for r in results],
+            [PreferenceOutcome.UNKNOWN, PreferenceOutcome.UNKNOWN],
+        )
+
+    def test_duplicate_preference_keys_rejected(self):
+        with self.assertRaises(InvalidRequestError):
+            parse_preferences(
+                [PreferenceCriteriaInput(preference_key="evidence.ISO", value={})],
+                (EvidenceRequirement("ISO"),),
+            )
+
+    def test_language_preference_is_allowed(self):
+        """CFG-10 forbids mandatory export/language criteria, not preferences."""
+        results = self._prefs(
+            [
+                {
+                    "preference_key": "language.mandarin_label",
+                    "value": {"operator": "equals", "value": True},
+                }
+            ]
+        )
+        self.assertEqual([r.outcome for r in results], [PreferenceOutcome.UNKNOWN])
+
+
+if __name__ == "__main__":
+    unittest.main()

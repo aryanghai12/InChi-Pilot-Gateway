@@ -1,0 +1,319 @@
+"""
+Buyer requirement workflow transitions (v2.2 §8.2, ISSUE-007) and the Ready-for-Matching
+gate conditions set by BNCS on 14 Dec 2026 (configuration v1.3, NEW-33).
+
+Status changes only through these functions (AGENTS.md §C5: "change state only through
+services.py transition functions"), never through PATCH. Each transition locks the row,
+checks the allowed-transition table, saves, and writes its audit event in one transaction.
+
+The v1.3 gate helpers below are shared by ``POST mark-ready/`` and by the serializer
+(create as Ready, PATCH of a Ready requirement), so no path can bypass them.
+"""
+
+import re
+
+from django.db import transaction
+from rest_framework.exceptions import ValidationError
+
+from apps.audit.services import record_event
+from apps.demand.models import BuyerRequirement, RequirementStatus
+from apps.registry.models import ProductTypeCode
+from config.exceptions import InvalidTransition
+
+# ---------------------------------------------------------------------------------------
+# v1.3-C4 / CFG-04 (BNCS, 14 Dec 2026): only Agriculture & Food (AGRICULTURE_FOOD) is active.
+# A requirement in an inactive Phase 2 category cannot reach Ready for Matching, and the
+# block is recorded with its reason. The rule is decided; the accepted spellings are a
+# bridge until Vishal's NEW-04 migration stores the code AGRICULTURE_FOOD (the current
+# ProductCategory value is "Agriculture and Food"). Must equal
+# apps.matching.schemas.matching_request.ACTIVE_CATEGORY_TOKENS (test_new33 checks it), so
+# the Ready gate and the match-run precondition agree.
+ACTIVE_CATEGORY_TOKENS = frozenset(
+    {"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"}
+)
+_CATEGORY_SEPARATORS = re.compile(r"[\s\-/&]+")
+
+# UNAPPROVED (DEP-13, Adrika): reason text for an inactive-category block, pending the
+# BNCS-approved wording.
+INACTIVE_CATEGORY_REASON = (
+    "Product category '{category}' is not active for the MVP demonstration (Phase 2). Only "
+    "Agriculture & Food (AGRICULTURE_FOOD) can reach Ready for Matching (BNCS configuration "
+    "v1.3-C4, CFG-04)."
+)
+
+# ---------------------------------------------------------------------------------------
+# v1.3-C3 / CFG-01: a mandatory evidence criterion must state its accepted assurance level
+# (declaration permitted, presence only, or source check), or the requirement cannot reach
+# Ready for Matching. UNAPPROVED (NEW-33, DEP-13): the field names and values mirror the
+# engine contract 0.4.0 and apps/matching/services/request_builder.py ("verification" in
+# EVIDENCE_ASSURANCE_LEVELS, or "declaration_permitted": true), pending Adrika's wording.
+# No default level is ever assumed.
+EVIDENCE_PRESENCE = "presence"
+EVIDENCE_SOURCE_CHECK = "source_check"
+EVIDENCE_ASSURANCE_LEVELS = (EVIDENCE_PRESENCE, EVIDENCE_SOURCE_CHECK)
+EVIDENCE_CLASSIFICATIONS = ("mandatory", "preferred")
+EVIDENCE_TYPE_KEYS = ("evidence_type", "document_type", "document_name")
+
+
+# ---------------------------------------------------------------------------------------
+# CFG-04 (BNCS v1.3 confirmation, 14 Dec 2026): the active product types are CUMIN_SEEDS and
+# BLACK_PEPPER (registry.ProductTypeCode, PR #159). A requirement must name one before it can
+# reach Ready for Matching. The model allows "" only for legacy rows; the API requires the
+# code on create and full update, and this gate keeps legacy blank rows out of matching.
+PRODUCT_TYPE_REQUIRED_REASON = "Product type is required for matching: choose CUMIN_SEEDS or BLACK_PEPPER (CFG-04)."
+
+
+def product_type_code_errors(product_type_code):
+    """CFG-04: messages when the requirement names no active product type (empty when valid)."""
+    if product_type_code in ProductTypeCode.values:
+        return []
+    return [PRODUCT_TYPE_REQUIRED_REASON]
+
+
+def category_token(category):
+    """Spelling-independent token, e.g. "Agriculture & Food" -> "AGRICULTURE_FOOD"."""
+    return _CATEGORY_SEPARATORS.sub("_", str(category or "").strip().upper()).strip("_")
+
+
+def category_is_active(category):
+    """v1.3-C4: is this the active MVP category (any accepted spelling)?"""
+    return category_token(category) in ACTIVE_CATEGORY_TOKENS
+
+
+def inactive_category_reason(category):
+    """The recorded block reason for an inactive category, or None when the category is active."""
+    if category_is_active(category):
+        return None
+    return INACTIVE_CATEGORY_REASON.format(category=category)
+
+
+def _normalised_verification(value):
+    return str(value).strip().lower().replace("-", "_").replace(" ", "_")
+
+
+def _evidence_entry_errors(entry):
+    """Problems with one required_evidence entry (empty list when it is acceptable)."""
+    if not isinstance(entry, dict):
+        return [
+            (
+                "must be an object with an evidence type and an assurance level "
+                "('verification' or 'declaration_permitted'), not a plain value."
+            )
+        ]
+
+    problems = []
+    if not any(
+        isinstance(entry.get(key), str) and entry[key].strip()
+        for key in EVIDENCE_TYPE_KEYS
+    ):
+        problems.append(
+            "must name the evidence type (evidence_type, document_type or document_name)."
+        )
+
+    if (
+        "classification" in entry
+        and entry["classification"] not in EVIDENCE_CLASSIFICATIONS
+    ):
+        problems.append("classification must be 'mandatory' or 'preferred'.")
+    if "is_mandatory" in entry and not isinstance(entry["is_mandatory"], bool):
+        problems.append("is_mandatory must be true or false.")
+    if (
+        entry.get("classification") == "mandatory"
+        and entry.get("is_mandatory") is False
+    ):
+        problems.append("classification 'mandatory' contradicts is_mandatory false.")
+    if entry.get("classification") == "preferred" and entry.get("is_mandatory") is True:
+        problems.append("classification 'preferred' contradicts is_mandatory true.")
+
+    verification = entry.get("verification")
+    level = None
+    if verification is not None:
+        level = (
+            _normalised_verification(verification)
+            if isinstance(verification, str)
+            else None
+        )
+        if level not in EVIDENCE_ASSURANCE_LEVELS:
+            problems.append("verification must be 'presence' or 'source_check'.")
+            level = None
+
+    declaration = entry.get("declaration_permitted")
+    if declaration is not None and not isinstance(declaration, bool):
+        problems.append("declaration_permitted must be true or false.")
+    if declaration is True and level == EVIDENCE_SOURCE_CHECK:
+        problems.append(
+            "a source-check criterion cannot also permit a self-declaration (CFG-01)."
+        )
+
+    # Same reading as request_builder._evidence: mandatory unless explicitly preferred.
+    mandatory = (
+        entry.get("classification") != "preferred"
+        and entry.get("is_mandatory") is not False
+    )
+    if mandatory and level is None and declaration is not True and not problems:
+        problems.append(
+            "mandatory evidence must state its accepted assurance level: 'verification' "
+            "('presence' or 'source_check') or 'declaration_permitted': true (v1.3-C3)."
+        )
+    return problems
+
+
+def required_evidence_errors(required_evidence):
+    """v1.3-C3 / CFG-01 messages for required_evidence (empty list when it may reach Ready)."""
+    if required_evidence in (None, ""):
+        return []
+    if not isinstance(required_evidence, list):
+        return ["required_evidence must be a list of evidence criteria."]
+    return [
+        f"Evidence criterion {position}: {problem}"
+        for position, entry in enumerate(required_evidence, start=1)
+        for problem in _evidence_entry_errors(entry)
+    ]
+
+
+def ready_gate_errors(product_category, required_evidence, product_type_code):
+    """
+    The v1.3 Ready-for-Matching conditions as field errors: C4 (active category) under
+    ``product_category``, CFG-04 (active product type) under ``product_type_code`` and C3
+    (evidence assurance level) under ``required_evidence``.
+    """
+    errors = {}
+    reason = inactive_category_reason(product_category)
+    if reason:
+        errors["product_category"] = [reason]
+    product_type = product_type_code_errors(product_type_code)
+    if product_type:
+        errors["product_type_code"] = product_type
+    evidence = required_evidence_errors(required_evidence)
+    if evidence:
+        errors["required_evidence"] = evidence
+    return errors
+
+
+class ReadyGateBlocked(ValidationError):
+    """
+    400 validation_error from the Ready gate. Remembers an inactive-category block, and the
+    category read from the locked row, so the denied audit event records what was checked.
+    """
+
+    def __init__(self, detail, inactive_reason=None, category=None):
+        super().__init__(detail)
+        self.inactive_reason = inactive_reason
+        self.category = category
+
+
+def check_ready_gate(requirement):
+    """
+    Full Ready-for-Matching gate on a saved row: the BUY-032 completeness checks
+    (``evaluate_readiness``) plus v1.3-C3, C4 and the CFG-04 product type. Raises ``ReadyGateBlocked`` with every
+    reason in ``blocking_reasons`` and the v1.3 field errors alongside.
+    """
+    _, reasons = requirement.evaluate_readiness()
+    errors = ready_gate_errors(
+        requirement.product_category,
+        requirement.required_evidence,
+        requirement.product_type_code,
+    )
+    if reasons or errors:
+        blocking = list(reasons) + [
+            message for messages in errors.values() for message in messages
+        ]
+        raise ReadyGateBlocked(
+            {"blocking_reasons": blocking, **errors},
+            inactive_reason=inactive_category_reason(requirement.product_category),
+            category=requirement.product_category,
+        )
+
+
+# v2.2 §8.2. "Ready for Matching -> Draft" (material edit creates a new version) is not
+# offered yet: it needs requirement version history (ISSUE-008, Vishal). Closing a Draft
+# is not in v2.2 §8.2; open question for Adrika before it is allowed.
+ALLOWED_TRANSITIONS = {
+    RequirementStatus.DRAFT: {RequirementStatus.READY_FOR_MATCHING},
+    RequirementStatus.READY_FOR_MATCHING: {RequirementStatus.CLOSED},
+    RequirementStatus.CLOSED: set(),
+}
+
+
+def _label(status):
+    return RequirementStatus(status).label
+
+
+def _check_allowed(requirement, target):
+    if target not in ALLOWED_TRANSITIONS.get(requirement.requirement_status, set()):
+        raise InvalidTransition(
+            f"Cannot move a requirement from '{_label(requirement.requirement_status)}' to '{_label(target)}'."
+        )
+
+
+def transition_requirement(
+    requirement, target, *, actor, action, reason, correlation_id="", gate=None
+):
+    """
+    Move ``requirement`` to ``target`` if the table allows it.
+
+    ``gate`` is an optional callable run on the locked row before saving; it raises to block
+    the transition (for example the Ready-for-Matching completeness gate). Returns the saved row.
+    """
+    with transaction.atomic():
+        locked = BuyerRequirement.objects.select_for_update().get(pk=requirement.pk)
+        _check_allowed(locked, target)
+        if gate is not None:
+            gate(locked)
+
+        before = locked.requirement_status
+        locked.requirement_status = target
+        locked.version += 1
+        locked.save(update_fields=["requirement_status", "version", "updated_at"])
+        record_event(
+            actor=actor,
+            action=action,
+            obj=locked,
+            reason=reason,
+            changes={"requirement_status": {"before": before, "after": target}},
+            correlation_id=correlation_id,
+            raise_on_error=True,
+        )
+    return locked
+
+
+def mark_requirement_ready(requirement, *, actor, correlation_id=""):
+    """
+    Draft -> Ready for Matching (v2.2 §8.2) through the full gate (``check_ready_gate``).
+
+    The transition table is checked first, so a Closed or already-Ready requirement gets
+    400 ``invalid_transition`` and no block is recorded. When the gate blocks a Draft in an
+    inactive category (v1.3-C4), the rolled-back transition leaves the row unchanged and a
+    ``denied`` audit event with the reason is written afterwards, in its own transaction, so
+    the record survives the 400 response.
+    """
+    try:
+        return transition_requirement(
+            requirement,
+            RequirementStatus.READY_FOR_MATCHING,
+            actor=actor,
+            action="mark_ready",
+            reason=f"Requirement {requirement.requirement_title or requirement.id} transitioned to Ready for Matching.",
+            correlation_id=correlation_id,
+            gate=check_ready_gate,
+        )
+    except ReadyGateBlocked as blocked:
+        if blocked.inactive_reason:
+            record_event(
+                actor=actor,
+                action="mark_ready",
+                obj=requirement,
+                outcome="denied",
+                reason=blocked.inactive_reason,
+                changes={
+                    # The category the gate read on the locked row, not the pre-lock copy.
+                    "product_category": blocked.category,
+                    "requirement_status": {
+                        "before": requirement.requirement_status,
+                        "after": requirement.requirement_status,
+                    },
+                },
+                correlation_id=correlation_id,
+                raise_on_error=True,
+            )
+        raise

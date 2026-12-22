@@ -1,12 +1,11 @@
-from django.urls import path, include
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
+
 from apps.accounts.views import (
     CsrfCookieView,
     LoginView,
     LogoutView,
     MeView,
-    RegisterView,
-    VerifyAccountView,
     UserManagementViewSet,
 )
 
@@ -19,12 +18,6 @@ urlpatterns = [
     path("login/", LoginView.as_view(), name="auth-login"),
     path("logout/", LogoutView.as_view(), name="auth-logout"),
     path("me/", MeView.as_view(), name="auth-me"),
-
-    # Registration & Verification
-    path("register/", RegisterView.as_view(), name="auth-register"),
-    path("verify/", VerifyAccountView.as_view(), name="auth-verify"),
-    path("verify/status/", VerifyAccountView.as_view(), name="auth-verify-status"),
-
-    # User Management (Platform Admin)
+    # User Management (Platform Admin only per D-12)
     path("", include(router.urls)),
 ]

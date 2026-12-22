@@ -1,29 +1,40 @@
 """
 Supplier Candidate Schemas.
 
-Defines SupplierCandidateInput (one product together with its supplier, per
-MVP_FEATURES M6 "the candidate is a product together with its supplier") and
+Defines SupplierCandidateInput (one product together with its supplier: the
+candidate is a supplier–product combination, v2.2 §2.2 "Disposition") and
 EvidenceInput (evidence metadata only, D-10).
 
-Field names follow backend/apps/registry/models.py so the Django request
-builder can map them one-to-one.
+Each candidate carries the exact input versions it was built from (supplier,
+product and readiness assessment) so every result can show them (v2.2 §9.4,
+AC-18; MCH-003).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Week 2–3. Contract is PROPOSED (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# Product has no structured certifications field yet; certifications can only be
-# inferred from evidence metadata (document_type). Raised with Vishal (C6).
-# readiness_status is optional until the M4 readiness module exists.
+# declared_attributes holds supplier-declared technical attributes compared by
+# configured `spec.*` criteria. The registry has no structured attribute store
+# yet (Vishal, D-23; attribute dictionary CFG-06/CFG-11 pending BNCS), so Django
+# currently sends an empty object and those criteria are Unknown.
+# BNCS CFG-05: only a candidate whose latest Review Complete assessment has the
+# outcome READY_FOR_MATCHING may enter a run. Django prefilters the others out
+# and reports them; the engine refuses any that slips through (422), so such a
+# candidate can never receive an eligibility result.
 """
 
+from datetime import date
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
-from ai_matching.core.constants import MAX_EVIDENCE_ITEMS_PER_CANDIDATE
+from ai_matching.core.constants import (
+    MAX_EVIDENCE_ITEMS_PER_CANDIDATE,
+    READY_FOR_MATCHING,
+)
 from ai_matching.schemas.common import (
+    BoundedJsonObject,
     Code,
     ContractModel,
     Identifier,
@@ -32,26 +43,50 @@ from ai_matching.schemas.common import (
     ShortText,
 )
 
+Version = Annotated[int, Field(ge=1)]
+
+
+class ConfirmedEvidenceFailure(ContractModel):
+    """
+    An objective failure an authorised Reviewer recorded for this evidence (BNCS CFG-01).
+
+    Only Django may send it, and only from a Reviewer action that has a reason and an
+    audit event. The engine never creates one: missing, expired or discrepant evidence
+    without it stays Unknown, and an interpretation problem never becomes one (CFG-02).
+    """
+
+    reason: ShortText = Field(min_length=1)
+    audit_event_id: Identifier
+
 
 class EvidenceInput(ContractModel):
-    """Evidence metadata attached to a supplier or product. "Provided" is not "verified" (M2-AC5)."""
+    """One evidence record (v2.2 EVD-003, EVD-004, EVD-007). Receipt is not verification (§7)."""
 
-    document_type: Code
-    presence_status: Code = ""
-    review_status: Code = ""
-    expiry_date: str | None = Field(default=None, max_length=10, description="ISO date YYYY-MM-DD")
+    evidence_type: Identifier
+    condition: Code = Field(
+        description="v2.2 §7 evidence condition code, e.g. DOCUMENT_RECEIVED_UNVERIFIED."
+    )
+    expiry_date: date | None = None
+    reviewer_confirmed_failure: ConfirmedEvidenceFailure | None = None
 
 
 class SupplierCandidateInput(ContractModel):
-    """A matching candidate: one product with its supplier's attributes."""
+    """A matching candidate: one product with its supplier's attributes and input versions."""
 
     candidate_id: Identifier = Field(description="Product ID (UUID string).")
     supplier_id: Identifier
+    supplier_version: Version | None = None
+    product_version: Version | None = None
+    assessment_id: Code = Field(
+        min_length=1,
+        description="Latest Review Complete readiness assessment (CFG-05).",
+    )
+    assessment_version: Version
+    readiness_outcome: Code = Field(description="Must be READY_FOR_MATCHING (CFG-05).")
+
     supplier_name: ShortText = ""
-    supplier_country: Code = Field(default="", description="Supplier country of registration.")
-    supplier_record_status: Code = ""
+    supplier_country: Code = ""
     supplier_industry_description: LongText = ""
-    readiness_status: Code | None = Field(default=None, description="Reviewed readiness outcome; None if unknown.")
 
     product_name: ShortText
     product_category: Code = ""
@@ -65,10 +100,29 @@ class SupplierCandidateInput(ContractModel):
     price_max: PositiveDecimal | None = None
     currency: Code = ""
     price_basis: Code = ""
+    price_unit: Code = Field(
+        default="", description="Quantity unit the price is per (CFG-07)."
+    )
     capacity_quantity: PositiveDecimal | None = None
     capacity_unit: Code = ""
     capacity_period: Code = ""
     lead_time_value: Annotated[int, Field(gt=0)] | None = None
     lead_time_unit: Code = ""
 
-    evidence: list[EvidenceInput] = Field(default_factory=list, max_length=MAX_EVIDENCE_ITEMS_PER_CANDIDATE)
+    declared_attributes: BoundedJsonObject = Field(default_factory=dict)
+    evidence: list[EvidenceInput] = Field(
+        default_factory=list, max_length=MAX_EVIDENCE_ITEMS_PER_CANDIDATE
+    )
+
+    @field_validator("readiness_outcome")
+    @classmethod
+    def _ready_for_matching_only(cls, value: str) -> str:
+        """CFG-05: a candidate that is not ready must be prefiltered by Django, never evaluated."""
+        if (
+            value.strip().upper().replace("-", "_").replace(" ", "_")
+            != READY_FOR_MATCHING
+        ):
+            raise ValueError(
+                "Only candidates with a READY_FOR_MATCHING readiness outcome may enter a match run."
+            )
+        return value

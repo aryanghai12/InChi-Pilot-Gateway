@@ -20,7 +20,9 @@ def get_logger(name: str | None = None) -> logging.Logger:
     return logging.getLogger(f"{LOGGER_NAME}.{name}" if name else LOGGER_NAME)
 
 
-def log_stage(logger: logging.Logger, stage: str, correlation_id: str, **counts: int) -> None:
+def log_stage(
+    logger: logging.Logger, stage: str, correlation_id: str, **counts: int
+) -> None:
     """Log a pipeline stage event with integer counts only (no payload content)."""
     details = " ".join(f"{key}={value}" for key, value in sorted(counts.items()))
     logger.info("stage=%s correlation_id=%s %s", stage, correlation_id or "-", details)

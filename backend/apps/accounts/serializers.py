@@ -1,8 +1,9 @@
-import uuid
-from rest_framework import serializers
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
-from apps.accounts.models import User, Role
+from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
+
+from apps.accounts.models import Role, User
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -12,7 +13,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = [
+        fields = (
             "id",
             "email",
             "first_name",
@@ -25,22 +26,24 @@ class UserSerializer(serializers.ModelSerializer):
             "date_joined",
             "last_login",
             "version",
-        ]
-        read_only_fields = [
+        )
+        read_only_fields = (
             "id",
             "role_display",
             "is_staff",
             "date_joined",
             "last_login",
             "version",
-        ]
+        )
 
 
 class LoginSerializer(serializers.Serializer):
     """Serializer for authenticating existing internal users."""
 
     email = serializers.EmailField(required=True)
-    password = serializers.CharField(required=True, write_only=True, style={"input_type": "password"})
+    password = serializers.CharField(
+        required=True, write_only=True, style={"input_type": "password"}
+    )
 
     def validate(self, attrs):
         email = attrs.get("email", "").strip().lower()
@@ -51,17 +54,21 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError("Invalid email or password.")
 
         if not user.is_active:
-            raise serializers.ValidationError("This account has been deactivated. Please contact an administrator.")
+            raise serializers.ValidationError(
+                "This account has been deactivated. Please contact an administrator."
+            )
+
+        if not user.is_verified:
+            raise serializers.ValidationError(
+                "Account verification required. Please contact an administrator."
+            )
 
         attrs["user"] = user
         return attrs
 
 
-class RegisterSerializer(serializers.ModelSerializer):
-    """
-    Serializer for creating new internal users.
-    Generates a secure verification token for the verification workflow.
-    """
+class UserCreateSerializer(serializers.ModelSerializer):
+    """Serializer for Platform Administrators to provision new users per D-12."""
 
     password = serializers.CharField(
         write_only=True,
@@ -69,49 +76,43 @@ class RegisterSerializer(serializers.ModelSerializer):
         validators=[validate_password],
         style={"input_type": "password"},
     )
-    role = serializers.ChoiceField(choices=Role.choices, default=Role.COMMERCIAL_ANALYST)
+    role = serializers.ChoiceField(
+        choices=Role.choices, default=Role.COMMERCIAL_ANALYST
+    )
 
     class Meta:
         model = User
-        fields = ["email", "password", "first_name", "last_name", "role"]
+        fields = (
+            "id",
+            "email",
+            "password",
+            "first_name",
+            "last_name",
+            "role",
+            "is_active",
+            "is_verified",
+        )
+        read_only_fields = ("id",)
+
+    def validate_email(self, value):
+        # The model's unique check is case-sensitive, but create_user() lowercases the
+        # address; check case-insensitively so a duplicate returns 400, not an IntegrityError.
+        email = value.strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError(
+                "A user with this email address already exists."
+            )
+        return email
 
     def create(self, validated_data):
         password = validated_data.pop("password")
-        # Generate verification token
-        verification_token = str(uuid.uuid4())
-
+        validated_data.setdefault("is_verified", True)
+        validated_data.setdefault("is_active", True)
         user = User.objects.create_user(
             password=password,
-            is_verified=False,
-            verification_token=verification_token,
             **validated_data,
         )
         return user
-
-
-class VerifyAccountSerializer(serializers.Serializer):
-    """Serializer to verify internal user accounts using a token."""
-
-    email = serializers.EmailField(required=True)
-    token = serializers.CharField(required=True)
-
-    def validate(self, attrs):
-        email = attrs.get("email", "").strip().lower()
-        token = attrs.get("token", "").strip()
-
-        try:
-            user = User.objects.get(email=email)
-        except User.DoesNotExist:
-            raise serializers.ValidationError("No account matches the provided email.")
-
-        if user.is_verified:
-            raise serializers.ValidationError("This account is already verified.")
-
-        if not user.verification_token or user.verification_token != token:
-            raise serializers.ValidationError("Invalid or expired verification token.")
-
-        attrs["user"] = user
-        return attrs
 
 
 class UserAdminUpdateSerializer(serializers.ModelSerializer):
@@ -119,7 +120,14 @@ class UserAdminUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["role", "is_active", "is_verified", "first_name", "last_name", "version"]
+        fields = (
+            "role",
+            "is_active",
+            "is_verified",
+            "first_name",
+            "last_name",
+            "version",
+        )
 
     def validate_version(self, value):
         if self.instance and value != self.instance.version:
@@ -127,6 +135,21 @@ class UserAdminUpdateSerializer(serializers.ModelSerializer):
                 "This user record has been modified by another process. Please refresh and try again."
             )
         return value
+
+    def validate(self, attrs):
+        # Same self-protection as the Django admin and the /deactivate/ action:
+        # an administrator cannot change their own role or deactivate themselves.
+        request = self.context.get("request")
+        if (
+            self.instance is not None
+            and request is not None
+            and self.instance.pk == request.user.pk
+        ):
+            if "role" in attrs and attrs["role"] != self.instance.role:
+                raise PermissionDenied("You cannot change your own role.")
+            if attrs.get("is_active") is False:
+                raise PermissionDenied("You cannot deactivate your own account.")
+        return attrs
 
     def update(self, instance, validated_data):
         # Increment version for optimistic concurrency

@@ -1,32 +1,38 @@
 """
 Buyer Requirement Schemas.
 
-Defines BuyerRequirementInput, MandatoryCriteriaInput, and PreferenceCriteriaInput schemas.
-Mandatory criteria and preferences are structurally separate (MVP_FEATURES M5-AC1).
+Defines BuyerRequirementInput, MandatoryCriteriaInput, PreferenceCriteriaInput
+and EvidenceCriterionInput. Mandatory criteria and preferences are structurally
+separate (v2.2 REQ-014, REQ-015; MVP_FEATURES M5-AC1).
 
-Field names follow the demand schema owned by Vishal (C6) in
-database/apps/demand/models.py (RequirementEligibilityCriterion,
-RequirementPreference, RequirementEvidenceCriterion, BuyerRequirementVersion).
+The built-in v2.2 §9.2 rules read the requirement's own fields (category,
+specification, quantity and unit, maximum lead time, target price with currency
+and basis, required evidence). `mandatory_criteria` and `preference_criteria`
+carry the buyer's configured attributes (docs/ai/MATCHING_CONTRACT.md §6).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Week 2–3. Contract is PROPOSED (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# PENDING DECISION: D-04 (mandatory eligibility criteria and unknown handling).
-# criterion_key / operator / value are carried as data exactly as stored; the
-# engine does not define which keys or operators exist. Their evaluation
-# semantics are Week 4 work and need Gate 2 approval.
-# PENDING DECISION: D-05 (preference weights) — weight_key is a reference only;
-# no weight values travel in the requirement.
+# D-04 / D-05 are decided by Baseline v2.2: a fixed rule sequence and no weights.
+# No weight or weight key travels in the requirement.
+# BNCS CFG-01: each evidence criterion says whether presence is enough or a
+# source check is needed, and whether a self-declaration is permitted.
+# BNCS CFG-07: price_unit must match the supplier's exactly.
+# BNCS CFG-08: the delivery window is the fulfilment window for monthly capacity.
 """
 
-from typing import Any
+from datetime import date
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
-from ai_matching.core.constants import MAX_CRITERIA_PER_REQUIREMENT
+from ai_matching.core.constants import (
+    MAX_CRITERIA_PER_REQUIREMENT,
+    EvidenceVerification,
+)
 from ai_matching.schemas.common import (
+    BoundedJsonObject,
     Code,
     ContractModel,
     Identifier,
@@ -37,34 +43,58 @@ from ai_matching.schemas.common import (
 
 
 class MandatoryCriteriaInput(ContractModel):
-    """One mandatory (hard-gate) criterion. Mirrors RequirementEligibilityCriterion."""
+    """One buyer-configured mandatory criterion (v2.2 REQ-014)."""
 
     criterion_key: Identifier
     operator: Identifier
-    value: dict[str, Any] = Field(default_factory=dict)
-    unknown_policy: Code = ""
+    value: BoundedJsonObject = Field(default_factory=dict)
 
 
 class PreferenceCriteriaInput(ContractModel):
-    """One weighted preference. Mirrors RequirementPreference."""
+    """One buyer preference (v2.2 REQ-015). Shown as Met / Not Met / Unknown; never weighted."""
 
     preference_key: Identifier
-    value: dict[str, Any] = Field(default_factory=dict)
-    weight_key: Code = ""
+    value: BoundedJsonObject = Field(default_factory=dict)
 
 
 class EvidenceCriterionInput(ContractModel):
-    """Required or preferred evidence. Mirrors RequirementEvidenceCriterion."""
+    """Required or preferred evidence type (v2.2 REQ-016)."""
 
     evidence_type: Identifier
-    classification: Code = Field(description="'mandatory' or 'preferred' as stored by C6.")
+    classification: Code = Field(description="'mandatory' or 'preferred'.")
+    verification: EvidenceVerification | None = Field(
+        default=None,
+        description=(
+            "CFG-01 accepted assurance level: 'presence' (an unverified document is enough) or "
+            "'source_check'. Missing means undefined: the criterion is incomplete and its finding "
+            "is Unknown (configuration v1.3)."
+        ),
+    )
+    declaration_permitted: bool = Field(
+        default=False,
+        description="CFG-01: a SELF_DECLARED item may satisfy this criterion only when true.",
+    )
+
+    @model_validator(mode="after")
+    def _declaration_needs_presence_only(self) -> "EvidenceCriterionInput":
+        if (
+            self.declaration_permitted
+            and self.verification == EvidenceVerification.SOURCE_CHECK
+        ):
+            raise ValueError(
+                "A source-check evidence criterion cannot also permit a self-declaration."
+            )
+        return self
 
 
 class BuyerRequirementInput(ContractModel):
-    """A specific, immutable version of a buyer requirement."""
+    """One exact version of a buyer requirement (v2.2 REQ-001 to REQ-017)."""
 
     requirement_id: Identifier
     requirement_version: int = Field(ge=1)
+    requirement_status: Code = Field(
+        description="Must be Ready for Matching (v2.2 §9.2 rule 1)."
+    )
     title: ShortText = ""
     product_category: Code = ""
     specification_text: LongText = ""
@@ -76,9 +106,13 @@ class BuyerRequirementInput(ContractModel):
     target_price_max: PositiveDecimal | None = None
     currency_code: Code = ""
     price_basis: Code = ""
-    delivery_country: Code = ""
+    price_unit: Code = Field(
+        default="", description="Quantity unit the target price is per (CFG-07)."
+    )
     required_lead_time_value: int | None = Field(default=None, gt=0)
     required_lead_time_unit: Code = ""
+    delivery_window_start: date | None = None
+    delivery_window_end: date | None = None
 
     mandatory_criteria: list[MandatoryCriteriaInput] = Field(
         default_factory=list, max_length=MAX_CRITERIA_PER_REQUIREMENT
@@ -89,3 +123,12 @@ class BuyerRequirementInput(ContractModel):
     evidence_criteria: list[EvidenceCriterionInput] = Field(
         default_factory=list, max_length=MAX_CRITERIA_PER_REQUIREMENT
     )
+
+    @model_validator(mode="after")
+    def _delivery_window_ordered(self) -> "BuyerRequirementInput":
+        start, end = self.delivery_window_start, self.delivery_window_end
+        if start is not None and end is not None and end < start:
+            raise ValueError(
+                "delivery_window_end must not be before delivery_window_start."
+            )
+        return self

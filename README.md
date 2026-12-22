@@ -1,187 +1,194 @@
 # InChi Pilot Gateway
 
-InChi Pilot Gateway is a private internal web application for authorised users at BNCS Biz N Consumer Solutions Pte Ltd. It is used to organise supplier and product information, assess supplier readiness for China-related market development, capture buyer requirements, review explainable supplier matches, and track the resulting commercial opportunities.
+A private internal web application for authorised users at **BNCS Biz N Consumer Solutions Pte Ltd**. It helps them register Indian suppliers and products, assess their **China readiness**, capture defined **Chinese buyer requirements**, run **explainable, deterministic matching**, and record a **human decision** with a complete audit history.
 
-> **Status: supervised, non-production pilot (v0.1), in early development.**
-> As of 28 October 2026 (Week 1 of 8) this repository contains planning and specification documents only. No application code, build tooling or tests exist yet. Everything listed under *Features* is planned work.
+> **Supervised, non-production pilot (v0.1).** Built by eight interns over eight weeks (26 Oct – 18 Dec 2026, revised timeline approved by BNCS, D-19). Synthetic data only. AI only advises; a person makes every material decision. Not a marketplace, certification service, customs system or transaction platform.
 
-## The problem
+> [!WARNING]
+> **Local use only.** The Critical anonymous sign-up defect (AUD-01) and the plaintext-password defect (AUD-15) were fixed on 29 Nov 2026 (PRs #83 and #84) and re-verified on 30 Nov. Other open security items remain, including insecure settings defaults (`DEBUG` on, a fallback `SECRET_KEY`), credentialed CORS, a public API schema, no login throttling and published example passwords. Keep the stack bound to `127.0.0.1` (the default). Open issues by owner: [ISSUES.md](ISSUES.md).
 
-BNCS needs one structured, traceable place to answer a commercial question: which suppliers and products could credibly meet a given buyer requirement for the China market, why, and what is still missing? Today that assessment depends on scattered information and individual judgement. The pilot tests whether a controlled internal tool can make the assessment consistent, explainable and auditable. People still make every decision.
+---
 
-## MVP workflow
+## Quick start
 
-1. An authorised user signs in to a role-aware workspace.
-2. The user creates or updates supplier and product records.
-3. The user completes a China-readiness assessment, and a Reviewer records the outcome.
-4. The user records a buyer requirement, with mandatory criteria kept separate from preferences.
-5. The platform applies mandatory eligibility filters, then approved weighted scoring, then mandatory semantic similarity. If semantic processing fails, the run fails explicitly.
-6. The platform shows ranked candidates with explanations and missing-information warnings.
-7. An authorised person records a disposition with a reason.
-8. An authorised user can convert an accepted match into a tracked opportunity.
-9. A dashboard and an audit history show the current status and who did what.
+You need **Git** and **Docker with Compose v2**. Full beginner guide, native setup and troubleshooting: **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)**.
 
-## Features (planned for v0.1)
+```bash
+git clone https://github.com/aryanghai12/InChi-Pilot-Gateway.git
+cd InChi-Pilot-Gateway
+cp .env.example .env
+#   edit .env: set POSTGRES_PASSWORD (letters, digits, - and _ only), DJANGO_SECRET_KEY,
+#   and INITIAL_ADMIN_EMAIL + INITIAL_ADMIN_PASSWORD to create the first administrator
+docker compose up --build -d
+docker compose ps        # wait until all four services show "healthy"
+```
 
-| Module | Summary |
+Open **http://localhost:3000** and sign in with the administrator you configured.
+
+| Address (all through port 3000) | What |
 |---|---|
-| M1 Access | Login, three internal roles, backend-enforced and object-level authorisation |
-| M2–M3 Registry | Supplier and product records: create, edit, search, filter, evidence metadata |
-| M4 Readiness | Versioned question set, missing-information list, human review and outcome |
-| M5 Requirements | Buyer requirement capture with mandatory and preference criteria, versioning |
-| M6 Matching | Mandatory eligibility filters, semantic embeddings, hybrid scoring, ranking, explainability |
-| M7 Disposition | Human decision (proposed: accepted, rejected or on hold) with a reason |
-| M8 Opportunities | A small, approved set of pipeline stages, created only from accepted matches |
-| M9 Dashboard | Current-state counts computed from stored records |
-| M10 Audit | Append-only history of material changes, reviews and decisions |
-| M11 Quality | Security testing, QA and UAT evidence, synthetic seed data, demo runbook |
+| http://localhost:3000 | Workspace |
+| http://localhost:3000/admin/ | Django admin (user roles) |
+| http://localhost:3000/api/docs/ | Swagger UI for the API |
+| http://localhost:3000/api/v1/health/ | Backend health |
 
-Full scope, acceptance criteria and the permission matrix are in [docs/MVP_FEATURES.md](docs/MVP_FEATURES.md).
+Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
-## Exclusions and limitations
+---
 
-- The pilot is **not** a public website or marketplace. There is no self-registration, and there are no external supplier or buyer accounts.
-- No payments, contracts, purchase orders, negotiation, or legal, tax, customs or regulatory certification.
-- No full Mandarin interface or machine translation. Only selected fields are Mandarin-ready.
-- Synthetic data only. The repository must never contain real personal or confidential data, or production credentials.
-- Matching output is decision support. Scores are not guarantees of fit or compliance, and no accuracy is claimed beyond the documented evaluation results.
-- Readiness criteria, eligibility rules, weights, decision labels and opportunity stages are **awaiting BNCS approval**.
-- Not production-ready, and not security-certified.
+## Current status
 
-## Architecture and technology
+Position: **Week 8** (14–18 Dec 2026: demonstration, handover and Phase 2 backlog; Gate 5 on Fri 18 Dec). On **14 Dec** BNCS **confirmed Configuration Request v1.3 with comments** ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). The demonstration uses **Agriculture & Food only (`AGRICULTURE_FOOD`), with cumin seeds and black pepper**. The engine changes are in open PR #130, which still needs the 14 Dec conditions, and the attribute dictionary for the two products is still to be approved. Week 7 (7–11 Dec, Gate 4) ended with the frontend fixes merged (PR #126); match-run storage and APIs were still missing. Week 6's target (priority journey end to end; feature freeze) was **not met**: the engine re-base, the matching and dashboard screens and the backend fixes merged on Mon 8 Dec, but match-run storage and APIs do not exist yet, and the feature freeze waits on BNCS decisions. On 11 Dec BNCS issued the matching-configuration directions ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)); the engine still has to be changed to match them. Re-verified on 14 Dec 2026 at `339a6b4` against the backend, engine and frontend test suites and source; the Compose stack was not run. Open issues by owner: [ISSUES.md](ISSUES.md).
 
-**The team has selected this stack (decision D-01, revised 28 Oct 2026). Nothing is implemented yet.** Full details, conventions and rationale are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+| Module | What it covers | State on 14 Dec 2026 |
+|---|---|---|
+| **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** CSRF failures return `csrf_failed`; users can be reactivated; secure settings defaults (PR #118). Failed-login throttling returns 429 (PR #108, TD-04), counted per worker. Role model pending D-22 (v2.2 defines five roles). |
+| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Evidence conditions recorded by Analyst or Administrator with a reason and audit event (PR #118, UNAPPROVED pending D-09/D-22). Open: evidence parent constraint, origin defaults to India. Units, lead time and countries to align with the BNCS directions (NEW-04). Categories to align with the five BNCS approved on 19 Nov 2026 (D-02), with **Agriculture & Food (`AGRICULTURE_FOOD`) the only active one** and product types `CUMIN_SEEDS` and `BLACK_PEPPER` (CFG-04, 14 Dec). |
+| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live API and UI.** The 18 v2.2 §6 questions served verbatim; assessments locked after submission; evidence-condition changes audited (PR #118). |
+| **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live API and UI.** Status changes only through `mark-ready/` and `close/` (PR #118). Local "saved" fallback removed (PR #126). Open: version history (ISSUE-008); the Ready gate must reject a mandatory evidence criterion with no assurance level and any requirement outside the active category (NEW-33, 14 Dec). |
+| **M6** Matching | Baseline v2.2 deterministic rules engine and Django matching service | **Engine re-based on v2.2 (PR #116, 164 tests); not wired into a Django API.** BNCS, 8 Dec: no AI influence, neutral ordering, semantic similarity not approved, and 11 Dec: automatic Fail approved for comparable contradictions, with changes to the evidence, price, capacity, unit, lead-time and country rules (NEW-30) and a candidate prefilter (NEW-31). **14 Dec:** v1.3 confirmed with comments: readiness per candidate product, inactive categories excluded with a reason, Complete→Active as a versioned mapping. Changes are in open PR #130 (rules r2, contract 0.4.0, `-proposed`), which needs these conditions before it merges. The cumin seeds and black pepper attribute dictionary is still to be proposed and approved (D-29). Failure handling: D-26. |
+| **M7** Disposition | ACCEPT_FOR_FOLLOW_UP / HOLD_FOR_INFORMATION / REJECT, with reason | **UI built (PR #113); API not started.** |
+| **M8** Opportunities | Opportunity pipeline | **UI built (PR #113); API not started.** Scope pending D-24. |
+| **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live API and UI** (PR #110, #113). |
+| **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Live API and UI** (PR #110, #113). |
+| **M11** Quality | CI, security scans, Playwright, Compose reference environment | `pytest apps` collects every backend suite (263 passed, 1 skipped on 14 Dec; engine 164 passed; Vitest 83 passed). CI still runs a fixed list; full CI, Ruff and OpenAPI drift proposed in open PR #121 (ISSUE-045). Dependabot removed on 23 Nov by coordinator decision (TD-12). |
 
-| Layer | Choice |
-|---|---|
-| Frontend | Next.js (App Router), React, TypeScript, TanStack Query. Next.js renders pages and forwards `/api/` to Django; it holds no business logic. |
-| Backend | Python 3.12, Django 5.2 LTS, Django REST Framework. Session auth with CSRF. OpenAPI via drf-spectacular. |
-| Database | PostgreSQL 17 with pgvector. Django ORM and Django migrations are authoritative for the schema. |
-| Matching | Two-component architecture: Django matching integration layer (`backend/apps/matching/`) + FastAPI AI Matching Engine (`backend/ai_matching/`). Mandatory semantic matching; failures fail explicitly (no silent fallback). |
-| Embeddings | Local embedding generation (`sentence-transformers` or `FastEmbed`, pending confirmation). **Embedding model: TBD (D-11).** |
-| LLM | **None in v0.1. Provider and model TBD (D-20).** Not needed for the MVP. |
-| Tests | pytest, Vitest + React Testing Library, Playwright |
-| Environment | Docker Compose: PostgreSQL + pgvector, Django backend, Next.js frontend, all on one browser origin |
-| Delivery | GitHub pull requests and GitHub Actions CI. Hosted staging is optional. |
+**Gates.** Gate 1 (6 Nov) was demonstrated. The Gate 2 review was held on 20 Nov; its outcome is not yet recorded. **Gate 3 (4 Dec): feature freeze not declared;** the decisions it depends on (D-22, D-23, D-24, D-27) were sent to BNCS and are awaited. BNCS decided the matching questions on 8 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)) and the configuration on 11 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)). The v1.3 confirmation came on 14 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). Gate 4 was due **Fri 11 Dec 2026**; its outcome is not recorded yet. Gate 5 is **Fri 18 Dec 2026**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
 
-**Approval status.** The build manual makes the final stack subject to BNCS and technical-mentor approval. **That approval has not been recorded yet.** The material deviations from the manual's baseline are:
+**Decisions pending now:** see the [escalation list](docs/governance/REGISTERS.md#13-pending-decisions--escalation-list).
 
-- Django instead of Spring Boot;
-- runtime and deployment configuration of the FastAPI matching engine relative to Django (D-15 pending confirmation);
-- hosted staging made optional.
+---
 
-They are listed with their status in [ARCHITECTURE.md §10](docs/ARCHITECTURE.md#10-build-manual-deviations-and-pending-approvals).
+## The problem and the journey
 
-## Repository structure
+BNCS needs one structured, traceable place to answer: *which Indian suppliers and products could credibly meet a defined Chinese buyer requirement, why, and what is still missing?* The pilot tests whether a controlled internal tool makes that assessment consistent, explainable and auditable.
 
-What exists today:
+The journey the pilot must demonstrate ([Baseline v2.2 §2.1](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf)):
+
+1. **Sign in** to a role-aware workspace.
+2. **Create a supplier** (Indian business identity, contact, export identifiers).
+3. **Add a product** with technical and commercial attributes.
+4. **Assess readiness**: answer the 18-question questionnaire and record evidence conditions. A reviewer records *Ready for Matching*, *Information Required* or *Not Currently Eligible*. No numeric score.
+5. **Capture buyer demand**: one versioned Chinese buyer requirement, with mandatory criteria kept apart from preferences.
+6. **Run matching**: mandatory rules first (any confirmed fail → *Not Eligible*; any unknown → *Information Required*), then preferences shown as "Met X of Y". No hidden weights and no confidence percentage.
+7. **Review the explanation**: matches, failures, unknowns, evidence limitations, data age.
+8. **Record a disposition**: *Accept for Follow-up*, *Hold for Information* or *Reject for this requirement*, with a reason.
+9. **Trace it**: every material action appears in the audit history; a basic dashboard shows current counts.
+
+The build manual also includes an opportunity pipeline after step 8; whether it stays in scope is decision D-24.
+
+---
+
+## What the pilot will not do
+
+- No public access, self-registration, or external supplier or buyer accounts.
+- No payments, orders, contracts, customs filing, live registry integrations or scraping.
+- No factory audits, automatic verification or certification, and no "Verified" badges.
+- No autonomous AI decisions, AI scoring or compliance conclusions. No LLM in v0.1 (D-20). Any embedding work runs locally; pilot data never leaves the environment.
+- No real personal or commercial data, and no production deployment.
+
+---
+
+## Architecture
+
+```
+Browser ──► Next.js (frontend, :3000) ──/api/*, /admin/*, /static/*──► Django + DRF (backend, :8000) ──► PostgreSQL 17 + pgvector (db)
+                                                                              │
+                                                                              └── HTTP ──► FastAPI matching engine (matching, :8001)
+```
+
+| Layer | Technology | Notes |
+|---|---|---|
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, TanStack Query, CSS Modules | Renders and proxies only. No business logic, authorisation or secrets (TD-10). |
+| Backend | Python 3.12, Django 5.2 LTS, Django REST Framework, drf-spectacular | The single authority for auth, permissions, validation, workflow and audit. |
+| Database | PostgreSQL 17 with pgvector (`pgvector/pgvector:0.8.6-pg17-bookworm`) | Schema owned by Django migrations. |
+| Matching engine | FastAPI, Pydantic, uvicorn (`backend/ai_matching/`) | Separate Compose service (TD-11). Embedding library optional; model not decided (D-11). |
+| Tests | pytest + pytest-django, Vitest + React Testing Library, Playwright | |
+| Tooling | GitHub Actions, gitleaks, pip-audit, bandit, npm audit | Dependabot removed 23 Nov 2026 (TD-12). |
+| Environment | Docker Compose v2: `db`, `matching`, `backend`, `frontend` | The demo and UAT environment (D-16). |
+
+The stack (D-01), including Django instead of the build manual's Spring Boot, is **approved by BNCS** (recorded 30 Nov 2026; [ARCHITECTURE §10](docs/ARCHITECTURE.md#10-build-manual-deviations-and-pending-approvals)).
+
+---
+
+## Repository layout
 
 ```
 .
-├── AGENTS.md        Shared team and AI-agent instructions, all eight roles (source of truth)
-├── CLAUDE.md        Points Claude Code to AGENTS.md
-├── README.md
-└── docs/
-    ├── MVP_FEATURES.md                                     v0.1 scope, acceptance criteria, business decisions
-    ├── ARCHITECTURE.md                                     Stack, repository layout and ownership, conventions, technical decisions
-    ├── daily-reports/                                      Weekly progress log: process README and one file per member (legacy path retained)
-    ├── InChi_Pilot_Gateway_Build_Manual.pdf                Source: scope, governance (roles and dates superseded)
-    ├── InChi_Pilot_User_Delivery Ownership (revised).pdf   Source: current roles (from 26 Oct 2026)
-    ├── InChi_Pilot_Build Sequence Timeline (revised).pdf   Source: current weekly plan (26 Oct – 18 Dec 2026)
-    ├── InChi_Pilot_User_Journey_Proposed.pdf               Source: eight-stage journey and stage owners
-    ├── InChi_University_Collaboration_Internship_Program.pdf  Source: programme brief
-    └── InChi_Mapped_Website_Feature_Blueprint.pdf          Source: proposed feature blueprint (audited)
+├── README.md · AGENTS.md · CLAUDE.md   overview; shared rules and the eight role definitions; AI-agent pointer
+├── docker-compose.yml · .env.example   reference environment and its settings template
+├── backend/                            Django project + FastAPI engine (one Dockerfile, two targets)
+│   ├── config/                         settings, URLs, error handling
+│   ├── apps/accounts/                  M1 users, roles, auth, policy.py, create_platform_admin
+│   ├── apps/registry/                  M2–M3 suppliers, products, evidence metadata
+│   ├── apps/readiness/                 M4 China-readiness assessments (Baseline v2.2)
+│   ├── apps/demand/                    M5 buyer requirements
+│   ├── apps/matching/                  M6 Django integration client (no API yet)
+│   ├── apps/audit/                     M10 append-only audit events
+│   ├── apps/dashboard/, opportunities/ M9, M8 (empty shells)
+│   └── ai_matching/                    FastAPI matching engine
+├── frontend/                           Next.js app (src/app, src/components, src/lib/api)
+├── e2e/                                Playwright suite
+├── database/                           data-workstream prototype project (not part of the running stack)
+├── .github/                            CI and security workflows
+└── docs/                               all documentation (map below)
 ```
 
-Planned top-level layout. Each directory is created when work on it starts:
+Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository-layout-and-ownership).
 
-| Path | What goes there | Primary owner |
+---
+
+## Tests
+
+| Suite | Command | Result on 2 Dec 2026 |
 |---|---|---|
-| `frontend/` | Next.js App Router app: pages, shared components, API client and frontend unit tests | Priyanka |
-| `backend/` | Django project: API, auth, workflow services (Abhishek); models, migrations, seed data (Vishal); Django matching integration layer `apps/matching/` and FastAPI AI matching engine `ai_matching/` (Alok) | Abhishek, Vishal, Alok |
-| `e2e/` | Playwright end-to-end and regression suite | Harish |
-| `docker-compose.yml`, `.env.example` | Local and demo environment: `db`, `backend`, `matching`, `frontend` | Abhishek (with Vishal and Priyanka) |
-| `.github/` | CI workflows and Dependabot | Harish (tests), Ajendra (security) |
-| `docs/governance/`, `docs/product/`, `docs/security/`, `docs/data/`, `docs/ai/`, `docs/qa/`, `docs/api/` | Registers and reports; product definitions; security pack; data dictionary; matching and evaluation; QA evidence; generated OpenAPI | Aryan, Adrika, Ajendra, Vishal, Alok, Harish, Abhishek |
+| Backend (Django) | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps` | 137 passed, 6 skipped (SQLite; includes the PR #110 dashboard and audit tests) |
+| Readiness and demand | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps/readiness/tests.py apps/demand/tests.py` | 16 passed (not collected by the command above) |
+| Matching engine | `cd backend/ai_matching && python -m pytest tests` | 148 passed, 2 skipped |
+| Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 42 passed |
+| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **146 errors; 93 files need formatting** (Ruff 0.17.5) |
+| End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | not run (no Docker stack) |
 
-The full tree, file-level ownership, reviewers and "when to coordinate with whom" are in **[docs/ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository-layout-and-ownership)**, the single source of truth for ownership.
+Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEMENTATION.md#6-running-tests-and-quality-checks).
 
-## Setup and running
+---
 
-The whole stack (PostgreSQL + pgvector, Django, the FastAPI matching engine and Next.js) starts with one command. You need Docker with Compose v2.
+## Documentation map
 
-```bash
-cp .env.example .env          # once; replace POSTGRES_PASSWORD and DJANGO_SECRET_KEY
-docker compose up --build     # add -d to run in the background
-```
-
-Then open **http://localhost:3000**. The first build takes a few minutes. Later starts are fast.
-
-| Service | What it runs | Reachable from the host |
-|---|---|---|
-| `db` | PostgreSQL 17 + pgvector 0.8.6, named volume `postgres_data` | `127.0.0.1:${DB_HOST_PORT:-5432}` (native development) |
-| `matching` | FastAPI AI matching engine (`backend/ai_matching/`). Running it as its own service is pending D-15 | No (internal `:8001`) |
-| `backend` | Django + DRF under gunicorn. Start-up waits for the database, applies migrations and collects admin static files | No (internal `:8000`) |
-| `frontend` | Next.js standalone server. Proxies `/api/`, the admin path and `/static/` to Django (TD-09) | `127.0.0.1:${FRONTEND_HOST_PORT:-3000}` |
-
-Services start in dependency order and wait on healthchecks (`db` → `matching` → `backend` → `frontend`). `docker compose ps` shows the health of each one.
-
-**First administrator.** Before the first start, set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` in `.env` (synthetic values only). The backend then runs `create_platform_admin` once, and skips it when a platform admin already exists. Alternatively, run `docker compose exec backend python manage.py create_platform_admin --email <synthetic email>` at any time. `seed_demo` does not exist yet.
-
-**Everyday commands**
-
-| Task | Command |
+| If you want to… | Read |
 |---|---|
-| Follow logs | `docker compose logs -f backend` |
-| Rebuild after code or dependency changes | `docker compose up --build -d` |
-| Django shell or management command | `docker compose exec backend python manage.py <command>` |
-| Stop (keeps data) | `docker compose down` |
-| Reset the database (**deletes all local data**) | `docker compose down -v` |
-| Database only, for native Django/Next.js development | `docker compose up db` |
+| Set up and run the project | [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) |
+| Know the rules and your role (people and AI agents) | [AGENTS.md](AGENTS.md) |
+| Know what to build and the acceptance criteria | [docs/MVP_FEATURES.md](docs/MVP_FEATURES.md) and [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) |
+| Know how it is built, who owns what, technical decisions | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| See decisions, risks, issues, dependencies, gates | [docs/governance/REGISTERS.md](docs/governance/REGISTERS.md) |
+| See interface contracts and the integration plan | [docs/governance/INTEGRATION_PLAN.md](docs/governance/INTEGRATION_PLAN.md) |
+| Read the latest audit | [docs/governance/AUDIT_2026-11-21.md](docs/governance/AUDIT_2026-11-21.md) |
+| Read the API contract | [docs/api/](docs/api/README.md) and Swagger at `/api/docs/` |
+| Security pack | [docs/security/](docs/security/README.md) |
+| QA strategy, traceability, defects | [docs/qa/](docs/qa/README.md) |
+| Matching engine design | [docs/ai/](docs/ai/README.md) |
+| Data dictionary, schema, backup | [database/docs/](database/docs/) |
+| Weekly progress | [docs/daily-reports/](docs/daily-reports/README.md) |
+| Original source documents (PDFs and the BNCS-approved field dictionaries) and precedence | [docs/source-documents/](docs/source-documents/README.md) |
 
-**Notes and limitations**
+**Which source wins.** Baseline v2.2 (BNCS, 16 Nov 2026) governs readiness, buyer requirements, matching and disposition. The revised ownership and timeline govern people and dates. The build manual governs everything else.
 
-- Without `.env`, Compose stops with "Set POSTGRES_PASSWORD in .env". Never commit `.env`.
-- `POSTGRES_PASSWORD` may contain only letters, digits, `-` and `_`, because it is embedded in `DATABASE_URL`.
-- `BACKEND_ORIGIN`, `ADMIN_URL_PATH` and `DJANGO_STATIC_PREFIX` are baked into the frontend image at build time. After changing them, run `docker compose up --build`.
-- The frontend binds to loopback by default. For a LAN demo, set `FRONTEND_BIND=0.0.0.0`, and also add that host to `DJANGO_ALLOWED_HOSTS` and its origin to `DJANGO_CSRF_TRUSTED_ORIGINS`.
-- `database/docker-compose.yml` is the older database-only setup. It uses fixed names (`inchi_postgres`, port 5432), so do not run it alongside the root stack on the same port.
-- Embedding provider and model remain unset (D-11), and there is no LLM (D-20).
-- This is a non-production pilot environment for synthetic data only. It is not a hardened deployment.
+---
 
-## Tests and validation
+## Team
 
-No test suites or CI workflows exist yet. The test strategy and traceability matrix will be in `docs/qa/`, and commands will be listed here once they exist and have been verified.
+Roles effective 26 Oct 2026 ([revised ownership PDF](docs/source-documents/InChi_Pilot_User_Delivery%20Ownership%20(revised).pdf)). Approvers above the team: BNCS Programme Sponsor (final acceptance), BNCS Product and Venture Lead (scope and workflows), Senior Technical Mentor (architecture); Baseline v2.2 names the Venture Build Director and CPO as Product Authority.
 
-## Documentation
+| Member | Role | Owns | Weekly report |
+|---|---|---|---|
+| Aryan Ghai | Technical Project Coordinator, Product Operations and Integration Governance | `docs/governance/`, README, AGENTS, IMPLEMENTATION, decision records | [aryan-ghai.md](docs/daily-reports/aryan-ghai.md) |
+| Ajendra Nath Tripathi | Cybersecurity and DevSecOps Engineer | `docs/security/`, security CI, secrets baseline | [ajendra-nath-tripathi.md](docs/daily-reports/ajendra-nath-tripathi.md) |
+| Adrika T Kumar | Product UX and Commercial Workflow Analyst | `docs/product/`, requirement content of MVP_FEATURES | [adrika-t-kumar.md](docs/daily-reports/adrika-t-kumar.md) |
+| Priyanka Singh | Frontend Web and Client-Side Integration Engineer | `frontend/` | [priyanka-singh.md](docs/daily-reports/priyanka-singh.md) |
+| Abhishek Kumar | Application Backend and Access-Control Engineer | Django config, views, serializers, permissions; OpenAPI; backend Dockerfile; Compose | [abhishek-kumar.md](docs/daily-reports/abhishek-kumar.md) |
+| Vishal Chauhan | Data and Platform Services Engineer | Models, migrations, seed data, queries, `db` service, data docs | [vishal-chauhan.md](docs/daily-reports/vishal-chauhan.md) |
+| Alok Tiwari | AI Matching and Data Intelligence Engineer | `backend/ai_matching/`, `backend/apps/matching/` services, `docs/ai/` | [alok-tiwari.md](docs/daily-reports/alok-tiwari.md) |
+| Harish Pal | QA and Test Automation Engineer | `e2e/`, `docs/qa/`, test CI jobs | [harish-pal.md](docs/daily-reports/harish-pal.md) |
 
-- [docs/MVP_FEATURES.md](docs/MVP_FEATURES.md): what is in v0.1, acceptance criteria, permissions, matching process, feature-blueprint audit, Phase 2 list, source discrepancies and open decisions.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): technology stack, repository layout and ownership, backend, frontend and matching conventions, CI, technical decision record, build-manual deviations awaiting approval.
-- [AGENTS.md](AGENTS.md): engineering rules, role definitions and prompts, and the Definition of Done.
-- [docs/daily-reports/](docs/daily-reports/README.md): how each member records weekly progress, and the shared log (the legacy path is retained).
-- [docs/](docs/): original project source documents (PDF). Where they conflict with the revised ownership and timeline, the revised documents take precedence. See MVP_FEATURES §11.
-
-## Team and contribution
-
-The pilot is built by eight interns under BNCS and mentor supervision. Current roles are from the revised ownership, effective 26 October 2026:
-
-| Member | Role | Primary areas |
-|---|---|---|
-| Aryan Ghai | Technical Project Coordinator, Product Operations and Integration Governance | `docs/governance/`, backlog and decision records, README/AGENTS/CLAUDE, weekly-report process |
-| Ajendra Nath Tripathi | Cybersecurity and DevSecOps Engineer | `docs/security/`, security CI jobs, Dependabot, `.gitignore` |
-| Adrika T Kumar | Product UX and Commercial Workflow Analyst | `docs/product/`, requirement content of MVP_FEATURES |
-| Priyanka Singh | Frontend Web and Client-Side Integration Engineer | `frontend/` (Next.js) |
-| Abhishek Kumar | Application Backend and Access-Control Engineer | Django config and API layer, `docs/api/`, Compose and backend image |
-| Vishal Chauhan | Data and Platform Services Engineer | Models, migrations (including pgvector), queries, seed data, `docs/data/` |
-| Alok Tiwari | AI Matching and Data Intelligence Engineer | `backend/apps/matching/`, `backend/ai_matching/`, `docs/ai/` |
-| Harish Pal | QA and Test Automation Engineer | `e2e/`, test CI jobs, `docs/qa/` |
-
-**How we work:**
-
-- Every change goes through a focused pull request with at least one relevant peer review.
-- Each PR links to an `M#-AC#` requirement and reports the tests that were actually run.
-- Every member records their own progress once per programme week in [docs/daily-reports/](docs/daily-reports/README.md), including completed work with evidence, meetings and reviews, work in progress, tests run, blockers and next steps.
-- Technical decisions are recorded in ARCHITECTURE.md §9. Deviations from the build manual need BNCS and mentor approval (ARCHITECTURE.md §10). Business decisions (commercial policy, readiness criteria, eligibility rules and weights, decision labels, permissions, scope) and acceptance of material security risk go to BNCS.
-- If you use an AI coding agent, state your role at the start of your prompt (for example `@role: backend`). See [AGENTS.md § D](AGENTS.md#d-role-activation).
-
-The pilot runs from 26 October to 18 December 2026, with feature freeze after Week 6 (4 December).
+Contributing: branch `<area>/<short-description>`, one purpose per PR, linked to an `M#-AC#` or `D-xx`, with the PR template in [AGENTS.md §B](AGENTS.md#branches-commits-and-prs). No direct pushes to `main`.

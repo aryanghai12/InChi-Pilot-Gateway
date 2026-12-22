@@ -22,6 +22,12 @@ Module M5 manages commercial buyer procurement requirements based on **Buyer Req
 4. **Central RBAC Policy:**
    - Commercial Analysts can create, edit, mark ready, and close requirements.
    - Platform Admins and Reviewers have read-only inspection access.
+5. **Status Changes Only Through Actions (ISSUE-007, v2.2 §8.2):**
+   - Allowed: `draft` -> `ready_for_matching` (`POST mark-ready/`, gate must pass) and `ready_for_matching` -> `closed` (`POST close/`). A closed requirement cannot reopen.
+   - Any other action returns **400** `invalid_transition` (for example `close/` on a Draft, or `mark-ready/` on a Closed requirement).
+   - `PATCH` that **changes** `requirement_status` returns **400** `invalid_transition`; sending the current value back (a full-form save) is accepted and ignored. Use the action endpoints to change status.
+   - On create, `requirement_status` may be `draft`, or `ready_for_matching` when the gate passes; never `closed`.
+   - Each transition writes an audit event with a `requirement_status` before/after diff.
 
 ---
 
@@ -34,7 +40,7 @@ Module M5 manages commercial buyer procurement requirements based on **Buyer Req
 | `GET` | `/api/v1/requirements/{id}/` | Retrieve full requirement details | Session Auth (Any Role) |
 | `PATCH` | `/api/v1/requirements/{id}/` | Update requirement fields | Commercial Analyst |
 | `POST` | `/api/v1/requirements/{id}/mark-ready/` | Validate gate and transition to `ready_for_matching` | Commercial Analyst |
-| `POST` | `/api/v1/requirements/{id}/close/` | Transition requirement to `closed` | Commercial Analyst |
+| `POST` | `/api/v1/requirements/{id}/close/` | `ready_for_matching` -> `closed` (400 `invalid_transition` from any other state) | Commercial Analyst |
 
 ---
 
@@ -65,12 +71,13 @@ To ensure your existing frontend code in `frontend/src/app/(workspace)/requireme
 
 1. **Identifier Aliases:** Backend returns both **`id`** and **`requirement_id`** with identical UUID values.
 2. **Category Aliases:** Backend accepts both **`product_category`** and **`product_category_id`**.
+   **Product type (required):** `product_type_code` must be `CUMIN_SEEDS` or `BLACK_PEPPER` (CFG-04) on create and on a full update (`PUT`); a `PATCH` checks it only when sent, and never accepts `""`. Missing, blank or other values give 400 `field_errors.product_type_code`. Filter the list with `?product_type_code=CUMIN_SEEDS` (case-insensitive; an unknown code is 400). Details: [FRONTEND_INTEGRATION_PRODUCT_TYPE_EVIDENCE_SUBJECT.md](FRONTEND_INTEGRATION_PRODUCT_TYPE_EVIDENCE_SUBJECT.md).
 3. **Status Casing:** Backend accepts both lowercase (`"draft"`, `"ready_for_matching"`, `"closed"`) and frontend Title Case (`"Draft"`, `"Ready for Matching"`, `"Closed"`).
 4. **Order Frequency:** Backend accepts both `"one_off"`, `"One-off"`, `"Monthly"`, `"Quarterly"`, `"Annual"`.
 5. **Unit Normalization:** Backend automatically normalizes units (e.g. `"tonnes"` -> `"MT"`, `"kg"` -> `"KG"`).
 6. **Computed Readiness Attributes:** Every requirement returned by the API automatically includes:
    - `completeness_status`: `"Complete"` or `"Incomplete"`
-   - `matching_ready`: `true` if status is `ready_for_matching`, else `false`
+   - `matching_ready`: `true` if status is `ready_for_matching` and the requirement has a product type, else `false` (a Ready row saved before the product type existed shows `false`)
    - `blocking_reasons`: `string[]` (list of reasons why requirement cannot be marked ready yet)
 
 ---
@@ -85,6 +92,7 @@ To ensure your existing frontend code in `frontend/src/app/(workspace)/requireme
 {
   "buyer_organisation_name": "Shanghai Agro Trading Corp",
   "product_category_id": "Agriculture and Food",
+  "product_type_code": "CUMIN_SEEDS",
   "requirement_title": "Organic Basmati Rice 1121",
   "target_market": "China",
   "order_frequency": "One-off"
@@ -99,6 +107,7 @@ To ensure your existing frontend code in `frontend/src/app/(workspace)/requireme
   "requirement_title": "Organic Basmati Rice 1121",
   "target_market": "China",
   "product_category_id": "Agriculture and Food",
+  "product_type_code": "CUMIN_SEEDS",
   "product_specifications": "Extra long grain, moisture max 12%, broken grains under 2%",
   "quantity_value": 100,
   "quantity_unit": "tonnes",
@@ -136,6 +145,7 @@ To ensure your existing frontend code in `frontend/src/app/(workspace)/requireme
   "target_market": "China",
   "product_category": "Agriculture and Food",
   "product_category_id": "Agriculture and Food",
+  "product_type_code": "CUMIN_SEEDS",
   "product_specifications": "Extra long grain, moisture max 12%, broken grains under 2%",
   "quantity_value": "100.00",
   "quantity_unit": "MT",
@@ -181,6 +191,7 @@ When a user clicks **"Mark Ready for Matching"**:
   - `buyer_organisation_name` (non-empty)
   - `target_market` (non-empty)
   - `product_category` (valid 1 of 7)
+  - `product_type_code` is `CUMIN_SEEDS` or `BLACK_PEPPER` (CFG-04). A requirement saved before the product type existed (`""`) is blocked with "Product type is required for matching: choose CUMIN_SEEDS or BLACK_PEPPER (CFG-04)." in `blocking_reasons` and `field_errors.product_type_code`; set the code with a `PATCH`, then mark it ready.
   - `quantity_value` (> 0) and `quantity_unit` (approved)
   - `delivery_location` (destination specified)
   - Conditional Price Gate: if price provided, `target_price_min <= target_price_max`, `currency_code` and `price_basis` present.

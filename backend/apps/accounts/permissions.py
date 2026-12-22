@@ -1,7 +1,10 @@
-from rest_framework.permissions import BasePermission
+from typing import ClassVar
+
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import BasePermission
+
 from apps.accounts.models import Role
-from apps.accounts.policy import is_role_allowed, OBJECT_RULES
+from apps.accounts.policy import OBJECT_RULES, is_role_allowed
 
 
 class RolePermission(BasePermission):
@@ -13,12 +16,12 @@ class RolePermission(BasePermission):
         policy_resource = "supplier"  # or "assessment", "user", etc.
     """
 
-    ACTION_MAP = {
+    ACTION_MAP: ClassVar[dict] = {
         "GET": "list",
         "POST": "create",
         "PUT": "update",
         "PATCH": "update",
-        "DELETE": "deactivate",
+        "DELETE": "destroy",
     }
 
     def has_permission(self, request, view):
@@ -30,14 +33,21 @@ class RolePermission(BasePermission):
             # Deny by default if policy_resource is omitted
             return False
 
+        # A method the view does not support at all (e.g. DELETE on users) is not an
+        # authorisation question: let DRF answer 405 with an accurate Allow header.
+        if request.method.lower() not in getattr(view, "http_method_names", ()):
+            return True
+
         action = getattr(view, "action", None)
         if action == "partial_update":
             action = "update"
-        elif action == "destroy":
-            action = "deactivate"
         elif not action:
             # Fall back to HTTP method mapping
-            if hasattr(view, "kwargs") and "pk" in view.kwargs and request.method == "GET":
+            if (
+                hasattr(view, "kwargs")
+                and "pk" in view.kwargs
+                and request.method == "GET"
+            ):
                 action = "retrieve"
             else:
                 action = self.ACTION_MAP.get(request.method, "retrieve")
@@ -49,22 +59,24 @@ class RolePermission(BasePermission):
         action = getattr(view, "action", None)
         if action == "partial_update":
             action = "update"
-        elif action == "destroy":
-            action = "deactivate"
 
         rule_key = f"{resource}.{action}"
 
         rules = OBJECT_RULES.get(rule_key, {})
 
         # Self-review check
-        if rules.get("deny_self_review"):
-            if hasattr(obj, "submitted_by") and obj.submitted_by == request.user:
-                raise PermissionDenied("Reviewer cannot approve an assessment they submitted.")
+        if (
+            rules.get("deny_self_review")
+            and hasattr(obj, "submitted_by")
+            and obj.submitted_by == request.user
+        ):
+            raise PermissionDenied(
+                "Reviewer cannot approve an assessment they submitted."
+            )
 
         # Self-deactivation check
-        if rules.get("deny_self_deactivate"):
-            if obj == request.user:
-                raise PermissionDenied("You cannot deactivate your own account.")
+        if rules.get("deny_self_deactivate") and obj == request.user:
+            raise PermissionDenied("You cannot deactivate your own account.")
 
         return True
 

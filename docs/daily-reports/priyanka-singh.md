@@ -2,7 +2,53 @@
 
 # Progress Log — Priyanka Singh (Frontend)
 
----
+### Week 7 Progress Report
+
+- **Completed work with evidence:**
+  - **PR #126 (merged):** Fixed `ISSUE-022/023`, `ISSUE-024` (hardened `next` redirect check, `fc5dece`), `ISSUE-043` (`fetchAllPages`), `NEW-16`, `NEW-17`/`NEW-02` copy + tests, and marked `ReviewerDisposition` `UNAPPROVED – D-06`.
+  - **Accessibility & Sidebar (`5265ec2`):** Added skip link, `Escape`/dialog ARIA on modals & drawers, `prefers-reduced-motion`, responsive breakpoints, and fixed/collapsible `AppSidebar`.
+  - **Issue #128 (`b319671`):** Hid empty states during API errors on Audit and Opportunities (+ 5 Vitest tests).
+  - **CR v1.3 (`2e9c33a`):** Updated to 5 D-02 categories (`AGRICULTURE_FOOD` active MVP; `CUMIN_SEEDS`/`BLACK_PEPPER`) and added `Ready for Matching` match-run guard in `/matching`.
+- **Tests run (`2e9c33a`):** `typecheck` (0 errors), `lint` (0 errors/warnings), `vitest run` (12 files, 84/84 passing).
+- **Blockers:** Pending M6–M8 OpenAPI contracts (`IF-08`), `NEW-04` field format confirmation, `CFG-06`/`CFG-11` approval (`ISSUE-046`), and Harish's QA checks (`ISSUE-043`, `#128`).
+- **Next steps:** Regenerate `schema.d.ts` and bind `/matching` to `IF-08`, update `ISSUES.md`, and complete Week 8 handover docs & demo prep.
+
+### Week 6 Progress Report
+
+- **Completed work with evidence:**
+  - **M6/M7 Match Desk (`/matching`):** Built candidate tabs (`Eligible`, `Information Required`, `Not Eligible`), criterion/preference breakdowns, `M7-AC5` safeguard, and `D-05`/`D-21` semantic-failure state (`7b909cc`, `07b9130`, `safeguards.test.ts`).
+  - **M8 Opportunities (`/opportunities`):** Built stage/outcome UI (`lifecycle.ts`, `lifecycle.test.ts`) marked `UNAPPROVED – D-07/D-24` (`52aacb3`, `d1fafc2`).
+  - **M9 Dashboard, M10 Audit & OpenAPI Sync (`/dashboard`, `/audit`, `/reports`):** Wired `SCR-01` Dashboard and M10 audit views to documented backend endpoints and regenerated `types.ts` (`52aacb3`).
+  - **PR #113 & CSP Hardening (`next.config.ts`, `d1fafc2`):** Added CSP headers (omitting `'unsafe-eval'` in prod), removed silent `catch {}` and synthetic fallbacks (gated behind opt-in `"Synthetic demo data: not persisted"` previews), stopped sending client-invented IDs/actor, and cleaned `"Verified"` / `"weighted preferences"` copy.
+- **Tests run (`d1fafc2`):** `typecheck` (0 errors), `lint` (0 errors, 0 warnings), `vitest run` (64/64 passing across 7 suites).
+- **Blockers:** Pending M6–M8 backend OpenAPI contracts, BNCS approval on `D-07`/`D-24`, and `ISSUE-043` (supplier pagination >25, queued post-PR #113).
+- **Next steps:** Bind `/matching` and `/opportunities` to finalized M6–M8 APIs, fix `ISSUE-043`, and support Week 7 UAT.
+
+### Week 5 Progress Report
+
+- **Completed work with evidence:**
+  - **Public Gateway Landing Page (`/`):** Built executive landing route (`page.tsx`, `landing.module.css`) aligned with Baseline v2.2 readiness and non-weighted preferences (`D-05`) (`c50732e`, `2f18958`, `0e5504b`, `6ea8e7f`).
+  - **Auth & Enterprise Sign-In Polish (`/login`, `(workspace)`):** Removed public demo buttons while retaining internal offline session fallback (`cf95ded`, `4de9d42`, `2214651`).
+  - **Readiness Copy Cleanup (`/readiness`):** Removed redundant baseline version table column and polished copy (`cf5641b`).
+- **Tests run:** Local `typecheck`, `lint`, and unit tests kept green across Week 5 changes.
+- **Blockers:** None.
+- **Next steps:** Week 6 — M6–M10 implementation and API integration.
+### Week 4 Progress Report
+
+- **Completed work with evidence:**
+  - **China-Readiness Baseline v2.2 (`/readiness`):** Implemented all 18 criteria (`CR-01`–`CR-18`), 9 categorical evidence conditions, Section 6.1 submission gate, Section 6.2 categorical outcomes (zero numeric scoring), Worked Examples A–C, and reviewer decision desk.
+  - **QA-001 Route Guard Resolution:** Implemented Next.js route middleware (`middleware.ts`) enforcing HTTP 307 login redirects for unauthenticated requests, passing all 8 Playwright smoke tests in `e2e/tests/auth.spec.ts`.
+  - **Offline Demo Session Support:** Added resilient fallback in `layout.tsx` so the entire workspace can be explored locally without requiring a running Django backend.
+  - **API Contract & Security Baseline:** Synchronized OpenAPI 3.0.3 TypeScript definitions, upgraded Next.js to 16.4.6, resolved Gitleaks false positives in `.gitleaks.toml`, and polished enterprise UI copy.
+- **Tests run:**
+  - `npm --prefix frontend test` (`vitest run`) → 42/42 unit tests passing (5 suites).
+  - `npm --prefix frontend run typecheck` (`tsc --noEmit`) → 0 errors.
+  - `npm --prefix frontend run lint` (`eslint .`) → 0 errors, 0 warnings.
+  - `npm --prefix frontend run build` (`next build`) → Clean production build (all 15 routes prerendered).
+  - GitHub Actions CI (PR #17) → 100% green across all jobs (`frontend`, `backend`, `e2e`, `qa-tooling`).
+- **Blockers:** None.
+- **Next steps:** Week 5 — Module M6 AI Matching Desk (`/matching`), scoring breakdown visualization, and match disposition workflow.
+  
 ### Week 3 Progress Report
 
 - **Completed work with evidence:**

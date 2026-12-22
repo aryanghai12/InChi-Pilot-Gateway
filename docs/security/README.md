@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Workstream Owner** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Active Working Baseline (v0.1 Pilot) |
+| **Status** | **Week 8 Security Handover Pack** for Gate 5 (18 Dec 2026). Re-verified 16 Dec 2026 on `main` `379b814` (adds PRs #130, #133 to the 14 Dec sync on `339a6b4`). |
 | **Authority & Governance** | [`../../AGENTS.md`](../../AGENTS.md) §C2, [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §8, M11, [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §1, §8 |
 | **Reviewers** | Aryan Ghai (Coordination), Abhishek Kumar (Backend), Vishal Chauhan (Data) |
 
@@ -26,14 +26,19 @@ This directory comprises the mandatory **Security Handover Pack** defined in [`d
 
 | Document | Purpose & Scope | Status |
 |---|---|---|
-| **[THREAT_MODEL.md](THREAT_MODEL.md)** | STRIDE Threat Model evaluating data flows, trust boundaries, IDOR, AI matching inputs, and session hijacking. | Baseline Complete |
-| **[DATA_CLASSIFICATION.md](DATA_CLASSIFICATION.md)** | Sensitivity classification for all 15 core entities (MVP_FEATURES §6), synthetic data rules, and zero-secrets mandate. | Baseline Complete |
-| **[ACCESS_CONTROL_MATRIX.md](ACCESS_CONTROL_MATRIX.md)** | Object-level RBAC matrix across Platform Admin, Commercial Analyst, and Reviewer (MVP_FEATURES §5; `UNAPPROVED - D-09`). | Baseline Complete |
-| **[AUTH_THREAT_REVIEW.md](AUTH_THREAT_REVIEW.md)** | Threat review covering Django Session Auth, CSRF bootstrap, single-origin Next.js proxying (TD-09), and 401/403 semantics. | Baseline Complete |
-| **[REMEDIATION_REGISTER.md](REMEDIATION_REGISTER.md)** | Central vulnerability ledger tracking issues, severity (Critical/High/Medium/Low), owners, fixes, and retest evidence. | Active Ledger |
-| **[STAGING_CHECKLIST.md](STAGING_CHECKLIST.md)** | Pre-deployment verification checklist for optional hosted staging environments (pending D-16). | Pending D-16 |
-| **[RESIDUAL_RISK_STATEMENT.md](RESIDUAL_RISK_STATEMENT.md)** | Explicit non-production risk boundary statement for final Gate 4/5 acceptance. | Formal Baseline |
-| **[SECURITY_TEST_SPECIFICATIONS.md](SECURITY_TEST_SPECIFICATIONS.md)** | Automated negative security test cases, CSRF, IDOR, RBAC boundary assertions, and pytest reference suite (with Harish). | Approved Baseline |
+| **[THREAT_MODEL.md](THREAT_MODEL.md)** | STRIDE Threat Model synced with `upstream/main` (`339a6b4`), PRs #108/#113/#116/#118/#123/#126/#132, `TD-04`, and `D-21`/`D-26`. | Week 8 Handover (16 Dec) |
+| **[DATA_CLASSIFICATION.md](DATA_CLASSIFICATION.md)** | Sensitivity classification for all 15 core entities (MVP_FEATURES §6), synthetic data rules, and zero-secrets mandate. Rows updated for D-11, D-21, D-26, NEW-27 and v1.3. | Week 8 Handover (16 Dec) |
+| **[ACCESS_CONTROL_MATRIX.md](ACCESS_CONTROL_MATRIX.md)** | Dual-model RBAC matrix reconciling Target Baseline v2.2 (5 roles) vs Active `policy.py` (3 roles, `D-22`), plus `AUDIT_FULL_VISIBILITY_ROLES` & `NEW-25`/`27` verification. | Week 8 Handover (16 Dec; evidence `verify` row corrected for `NEW-27`) |
+| **[AUTH_THREAT_REVIEW.md](AUTH_THREAT_REVIEW.md)** | Threat review covering Django Session Auth, CSRF bootstrap, single-origin Next.js proxying (TD-09), 401/403 semantics, and TD-04 throttling UX. | Updated 3 Dec |
+| **[SECURITY_HEADERS_AND_CONTAINER_REVIEW.md](SECURITY_HEADERS_AND_CONTAINER_REVIEW.md)** | Audit of Next.js security headers (`ISSUE-028` CSP + COOP review, PR #126 demo fallback & redirect fixes) and CIS Docker benchmarks for all 4 containers. | Week 7 Updated (14 Dec) |
+| **[REMEDIATION_REGISTER.md](REMEDIATION_REGISTER.md)** | Central vulnerability ledger tracking Week 7 formal retests across PRs #108/#113/#116/#118/#123/#126/#132, `O-3` (`ISSUE-048`), `NEW-25`/`27`, and `TD-12`. | Week 8 Handover (16 Dec; §4 scan & retest evidence) |
+| **[STAGING_CHECKLIST.md](STAGING_CHECKLIST.md)** | Pre-deployment verification checklist for optional hosted staging environments (pending D-16). | Week 8 Handover (16 Dec); execution pending D-16 |
+| **[RESIDUAL_RISK_STATEMENT.md](RESIDUAL_RISK_STATEMENT.md)** | Explicit non-production risk boundary statement prepared for Gate 4 / Gate 5 BNCS & Mentor acceptance. | Gate 5 Version (16 Dec; residuals R1–R10 submitted for acceptance) |
+| **[SECURITY_TEST_SPECIFICATIONS.md](SECURITY_TEST_SPECIFICATIONS.md)** | Automated negative security test specs and pytest execution evidence (`test_security_posture.py` — 62 tests). | Week 8 Re-run (16 Dec) |
+| **[MATCHING_THREAT_REVIEW.md](MATCHING_THREAT_REVIEW.md)** | Threat review of deterministic rules-only MVP matching (`D-21`), fail-closed error handling (`D-26`), disposition RBAC (`D-06`), draft Mandarin boundary, and zero-LLM check (`D-20`). | Formal Baseline (Updated 3 Dec) |
+| **[AI_SECURITY_PROPOSAL.md](AI_SECURITY_PROPOSAL.md)** | Reconciled AI & Matching Security Proposal (`D-04`/`D-05`/`D-06`/`D-21`/`D-26`/`D-28`, `upstream/main 339a6b4`, DB acceptance evidence §4.1, findings `F1`–`F5`, `O-3` recommendation, Week 7–8 roadmap). | Week 7 Synced (14 Dec) |
+| **[LOGIN_THROTTLING_DECISION_TD04.md](LOGIN_THROTTLING_DECISION_TD04.md)** | Technical decision & UX specification for TD-04 (`NEW-06`): XFF-safe `FailedLoginRateThrottle` (`5/minute`, `NUM_PROXIES=0`, hashed email key), HTTP 429 UI behaviour, and shared office NAT guidance. | PR #108 Merged (9 Dec) |
+| **[WEEK6_CONFIG_LOCK_AND_BACKUP_REVIEW.md](WEEK6_CONFIG_LOCK_AND_BACKUP_REVIEW.md)** | Week 6 review of `next.config.ts` headers (`ISSUE-028`), Compose reference env, `.env.example` lock, database backup protection, and hosted staging (`D-16`). | Week 6 Formal + W7 Retest Note |
 
 ---
 
@@ -41,10 +46,12 @@ This directory comprises the mandatory **Security Handover Pack** defined in [`d
 
 Security gates are continuously enforced via GitHub Actions in [`.github/workflows/security.yml`](../../.github/workflows/security.yml):
 1. **Secret Leak Detection**: Continuous scanning across repository history via `gitleaks` configured with [`.gitleaks.toml`](../../.gitleaks.toml).
-2. **Frontend Dependency Auditing**: `npm audit --audit-level=high` on all Next.js packages.
-3. **Backend Dependency Auditing**: `pip-audit` scanning for known CVEs in Python libraries.
+2. **Node.js Dependency Auditing**: `npm audit --omit=dev --audit-level=high` on `frontend/` and `npm audit --audit-level=high` on `e2e/` (`ISSUE-019`).
+3. **Python Dependency Auditing**: `pip-audit` scanning all 6 Python requirements manifests (`backend/`, `database/`, `backend/ai_matching/`) (`ISSUE-019`, `TD-12`).
 4. **Static Application Security Testing (SAST)**: Automated Python SAST (`bandit`).
-5. **Continuous Dependency Updates**: Automated monitoring via [`.github/dependabot.yml`](../../.github/dependabot.yml).
+5. **Deploy Security Check**: `python manage.py check --deploy` executed against production-like environment flags (`ISSUE-019`).
+
+*(Note per **TD-12**: `.github/dependabot.yml` was removed on 23 Nov 2026 by coordinator decision `64f34e2`; dependency vulnerability monitoring is enforced by the CI `pip-audit` and `npm audit` gates above.)*
 
 ---
 
@@ -54,4 +61,3 @@ Per **AGENTS.md §C2**:
 * **No Direct Code Modifications**: Security does not rewrite application business logic or frontend code to fix findings. Security authors negative test cases, reproduction steps, and remediation guidance. Component owners (Abhishek, Priyanka, Vishal, Alok) implement the fixes.
 * **No Unilateral Risk Acceptance**: Material residual security risk is accepted only by BNCS or the Senior Technical Mentor through Aryan.
 * **Non-Intrusive Testing**: Security scans and negative tests execute only against local non-production containerized environments.
-

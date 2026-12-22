@@ -12,12 +12,15 @@ exactly; apps/matching/tests/test_contract.py checks that the two sides agree.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Week 2–3. Contract is PROPOSED (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
-# PENDING DECISION: D-04 (mandatory eligibility criteria) — criteria are carried
-#   as stored data; no criterion keys or operators are defined here.
-# PENDING DECISION: D-05 (weights) — only weight keys travel, never weight values.
+# D-21: the engine is the Baseline v2.2 deterministic rules engine. D-05: no
+# weights or weight keys travel. RULES_VERSION travels with every request and is
+# stored on every run, including failed runs (AC-18, D-26).
+# 0.4.0 adds the BNCS CFG direction fields: evidence verification level and
+# declaration permission (CFG-01), price unit (CFG-07), delivery window (CFG-08)
+# and a Reviewer-confirmed evidence failure (CFG-01).
 """
 
 from __future__ import annotations
@@ -26,8 +29,23 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 from typing import Any
 
-# Must equal ai_matching.core.constants.CONTRACT_VERSION (checked by test_contract.py).
-CONTRACT_VERSION = "0.1.0-proposed"
+# Must equal ai_matching.core.constants (checked by test_contract.py).
+# Finalised after PR #130 merged (v1.3-C8).
+CONTRACT_VERSION = "0.4.0"
+RULES_VERSION = "v2.2-rules-r2"
+
+EVIDENCE_PRESENCE = "presence"
+EVIDENCE_SOURCE_CHECK = "source_check"
+
+# Configuration v1.3 (BNCS): the only active MVP demonstration category. Must match
+# ai_matching.core.constants.ACTIVE_CATEGORY_CODES (checked by test_contract.py).
+# A requirement in any other category is blocked before a run is created.
+ACTIVE_CATEGORY_CODE = "AGRICULTURE_FOOD"
+# Spellings of the active category, as tokens (upper case, separators and "&" as "_"):
+# the BNCS code, the apps.demand display value "Agriculture and Food" and "Agriculture & Food".
+ACTIVE_CATEGORY_TOKENS = frozenset(
+    {"AGRICULTURE_FOOD", "AGRICULTURE_AND_FOOD", "AGRI_FOOD"}
+)
 
 
 def _jsonable(value: Any) -> Any:
@@ -46,26 +64,29 @@ class MandatoryCriteriaPayload:
     criterion_key: str
     operator: str
     value: dict[str, Any] = field(default_factory=dict)
-    unknown_policy: str = ""
 
 
 @dataclass(frozen=True)
 class PreferenceCriteriaPayload:
     preference_key: str
     value: dict[str, Any] = field(default_factory=dict)
-    weight_key: str = ""
 
 
 @dataclass(frozen=True)
 class EvidenceCriterionPayload:
     evidence_type: str
     classification: str
+    verification: str | None = (
+        None  # None: assurance level undefined -> finding Unknown (v1.3)
+    )
+    declaration_permitted: bool = False
 
 
 @dataclass(frozen=True)
 class BuyerRequirementPayload:
     requirement_id: str
     requirement_version: int
+    requirement_status: str
     title: str = ""
     product_category: str = ""
     specification_text: str = ""
@@ -76,20 +97,32 @@ class BuyerRequirementPayload:
     target_price_max: Decimal | None = None
     currency_code: str = ""
     price_basis: str = ""
-    delivery_country: str = ""
+    price_unit: str = ""
     required_lead_time_value: int | None = None
     required_lead_time_unit: str = ""
+    delivery_window_start: str | None = None  # ISO date
+    delivery_window_end: str | None = None  # ISO date
     mandatory_criteria: tuple[MandatoryCriteriaPayload, ...] = ()
     preference_criteria: tuple[PreferenceCriteriaPayload, ...] = ()
     evidence_criteria: tuple[EvidenceCriterionPayload, ...] = ()
 
 
 @dataclass(frozen=True)
+class ConfirmedEvidenceFailurePayload:
+    """A Reviewer-recorded objective evidence failure with its reason and audit event (CFG-01)."""
+
+    reason: str
+    audit_event_id: str
+
+
+@dataclass(frozen=True)
 class EvidencePayload:
-    document_type: str
-    presence_status: str = ""
-    review_status: str = ""
+    """One evidence record: type, v2.2 §7 condition code, ISO expiry date (or None)."""
+
+    evidence_type: str
+    condition: str
     expiry_date: str | None = None
+    reviewer_confirmed_failure: ConfirmedEvidenceFailurePayload | None = None
 
 
 @dataclass(frozen=True)
@@ -97,11 +130,14 @@ class SupplierCandidatePayload:
     candidate_id: str
     supplier_id: str
     product_name: str
+    supplier_version: int | None = None
+    product_version: int | None = None
+    assessment_id: str | None = None
+    assessment_version: int | None = None
+    readiness_outcome: str | None = None
     supplier_name: str = ""
     supplier_country: str = ""
-    supplier_record_status: str = ""
     supplier_industry_description: str = ""
-    readiness_status: str | None = None
     product_category: str = ""
     description: str = ""
     specifications: str = ""
@@ -112,20 +148,23 @@ class SupplierCandidatePayload:
     price_max: Decimal | None = None
     currency: str = ""
     price_basis: str = ""
+    price_unit: str = ""
     capacity_quantity: Decimal | None = None
     capacity_unit: str = ""
     capacity_period: str = ""
     lead_time_value: int | None = None
     lead_time_unit: str = ""
+    declared_attributes: dict[str, Any] = field(default_factory=dict)
     evidence: tuple[EvidencePayload, ...] = ()
 
 
 @dataclass(frozen=True)
 class MatchingRequestPayload:
-    criteria_version: str
+    evaluation_date: str  # ISO date; evidence expiry is judged against it (v2.2 §9.4)
     requirement: BuyerRequirementPayload
     candidates: tuple[SupplierCandidatePayload, ...]
     correlation_id: str = ""
+    rules_version: str = RULES_VERSION
     contract_version: str = CONTRACT_VERSION
 
     def to_dict(self) -> dict[str, Any]:

@@ -1,14 +1,19 @@
 """
-Core Domain Exceptions for FastAPI AI Matching Engine.
+Core Domain Exceptions for the FastAPI Matching Engine.
 
 Every engine failure is an explicit, typed exception carrying a stable error
-code. The API layer converts them into the project error envelope
-{"code", "message", "field_errors", "correlation_id"} (ARCHITECTURE.md §5).
-No exception message may contain request payload values or secrets.
+code. The API layer converts them into the error envelope
+{"code", "message", "field_errors", "correlation_id", "error_reference"}
+(ARCHITECTURE.md §5, D-26). No exception message may contain request payload
+values or secrets.
+
+D-26: when deterministic rule evaluation cannot be completed the engine raises,
+so the run fails with an error reference and NO results. It never produces an
+eligibility result, bypasses a mandatory rule or invokes an alternative engine.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Week 2 foundation.
+Status: Contract 0.4.0.
 """
 
 
@@ -19,7 +24,11 @@ class MatchingEngineException(Exception):
     http_status = 500
     default_message = "The matching engine failed to process the request."
 
-    def __init__(self, message: str | None = None, field_errors: dict[str, list[str]] | None = None):
+    def __init__(
+        self,
+        message: str | None = None,
+        field_errors: dict[str, list[str]] | None = None,
+    ):
         self.message = message or self.default_message
         self.field_errors = field_errors or {}
         super().__init__(self.message)
@@ -33,55 +42,40 @@ class InvalidRequestError(MatchingEngineException):
     default_message = "The matching request failed validation."
 
 
-class StageNotAvailableError(MatchingEngineException):
-    """
-    A pipeline stage cannot run because its approved rules, configuration or
-    model do not exist yet (e.g. eligibility before D-04, semantic before D-11).
+class RequirementNotReadyError(MatchingEngineException):
+    """v2.2 §9.2 rule 1 (requirement gate): the requirement is not Ready for Matching (AC-12)."""
 
-    This is an explicit failure: the run must be recorded as failed and no
-    partial results may be returned (MVP_FEATURES M6-AC5).
-    """
-
-    code = "stage_not_available"
-    http_status = 503
-    default_message = "A required matching stage is not available."
-
-    def __init__(self, stage: str, reason: str):
-        self.stage = stage
-        self.reason = reason
-        super().__init__(f"Matching stage '{stage}' is not available: {reason}")
+    code = "requirement_not_ready"
+    http_status = 409
+    default_message = (
+        "The buyer requirement is not Ready for Matching; no match run can be created."
+    )
 
 
-class EligibilityEvaluationError(MatchingEngineException):
-    """Mandatory eligibility evaluation could not be completed."""
+class CategoryNotActiveError(MatchingEngineException):
+    """Configuration v1.3: the requirement's category is a Phase 2 category, so it cannot be matched."""
 
-    code = "eligibility_evaluation_failed"
+    code = "category_not_active"
+    http_status = 409
+    default_message = "The buyer requirement's category is not active for the MVP; no match run can be created."
+
+
+class RequirementIncompleteError(MatchingEngineException):
+    """The requirement lacks a value every candidate needs (v2.2 §9.1 minimum buyer requirement)."""
+
+    code = "requirement_incomplete"
+    http_status = 422
+    default_message = (
+        "The buyer requirement is missing information that matching needs."
+    )
+
+
+class RuleEvaluationError(MatchingEngineException):
+    """Deterministic rule evaluation could not be completed (D-26). The run fails with no results."""
+
+    code = "rule_evaluation_failed"
     http_status = 500
-    default_message = "Mandatory eligibility evaluation failed."
-
-
-class EmbeddingGenerationError(MatchingEngineException):
-    """Embedding provider unavailable or embedding generation failed."""
-
-    code = "embedding_generation_failed"
-    http_status = 503
-    default_message = "Embedding generation failed."
-
-
-class SimilarityComputationError(MatchingEngineException):
-    """Vectors cannot be compared (empty, dimension mismatch, zero norm, non-finite)."""
-
-    code = "similarity_computation_failed"
-    http_status = 500
-    default_message = "Semantic similarity could not be computed."
-
-
-class PipelineExecutionError(MatchingEngineException):
-    """Unexpected failure while orchestrating the pipeline."""
-
-    code = "pipeline_execution_failed"
-    http_status = 500
-    default_message = "The matching pipeline failed."
+    default_message = "Deterministic rule evaluation could not be completed. No results were produced."
 
 
 class ConfigurationError(MatchingEngineException):
