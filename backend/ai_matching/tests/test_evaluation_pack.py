@@ -1,0 +1,508 @@
+"""
+Deterministic Matching Engine Evaluation Pack: engine-level cases (M6-AC7, M11-AC8).
+
+Each test is one case of docs/ai/EVALUATION_PACK.md, with the same ID. The expected
+outcome is written in the case before the run and is checked by the run. All data is
+synthetic. The cases that need the Django endpoint and database (EV-13 gate, D-26
+through the API, execution timestamps) are in
+apps/matching/tests/test_evaluation_pack_api.py.
+
+Status (BNCS review, December 2026): interim engine-level test evidence, not final
+acceptance evidence. The engine is the Baseline v2.2 deterministic rules engine; no AI
+capability is evaluated.
+
+Scope (configuration v1.3): the only active category is Agriculture & Food
+(AGRICULTURE_FOOD), product types cumin seeds and black pepper. The CFG-06/CFG-11
+attribute dictionary is not approved yet (D-29), so these cases configure no `spec.*`
+attribute: the specification is free text and always UNKNOWN, and no cumin or black
+pepper candidate can be ELIGIBLE yet. Pending in the pack, not tested here:
+  * the ELIGIBLE cases with preferences and the per-attribute PASS/FAIL/UNKNOWN cases
+    (after the dictionary is approved);
+  * EV-18, product type: BNCS directed that a product-type mismatch is Product Type
+    FAIL and NOT_ELIGIBLE; it needs `product_type_code` on product and requirement and
+    an engine rule (contract 0.5.0), which are not built yet.
+
+Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
+Architecture: Component B (FastAPI AI Matching Engine)
+"""
+
+import itertools
+import unittest
+from unittest import mock
+
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from ai_matching.core.constants import (
+    CONTRACT_VERSION,
+    RULES_VERSION,
+    CriterionOutcome,
+    EligibilityResult,
+    MatchingRule,
+    QualityFlag,
+)
+from ai_matching.core.exceptions import (
+    CategoryNotActiveError,
+    InvalidRequestError,
+    RequirementNotReadyError,
+    RuleEvaluationError,
+)
+from ai_matching.main import app
+from ai_matching.schemas.matching import MatchRequest
+from ai_matching.services import matching_pipeline
+from ai_matching.services.matching_pipeline import run_pipeline
+from ai_matching.tests.factories import (
+    EVALUATION_DATE,
+    candidate_payload,
+    match_request_payload,
+    requirement_payload,
+)
+
+R = MatchingRule
+PASS, UNKNOWN, FAIL = (
+    CriterionOutcome.PASS,
+    CriterionOutcome.UNKNOWN,
+    CriterionOutcome.FAIL,
+)
+ELIGIBLE = EligibilityResult.ELIGIBLE
+INFORMATION_REQUIRED = EligibilityResult.INFORMATION_REQUIRED
+NOT_ELIGIBLE = EligibilityResult.NOT_ELIGIBLE
+
+_PRODUCTS = {
+    "CUMIN_SEEDS": ("Synthetic whole cumin seeds", "Synthetic Spice Exporter One"),
+    "BLACK_PEPPER": ("Synthetic black pepper", "Synthetic Spice Exporter Two"),
+}
+
+
+def buyer(product: str = "CUMIN_SEEDS", **overrides) -> dict:
+    """10 METRIC_TONNE within 30 days, a mandatory test report (presence). No spec attribute (D-29 pending)."""
+    name, _ = _PRODUCTS[product]
+    payload = {
+        "title": f"{name}, trial order",
+        "product_category": "AGRICULTURE_FOOD",
+        "specification_text": f"{name}; grade and purity per buyer specification (attributes pending D-29).",
+        "target_market": "CN",
+        "quantity_value": "10",
+        "quantity_unit": "METRIC_TONNE",
+        "price_unit": "METRIC_TONNE",
+        "required_lead_time_value": 30,
+        "required_lead_time_unit": "DAYS",
+        "mandatory_criteria": [],
+        "preference_criteria": [],
+        "evidence_criteria": [
+            {
+                "evidence_type": "TEST_REPORT",
+                "classification": "mandatory",
+                "verification": "presence",
+            }
+        ],
+    }
+    payload.update(overrides)
+    return requirement_payload(**payload)
+
+
+def supplier(index: int = 1, product: str = "CUMIN_SEEDS", **overrides) -> dict:
+    """20 METRIC_TONNE a month, MOQ 5, 21 days, USD 2,500–2,800 FOB per tonne, source-checked test report."""
+    name, supplier_name = _PRODUCTS[product]
+    payload = {
+        "supplier_name": supplier_name,
+        "supplier_industry_description": "Synthetic spice processing and export.",
+        "product_name": name,
+        "product_category": "Agriculture & Food",
+        "description": f"{name}, synthetic record.",
+        "specifications": "Synthetic: grade to be confirmed.",
+        "origin": "IN",
+        "moq_value": "5",
+        "moq_unit": "METRIC_TONNE",
+        "capacity_quantity": "20",
+        "capacity_unit": "METRIC_TONNE",
+        "capacity_period": "MONTH",
+        "lead_time_value": 21,
+        "lead_time_unit": "DAYS",
+        "price_min": "2500",
+        "price_max": "2800",
+        "currency": "USD",
+        "price_basis": "FOB",
+        "price_unit": "METRIC_TONNE",
+        "declared_attributes": {},
+        "evidence": [
+            {
+                "evidence_type": "TEST_REPORT",
+                "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+            }
+        ],
+    }
+    payload.update(overrides)
+    return candidate_payload(index, **payload)
+
+
+def run(candidates: list[dict], requirement: dict | None = None):
+    return run_pipeline(
+        MatchRequest(**match_request_payload(candidates, requirement or buyer()))
+    )
+
+
+def only(candidates: list[dict], requirement: dict | None = None):
+    response = run(candidates, requirement)
+    assert len(response.results) == 1
+    return response.results[0]
+
+
+def outcomes(result) -> dict:
+    found: dict = {}
+    for finding in result.mandatory_findings:
+        found.setdefault(finding.rule, []).append(finding.outcome)
+    return found
+
+
+ENVELOPE_KEYS = {"code", "message", "field_errors", "correlation_id", "error_reference"}
+
+
+PRICED = {"target_price_max": "3000", "currency_code": "USD", "price_basis": "FOB"}
+REVIEWER_FAILURE = {
+    "reason": "Synthetic: report batch number does not match the lot",
+    "audit_event_id": "evt-ev-11",
+}
+
+
+# (case ID, requirement overrides, candidate overrides, expected result, expected outcome per rule)
+OUTCOME_CASES = [
+    (
+        "EV-01",
+        {},
+        {},
+        INFORMATION_REQUIRED,
+        {
+            R.CATEGORY_FIT: [PASS],
+            R.TECHNICAL_SPECIFICATION: [UNKNOWN],
+            R.QUANTITY_CAPACITY: [PASS],
+            R.MOQ: [PASS],
+            R.LEAD_TIME_DELIVERY: [PASS],
+            R.REQUIRED_EVIDENCE: [PASS],
+        },
+    ),
+    ("EV-03", {}, {"moq_value": "15"}, NOT_ELIGIBLE, {R.MOQ: [FAIL]}),
+    (
+        "EV-04",
+        {},
+        {"capacity_quantity": "8"},
+        NOT_ELIGIBLE,
+        {R.QUANTITY_CAPACITY: [FAIL]},
+    ),
+    (
+        "EV-05",
+        {},
+        {"lead_time_value": 45},
+        NOT_ELIGIBLE,
+        {R.LEAD_TIME_DELIVERY: [FAIL]},
+    ),
+    (
+        "EV-06",
+        PRICED,
+        {"price_min": "3200", "price_max": "3500"},
+        NOT_ELIGIBLE,
+        {R.COMMERCIAL_FIT: [FAIL]},
+    ),
+    (
+        "EV-07",
+        {},
+        {
+            "evidence": [
+                {
+                    "evidence_type": "TEST_REPORT",
+                    "condition": "EXPIRED",
+                    "reviewer_confirmed_failure": REVIEWER_FAILURE,
+                }
+            ]
+        },
+        NOT_ELIGIBLE,
+        {R.REQUIRED_EVIDENCE: [FAIL]},
+    ),
+    (
+        "EV-08",
+        {},
+        {"capacity_period": "YEAR"},
+        INFORMATION_REQUIRED,
+        {R.QUANTITY_CAPACITY: [UNKNOWN]},
+    ),
+    (
+        "EV-09",
+        {},
+        {"moq_value": "5000", "moq_unit": "KILOGRAM"},
+        INFORMATION_REQUIRED,
+        {R.MOQ: [UNKNOWN]},
+    ),
+    (
+        "EV-10",
+        {},
+        {"lead_time_value": 3, "lead_time_unit": "WEEKS"},
+        INFORMATION_REQUIRED,
+        {R.LEAD_TIME_DELIVERY: [UNKNOWN]},
+    ),
+    (
+        "EV-11",
+        {},
+        {"evidence": [{"evidence_type": "TEST_REPORT", "condition": "EXPIRED"}]},
+        INFORMATION_REQUIRED,
+        {R.REQUIRED_EVIDENCE: [UNKNOWN]},
+    ),
+    (
+        "EV-12",
+        {
+            "evidence_criteria": [
+                {
+                    "evidence_type": "TEST_REPORT",
+                    "classification": "mandatory",
+                    "verification": "source_check",
+                }
+            ]
+        },
+        {
+            "evidence": [
+                {
+                    "evidence_type": "TEST_REPORT",
+                    "condition": "DOCUMENT_RECEIVED_UNVERIFIED",
+                }
+            ]
+        },
+        INFORMATION_REQUIRED,
+        {R.REQUIRED_EVIDENCE: [UNKNOWN]},
+    ),
+    (
+        "EV-13 legacy defence",
+        {
+            "evidence_criteria": [
+                {"evidence_type": "TEST_REPORT", "classification": "mandatory"}
+            ]
+        },
+        {},
+        INFORMATION_REQUIRED,
+        {R.REQUIRED_EVIDENCE: [UNKNOWN]},
+    ),
+    (
+        "EV-14",
+        {
+            "evidence_criteria": [
+                {
+                    "evidence_type": "TEST_REPORT",
+                    "classification": "mandatory",
+                    "declaration_permitted": True,
+                }
+            ]
+        },
+        {"evidence": [{"evidence_type": "TEST_REPORT", "condition": "SELF_DECLARED"}]},
+        INFORMATION_REQUIRED,
+        {R.REQUIRED_EVIDENCE: [PASS]},
+    ),
+    ("EV-15", PRICED, {}, INFORMATION_REQUIRED, {R.COMMERCIAL_FIT: [PASS]}),
+    (
+        "EV-16",
+        PRICED,
+        {"price_min": "2800", "price_max": "3200"},
+        INFORMATION_REQUIRED,
+        {R.COMMERCIAL_FIT: [UNKNOWN]},
+    ),
+    (
+        "EV-17",
+        PRICED,
+        {"currency": "EUR"},
+        INFORMATION_REQUIRED,
+        {R.COMMERCIAL_FIT: [UNKNOWN]},
+    ),
+]
+
+
+class EvaluationOutcomeCases(unittest.TestCase):
+    """EV-01 to EV-17: one change from the baseline per case; expected result and finding written first.
+
+    EV-13 here is only the engine's defence for legacy data that reaches it without an assurance
+    level (UNKNOWN). The EV-13 acceptance case is the Ready gate in test_evaluation_pack_api.py.
+    """
+
+    def test_outcome_cases_for_both_products(self):
+        for product in _PRODUCTS:
+            for (
+                case_id,
+                buyer_overrides,
+                supplier_overrides,
+                expected,
+                expected_rules,
+            ) in OUTCOME_CASES:
+                with self.subTest(case=case_id, product=product):
+                    result = only(
+                        [supplier(1, product, **supplier_overrides)],
+                        buyer(product, **buyer_overrides),
+                    )
+                    self.assertEqual(result.eligibility_result, expected)
+                    found = outcomes(result)
+                    for rule, rule_outcomes in expected_rules.items():
+                        self.assertEqual(found.get(rule), rule_outcomes, rule)
+                    # Preferences are evaluated for ELIGIBLE results only (AC-15).
+                    self.assertFalse(result.preferences_evaluated)
+
+    def test_ev02_no_cumin_or_black_pepper_candidate_is_eligible_before_the_dictionary(
+        self,
+    ):
+        """EV-02: the specification stays UNKNOWN until D-29, so the best result is INFORMATION_REQUIRED."""
+        response = run([supplier(1, "CUMIN_SEEDS"), supplier(2, "BLACK_PEPPER")])
+        self.assertEqual(
+            {r.eligibility_result for r in response.results}, {INFORMATION_REQUIRED}
+        )
+        for result in response.results:
+            finding = next(
+                f
+                for f in result.mandatory_findings
+                if f.rule == R.TECHNICAL_SPECIFICATION
+            )
+            self.assertIn("free text", finding.detail)
+
+
+class EvaluationScopeAndInputCases(unittest.TestCase):
+    """EV-19 to EV-24: category scope, gates and manipulated input."""
+
+    def test_ev19_phase2_candidate_is_not_included(self):
+        response = run(
+            [
+                supplier(1),
+                supplier(
+                    2,
+                    product_name="Synthetic frozen shrimp",
+                    product_category="Marine Products",
+                ),
+            ]
+        )
+        self.assertEqual(
+            [n.reason_code for n in response.not_included], ["category_not_active"]
+        )
+        self.assertEqual(len(response.results), 1)
+
+    def test_ev20_phase2_requirement_is_blocked(self):
+        with self.assertRaises(CategoryNotActiveError):
+            run([supplier(1)], buyer(product_category="Marine Products"))
+
+    def test_ev21_requirement_not_ready_creates_no_run(self):
+        with self.assertRaises(RequirementNotReadyError):
+            run([supplier(1)], buyer(requirement_status="draft"))
+
+    def test_ev22_mandatory_origin_criterion_is_refused_by_the_engine(self):
+        """EV-22, engine level: the rule plan refuses it (CFG-10); no result is produced."""
+        criterion = {
+            "criterion_key": "origin_country",
+            "operator": "equals",
+            "value": {"value": "IN"},
+        }
+        with self.assertRaises(InvalidRequestError):
+            run([supplier(1)], buyer(mandatory_criteria=[criterion]))
+
+    def test_ev22_mandatory_origin_criterion_is_refused_by_the_engine_api(self):
+        """EV-22, engine HTTP API level: POST /match returns 422 with the error envelope and no result."""
+        criterion = {
+            "criterion_key": "origin_country",
+            "operator": "equals",
+            "value": {"value": "IN"},
+        }
+        response = TestClient(app).post(
+            "/match",
+            json=match_request_payload(
+                [supplier(1)], buyer(mandatory_criteria=[criterion])
+            ),
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(set(response.json()), ENVELOPE_KEYS)
+        self.assertEqual(response.json()["code"], "validation_error")
+        self.assertNotIn("eligibility_result", response.text)
+
+    def test_ev23_unknown_field_is_rejected_by_the_engine_contract(self):
+        """EV-23, engine level: the request schema forbids unknown fields."""
+        candidate = supplier(1)
+        candidate["synthetic_injected_field"] = "x"
+        with self.assertRaises(ValidationError):
+            MatchRequest(**match_request_payload([candidate], buyer()))
+
+    def test_ev23_unknown_field_is_rejected_by_the_engine_api_without_echo(self):
+        """EV-23, engine HTTP API level: 422 with the error envelope; the injected value is never echoed."""
+        candidate = supplier(1)
+        candidate["synthetic_injected_field"] = "SYNTHETIC-INJECTED-VALUE"
+        response = TestClient(app).post(
+            "/match", json=match_request_payload([candidate], buyer())
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(set(response.json()), ENVELOPE_KEYS)
+        self.assertEqual(response.json()["code"], "validation_error")
+        self.assertNotIn("SYNTHETIC-INJECTED-VALUE", response.text)
+
+    def test_ev24_free_text_country_is_flagged_not_mapped(self):
+        result = only([supplier(1, origin="India")])
+        self.assertIn(
+            (QualityFlag.LEGACY_FREE_TEXT_VALUE, "origin"),
+            {(w.flag, w.field) for w in result.warnings},
+        )
+        self.assertEqual(result.eligibility_result, INFORMATION_REQUIRED)
+
+
+class EvaluationRunCases(unittest.TestCase):
+    """EV-25 to EV-27: failure handling, order and the recorded versions."""
+
+    def test_ev25_forced_failure_returns_no_results(self):
+        with (
+            mock.patch.object(
+                matching_pipeline,
+                "evaluate_candidate",
+                side_effect=RuntimeError("synthetic"),
+            ),
+            self.assertRaises(RuleEvaluationError),
+        ):
+            run([supplier(1), supplier(2, "BLACK_PEPPER")])
+
+    def test_ev26_order_is_neutral_and_independent_of_input_order(self):
+        """EV-26: every shuffled input order gives the same output: grouped by result, then supplier ID, then candidate ID.
+
+        Two candidates share each group, so the order within a group is checked too. No ranking (D-05).
+        """
+        candidates = [
+            supplier(1),
+            supplier(2, "BLACK_PEPPER"),
+            supplier(3, moq_value="15"),
+            supplier(4, "BLACK_PEPPER", lead_time_value=45),
+        ]
+        expected_ids = [c["candidate_id"] for c in candidates]
+        baseline = run(candidates).model_dump()
+        permutations = list(itertools.permutations(candidates))
+        self.assertEqual(len(permutations), 24)
+        for order in permutations:
+            with self.subTest(order=[c["candidate_id"][-1] for c in order]):
+                response = run(list(order))
+                self.assertEqual(response.model_dump(), baseline)
+                self.assertEqual(
+                    [r.candidate_id for r in response.results], expected_ids
+                )
+                self.assertEqual(
+                    [r.eligibility_result for r in response.results],
+                    [
+                        INFORMATION_REQUIRED,
+                        INFORMATION_REQUIRED,
+                        NOT_ELIGIBLE,
+                        NOT_ELIGIBLE,
+                    ],
+                )
+
+    def test_ev27_run_records_versions_and_evaluation_date(self):
+        """EV-27: contract and rules versions, and the as-of evaluation date the request fixes.
+
+        EVALUATION_DATE (2026-12-01) is a fixed fixture as-of date, so the case is repeatable.
+        It is not an execution timestamp: the true execution time of a stored run is
+        MatchRun.started_at / finished_at (UTC), shown in test_evaluation_pack_api.py.
+        """
+        response = run([supplier(1)])
+        self.assertEqual(
+            (
+                response.contract_version,
+                response.rules_version,
+                response.evaluation_date.isoformat(),
+            ),
+            (CONTRACT_VERSION, RULES_VERSION, EVALUATION_DATE),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
