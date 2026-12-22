@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Requirements** | M6-AC7, M11-AC8 (as corrected by D-21 and D-26); Baseline v2.2 AC-12 to AC-18, AC-23, AC-25; BNCS CFG directions; Configuration Request v1.3 |
-| **Owner** | Alok Tiwari (C7). Reviewers: Harish (C8, cases and expected results; reviewed 17 Dec 2026) and Aryan (C1, route to BNCS) |
+| **Owner** | Alok Tiwari (C7). Reviewers: Harish (C8, cases and expected results; reviewed the 17 Dec 2026 draft; **review of the new application-level cases EV-13, EV-25 and EV-27 pending before resubmission**) and Aryan (C1, route to BNCS) |
 | **What is evaluated** | The Baseline v2.2 **deterministic rules engine** and its Django integration. No AI capability is evaluated: there is no model, score, weight, ranking, confidence percentage, semantic similarity or fallback engine (D-05, D-21, D-26, D-28). |
 | **Versions** | Contract `0.4.0`, rules `v2.2-rules-r2` |
 | **Data** | Synthetic only, labelled "Synthetic" |
@@ -20,13 +20,13 @@
 | 3 | Product type a mandatory structured registry field; black pepper against a cumin requirement gives Product Type FAIL and NOT_ELIGIBLE; update EV-18 | **Pending.** Needs `product_type_code` on product and requirement (Vishal), API and gate (Abhishek), an engine rule with contract `0.5.0` and rules `r3` (Alok), and the form (Priyanka), after Aryan records the direction. EV-18 is withdrawn from the tests so the old behaviour is not locked in. | §6, P-03 |
 | 4 | Actual cumin and black pepper ELIGIBLE, INFORMATION_REQUIRED and NOT_ELIGIBLE cases; ELIGIBLE with preference evaluation | INFORMATION_REQUIRED and NOT_ELIGIBLE: done (EV-01 to EV-17, both products). **ELIGIBLE: pending** the attribute dictionary approval, because until then the specification is always UNKNOWN (§2). | §3.1, §6 P-01 |
 | 5 | PASS, FAIL and UNKNOWN cases for each approved attribute | **Pending** the dictionary approval (CFG-06/CFG-11, v1.3-C6) | §6 P-02 |
-| 6 | One immutable run = one requirement version against one supplier-product snapshot; batch runs, separately traceable candidates | **Clarification requested from BNCS** (§4) | §4 |
+| 6 | One immutable run = one requirement version against one supplier-product snapshot; batch runs, separately traceable candidates | **Proposed reading for BNCS to confirm yes or no** (§4) | §4 |
 | 7 | Separate the fixed as-of date from the true execution timestamp | Done | EV-27 (§3.3), §5 |
 | 8 | D-26 through the application endpoint and persistent storage | Done | EV-25 (§3.3), application level |
 | 9 | AC-25 through the integrated application, including the UI | **Pending:** the matching screen against the live API (Priyanka) and the end-to-end UI run (Harish) | §6 P-04 |
 | 10 | Repository PR with the test file, the pack, the head commit SHA, the command and fresh CI output | This document and both test files are in the PR; the head SHA and the CI run of that commit are in the PR description | §7 |
 | 11 | Re-run in the approved CI environment | CI runs both files on PostgreSQL (`ci.yml`: `pytest apps`, `pytest ai_matching/tests`); the local run in §7 is supporting developer evidence only | §7 |
-| 12 | Inter 12-point, black, white and grey | Applied to the exported Word/PDF copy sent for review | n/a |
+| 12 | Inter 12-point, black, white and grey | **Pending: re-export.** The Word source is set to Inter 12 pt with black, white and grey only and repeated table headers, but the PDF exported so far embeds Arial and Times, because Inter was not installed on the exporting machine. The PDF will be re-exported with Inter installed and checked for embedded fonts before resubmission. | n/a |
 
 ## 2. Why no cumin or black pepper candidate is ELIGIBLE yet
 
@@ -98,20 +98,20 @@ Preferences are not evaluated in any of these cases, because no result is ELIGIB
 | Dispositions (M7) | `apps/matching/tests/test_dispositions_api.py` |
 | Explanations | `test_explanation_states_why_and_has_no_score_or_percentage` |
 
-## 4. Match run granularity (clarification requested)
+## 4. Match run granularity (proposed reading for BNCS to confirm)
 
-BNCS asked that "one immutable match run represents one buyer-requirement version against one supplier-product snapshot", with a batch able to start several runs while every candidate stays separately traceable.
+BNCS directed: "one immutable match run represents one buyer-requirement version against one supplier-product snapshot. A batch may initiate multiple individual runs, but candidate records must remain separately traceable."
 
-As built, one stored `MatchRun` evaluates one requirement version against the admitted candidates of that request. **Each candidate has its own immutable `MatchResult`**, with its own input versions (supplier version, product version, assessment and its version) and its own findings, explanation and disposition history. Not-included candidates are listed with a reason. A changed input needs a new run (v2.2 AC-21).
+**Proposed reading, for BNCS to confirm yes or no:** `MatchRun` is the **batch**: one requirement version against the admitted candidates of one request. Each `MatchResult` is the **immutable individual run** the direction describes: one requirement version × one supplier-product snapshot, with its own input versions (supplier version, product version, the assessment and its version), its own findings and explanation, and its own disposition history. Candidates left out are listed on the batch with a reason. A changed input needs a new batch (v2.2 AC-21).
 
-Whether this per-candidate record satisfies the direction, or a separate run record per candidate is wanted, has been referred to BNCS through Aryan. A separate record per candidate would change the models (Vishal), the API (Abhishek) and the UI (Priyanka). Nothing is changed until BNCS answers.
+If BNCS answers **yes**, nothing changes. If **no** (a separate stored run per candidate), the change belongs to the models (Vishal), the API (Abhishek) and the UI (Priyanka); nothing is changed before the answer.
 
 ## 5. As-of date and execution timestamp
 
 | Field | Meaning |
 |---|---|
 | `evaluation_date` | The **as-of date** the rules are applied on (evidence expiry is judged against it). In the application it is the run's own date (`timezone.localdate()`, UTC). Engine-level tests pass a **fixed fixture date** (2026-12-01) so they repeat exactly. |
-| `started_at`, `finished_at` | The **true execution time** of the stored run, in UTC (`TIME_ZONE = "UTC"`, `USE_TZ = True`). This is the executed-at timestamp BNCS asked for. |
+| `started_at`, `finished_at` | The **true execution time** of the stored run, in UTC (`TIME_ZONE = "UTC"`, `USE_TZ = True`). **BNCS's `executed_at_utc` is the stored field `MatchRun.started_at`** (UTC); `finished_at` is when the run completed or failed. Both are returned by the API. |
 
 ## 6. Pending
 
@@ -121,7 +121,7 @@ Whether this per-candidate record satisfies the direction, or a separate run rec
 | P-02 | PASS, FAIL and UNKNOWN cases for each approved attribute | Same as P-01 | One case per outcome per approved attribute |
 | P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | Aryan records the BNCS direction; `product_type_code` fields (Vishal); API and gate (Abhishek); engine rule, contract `0.5.0`, rules `r3` (Alok); form (Priyanka) | EV-18 added to the tests with its BNCS expected result |
 | P-04 | AC-25 through the integrated application, including the UI | Matching screen against the live API (Priyanka); `seed_demo` (Vishal, done); end-to-end UI run (Harish) | The same journey shown through the UI |
-| P-05 | Run granularity | BNCS answer (§4) | Possibly models, API and UI |
+| P-05 | Run granularity | BNCS yes or no on the proposed reading (§4) | Nothing if yes; models, API and UI if no |
 | P-06 | Final acceptance run | This PR's CI run on PostgreSQL, then BNCS review | §7 updated with the accepted CI evidence |
 
 ## 7. How to run
