@@ -14,11 +14,10 @@ def normalise_attempted_email(data):
 
 class FailedLoginRateThrottle(ScopedRateThrottle):
     """
-    TD-04 / NEW-06: Enforce login-scope throttling (default 5/minute per Gunicorn
-    worker, i.e. up to 5 * GUNICORN_WORKERS across the default 3-worker Compose
-    runtime while Django uses default LocMemCache) on repeated failed login attempts
-    per normalised attempted email (with REMOTE_ADDR fallback when email is omitted),
-    ignoring untrusted X-Forwarded-For headers behind the Next.js proxy.
+    TD-04 / NEW-06: Enforce login-scope throttling (default 5/minute, shared by all
+    Gunicorn workers through the DatabaseCache in settings.CACHES) on repeated failed
+    login attempts per normalised attempted email (with REMOTE_ADDR fallback when email
+    is omitted), ignoring untrusted X-Forwarded-For headers behind the Next.js proxy.
     """
 
     scope_attr = "throttle_scope"

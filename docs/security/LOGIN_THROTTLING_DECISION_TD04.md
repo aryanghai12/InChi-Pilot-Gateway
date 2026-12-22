@@ -5,7 +5,7 @@
 | **Decision ID** | **TD-04** (`ISSUES.md` `NEW-06` — Implemented) |
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Reviewers** | Adrika T Kumar (Product UX), Priyanka Singh (Frontend), Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
-| **Status** | **Decided & Merged in PR #108 (Merged 9 Dec 2026 — Remaining Follow-Ups: Abhishek `DatabaseCache` + Sign-Off, Aryan `ARCHITECTURE.md §9` `TD-04` Record, Priyanka 429 Countdown UI)** |
+| **Status** | **Decided & Merged in PR #108 (Merged 9 Dec 2026 — Shared `DatabaseCache` Merged in PR #150, Retested 21 Dec — Remaining Follow-Ups: Aryan `ARCHITECTURE.md §9` `TD-04` Limitation Text, Priyanka 429 Countdown UI)** |
 | **Target Architecture** | [`../../backend/config/settings.py`](../../backend/config/settings.py), [`../../backend/apps/accounts/throttling.py`](../../backend/apps/accounts/throttling.py), [`../../backend/apps/accounts/views.py`](../../backend/apps/accounts/views.py), [`../../backend/config/exceptions.py`](../../backend/config/exceptions.py) |
 | **Threat Mitigated** | **T-DS-02**: Credential Stuffing & Authentication Brute Force |
 
@@ -64,9 +64,13 @@ Content-Type: application/json
 2. **`backend/apps/accounts/throttling.py` & `views.py`**: `LoginView` uses `throttle_classes = [FailedLoginRateThrottle]` (`throttle_scope = "login"`), keying on hashed `normalise_attempted_email(request.data)` with strict `REMOTE_ADDR` fallback (even on unparseable payloads) and calling `throttle.record_failure(request)` when `LoginSerializer` raises `ValidationError`.
 3. **`backend/config/exceptions.py`**: Maps `rest_framework.exceptions.Throttled` to `HTTP 429 Too Many Requests` with `code: "throttled"` while retaining `Retry-After`.
 
-### 3.4 Multi-Worker Runtime Scope & Accepted Pilot Limitation (`LocMemCache` vs `GUNICORN_WORKERS`)
+### 3.4 Multi-Worker Runtime Scope (Resolved by the Shared `DatabaseCache`)
 
-Because `backend/config/settings.py` defines no shared `CACHES` backend, Django defaults to per-process `LocMemCache`:
+**Resolved 21 Dec 2026.** PR #150 (Abhishek) configured the shared `DatabaseCache` (`django_cache` table in the existing database). Security retest on `main` `a794399`: two separate Django processes on one database, wrong passwords sent alternately to each; attempts 1 to 5 returned `400`, and attempts 6 to 8 returned `429` from both processes. The limit is now 5 per minute per attempted email across workers. The retest used SQLite; Gunicorn with PostgreSQL in Compose was not run.
+
+The original limitation, before PR #150, is kept below for history.
+
+Because `backend/config/settings.py` defined no shared `CACHES` backend, Django defaulted to per-process `LocMemCache`:
 * **Effective Compose Limit (`5 × workers`)**: `backend/Dockerfile:62` starts `gunicorn ... --workers ${GUNICORN_WORKERS:-3}`. Each worker maintains an independent `LocMemCache` dictionary, so in the 3-worker Compose runtime an attacker gets up to **`5 × 3 = 15` failed login attempts per minute** per target email before every worker independently saturates, and request-level throttling depends on which worker serves the request.
 * **Test Scope Caveat**: Automated pytest cases (`test_sec_20`, `test_sec_20b`) execute inside Django's single-process `APIClient` and therefore **only prove single-process behaviour**.
 * **Remediation / Upgrade Path (Owner: `@Abhishekkumar071`, `AGENTS.md §C5`)**: To enforce a strict `5/minute` ceiling across all Gunicorn workers without adding a new service (`AGENTS.md §B rule 8`), configure Django `DatabaseCache` (`CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "django_cache"}}`) backed by the existing PostgreSQL instance with `python manage.py createcachetable` in backend start-up. Until `@Abhishekkumar071` approves and owns that `CACHES` change, `5 × GUNICORN_WORKERS` (`15/min` on 3 workers) is recorded here and in [`RESIDUAL_RISK_STATEMENT.md`](RESIDUAL_RISK_STATEMENT.md) as an explicit pilot limitation.
@@ -108,7 +112,7 @@ Behind the Next.js reverse proxy (`TD-09`), client-supplied `X-Forwarded-For` he
 
 ## 5. Verification & Testing Guardrails
 
-1. **Test Isolation & Single-Process Scope**: Unit tests in `backend/apps/accounts/tests/test_security_posture.py` invoke `django.core.cache.cache.clear()` in `setUp()` so consecutive test methods do not bleed throttle state. Note that `APIClient` runs in a single process (`LocMemCache`); multi-worker enforcement requires shared `DatabaseCache`.
+1. **Test Isolation & Single-Process Scope**: Unit tests in `backend/apps/accounts/tests/test_security_posture.py` invoke `django.core.cache.cache.clear()` in `setUp()` so consecutive test methods do not bleed throttle state. `APIClient` runs in a single process; cross-worker behaviour is covered by `test_throttle_cache.py` (PR #150) and the two-process retest in §3.4.
 2. **Automated Negative Tests**:
    - `test_sec_17_login_throttling_configuration_and_semantics`: Verifies `NUM_PROXIES == 0`, no global `DEFAULT_THROTTLE_CLASSES`, `ScopedRateThrottle().get_ident()` ignoring `X-Forwarded-For`, `LoginView` throttle class/scope, `5/minute` rate config, and `custom_exception_handler` 429 envelope.
    - `test_sec_20_login_rate_limit_blocks_repeated_failed_attempts` & `test_sec_20b_login_throttle_resists_xff_rotation_and_isolates_accounts`: Verify (single-process) 6 valid logins succeed (`200 OK`), 5 consecutive failed logins (including across rotating `HTTP_X_FORWARDED_FOR` headers and missing-email requests) trigger **`429 throttled`** + `Retry-After` on the 6th attempt, `/auth/csrf/` (`200 OK`) and unrelated user accounts remain unblocked, malformed JSON returns `400`, and cooldown recovers after 60s.

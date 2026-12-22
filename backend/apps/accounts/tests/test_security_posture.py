@@ -710,7 +710,8 @@ class SecurityPostureTests(TestCase):
 
         # CORS disabled on Compose backend (TD-09 single origin) & required secrets fail fast
         backend_env = services["backend"]["environment"]
-        self.assertEqual(backend_env.get("CORS_ALLOWED_ORIGINS"), "")
+        # ISSUE-017: the unused setting may be empty or removed, but never name an origin.
+        self.assertIn(backend_env.get("CORS_ALLOWED_ORIGINS"), (None, ""))
         self.assertIn(":?", str(backend_env.get("SECRET_KEY", "")))
         self.assertIn(
             ":?", str(services["db"]["environment"].get("POSTGRES_PASSWORD", ""))
@@ -1262,8 +1263,15 @@ class SecurityPostureTests(TestCase):
             (repo_root / "docker-compose.yml").read_text(encoding="utf-8")
         )
         matching_env = compose["services"]["matching"]["environment"]
-        self.assertEqual(str(matching_env.get("HF_HUB_DISABLE_TELEMETRY")), "1")
-        self.assertEqual(str(matching_env.get("TRANSFORMERS_OFFLINE")), "1")
+        # The engine loads no model (D-11 closed, NEW-29), so these flags may be removed;
+        # if one is kept, it must never switch telemetry or downloads back on.
+        for flag in (
+            "HF_HUB_DISABLE_TELEMETRY",
+            "HF_HUB_OFFLINE",
+            "TRANSFORMERS_OFFLINE",
+        ):
+            if flag in matching_env:
+                self.assertEqual(str(matching_env[flag]), "1", flag)
         # No embedding provider or model default (D-11 closed, NEW-29); the keys may be removed entirely.
         self.assertIn(
             matching_env.get("EMBEDDING_PROVIDER"),

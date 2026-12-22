@@ -102,7 +102,7 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 
 ### [Low] NEW-06: Login throttling (TD-04) not implemented
 
-**Status:** Partly resolved in PR #108 (2026-12-08). Policy decided in `docs/security/LOGIN_THROTTLING_DECISION_TD04.md`: `LoginView`-only `FailedLoginRateThrottle`, 5 failed attempts/minute per hashed normalised email (`REMOTE_ADDR` fallback), `NUM_PROXIES=0`, HTTP 429 `throttled`. `test_sec_17`, `test_sec_20`, `test_sec_20b` pass. Remaining (re-verified 2026-12-16 on `main` `379b814`, Week 8 security pack PR): a shared cache (`DatabaseCache` + `createcachetable`) so the limit is not per Gunicorn worker (Abhishek; design agreed with Security on 15 Dec, not yet on `main`); Aryan records TD-04 in ARCHITECTURE §9; Priyanka's 429 UI handling. The backend sign-off is no longer needed: PR #108 was approved and merged on 9 Dec. The per-worker limit is submitted for acceptance as R5 in `docs/security/RESIDUAL_RISK_STATEMENT.md`.
+**Status:** Partly resolved in PR #108 (2026-12-08). Policy decided in `docs/security/LOGIN_THROTTLING_DECISION_TD04.md`: `LoginView`-only `FailedLoginRateThrottle`, 5 failed attempts/minute per hashed normalised email (`REMOTE_ADDR` fallback), `NUM_PROXIES=0`, HTTP 429 `throttled`. `test_sec_17`, `test_sec_20`, `test_sec_20b` pass. Shared cache done in PR #150 (Abhishek) and retested by Ajendra on 2026-12-21 on `main` `a794399`: two Django processes on one database share the limit (attempts 1 to 5 return 400, 6 to 8 return 429 from both; SQLite, Compose not run), so R5 in `docs/security/RESIDUAL_RISK_STATEMENT.md` is closed. Remaining: the per-worker limitation text in the ARCHITECTURE §9 TD-04 record is out of date (Aryan); Priyanka's 429 UI handling.
 **Labels:** `security` `M1` `severity:low` `owner:ajendra` · **Co-owner:** Abhishek (implements) · **Refs:** TD-04
 
 **Description.** Re-verified 30 Nov: 15 consecutive failed logins all returned **400**; none returned 429. `config/settings.py` has no `DEFAULT_THROTTLE_CLASSES` or rates.
@@ -111,7 +111,7 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 
 **Acceptance**
 - [x] Repeated failed logins return 429.
-- [ ] Test added; TD-04 updated. (Tests added; the ARCHITECTURE §9 TD-04 record is still Open — Aryan.)
+- [ ] Test added; TD-04 updated. (Tests added and TD-04 is recorded in ARCHITECTURE §9; its per-worker limitation text needs updating — Aryan.)
 
 **Also co-owner of:** ISSUE-048 (D-11 review, engine service auth), NEW-05 (access matrix). **Reviewer of:** ISSUE-011, 015, 017, 041, NEW-25 (audit) and NEW-27 (policy change), all merged in PR #118 on 8 Dec; your retests of ISSUE-011, 015, 017 and 041 are recorded in the remediation register; ISSUE-022/023, 024, 028 (CSP added in PR #113, awaiting your review); NEW-29 (removal of the unapproved semantic module); confirm the PR #110 audit-history role scoping in `policy.py` (`AUDIT_FULL_VISIBILITY_ROLES`).
 
