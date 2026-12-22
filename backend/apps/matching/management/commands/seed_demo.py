@@ -145,8 +145,9 @@ ASSESSMENT_IDS = {
 
 RUN_IDS = tuple(
     _sequence_uuid("50000000-0000-4000-8000-000000000001", index)
-    for index in range(6)
+    for index in range(7)
 )
+LEGACY_PHASE_TWO_RUN_ID = "50000000-0000-4000-8000-000000000006"
 
 DEMO_ACCOUNT_ROLES = (
     ("demo-platform-admin@bncs.local", Role.PLATFORM_ADMIN),
@@ -231,7 +232,7 @@ class Command(BaseCommand):
             ))
         self.stdout.write(self.style.SUCCESS(
             "ISSUE-029 demo data is ready: 3 suppliers, 6 products, 3 requirements, "
-            "6 match runs, and one account for each implemented role."
+            "7 match runs, and one account for each implemented role."
         ))
 
     def _seed_users(self, password):
@@ -516,11 +517,11 @@ class Command(BaseCommand):
             },
             {
                 "requirement": "30000000-0000-4000-8000-000000000001",
-                "product": "20000000-0000-4000-8000-000000000006",
+                "product": "20000000-0000-4000-8000-000000000005",
                 "eligibility": "NOT_ELIGIBLE",
                 "finding": "FAIL",
-                "rule": "PRODUCT_TYPE_MISMATCH",
-                "detail": "Black pepper does not match the cumin seeds requirement.",
+                "rule": "COMMERCIAL_FIT",
+                "detail": "The supplier minimum price exceeds the buyer maximum.",
             },
             {
                 "requirement": "30000000-0000-4000-8000-000000000002",
@@ -545,6 +546,14 @@ class Command(BaseCommand):
                 "finding": "PASS",
                 "rule": "REQUIRED_EVIDENCE",
                 "detail": "Synthetic required evidence is recorded as source checked.",
+            },
+            {
+                "requirement": "30000000-0000-4000-8000-000000000001",
+                "product": "20000000-0000-4000-8000-000000000006",
+                "eligibility": "NOT_ELIGIBLE",
+                "finding": "FAIL",
+                "rule": "PRODUCT_TYPE_MISMATCH",
+                "detail": "Black pepper does not match the cumin seeds requirement.",
             },
         )
 
@@ -719,7 +728,7 @@ class Command(BaseCommand):
             if item.get("candidate_id") != LEGACY_PHASE_TWO_PRODUCT_ID
         ]
         return (
-            run_id == RUN_IDS[-1]
+            run_id == LEGACY_PHASE_TWO_RUN_ID
             and existing.candidates_submitted == record.candidates_submitted + 1
             and len(legacy_input_versions) == 1
             and current_input_versions == list(record.input_versions)

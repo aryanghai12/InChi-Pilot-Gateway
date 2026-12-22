@@ -61,8 +61,8 @@ class SeedDemoCommandTests(TestCase):
                     "30000000-0000-4000-8000-000000000003": "CUMIN_SEEDS",
                 },
             )
-            self.assertEqual(MatchRun.objects.count(), 6)
-            self.assertEqual(MatchResult.objects.count(), 6)
+            self.assertEqual(MatchRun.objects.count(), 7)
+            self.assertEqual(MatchResult.objects.count(), 7)
             self.assertTrue(
                 all(
                     "Synthetic fixture data; not a live matching evaluation." in run.run_warnings
@@ -82,7 +82,7 @@ class SeedDemoCommandTests(TestCase):
                 {"ELIGIBLE", "INFORMATION_REQUIRED", "NOT_ELIGIBLE"},
             )
             mismatch_run = MatchRun.objects.get(
-                pk="50000000-0000-4000-8000-000000000003",
+                pk="50000000-0000-4000-8000-000000000007",
             )
             mismatch_result = mismatch_run.results.get(
                 candidate_id="20000000-0000-4000-8000-000000000006",
@@ -93,7 +93,7 @@ class SeedDemoCommandTests(TestCase):
                 mismatch_result.mandatory_findings[0]["rule"],
                 "PRODUCT_TYPE_MISMATCH",
             )
-            self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 6)
+            self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
             self.assertEqual(AssessmentEvidence.objects.count(), 2)
             self.assertEqual(EvidenceItem.objects.filter(review_status="expired").count(), 1)
             self.assertEqual(EvidenceItem.objects.filter(review_status="discrepancy").count(), 1)
@@ -221,6 +221,39 @@ class SeedDemoCommandTests(TestCase):
             ["20000000-0000-4000-8000-000000000006"],
         )
 
+    def test_seed_demo_upgrades_legacy_blank_types_without_changing_run_three(self):
+        demo_password = "Synthetic-Demo-Pass-029!"
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": demo_password}):
+            call_command("seed_demo", verbosity=0)
+
+            legacy_run = MatchRun.objects.get(pk="50000000-0000-4000-8000-000000000003")
+            legacy_result = legacy_run.results.get()
+            self.assertEqual(legacy_result.candidate_id, "20000000-0000-4000-8000-000000000005")
+            self.assertEqual(legacy_result.mandatory_findings[0]["rule"], "COMMERCIAL_FIT")
+
+            Product.objects.update(product_type_code="")
+            BuyerRequirement.objects.update(product_type_code="")
+
+            call_command("seed_demo", verbosity=0)
+
+        self.assertEqual(Product.objects.exclude(product_type_code="").count(), 6)
+        self.assertEqual(BuyerRequirement.objects.exclude(product_type_code="").count(), 3)
+        self.assertEqual(MatchRun.objects.count(), 7)
+        self.assertEqual(MatchResult.objects.count(), 7)
+        self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
+
+        legacy_run.refresh_from_db()
+        legacy_result.refresh_from_db()
+        self.assertEqual(legacy_result.candidate_id, "20000000-0000-4000-8000-000000000005")
+        self.assertEqual(legacy_result.mandatory_findings[0]["rule"], "COMMERCIAL_FIT")
+        self.assertEqual(legacy_result.eligibility_result, "NOT_ELIGIBLE")
+
+        mismatch_run = MatchRun.objects.get(pk="50000000-0000-4000-8000-000000000007")
+        mismatch_result = mismatch_run.results.get()
+        self.assertEqual(mismatch_run.requirement.product_type_code, "CUMIN_SEEDS")
+        self.assertEqual(mismatch_result.candidate_id, "20000000-0000-4000-8000-000000000006")
+        self.assertEqual(mismatch_result.mandatory_findings[0]["rule"], "PRODUCT_TYPE_MISMATCH")
+
     def test_seed_demo_rejects_mismatched_persisted_result(self):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
             call_command("seed_demo", verbosity=0)
@@ -241,7 +274,7 @@ class SeedDemoCommandTests(TestCase):
             call_command("seed_demo", verbosity=0, stderr=warning)
 
         self.assertIn("unusable passwords", warning.getvalue())
-        self.assertEqual(MatchRun.objects.count(), 6)
+        self.assertEqual(MatchRun.objects.count(), 7)
         role_accounts = User.objects.filter(email__startswith="demo-")
         self.assertEqual(role_accounts.count(), 3)
         self.assertFalse(any(account.has_usable_password() for account in role_accounts))
