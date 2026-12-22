@@ -10,8 +10,8 @@ from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
-    EvidenceSubjectType,
     EvidenceItem,
+    EvidenceSubjectType,
     Product,
     ProductTypeCode,
     Supplier,
@@ -129,7 +129,9 @@ class SupplierRegistryTests(TestCase):
             evidence_reference="SYNTHETIC-INVALID-SUBJECT",
         )
         with self.assertRaises(IntegrityError), transaction.atomic():
-            EvidenceItem.objects.filter(pk=evidence.pk).update(subject_type="buyer_requirement")
+            EvidenceItem.objects.filter(pk=evidence.pk).update(
+                subject_type="buyer_requirement"
+            )
 
     def test_confirmed_evidence_failure_links_reviewer_criterion_and_audit(self):
         supplier = Supplier.objects.create(
@@ -366,6 +368,7 @@ class ProductCatalogueTests(TestCase):
             "supplier": str(self.supplier.id),
             "product_name": "Basmati 1121 Steam Rice",
             "product_category": "rice",
+            "product_type_code": "CUMIN_SEEDS",
             "description": "Extra long grain aromatic basmati rice.",
             "moq_value": "25.00",
             "moq_unit": "MT",
@@ -415,6 +418,7 @@ class ProductCatalogueTests(TestCase):
             "supplier": str(self.archived_supplier.id),
             "product_name": "Product for Archived",
             "product_category": "rice",
+            "product_type_code": "CUMIN_SEEDS",
         }
         response = self.client.post("/api/v1/products/", payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -428,6 +432,7 @@ class ProductCatalogueTests(TestCase):
             "supplier": str(self.supplier.id),
             "product_name": "Organic Black Pepper",
             "product_category": "spices",
+            "product_type_code": "BLACK_PEPPER",
             "product_name_zh": "有机黑胡椒",
             "short_description_zh": "高品质印度黑胡椒",
         }
@@ -447,6 +452,7 @@ class ProductCatalogueTests(TestCase):
             "supplier": str(self.supplier.id),
             "product_name": "Invalid Product",
             "product_category": "pulses",
+            "product_type_code": "CUMIN_SEEDS",
             "moq_value": "-5.00",  # Negative MOQ
             "price_min": "1000.00",
             "price_max": "800.00",  # Max < Min
@@ -522,6 +528,7 @@ class ProductCatalogueTests(TestCase):
             "supplier_id": str(self.supplier.id),
             "product_name": "Frontend Sourced Basmati",
             "product_category": "Agriculture and Food",
+            "product_type_code": "CUMIN_SEEDS",
             "minimum_order_quantity": 25,
             "minimum_order_unit": "tonnes",
             "indicative_price_min": 750,

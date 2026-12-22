@@ -1,4 +1,4 @@
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -12,8 +12,10 @@ from apps.demand.models import (
 )
 from apps.demand.serializers import BuyerRequirementSerializer
 from apps.demand.services import mark_requirement_ready, transition_requirement
+from apps.registry.views import PRODUCT_TYPE_CODE_PARAMETER, product_type_code_param
 
 
+@extend_schema_view(list=extend_schema(parameters=[PRODUCT_TYPE_CODE_PARAMETER]))
 class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     M5: Buyer Demand ViewSet.
@@ -48,6 +50,9 @@ class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             qs = qs.filter(product_category__iexact=category_param.strip())
         if market_param:
             qs = qs.filter(target_market__iexact=market_param.strip())
+        product_type_code = product_type_code_param(self.request.query_params)
+        if product_type_code:
+            qs = qs.filter(product_type_code=product_type_code)
 
         return qs
 

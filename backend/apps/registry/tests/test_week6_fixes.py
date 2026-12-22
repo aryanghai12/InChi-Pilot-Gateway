@@ -86,6 +86,7 @@ class ProductPricedPartialUpdateTests(RegistryFixBase):
                 "supplier": str(self.supplier.pk),
                 "product_name": "Chilli",
                 "product_category": "spices",
+                "product_type_code": "BLACK_PEPPER",
                 "price_min": "5.00",
             },
             format="json",
