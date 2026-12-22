@@ -710,7 +710,8 @@ class SecurityPostureTests(TestCase):
 
         # CORS disabled on Compose backend (TD-09 single origin) & required secrets fail fast
         backend_env = services["backend"]["environment"]
-        self.assertEqual(backend_env.get("CORS_ALLOWED_ORIGINS"), "")
+        # ISSUE-017: the unused setting may be empty or removed, but never name an origin.
+        self.assertIn(backend_env.get("CORS_ALLOWED_ORIGINS"), (None, ""))
         self.assertIn(":?", str(backend_env.get("SECRET_KEY", "")))
         self.assertIn(
             ":?", str(services["db"]["environment"].get("POSTGRES_PASSWORD", ""))
