@@ -27,317 +27,6 @@ import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
-/**
- * ============================================================================
- * Canonical Baseline v2.2 Worked Examples (Section 11)
- * High-fidelity synthetic match run covering:
- * - Candidate 1: Eligible (#1 Ranked, met 4/4 preferences, all gates passed)
- * - Candidate 2: Information Required (Unranked, missing phytosanitary cert)
- * - Candidate 3: Not Eligible (Unranked, failed price & MOQ hard gates)
- * ============================================================================
- */
-const CANONICAL_BASELINE_REQUIREMENT: BuyerRequirement = {
-  requirement_id: "BUY-2026-001",
-  buyer_organisation_name: "Shanghai Spice & Agro Trading Co.",
-  buyer_reference: "SSA-2026-CUMIN-09",
-  owner_user_id: "priyanka.singh",
-  target_market: "China",
-  product_category_id: "Agriculture and Food",
-  requirement_title: "Cumin Seeds (Export Bulk Lot)",
-  product_specifications: "Whole dried cumin seeds packaged for bulk export shipment.",
-  quantity_value: 200,
-  quantity_unit: "tonnes",
-  order_frequency: "Monthly",
-  target_price_min: 2800,
-  target_price_max: 3200,
-  currency_code: "USD",
-  price_basis: "FOB Mundra",
-  delivery_location: "Shanghai Port, China",
-  required_lead_time_value: 30,
-  required_lead_time_unit: "days",
-  requirement_status: "Ready for Matching",
-  completeness_status: "Complete",
-  version: 1,
-  matching_ready: true,
-};
-
-const CANONICAL_BASELINE_RUN: MatchRun = {
-  run_id: "RUN-2026-001",
-  requirement_id: "BUY-2026-001",
-  requirement_title: "Cumin Seeds (Export Bulk Lot)",
-  requirement_version: 1,
-  criteria_version: "v2.2-approved",
-  status: "completed",
-  created_at: new Date().toISOString(),
-  total_candidates: 3,
-  eligible_count: 1,
-  insufficient_data_count: 1,
-  excluded_count: 1,
-  ranked: [
-    {
-      candidate_id: "CAND-001",
-      supplier_id: "SUP-001",
-      supplier_name: "Unjha Agro Exports Pvt Ltd",
-      product_id: "PRD-001",
-      product_name: "Cumin Seeds (Whole Bulk Lot)",
-      eligibility: "eligible",
-      rank: 1, // Only eligible candidates carry rank (M6-AC1)
-      readiness_status: "Ready for Matching",
-      preferences_met_count: 4,
-      preferences_total_count: 4,
-      declared_price: "$3,050.00 USD / MT",
-      moq: "20 MT",
-      fob_port: "Mundra Port, India",
-      lead_time: "28 days",
-      criteria: [
-        {
-          criterion_key: "HS_CODE_MATCH",
-          criterion_name: "Harmonized System (HS) Code Match",
-          outcome: "pass",
-          required_value: "0909.31.29 (Cumin Seeds)",
-          declared_value: "0909.31.29 declared on product registration",
-          detail: "Exact HS code alignment confirmed against export declarations.",
-        },
-        {
-          criterion_key: "MAX_UNIT_PRICE",
-          criterion_name: "Maximum Unit Price Ceiling",
-          outcome: "pass",
-          required_value: "Max $3,200.00 USD / MT FOB",
-          declared_value: "$3,050.00 USD / MT FOB Mundra",
-          detail: "Supplier price is within the buyer's maximum allowable budget.",
-        },
-        {
-          criterion_key: "MIN_ORDER_QTY",
-          criterion_name: "Minimum Order Quantity (MOQ)",
-          outcome: "pass",
-          required_value: "Min 20 MT per order",
-          declared_value: "MOQ: 20 MT (Monthly capacity: 250 MT)",
-          detail: "Supplier batch capacity matches buyer minimum order constraint.",
-        },
-        {
-          criterion_key: "EXPORT_PORT_COMPAT",
-          criterion_name: "Designated Export Port & Incoterm",
-          outcome: "pass",
-          required_value: "FOB Indian West Coast Port (Nhava Sheva/Mundra)",
-          declared_value: "FOB Mundra Port declared",
-          detail: "Direct shipping lane available to Shanghai Port.",
-        },
-        {
-          criterion_key: "MANUFACTURER_STATUS",
-          criterion_name: "Direct Manufacturer Legal Entity",
-          outcome: "pass",
-          required_value: "Direct Manufacturer (Not Trader)",
-          declared_value: "Registered Manufacturer (GSTIN: 24AAACB1234D1Z5)",
-          detail: "Supplier operates dedicated production facility in Vadodara, Gujarat.",
-        },
-      ],
-      preferences: [
-        {
-          preference_key: "PREF-01",
-          preference_name: "Mandarin Technical Datasheet",
-          outcome: "MET",
-          is_met: true,
-          preferred_condition: "Mandarin documentation available",
-          supplier_capability: "Draft Mandarin technical datasheet on record",
-        },
-        {
-          preference_key: "PREF-02",
-          preference_name: "ISO 9001:2015 Quality Certificate",
-          outcome: "MET",
-          is_met: true,
-          preferred_condition: "ISO 9001 certified manufacturer",
-          supplier_capability: "ISO 9001:2015 Certificate uploaded (ISO-9001-2015-BPC.pdf)",
-        },
-        {
-          preference_key: "PREF-03",
-          preference_name: "Technical Drawings & Tolerances",
-          outcome: "MET",
-          is_met: true,
-          preferred_condition: "Dimensional CAD drawings provided",
-          supplier_capability: "Dimensional test reports & CNC drawings on record",
-        },
-        {
-          preference_key: "PREF-04",
-          preference_name: "Delivery Lead Time <= 30 Days",
-          outcome: "MET",
-          is_met: true,
-          preferred_condition: "Lead time 30 calendar days or less",
-          supplier_capability: "Declared lead time: 28 calendar days",
-        },
-      ],
-      warnings: [],
-      explanation: [
-        "All mandatory commercial and regulatory hard gates satisfied.",
-        "Met 4 of 4 transparent buyer preferences without hidden weights.",
-        "China Readiness: Ready for Matching on record.",
-      ],
-      disposition: "Pending Review",
-      history: [],
-    },
-  ],
-  insufficient_data: [
-    {
-      candidate_id: "CAND-002",
-      supplier_id: "SUP-002",
-      supplier_name: "Deccan Agro & Spices Exports",
-      product_id: "PRD-002",
-      product_name: "Organic Dehydrated White Onion Powder (Mesh 80-100)",
-      eligibility: "insufficient_data",
-      rank: null, // Ineligible candidates must not be ranked (M6-AC4)
-      readiness_status: "Information Required",
-      preferences_met_count: 2,
-      preferences_total_count: 4,
-      declared_price: "$3.20 USD / kg",
-      moq: "5,000 kg",
-      fob_port: "Mundra Port, India",
-      lead_time: "Unstated",
-      criteria: [
-        {
-          criterion_key: "HS_CODE_MATCH",
-          criterion_name: "Harmonized System (HS) Code Match",
-          outcome: "pass",
-          required_value: "0712.20.00 (Dehydrated Allium / Onion)",
-          declared_value: "0712.20.00 declared",
-          detail: "HS code alignment confirmed.",
-        },
-        {
-          criterion_key: "MAX_UNIT_PRICE",
-          criterion_name: "Maximum Unit Price Ceiling",
-          outcome: "pass",
-          required_value: "Max $3.50 USD / kg",
-          declared_value: "$3.20 USD / kg",
-          detail: "Price is within budget bounds.",
-        },
-        {
-          criterion_key: "PHYTOSANITARY_CERT",
-          criterion_name: "Mandatory Export Certificate",
-          outcome: "insufficient_data",
-          required_value: "Valid Phytosanitary Inspection Certificate on record",
-          declared_value: "No certificate uploaded (Missing from vault)",
-          detail: "M6-AC2: Unknown is not a pass. Mandatory regulatory evidence is missing.",
-        },
-        {
-          criterion_key: "LEAD_TIME_SPEC",
-          criterion_name: "Commercial Lead Time Definition",
-          outcome: "insufficient_data",
-          required_value: "Standard delivery lead time in calendar days",
-          declared_value: "Value unstated in registration",
-          detail: "Supplier profile has not specified order fulfillment lead time.",
-        },
-      ],
-      preferences: [
-        {
-          preference_key: "PREF-01",
-          preference_name: "Mandarin Packaging Specifications",
-          outcome: "NOT_MET",
-          is_met: false,
-          preferred_condition: "Mandarin labeling samples available",
-          supplier_capability: "English only; no Mandarin draft available",
-        },
-        {
-          preference_key: "PREF-02",
-          preference_name: "FSSAI / APEDA Export Registration",
-          outcome: "MET",
-          is_met: true,
-          preferred_condition: "APEDA registered exporter",
-          supplier_capability: "APEDA registration reference on record",
-        },
-      ],
-      warnings: [
-        {
-          flag: "MISSING_MANDATORY_EVIDENCE",
-          field: "phytosanitary_certificate",
-          message: "Phytosanitary inspection certificate has not been provided in the document vault.",
-        },
-        {
-          flag: "DATA_GAP",
-          field: "lead_time_days",
-          message: "Standard lead time is unstated, blocking deterministic readiness evaluation.",
-        },
-      ],
-      explanation: [
-        "Phytosanitary inspection certificate not uploaded on record.",
-        "Per M6-AC2 & M7-AC5, candidates with unknown or missing mandatory criteria cannot be accepted for commercial follow-up.",
-      ],
-      disposition: "Pending Review",
-      history: [],
-    },
-  ],
-  excluded: [
-    {
-      candidate_id: "CAND-003",
-      supplier_id: "SUP-003",
-      supplier_name: "Deccan Spice Traders Pvt Ltd",
-      product_id: "PRD-003",
-      product_name: "Black Pepper (Bulk Export Lot)",
-      eligibility: "excluded",
-      rank: null, // Ineligible candidates must not be ranked (M6-AC4)
-      readiness_status: "Not Currently Eligible",
-      preferences_met_count: 1,
-      preferences_total_count: 4,
-      declared_price: "$6,400.00 USD / MT",
-      moq: "50 MT",
-      fob_port: "Cochin Port, India",
-      lead_time: "45 days",
-      criteria: [
-        {
-          criterion_key: "MAX_UNIT_PRICE",
-          criterion_name: "Maximum Unit Price Ceiling",
-          outcome: "fail",
-          required_value: "Max $5,200.00 USD / MT",
-          declared_value: "$6,400.00 USD / MT declared",
-          detail: "Declared price exceeds buyer's maximum acceptable commercial limit by $1,200.00 USD.",
-        },
-        {
-          criterion_key: "MIN_ORDER_QTY",
-          criterion_name: "Minimum Order Quantity (MOQ)",
-          outcome: "fail",
-          required_value: "Max MOQ 25 MT",
-          declared_value: "Declared MOQ: 50 MT",
-          detail: "Supplier's minimum order volume exceeds the buyer's required delivery scale.",
-        },
-        {
-          criterion_key: "HS_CODE_MATCH",
-          criterion_name: "Harmonized System (HS) Code Match",
-          outcome: "pass",
-          required_value: "0904.11.40",
-          declared_value: "0904.11.40",
-          detail: "HS code match confirmed.",
-        },
-      ],
-      preferences: [
-        {
-          preference_key: "PREF-01",
-          preference_name: "Phytosanitary Export Packaging",
-          outcome: "MET",
-          is_met: true,
-          preferred_condition: "Standard export packaging on record",
-          supplier_capability: "Standard export packaging on record",
-        },
-      ],
-      warnings: [
-        {
-          flag: "CRITICAL_CONSTRAINT_FAILED",
-          field: "target_price_max",
-          message: "Unit price exceeds maximum budget constraint.",
-        },
-        {
-          flag: "MOQ_CONSTRAINT_FAILED",
-          field: "quantity_value",
-          message: "Supplier minimum order quantity is higher than buyer requirement.",
-        },
-      ],
-      explanation: [
-        "Failed mandatory hard gate: Declared unit price ($6,400.00 USD) exceeds maximum budget constraint ($5,200.00 USD).",
-        "Failed mandatory hard gate: MOQ (50 MT) exceeds required order quantity (25 MT).",
-        "Excluded from commercial ranking in accordance with M6-AC4.",
-      ],
-      disposition: "Pending Review",
-      history: [],
-    },
-  ],
-};
-
 function MatchingDeskContent() {
   const searchParams = useSearchParams();
   const queryParamReqId = searchParams.get("requirement_id");
@@ -368,8 +57,6 @@ function MatchingDeskContent() {
     correlationId?: string;
   } | null>(null);
 
-  // Explicit opt-in synthetic demo preview (never used as an error fallback)
-  const [isDemoPreview, setIsDemoPreview] = useState(false);
   const [lastExecutedRun, setLastExecutedRun] = useState<MatchRun | null>(null);
 
   // ==========================================================================
@@ -439,13 +126,12 @@ function MatchingDeskContent() {
   });
 
   const activeRequirement = useMemo(() => {
-    if (isDemoPreview) return CANONICAL_BASELINE_REQUIREMENT;
     if (requirementsList.length === 0) return null;
     return (
       requirementsList.find((r) => r.requirement_id === selectedReqId) ||
       requirementsList[0]
     );
-  }, [requirementsList, selectedReqId, isDemoPreview]);
+  }, [requirementsList, selectedReqId]);
 
   const effectiveReqId = activeRequirement?.requirement_id || "";
 
@@ -459,7 +145,7 @@ function MatchingDeskContent() {
     error: runError,
   } = useQuery<MatchRun | null>({
     queryKey: ["matchRun", effectiveReqId],
-    enabled: Boolean(effectiveReqId) && !isDemoPreview,
+    enabled: Boolean(effectiveReqId),
     queryFn: async () => {
       try {
         const res = await apiFetch<ApiMatchRun[] | PaginatedResponse<ApiMatchRun>>(
@@ -482,11 +168,8 @@ function MatchingDeskContent() {
   });
 
   const currentMatchRun: MatchRun | null = useMemo(
-    () =>
-      isDemoPreview
-        ? { ...CANONICAL_BASELINE_RUN, criteria_version: "UNAPPROVED-SYNTHETIC-DEMO" }
-        : lastExecutedRun || remoteMatchRun || null,
-    [isDemoPreview, lastExecutedRun, remoteMatchRun]
+    () => lastExecutedRun || remoteMatchRun || null,
+    [lastExecutedRun, remoteMatchRun]
   );
 
   // Filter candidates by active tab (preserving neutral backend order, D-21)
@@ -516,7 +199,7 @@ function MatchingDeskContent() {
     error: dispositionHistoryQueryError,
   } = useQuery<ApiDispositionRecord[]>({
     queryKey: ["dispositionHistory", activeResultId],
-    enabled: Boolean(activeResultId) && !isDemoPreview,
+    enabled: Boolean(activeResultId),
     queryFn: async () => {
       try {
         const res = await apiFetch<ApiDispositionRecord[] | PaginatedResponse<ApiDispositionRecord>>(
@@ -540,7 +223,7 @@ function MatchingDeskContent() {
   const isRequirementReadyForMatching = isRequirementEligibleForMatchRun(activeRequirement);
 
   const handleExecuteMatchRun = async () => {
-    if (!activeRequirement || isDemoPreview) return;
+    if (!activeRequirement) return;
     if (!isRequirementReadyForMatching) {
       setNotification({
         type: "error",
@@ -608,7 +291,7 @@ function MatchingDeskContent() {
   };
 
   const handleRetryMatchRun = async () => {
-    if (!currentMatchRun || !activeRequirement || isDemoPreview) return;
+    if (!currentMatchRun || !activeRequirement) return;
     setIsRunningEvaluation(true);
     setNotification(null);
     try {
@@ -658,11 +341,6 @@ function MatchingDeskContent() {
   // ==========================================================================
   const handleRecordDisposition = async () => {
     if (!currentActiveCandidate || !currentMatchRun) return;
-
-    if (isDemoPreview) {
-      setDispositionError("Synthetic demo preview is read-only and cannot be persisted.");
-      return;
-    }
 
     // M7-AC1 Safeguard: Only the Reviewer role may record dispositions (policy.py)
     if (!canRecordDisposition) {
@@ -770,7 +448,7 @@ function MatchingDeskContent() {
         <Button
           variant="primary"
           onClick={handleExecuteMatchRun}
-          disabled={isRunningEvaluation || isDemoPreview || !isRequirementReadyForMatching || !canRunMatching}
+          disabled={isRunningEvaluation || !isRequirementReadyForMatching || !canRunMatching}
           title={
             !canRunMatching
               ? "Only Commercial Analysts or Reviewers may execute matching runs."
@@ -783,14 +461,6 @@ function MatchingDeskContent() {
         </Button>
       </div>
 
-      {isDemoPreview && (
-        <AlertBanner
-          type="warning"
-          title="Synthetic Demo Data: Not Persisted"
-          message="Displaying Baseline v2.2 Section 11 worked example fixtures for UI walkthrough only. No actions are persisted to the backend."
-        />
-      )}
-
       {notification && (
         <AlertBanner
           type={notification.type}
@@ -800,7 +470,7 @@ function MatchingDeskContent() {
         />
       )}
 
-      {isReqError && !isDemoPreview && (
+      {isReqError && (
         <AlertBanner
           type="error"
           title={reqError instanceof ApiError && reqError.status === 403 ? "Access Denied" : "Unable to Load Requirements"}
@@ -813,7 +483,7 @@ function MatchingDeskContent() {
         />
       )}
 
-      {isRunError && !isDemoPreview && (
+      {isRunError && (
         <AlertBanner
           type="error"
           title={runError instanceof ApiError && runError.status === 403 ? "Access Denied" : "Unable to Load Matching Run"}
@@ -827,7 +497,7 @@ function MatchingDeskContent() {
       )}
 
       {/* Target Buyer Requirement Selector */}
-      {isReqLoading && !isDemoPreview ? (
+      {isReqLoading ? (
         <div style={{ padding: "2rem", display: "flex", justifyContent: "center" }}>
           <LoadingSpinner label="Loading buyer requirements..." />
         </div>
@@ -844,10 +514,9 @@ function MatchingDeskContent() {
                   setLastExecutedRun(null);
                   setActiveCandidate(null);
                 }}
-                disabled={isDemoPreview}
                 aria-label="Select buyer requirement"
               >
-                {(isDemoPreview ? [CANONICAL_BASELINE_REQUIREMENT] : requirementsList).map((req) => (
+                {requirementsList.map((req) => (
                   <option key={req.requirement_id} value={req.requirement_id}>
                     {req.requirement_title} ({req.requirement_id})
                   </option>
@@ -897,16 +566,11 @@ function MatchingDeskContent() {
         <EmptyState
           title="No Buyer Requirements Available"
           guidance="Create and mark a buyer requirement Ready for Matching before running candidate discovery."
-          action={
-            <Button variant="secondary" onClick={() => setIsDemoPreview(true)}>
-              Load Synthetic Worked Example (Not Persisted)
-            </Button>
-          }
         />
       ) : null}
 
       {/* Matching Run Summary & Candidates */}
-      {isRunLoading && !isDemoPreview ? (
+      {isRunLoading ? (
         <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
           <LoadingSpinner label="Loading matching run..." />
         </div>
@@ -914,19 +578,12 @@ function MatchingDeskContent() {
         activeRequirement && !isRunError ? (
           <EmptyState
             title="No Matching Run Recorded"
-            guidance="No persisted matching run exists for this requirement yet (or the backend M6 matching API is pending)."
-            action={
-              !isDemoPreview ? (
-                <Button variant="secondary" onClick={() => setIsDemoPreview(true)}>
-                  Load Synthetic Worked Example (Not Persisted)
-                </Button>
-              ) : undefined
-            }
+            guidance="No persisted matching run exists for this requirement yet. Execute a candidate match run once the requirement is Ready for Matching."
           />
         ) : null
       ) : (
         <>
-          {!isDemoPreview && currentMatchRun.engine === "issue_029_synthetic_fixture" && (
+          {currentMatchRun.engine === "issue_029_synthetic_fixture" && (
             <AlertBanner
               type="warning"
               title="Synthetic Demo Fixture (ISSUE-029)"
@@ -1538,7 +1195,7 @@ function MatchingDeskContent() {
                           )}
 
                           {/* Audit Trail Log of Previous Dispositions */}
-                          {!isDemoPreview && isDispositionHistoryError ? (
+                          {isDispositionHistoryError ? (
                             <div style={{ marginTop: "0.5rem" }}>
                               <AlertBanner
                                 type="error"
@@ -1551,15 +1208,13 @@ function MatchingDeskContent() {
                               />
                             </div>
                           ) : (() => {
-                            const historyEntries = isDemoPreview
-                              ? currentActiveCandidate.history || []
-                              : remoteDispositionHistory.map((d) => ({
-                                  id: d.id,
-                                  outcome: fromDispositionCode(d.outcome),
-                                  rationale: d.reason,
-                                  actor: d.actor_email || "Reviewer",
-                                  timestamp: d.created_at || "",
-                                }));
+                            const historyEntries = remoteDispositionHistory.map((d) => ({
+                              id: d.id,
+                              outcome: fromDispositionCode(d.outcome),
+                              rationale: d.reason,
+                              actor: d.actor_email || "Reviewer",
+                              timestamp: d.created_at || "",
+                            }));
                             if (historyEntries.length === 0) return null;
                             return (
                               <div style={{ marginTop: "0.5rem" }}>

@@ -28,12 +28,12 @@ Run from `frontend/` (or `npm --prefix frontend run <script>`):
 | `/` | Public Gateway | Live | Executive landing page (`src/app/page.tsx`) aligned with Baseline v2.2 & D-05 |
 | `/login` | M1 Auth | Live | CSRF bootstrap + session login; `sanitizeNextUrl` prevents open redirects (`ISSUE-024`) |
 | `/dashboard` | M9 Dashboard (`SCR-01`) | Live | Wired to `GET /api/v1/dashboard/summary/`; qualitative outcomes & `work_queue` |
-| `/suppliers` | M2 Supplier Registry | Live | `fetchAllPages` pagination (`ISSUE-043`), `Draft` / `Complete` / `Archived`, ISO `country_of_registration` (`IN`, `CN`) |
+| `/suppliers` | M2 Supplier Registry & `NEW-28` | Live | `fetchAllPages` pagination (`ISSUE-043`), `Draft` / `Complete` / `Archived`, ISO `country_of_registration` (`IN`, `CN`), supplier & product-linked evidence (`?supplier_id=`, `?product_id=`), and Reviewer-only `NEW-28` `POST /api/v1/evidence/{id}/confirm-failure/` + `GET /api/v1/evidence/{id}/confirmed-failures/` (all 3 roles read) |
 | `/products` | M3 Product Catalogue | Live | `fetchAllPages` pagination, CR-16 Mandarin states, D-02 category labels (`(Active MVP)` / `(Phase 2 — inactive)`) |
 | `/documents` | M2/M3 Evidence | Live | Metadata-only evidence records (`On Record` / `Metadata Only`) |
 | `/readiness` | M4 China Readiness | Live | Baseline v2.2 (`CR-01`–`CR-18`), submission gate, Reviewer decision desk |
 | `/requirements` | M5 Buyer Demand | Live | `fetchAllPages` pagination, completeness gate (`BUY-032`), `mark-ready/` & `close/` actions, `Met X of Y` copy, `UNAPPROVED – DEP-13` evidence assurance selector |
-| `/matching` | M6/M7 Match Desk | M6 Live / M7 Pending | Live M6 `/api/v1/matching/runs/`, `/{id}/`, `/{id}/retry/`, `NEW-31` `Not Included (Prefilter)` tab, `D-26` failure/retry, `D-06` canonical codes (`ACCEPT_FOR_FOLLOW_UP`, `HOLD_FOR_INFORMATION`, `REJECT`); M7 `/dispositions/` handles `404` pending |
+| `/matching` | M6/M7 Match Desk | Live | Live M6 `GET/POST /api/v1/matching/runs/`, `/{id}/`, `/{id}/retry/` (Commercial Analyst & Reviewer), `NEW-31` `Not Included (Prefilter)` tab, `D-26` failure/retry, `MET` / `NOT MET` / `UNKNOWN` preference badges, and live M7 `GET/POST /api/v1/matching/dispositions/` (`D-06` codes; Reviewer-only create with confirmation step, all 3 roles read) |
 | `/opportunities` | M8 Opportunities | Backend Pending (`404`) | Marked `UNAPPROVED – D-07/D-24`; opt-in synthetic preview; error states suppress empty state (`#128`) |
 | `/audit` | M10 Audit (`SCR-07`) | Live | Read-only paginated `/api/v1/audit/events/`, role-scoped filters, error states suppress empty state (`#128`) |
 | `/reports` | M10 Reports | Live | Role-scoped audit activity summary |
@@ -54,7 +54,6 @@ Run from `frontend/` (or `npm --prefix frontend run <script>`):
   - `requirements/completeness.ts` — `BUY-032` completeness checks, `ACTIVE_PRODUCT_CATEGORY_OPTIONS` (`{ value, label }` keeping backend-accepted wire values while restricting forms to `Agriculture & Food (Active MVP)`), `isRequirementEligibleForMatchRun`, and `buildRequiredEvidenceItem` (`DEP-13`).
 
 ## 5. Known Limitations & Pending External Dependencies
-- **M7 Dispositions & `NEW-28` (`/matching`):** `/api/v1/matching/dispositions/` and the Reviewer confirm-failure endpoint are not yet published in `docs/api/openapi.yaml` (`404` handled cleanly as `"Not yet available: backend pending"`).
 - **M8 (`/opportunities`) Persistence:** Backend endpoints are not built (`apps/opportunities/` empty, pending `D-24`/`D-07`). Surfaces `404` as `"Not yet available: backend pending"`.
 - **Category Wire Values & Product Types (`NEW-04`):** `BuyerRequirementSerializer` on `main` currently accepts `"Agriculture and Food"` (and the 7 existing choices). The UI restricts create/edit forms to `"Agriculture & Food (Active MVP)"` sending `"Agriculture and Food"` until Vishal's migration updates the backend to `"AGRICULTURE_FOOD"` and adds the `CUMIN_SEEDS`/`BLACK_PEPPER` field.
 - **Product `origin` (`NEW-04`):** Product `origin` currently defaults to `"India"` (free text) until Vishal migrates it to ISO alpha-2 (`IN`/`CN`).
@@ -66,5 +65,5 @@ Run from `frontend/` (or `npm --prefix frontend run <script>`):
 1. Ensure Django backend is running on `BACKEND_ORIGIN` (default `http://localhost:8000`) and `frontend` runs on `http://localhost:3000` (matching `CSRF_TRUSTED_ORIGINS`).
 2. Verify `/login` signs in and redirects safely to `/dashboard`.
 3. Walk through `/suppliers` → `/products` → `/readiness` → `/requirements` → `/audit` against live seeded data.
-4. On `/matching` and `/opportunities`, use the explicit **"Load Synthetic Demo Preview (Not Persisted)"** toggle if backend `IF-08` endpoints are still pending.
+4. On `/matching`, execute and review live match runs against `seed_demo` / live backend data (and use `/opportunities` synthetic preview only if `D-24` remains pending).
 5. Demonstrate one denied-access (`403`) case and one backend-error (`5xx`/`404`) state cleanly without silent fallbacks.
