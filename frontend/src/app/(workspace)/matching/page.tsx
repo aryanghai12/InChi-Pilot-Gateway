@@ -34,6 +34,7 @@ function MatchingDeskContent() {
 
   // Active Target Requirement
   const [selectedReqId, setSelectedReqId] = useState<string>(queryParamReqId || "");
+  const [selectedRunId, setSelectedRunId] = useState<string>("");
 
   // Active Tab: "eligible" | "insufficient_data" | "excluded" | "not_included"
   const [activeTab, setActiveTab] = useState<"eligible" | "insufficient_data" | "excluded" | "not_included">("eligible");
@@ -139,11 +140,11 @@ function MatchingDeskContent() {
   // Fetch Matching Run (real empty, 404 pending, error, and 403 states)
   // ==========================================================================
   const {
-    data: remoteMatchRun,
+    data: remoteMatchRuns = [],
     isLoading: isRunLoading,
     isError: isRunError,
     error: runError,
-  } = useQuery<MatchRun | null>({
+  } = useQuery<MatchRun[]>({
     queryKey: ["matchRun", effectiveReqId],
     enabled: Boolean(effectiveReqId),
     queryFn: async () => {
@@ -151,14 +152,10 @@ function MatchingDeskContent() {
         const res = await apiFetch<ApiMatchRun[] | PaginatedResponse<ApiMatchRun>>(
           `/api/v1/matching/runs/?requirement_id=${encodeURIComponent(effectiveReqId)}`
         );
-        const runs = unwrapPaginated(res);
-        if (runs.length > 0) {
-          return normalizeApiMatchRun(runs[0]);
-        }
-        return null;
+        return unwrapPaginated(res).map(normalizeApiMatchRun);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
-          return null;
+          return [];
         }
         throw err;
       }
@@ -167,10 +164,15 @@ function MatchingDeskContent() {
     retry: false,
   });
 
-  const currentMatchRun: MatchRun | null = useMemo(
-    () => lastExecutedRun || remoteMatchRun || null,
-    [lastExecutedRun, remoteMatchRun]
-  );
+  const currentMatchRun: MatchRun | null = useMemo(() => {
+    if (lastExecutedRun) return lastExecutedRun;
+    if (remoteMatchRuns.length === 0) return null;
+    if (selectedRunId) {
+      const found = remoteMatchRuns.find((r) => r.run_id === selectedRunId);
+      if (found) return found;
+    }
+    return remoteMatchRuns[0];
+  }, [lastExecutedRun, remoteMatchRuns, selectedRunId]);
 
   // Filter candidates by active tab (preserving neutral backend order, D-21)
   const candidatesForTab = useMemo(() => {
@@ -244,6 +246,7 @@ function MatchingDeskContent() {
         }),
       });
       const res = normalizeApiMatchRun(apiRes);
+      setSelectedRunId(res.run_id);
       setLastExecutedRun(res);
       queryClient.invalidateQueries({ queryKey: ["matchRun", activeRequirement.requirement_id] });
       if (res.status === "failed") {
@@ -303,6 +306,7 @@ function MatchingDeskContent() {
         }
       );
       const res = normalizeApiMatchRun(apiRes);
+      setSelectedRunId(res.run_id);
       setLastExecutedRun(res);
       queryClient.invalidateQueries({ queryKey: ["matchRun", activeRequirement.requirement_id] });
       if (res.status === "failed") {
@@ -511,6 +515,7 @@ function MatchingDeskContent() {
                 value={effectiveReqId}
                 onChange={(e) => {
                   setSelectedReqId(e.target.value);
+                  setSelectedRunId("");
                   setLastExecutedRun(null);
                   setActiveCandidate(null);
                 }}
@@ -618,6 +623,30 @@ function MatchingDeskContent() {
             <span>Mode: <strong>Deterministic Rules-Only (Neutral Order, No Preference Weights)</strong></span>
             {currentMatchRun.error_reference && (
               <span>Error Ref: <strong>{currentMatchRun.error_reference}</strong></span>
+            )}
+            {remoteMatchRuns.length > 1 && (
+              <label style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                <span>Run History:</span>
+                <select
+                  aria-label="Select match run"
+                  className={styles.requirementSelect}
+                  style={{ padding: "0.2rem 0.45rem", fontSize: "0.78rem" }}
+                  value={currentMatchRun.run_id}
+                  onChange={(e) => {
+                    setSelectedRunId(e.target.value);
+                    setLastExecutedRun(null);
+                    setActiveCandidate(null);
+                  }}
+                >
+                  {remoteMatchRuns.map((run, idx) => (
+                    <option key={run.run_id} value={run.run_id}>
+                      {idx === 0 ? "Latest — " : ""}
+                      {run.run_id.slice(0, 8)} ({run.status} · {new Date(run.created_at).toLocaleString()}
+                      {run.engine === "issue_029_synthetic_fixture" ? " · Seeded" : ""})
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
           </div>
         </div>
