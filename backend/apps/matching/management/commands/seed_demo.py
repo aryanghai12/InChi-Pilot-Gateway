@@ -28,6 +28,7 @@ from apps.registry.models import (
     EvidenceItem,
     Product,
     ProductStatus,
+    ProductTypeCode,
     Supplier,
     SupplierStatus,
     SupplierType,
@@ -54,6 +55,7 @@ PRODUCTS = (
         "id": "20000000-0000-4000-8000-000000000001",
         "supplier_id": SUPPLIERS[0][0],
         "name": "Cumin seeds",
+        "product_type_code": ProductTypeCode.CUMIN_SEEDS,
         "category": "Agriculture & Food",
         "price_min": "800",
         "price_max": "1000",
@@ -62,6 +64,7 @@ PRODUCTS = (
         "id": "20000000-0000-4000-8000-000000000002",
         "supplier_id": SUPPLIERS[0][0],
         "name": "Black pepper",
+        "product_type_code": ProductTypeCode.BLACK_PEPPER,
         "category": "Agriculture & Food",
         "price_min": "800",
         "price_max": "1000",
@@ -70,6 +73,7 @@ PRODUCTS = (
         "id": "20000000-0000-4000-8000-000000000003",
         "supplier_id": SUPPLIERS[1][0],
         "name": "Cumin seeds",
+        "product_type_code": ProductTypeCode.CUMIN_SEEDS,
         "category": "Agriculture & Food",
         "price_min": "900",
         "price_max": "1100",
@@ -78,6 +82,7 @@ PRODUCTS = (
         "id": "20000000-0000-4000-8000-000000000004",
         "supplier_id": SUPPLIERS[1][0],
         "name": "Black pepper",
+        "product_type_code": ProductTypeCode.BLACK_PEPPER,
         "category": "Agriculture & Food",
         "price_min": "900",
         "price_max": "1150",
@@ -86,6 +91,7 @@ PRODUCTS = (
         "id": "20000000-0000-4000-8000-000000000005",
         "supplier_id": SUPPLIERS[2][0],
         "name": "Cumin seeds",
+        "product_type_code": ProductTypeCode.CUMIN_SEEDS,
         "category": "Agriculture & Food",
         "price_min": "1500",
         "price_max": "1800",
@@ -94,6 +100,7 @@ PRODUCTS = (
         "id": "20000000-0000-4000-8000-000000000006",
         "supplier_id": SUPPLIERS[2][0],
         "name": "Black pepper",
+        "product_type_code": ProductTypeCode.BLACK_PEPPER,
         "category": "Agriculture & Food",
         "price_min": "800",
         "price_max": "1000",
@@ -105,6 +112,7 @@ REQUIREMENTS = (
         "id": "30000000-0000-4000-8000-000000000001",
         "title": "Synthetic cumin seeds - buyer requirement",
         "product": "Cumin seeds",
+        "product_type_code": ProductTypeCode.CUMIN_SEEDS,
         "evidence_type": "PHYTOSANITARY_CERTIFICATE",
         "price_max": "1200",
         "status": RequirementStatus.READY_FOR_MATCHING,
@@ -113,6 +121,7 @@ REQUIREMENTS = (
         "id": "30000000-0000-4000-8000-000000000002",
         "title": "Synthetic black pepper - buyer requirement",
         "product": "Black pepper",
+        "product_type_code": ProductTypeCode.BLACK_PEPPER,
         "evidence_type": "QUALITY_CERTIFICATE",
         "price_max": "1300",
         "status": RequirementStatus.READY_FOR_MATCHING,
@@ -121,6 +130,7 @@ REQUIREMENTS = (
         "id": "30000000-0000-4000-8000-000000000003",
         "title": "Synthetic requirement with incomplete evidence criteria",
         "product": "Cumin seeds",
+        "product_type_code": ProductTypeCode.CUMIN_SEEDS,
         "evidence_type": "ORGANIC_CERTIFICATE",
         "price_max": "1200",
         "status": RequirementStatus.DRAFT,
@@ -135,8 +145,9 @@ ASSESSMENT_IDS = {
 
 RUN_IDS = tuple(
     _sequence_uuid("50000000-0000-4000-8000-000000000001", index)
-    for index in range(6)
+    for index in range(7)
 )
+LEGACY_PHASE_TWO_RUN_ID = "50000000-0000-4000-8000-000000000006"
 
 DEMO_ACCOUNT_ROLES = (
     ("demo-platform-admin@bncs.local", Role.PLATFORM_ADMIN),
@@ -221,7 +232,7 @@ class Command(BaseCommand):
             ))
         self.stdout.write(self.style.SUCCESS(
             "ISSUE-029 demo data is ready: 3 suppliers, 6 products, 3 requirements, "
-            "6 match runs, and one account for each implemented role."
+            "7 match runs, and one account for each implemented role."
         ))
 
     def _seed_users(self, password):
@@ -271,6 +282,7 @@ class Command(BaseCommand):
                     "supplier": suppliers[values["supplier_id"]],
                     "product_name": values["name"],
                     "product_category": values["category"],
+                    "product_type_code": values["product_type_code"],
                     "description": "Synthetic product record for ISSUE-029 demonstration.",
                     "record_status": ProductStatus.ACTIVE,
                     "origin": "IN",
@@ -459,6 +471,7 @@ class Command(BaseCommand):
                     "requirement_title": values["title"],
                     "target_market": "CN",
                     "product_category": ProductCategory.AGRICULTURE_AND_FOOD,
+                    "product_type_code": values["product_type_code"],
                     "product_specifications": values["product"],
                     "quantity_value": Decimal("5"),
                     "quantity_unit": "METRIC_TONNE",
@@ -533,6 +546,14 @@ class Command(BaseCommand):
                 "finding": "PASS",
                 "rule": "REQUIRED_EVIDENCE",
                 "detail": "Synthetic required evidence is recorded as source checked.",
+            },
+            {
+                "requirement": "30000000-0000-4000-8000-000000000001",
+                "product": "20000000-0000-4000-8000-000000000006",
+                "eligibility": "NOT_ELIGIBLE",
+                "finding": "FAIL",
+                "rule": "PRODUCT_TYPE_MISMATCH",
+                "detail": "Black pepper does not match the cumin seeds requirement.",
             },
         )
 
@@ -707,7 +728,7 @@ class Command(BaseCommand):
             if item.get("candidate_id") != LEGACY_PHASE_TWO_PRODUCT_ID
         ]
         return (
-            run_id == RUN_IDS[-1]
+            run_id == LEGACY_PHASE_TWO_RUN_ID
             and existing.candidates_submitted == record.candidates_submitted + 1
             and len(legacy_input_versions) == 1
             and current_input_versions == list(record.input_versions)

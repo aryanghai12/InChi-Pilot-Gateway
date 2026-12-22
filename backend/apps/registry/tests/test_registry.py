@@ -10,8 +10,10 @@ from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
+    EvidenceSubjectType,
     EvidenceItem,
     Product,
+    ProductTypeCode,
     Supplier,
     SupplierStatus,
     SupplierType,
@@ -71,6 +73,63 @@ class SupplierRegistryTests(TestCase):
                     evidence_reference=f"SYNTHETIC-INVALID-{index}",
                     **parents,
                 )
+
+    def test_evidence_subject_fields_are_derived_from_legacy_parent(self):
+        supplier = Supplier.objects.create(legal_name="Evidence Subject Supplier")
+        product = Product.objects.create(
+            supplier=supplier,
+            product_name="Evidence Subject Product",
+            product_category="Agriculture & Food",
+        )
+
+        supplier_evidence = EvidenceItem.objects.create(
+            supplier=supplier,
+            document_type="CERTIFICATE",
+            evidence_reference="SYNTHETIC-SUPPLIER-SUBJECT",
+        )
+        product_evidence = EvidenceItem.objects.create(
+            product=product,
+            document_type="CERTIFICATE",
+            evidence_reference="SYNTHETIC-PRODUCT-SUBJECT",
+        )
+
+        self.assertEqual(supplier_evidence.subject_type, EvidenceSubjectType.SUPPLIER)
+        self.assertEqual(supplier_evidence.subject_id, supplier.pk)
+        self.assertEqual(product_evidence.subject_type, EvidenceSubjectType.PRODUCT)
+        self.assertEqual(product_evidence.subject_id, product.pk)
+
+    def test_evidence_subject_pair_sets_legacy_parent_and_rejects_mismatch(self):
+        supplier = Supplier.objects.create(legal_name="Subject Pair Supplier")
+        product = Product.objects.create(
+            supplier=supplier,
+            product_name="Subject Pair Product",
+            product_category="Agriculture & Food",
+        )
+        evidence = EvidenceItem.objects.create(
+            subject_type=EvidenceSubjectType.PRODUCT,
+            subject_id=product.pk,
+            document_type="CERTIFICATE",
+            evidence_reference="SYNTHETIC-SUBJECT-PAIR",
+        )
+        self.assertEqual(evidence.product_id, product.pk)
+        self.assertIsNone(evidence.supplier_id)
+
+        evidence.subject_type = EvidenceSubjectType.SUPPLIER
+        evidence.subject_id = supplier.pk
+        evidence.supplier_id = supplier.pk
+        evidence.product_id = product.pk
+        with self.assertRaises(ValidationError):
+            evidence.save()
+
+    def test_database_rejects_unsupported_evidence_subject_type(self):
+        supplier = Supplier.objects.create(legal_name="Invalid Subject Supplier")
+        evidence = EvidenceItem.objects.create(
+            supplier=supplier,
+            document_type="CERTIFICATE",
+            evidence_reference="SYNTHETIC-INVALID-SUBJECT",
+        )
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            EvidenceItem.objects.filter(pk=evidence.pk).update(subject_type="buyer_requirement")
 
     def test_confirmed_evidence_failure_links_reviewer_criterion_and_audit(self):
         supplier = Supplier.objects.create(
@@ -274,6 +333,30 @@ class ProductCatalogueTests(TestCase):
             record_status=SupplierStatus.ARCHIVED,
             created_by=self.analyst,
         )
+
+    def test_product_type_code_accepts_only_bncs_confirmed_values(self):
+        self.assertEqual(
+            set(dict(ProductTypeCode.choices)),
+            {"CUMIN_SEEDS", "BLACK_PEPPER"},
+        )
+        for product_type_code in ProductTypeCode.values:
+            with self.subTest(product_type_code=product_type_code):
+                product = Product.objects.create(
+                    supplier=self.supplier,
+                    product_name=f"Demo {product_type_code}",
+                    product_category="agriculture_food",
+                    product_type_code=product_type_code,
+                )
+                self.assertEqual(product.product_type_code, product_type_code)
+
+    def test_database_rejects_unsupported_product_type_code(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Product.objects.create(
+                supplier=self.supplier,
+                product_name="Invalid Demo Product",
+                product_category="agriculture_food",
+                product_type_code="TURMERIC",
+            )
 
     def test_create_product_success(self):
         """M3-AC1: Commercial Analyst can create a product linked to an existing supplier."""
