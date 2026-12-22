@@ -166,6 +166,9 @@ export type CapacityUnit = "MT" | "KG" | "PIECES" | "BOXES" | "CONTAINERS" | str
 export type CapacityPeriod = "MONTH" | "YEAR" | "QUARTER" | string;
 export type LeadTimeUnit = "DAYS" | "WEEKS" | "MONTHS" | string;
 
+export type ProductTypeCode = "CUMIN_SEEDS" | "BLACK_PEPPER";
+export type EvidenceSubjectType = "supplier" | "product";
+
 export interface Product {
   id: string;
   product_id: string; // Backwards compatibility alias for id
@@ -174,6 +177,7 @@ export interface Product {
   supplier_name?: string;
   product_name: string;
   product_category: string;
+  product_type_code?: ProductTypeCode | "";
   description?: string;
   product_name_zh?: string;
   short_description_zh?: string;
@@ -206,6 +210,7 @@ export interface ProductRequest {
   supplier: string;
   product_name: string;
   product_category: string;
+  product_type_code: ProductTypeCode;
   description?: string;
   product_name_zh?: string;
   short_description_zh?: string;
@@ -239,6 +244,8 @@ export type EvidenceReviewStatus = "Pending Review" | "Verified" | "Rejected" | 
 export interface EvidenceItem {
   id: string;
   evidence_id: string; // Backwards compatibility alias for id
+  subject_type?: EvidenceSubjectType;
+  subject_id?: string;
   supplier?: string | null;
   product?: string | null;
   entity_type?: "supplier" | "product"; // Backwards compatibility alias
@@ -255,6 +262,8 @@ export interface EvidenceItem {
 }
 
 export interface EvidenceItemRequest {
+  subject_type?: EvidenceSubjectType;
+  subject_id?: string;
   supplier?: string | null;
   product?: string | null;
   document_type: string;
@@ -440,6 +449,7 @@ export interface BuyerRequirement {
   owner_user_id: string; // BUY-004
   target_market: string; // BUY-005 (Target market != delivery destination)
   product_category_id: ProductCategory; // BUY-006 (One of the 7 working categories)
+  product_type_code?: ProductTypeCode | "";
   requirement_title: string; // BUY-007
   product_specifications?: string; // BUY-008
   quantity_value?: number; // BUY-009

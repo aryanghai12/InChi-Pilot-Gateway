@@ -1071,6 +1071,13 @@ export interface components {
             target_market?: string;
             product_category: components["schemas"]["ProductCategoryEnum"];
             product_category_id?: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code: components["schemas"]["ProductTypeCodeEnum"];
             product_specifications?: string;
             /** Format: decimal */
             quantity_value?: string | null;
@@ -1126,6 +1133,13 @@ export interface components {
             target_market?: string;
             product_category: components["schemas"]["ProductCategoryEnum"];
             product_category_id?: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code: components["schemas"]["ProductTypeCodeEnum"];
             product_specifications?: string;
             /** Format: decimal */
             quantity_value?: string | null;
@@ -1255,13 +1269,29 @@ export interface components {
         };
         /**
          * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-         *     Dual compatible with frontend entity_type and entity_id format.
+         *
+         *     The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+         *     (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+         *     are still accepted during the cutover and are kept in sync; when both forms are sent
+         *     they must name the same record. Every response carries both forms.
          */
         EvidenceItem: {
             /** Format: uuid */
             readonly id: string;
             /** Format: uuid */
             readonly evidence_id: string;
+            /**
+             * @description Canonical link: supplier or product. Send together with subject_id.
+             *
+             *     * `supplier` - Supplier
+             *     * `product` - Product
+             */
+            subject_type?: components["schemas"]["SubjectTypeEnum"];
+            /**
+             * Format: uuid
+             * @description ID of the supplier or product named by subject_type.
+             */
+            subject_id?: string;
             /** Format: uuid */
             supplier?: string | null;
             /** Format: uuid */
@@ -1282,9 +1312,25 @@ export interface components {
         };
         /**
          * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-         *     Dual compatible with frontend entity_type and entity_id format.
+         *
+         *     The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+         *     (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+         *     are still accepted during the cutover and are kept in sync; when both forms are sent
+         *     they must name the same record. Every response carries both forms.
          */
         EvidenceItemRequest: {
+            /**
+             * @description Canonical link: supplier or product. Send together with subject_id.
+             *
+             *     * `supplier` - Supplier
+             *     * `product` - Product
+             */
+            subject_type?: components["schemas"]["SubjectTypeEnum"];
+            /**
+             * Format: uuid
+             * @description ID of the supplier or product named by subject_type.
+             */
+            subject_id?: string;
             /** Format: uuid */
             supplier?: string | null;
             /** Format: uuid */
@@ -1699,6 +1745,13 @@ export interface components {
             target_market?: string;
             product_category?: components["schemas"]["ProductCategoryEnum"];
             product_category_id?: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code?: components["schemas"]["ProductTypeCodeEnum"];
             product_specifications?: string;
             /** Format: decimal */
             quantity_value?: string | null;
@@ -1733,9 +1786,25 @@ export interface components {
         };
         /**
          * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-         *     Dual compatible with frontend entity_type and entity_id format.
+         *
+         *     The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+         *     (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+         *     are still accepted during the cutover and are kept in sync; when both forms are sent
+         *     they must name the same record. Every response carries both forms.
          */
         PatchedEvidenceItemRequest: {
+            /**
+             * @description Canonical link: supplier or product. Send together with subject_id.
+             *
+             *     * `supplier` - Supplier
+             *     * `product` - Product
+             */
+            subject_type?: components["schemas"]["SubjectTypeEnum"];
+            /**
+             * Format: uuid
+             * @description ID of the supplier or product named by subject_type.
+             */
+            subject_id?: string;
             /** Format: uuid */
             supplier?: string | null;
             /** Format: uuid */
@@ -1759,6 +1828,13 @@ export interface components {
             supplier?: string;
             product_name?: string;
             product_category?: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code?: components["schemas"]["ProductTypeCodeEnum"];
             description?: string;
             product_name_zh?: string;
             short_description_zh?: string;
@@ -1866,6 +1942,13 @@ export interface components {
             readonly supplier_name: string;
             product_name: string;
             product_category: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code: components["schemas"]["ProductTypeCodeEnum"];
             readonly record_status: components["schemas"]["ProductRecordStatusEnum"];
             description?: string;
             product_name_zh?: string;
@@ -1925,6 +2008,13 @@ export interface components {
             supplier: string;
             product_name: string;
             product_category: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code: components["schemas"]["ProductTypeCodeEnum"];
             description?: string;
             product_name_zh?: string;
             short_description_zh?: string;
@@ -1950,6 +2040,12 @@ export interface components {
             /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
+        /**
+         * @description * `CUMIN_SEEDS` - Cumin seeds
+         *     * `BLACK_PEPPER` - Black pepper
+         * @enum {string}
+         */
+        ProductTypeCodeEnum: "CUMIN_SEEDS" | "BLACK_PEPPER";
         /**
          * @description Serializer for ReadinessAssessment with optimistic concurrency and nested relations.
          *
@@ -2080,6 +2176,12 @@ export interface components {
          * @enum {string}
          */
         StatusEnum: "completed" | "failed";
+        /**
+         * @description * `supplier` - Supplier
+         *     * `product` - Product
+         * @enum {string}
+         */
+        SubjectTypeEnum: "supplier" | "product";
         /**
          * @description M2: Serializer for Supplier Registry.
          *     Supports partial draft save, complete transition validation, and version concurrency.
@@ -3146,6 +3248,10 @@ export interface operations {
             query?: {
                 /** @description A page number within the paginated result set. */
                 page?: number;
+                /** @description Evidence of this supplier or product. */
+                subject_id?: string;
+                /** @description Canonical link type: supplier or product. */
+                subject_type?: "product" | "supplier";
             };
             header?: never;
             path?: never;
@@ -3623,6 +3729,8 @@ export interface operations {
             query?: {
                 /** @description A page number within the paginated result set. */
                 page?: number;
+                /** @description Only records of this product type (case-insensitive). */
+                product_type_code?: "BLACK_PEPPER" | "CUMIN_SEEDS";
                 /** @description A search term. */
                 search?: string;
             };
@@ -3771,6 +3879,8 @@ export interface operations {
             query?: {
                 /** @description A page number within the paginated result set. */
                 page?: number;
+                /** @description Only records of this product type (case-insensitive). */
+                product_type_code?: "BLACK_PEPPER" | "CUMIN_SEEDS";
                 /** @description A search term. */
                 search?: string;
             };

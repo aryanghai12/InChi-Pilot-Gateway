@@ -10,7 +10,9 @@ import {
   SupplierStatus,
   SupplierType,
   Product,
+  ProductTypeCode,
   EvidenceMetadata,
+  EvidenceItemRequest,
   ConfirmedEvidenceFailure,
   ConfirmEvidenceFailureRequest,
   CurrentUser,
@@ -29,6 +31,7 @@ import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
+import { ACTIVE_MVP_CATEGORY, ACTIVE_PRODUCT_CATEGORY_OPTIONS, MVP_PRODUCT_TYPES } from "@/lib/requirements/completeness";
 
 export default function SuppliersPage() {
   const queryClient = useQueryClient();
@@ -163,9 +166,9 @@ export default function SuppliersPage() {
       };
 
       const [supplierEvidence, ...productEvidenceLists] = await Promise.all([
-        fetchEvidenceList(`/api/v1/evidence/?supplier_id=${encodeURIComponent(selectedSupplierId)}`),
+        fetchEvidenceList(`/api/v1/evidence/?subject_type=supplier&subject_id=${encodeURIComponent(selectedSupplierId)}`),
         ...productIds.map((pid) =>
-          fetchEvidenceList(`/api/v1/evidence/?product_id=${encodeURIComponent(pid)}`)
+          fetchEvidenceList(`/api/v1/evidence/?subject_type=product&subject_id=${encodeURIComponent(pid)}`)
         ),
       ]);
 
@@ -220,7 +223,8 @@ export default function SuppliersPage() {
   // ==========================================================================
   const [productFormData, setProductFormData] = useState({
     product_name: "",
-    product_category: "Textiles & Garments",
+    product_category: ACTIVE_MVP_CATEGORY as string,
+    product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     description: "",
     specifications: "",
     origin: "India",
@@ -343,7 +347,8 @@ export default function SuppliersPage() {
       setProductFormErrors({});
       setProductFormData({
         product_name: "",
-        product_category: "Textiles & Garments",
+        product_category: ACTIVE_MVP_CATEGORY,
+        product_type_code: "CUMIN_SEEDS",
         description: "",
         specifications: "",
         origin: "India",
@@ -386,7 +391,7 @@ export default function SuppliersPage() {
   });
 
   const createEvidenceMutation = useMutation({
-    mutationFn: (payload: Partial<EvidenceMetadata>) =>
+    mutationFn: (payload: EvidenceItemRequest) =>
       apiFetch<EvidenceMetadata>("/api/v1/evidence/", {
         method: "POST",
         body: JSON.stringify(payload),
@@ -536,6 +541,7 @@ export default function SuppliersPage() {
       supplier_id: selectedSupplierId,
       product_name: productFormData.product_name.trim(),
       product_category: productFormData.product_category,
+      product_type_code: productFormData.product_type_code,
       description: productFormData.description.trim() || undefined,
       specifications: productFormData.specifications.trim() || undefined,
       origin: productFormData.origin || "India",
@@ -565,10 +571,8 @@ export default function SuppliersPage() {
     if (!selectedSupplierId || !evidenceFormData.evidence_reference.trim()) return;
 
     createEvidenceMutation.mutate({
-      supplier: selectedSupplierId,
-      product: null,
-      entity_type: "supplier",
-      entity_id: selectedSupplierId,
+      subject_type: "supplier",
+      subject_id: selectedSupplierId,
       document_type: evidenceFormData.document_type,
       document_name: evidenceFormData.document_name.trim() || evidenceFormData.evidence_reference.trim(),
       evidence_reference: evidenceFormData.evidence_reference.trim(),
@@ -1409,25 +1413,37 @@ export default function SuppliersPage() {
                       value={productFormData.product_category}
                       onChange={(e) => setProductFormData({ ...productFormData, product_category: e.target.value })}
                     >
-                      <option value="Textiles & Garments">Textiles & Garments</option>
-                      <option value="Agricultural Products">Agricultural Products</option>
-                      <option value="Home & Living">Home & Living</option>
-                      <option value="Chemicals & Polymers">Chemicals & Polymers</option>
-                      <option value="Electronics & Components">Electronics & Components</option>
-                      <option value="Machinery & Tools">Machinery & Tools</option>
-                      <option value="Other">Other</option>
+                      {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </Select>
                   </FormField>
 
-                  <FormField label="Country of Origin" htmlFor="p_origin" errors={productFormErrors.origin}>
-                    <Input
-                      id="p_origin"
-                      placeholder="e.g. India"
-                      value={productFormData.origin}
-                      onChange={(e) => setProductFormData({ ...productFormData, origin: e.target.value })}
-                    />
+                  <FormField label="Product Type" htmlFor="p_type_code" required errors={productFormErrors.product_type_code}>
+                    <Select
+                      id="p_type_code"
+                      value={productFormData.product_type_code}
+                      onChange={(e) => setProductFormData({ ...productFormData, product_type_code: e.target.value as ProductTypeCode })}
+                    >
+                      {MVP_PRODUCT_TYPES.map((pt) => (
+                        <option key={pt.code} value={pt.code}>
+                          {pt.label}
+                        </option>
+                      ))}
+                    </Select>
                   </FormField>
                 </div>
+
+                <FormField label="Country of Origin" htmlFor="p_origin" errors={productFormErrors.origin}>
+                  <Input
+                    id="p_origin"
+                    placeholder="e.g. India"
+                    value={productFormData.origin}
+                    onChange={(e) => setProductFormData({ ...productFormData, origin: e.target.value })}
+                  />
+                </FormField>
 
                 <FormField label="Product Description" htmlFor="p_desc" errors={productFormErrors.description}>
                   <Textarea

@@ -8,6 +8,7 @@ import {
   PRODUCT_CATEGORY_OPTIONS,
   buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  formatProductTypeLabel,
   hasMissingMandatoryEvidenceAssurance,
   isRequirementEligibleForMatchRun,
   validatePriceBounds,
@@ -185,6 +186,15 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
       expect(validatePriceBounds(100, "").isValid).toBe(true);
       expect(validatePriceBounds("", 200).isValid).toBe(true);
       expect(validatePriceBounds(undefined, undefined).isValid).toBe(true);
+    });
+  });
+
+  describe("formatProductTypeLabel (PR #160 CFG-04)", () => {
+    it("formats CUMIN_SEEDS and BLACK_PEPPER and handles blank/legacy codes", () => {
+      expect(formatProductTypeLabel("CUMIN_SEEDS")).toBe("Cumin seeds");
+      expect(formatProductTypeLabel("BLACK_PEPPER")).toBe("Black pepper");
+      expect(formatProductTypeLabel("")).toBe("Not set");
+      expect(formatProductTypeLabel(undefined)).toBe("Not set");
     });
   });
 });
