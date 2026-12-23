@@ -66,12 +66,13 @@ export default function SuppliersPage() {
   useEscapeKey(Boolean(selectedEvidenceForFailure), closeFailureModal);
 
   const [selectedEvidenceForVerify, setSelectedEvidenceForVerify] = useState<EvidenceMetadata | null>(null);
-  const [verifyCondition, setVerifyCondition] = useState<EvidenceVerifyCondition>("document_received_unverified");
+  const [verifyCondition, setVerifyCondition] = useState<EvidenceVerifyCondition | "">("");
   const [verifyReason, setVerifyReason] = useState("");
   const [verifyError, setVerifyError] = useState<string | null>(null);
 
   const closeVerifyModal = () => {
     setSelectedEvidenceForVerify(null);
+    setVerifyCondition("");
     setVerifyReason("");
     setVerifyError(null);
   };
@@ -688,6 +689,10 @@ export default function SuppliersPage() {
     e.preventDefault();
     const targetId = selectedEvidenceForVerify?.id || selectedEvidenceForVerify?.evidence_id || "";
     if (!targetId || !canRecordEvidenceCondition) return;
+    if (!verifyCondition) {
+      setVerifyError("Please select an evidence condition.");
+      return;
+    }
     const trimmedReason = verifyReason.trim();
     if (!trimmedReason) {
       setVerifyError("A reason is required when recording an evidence condition.");
@@ -1375,7 +1380,7 @@ export default function SuppliersPage() {
                                 variant="outline"
                                 onClick={() => {
                                   setSelectedEvidenceForVerify(evd);
-                                  setVerifyCondition("document_received_unverified");
+                                  setVerifyCondition("");
                                   setVerifyReason("");
                                   setVerifyError(null);
                                 }}
@@ -1800,11 +1805,21 @@ export default function SuppliersPage() {
               style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}
             >
               <FormField label="Evidence Condition (UNAPPROVED – D-09)" htmlFor="evd_condition" required>
+                <p style={{ margin: "0 0 0.35rem", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                  Current condition: <strong>{selectedEvidenceForVerify.review_status || "Pending Review"}</strong>
+                </p>
                 <Select
                   id="evd_condition"
                   value={verifyCondition}
-                  onChange={(e) => setVerifyCondition(e.target.value as EvidenceVerifyCondition)}
+                  onChange={(e) => {
+                    setVerifyCondition(e.target.value as EvidenceVerifyCondition | "");
+                    if (verifyError) setVerifyError(null);
+                  }}
+                  required
                 >
+                  <option value="" disabled>
+                    Select a condition
+                  </option>
                   <option value="document_received_unverified">Document Received (Unverified)</option>
                   <option value="official_source_checked">Official Source Checked</option>
                   <option value="third_party_report_received_unverified">Third Party Report Received (Unverified)</option>
