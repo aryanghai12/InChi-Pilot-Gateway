@@ -7,6 +7,7 @@ import {
   MatchingEligibility,
   MatchRun,
   PreferenceEvaluation,
+  PreferenceOutcomeValue,
   RankedCandidate,
   ReviewerDisposition,
 } from "@/lib/api/types";
@@ -14,7 +15,7 @@ import {
 /**
  * Maps UI disposition labels to decided D-06 canonical API codes (REGISTERS.md).
  */
-export function toDispositionCode(disposition: ReviewerDisposition): DispositionCode {
+export function toDispositionCode(disposition: Exclude<ReviewerDisposition, "Pending Review">): DispositionCode {
   if (disposition === "Accept for Follow-up") return "ACCEPT_FOR_FOLLOW_UP";
   if (disposition === "Hold for Information") return "HOLD_FOR_INFORMATION";
   return "REJECT";
@@ -26,7 +27,7 @@ function mapEligibility(value: ApiMatchRun["results"][number]["eligibility_resul
   return "excluded";
 }
 
-function mapReadinessOutcome(value: string): AssessmentOutcome {
+function mapReadinessOutcome(value: string | null | undefined): AssessmentOutcome {
   if (value === "ready_for_matching") return "Ready for Matching";
   if (value === "information_required") return "Information Required";
   if (value === "not_currently_eligible") return "Not Currently Eligible";
@@ -38,6 +39,23 @@ function mapCriterionOutcome(value: string): CriterionGateOutcome {
   if (upper === "PASS") return "pass";
   if (upper === "FAIL") return "fail";
   return "insufficient_data";
+}
+
+function mapPreferenceOutcome(value: string): PreferenceOutcomeValue {
+  const upper = value.toUpperCase();
+  if (upper === "MET") return "MET";
+  if (upper === "NOT_MET") return "NOT_MET";
+  return "UNKNOWN";
+}
+
+/**
+ * Maps decided D-06 canonical API codes to UI disposition labels.
+ */
+export function fromDispositionCode(code: DispositionCode | string | null | undefined): ReviewerDisposition {
+  if (code === "ACCEPT_FOR_FOLLOW_UP") return "Accept for Follow-up";
+  if (code === "HOLD_FOR_INFORMATION") return "Hold for Information";
+  if (code === "REJECT") return "Reject";
+  return "Pending Review";
 }
 
 /**
@@ -60,16 +78,22 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
       detail: f.detail || "",
     }));
 
-    const preferences: PreferenceEvaluation[] = (r.preference_findings || []).map((p, idx) => ({
-      preference_key: p.preference_key || `PREF-${idx + 1}`,
-      preference_name: p.preference_key || `Preference ${idx + 1}`,
-      is_met: p.outcome.toUpperCase() === "PASS",
-      preferred_condition: p.preference_key || "Commercial preference",
-      supplier_capability: p.detail || p.outcome,
-    }));
+    const preferences: PreferenceEvaluation[] = (r.preference_findings || []).map((p, idx) => {
+      const outcome = mapPreferenceOutcome(p.outcome);
+      return {
+        preference_key: p.preference_key || `PREF-${idx + 1}`,
+        preference_name: p.preference_key || `Preference ${idx + 1}`,
+        outcome,
+        is_met: outcome === "MET",
+        preferred_condition: p.preference_key || "Commercial preference",
+        supplier_capability: p.detail || p.outcome,
+      };
+    });
 
+    const currentDisp = r.current_disposition || null;
     const candidate: RankedCandidate = {
       candidate_id: r.candidate_id,
+      match_result_id: r.id,
       supplier_id: r.supplier_id,
       supplier_name: r.supplier_name || `Supplier ${r.supplier_id.slice(0, 8)}`,
       product_id: r.candidate_id,
@@ -87,7 +111,12 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
         message: w.message,
       })),
       explanation: r.explanation || [],
-      disposition: "Pending Review",
+      disposition: fromDispositionCode(currentDisp?.outcome),
+      disposition_rationale: currentDisp?.reason,
+      disposition_actor: currentDisp?.actor_email,
+      disposition_timestamp: currentDisp?.created_at,
+      disposition_version: currentDisp?.version,
+      disposition_count: r.disposition_count ?? 0,
       history: [],
     };
 

@@ -1,15 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./suppliers.module.css";
 import { apiFetch, fetchAllPages } from "@/lib/api/client";
+import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import {
   Supplier,
   SupplierStatus,
   SupplierType,
   Product,
+  ProductTypeCode,
   EvidenceMetadata,
+  EvidenceItemRequest,
+  ConfirmedEvidenceFailure,
+  ConfirmEvidenceFailureRequest,
+  CurrentUser,
   TranslationStatus,
   ApiError,
   unwrapPaginated,
@@ -25,6 +31,7 @@ import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
+import { ACTIVE_MVP_CATEGORY, ACTIVE_PRODUCT_CATEGORY_OPTIONS, MVP_PRODUCT_TYPES } from "@/lib/requirements/completeness";
 
 export default function SuppliersPage() {
   const queryClient = useQueryClient();
@@ -42,6 +49,34 @@ export default function SuppliersPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
   const [isAddEvidenceOpen, setIsAddEvidenceOpen] = useState(false);
+  const [selectedEvidenceForFailure, setSelectedEvidenceForFailure] = useState<EvidenceMetadata | null>(null);
+  const [failureCriterionId, setFailureCriterionId] = useState("");
+  const [failureReason, setFailureReason] = useState("");
+  const [failureError, setFailureError] = useState<string | null>(null);
+  const [pendingFailureConfirm, setPendingFailureConfirm] = useState(false);
+
+  const closeFailureModal = () => {
+    setSelectedEvidenceForFailure(null);
+    setPendingFailureConfirm(false);
+    setFailureError(null);
+  };
+
+  useEscapeKey(Boolean(selectedEvidenceForFailure), closeFailureModal);
+
+  const { data: currentUser } = useQuery<CurrentUser | null>({
+    queryKey: ["currentUser"],
+    queryFn: async () => {
+      try {
+        return await apiFetch<CurrentUser>("/api/v1/auth/me/");
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
+  const canConfirmFailure = currentUser?.role === "reviewer";
 
   // Notification Banner
   const [notification, setNotification] = useState<{
@@ -84,7 +119,7 @@ export default function SuppliersPage() {
     queryFn: async () => {
       if (!selectedSupplierId) return [];
       try {
-        const res = await apiFetch<Product[] | PaginatedProductList>(`/api/v1/products/?supplier=${encodeURIComponent(selectedSupplierId)}`);
+        const res = await apiFetch<Product[] | PaginatedProductList>(`/api/v1/products/?supplier_id=${encodeURIComponent(selectedSupplierId)}`);
         return unwrapPaginated(res).map((p) => ({
           ...p,
           product_id: p.id || p.product_id || "",
@@ -104,26 +139,49 @@ export default function SuppliersPage() {
     retry: false,
   });
 
-  // Evidence Query for Selected Supplier
+  const productIds = useMemo(
+    () => products.map((p) => p.id || p.product_id || "").filter(Boolean),
+    [products]
+  );
+
+  // Evidence Query for Selected Supplier (supplier-linked + product-linked)
   const {
     data: evidence = [],
     isLoading: isLoadingEvidence,
   } = useQuery<EvidenceMetadata[]>({
-    queryKey: ["evidence", selectedSupplierId],
+    queryKey: ["evidence", selectedSupplierId, productIds],
     queryFn: async () => {
       if (!selectedSupplierId) return [];
-      try {
-        const res = await apiFetch<EvidenceMetadata[] | PaginatedEvidenceItemList>(`/api/v1/evidence/?supplier=${encodeURIComponent(selectedSupplierId)}`);
-        return unwrapPaginated(res).map((e) => ({
-          ...e,
-          evidence_id: e.id || e.evidence_id || "",
-        }));
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) return [];
-        throw err;
+      const fetchEvidenceList = async (url: string): Promise<EvidenceMetadata[]> => {
+        try {
+          const res = await apiFetch<EvidenceMetadata[] | PaginatedEvidenceItemList>(url);
+          return unwrapPaginated(res).map((e) => ({
+            ...e,
+            evidence_id: e.id || e.evidence_id || "",
+          }));
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 404) return [];
+          throw err;
+        }
+      };
+
+      const [supplierEvidence, ...productEvidenceLists] = await Promise.all([
+        fetchEvidenceList(`/api/v1/evidence/?subject_type=supplier&subject_id=${encodeURIComponent(selectedSupplierId)}`),
+        ...productIds.map((pid) =>
+          fetchEvidenceList(`/api/v1/evidence/?subject_type=product&subject_id=${encodeURIComponent(pid)}`)
+        ),
+      ]);
+
+      const merged = new Map<string, EvidenceMetadata>();
+      for (const item of [...supplierEvidence, ...productEvidenceLists.flat()]) {
+        const key = item.id || item.evidence_id;
+        if (key && !merged.has(key)) {
+          merged.set(key, item);
+        }
       }
+      return Array.from(merged.values());
     },
-    enabled: Boolean(selectedSupplierId),
+    enabled: Boolean(selectedSupplierId) && !isLoadingProducts,
     staleTime: 30 * 1000,
     retry: false,
   });
@@ -165,7 +223,8 @@ export default function SuppliersPage() {
   // ==========================================================================
   const [productFormData, setProductFormData] = useState({
     product_name: "",
-    product_category: "Textiles & Garments",
+    product_category: ACTIVE_MVP_CATEGORY as string,
+    product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     description: "",
     specifications: "",
     origin: "India",
@@ -288,7 +347,8 @@ export default function SuppliersPage() {
       setProductFormErrors({});
       setProductFormData({
         product_name: "",
-        product_category: "Textiles & Garments",
+        product_category: ACTIVE_MVP_CATEGORY,
+        product_type_code: "CUMIN_SEEDS",
         description: "",
         specifications: "",
         origin: "India",
@@ -331,7 +391,7 @@ export default function SuppliersPage() {
   });
 
   const createEvidenceMutation = useMutation({
-    mutationFn: (payload: Partial<EvidenceMetadata>) =>
+    mutationFn: (payload: EvidenceItemRequest) =>
       apiFetch<EvidenceMetadata>("/api/v1/evidence/", {
         method: "POST",
         body: JSON.stringify(payload),
@@ -481,6 +541,7 @@ export default function SuppliersPage() {
       supplier_id: selectedSupplierId,
       product_name: productFormData.product_name.trim(),
       product_category: productFormData.product_category,
+      product_type_code: productFormData.product_type_code,
       description: productFormData.description.trim() || undefined,
       specifications: productFormData.specifications.trim() || undefined,
       origin: productFormData.origin || "India",
@@ -510,10 +571,8 @@ export default function SuppliersPage() {
     if (!selectedSupplierId || !evidenceFormData.evidence_reference.trim()) return;
 
     createEvidenceMutation.mutate({
-      supplier: selectedSupplierId,
-      product: null,
-      entity_type: "supplier",
-      entity_id: selectedSupplierId,
+      subject_type: "supplier",
+      subject_id: selectedSupplierId,
       document_type: evidenceFormData.document_type,
       document_name: evidenceFormData.document_name.trim() || evidenceFormData.evidence_reference.trim(),
       evidence_reference: evidenceFormData.evidence_reference.trim(),
@@ -521,6 +580,84 @@ export default function SuppliersPage() {
       expiry_date: evidenceFormData.expiry_date || null,
       presence_status: "Provided",
       review_status: "Pending Review",
+    });
+  };
+
+  const selectedEvidenceId =
+    selectedEvidenceForFailure?.id || selectedEvidenceForFailure?.evidence_id || "";
+
+  const {
+    data: confirmedFailures = [],
+    isLoading: isLoadingFailures,
+    isError: isFailuresError,
+    error: failuresQueryError,
+  } = useQuery<ConfirmedEvidenceFailure[]>({
+    queryKey: ["confirmedFailures", selectedEvidenceId],
+    enabled: Boolean(selectedEvidenceId),
+    queryFn: () =>
+      apiFetch<ConfirmedEvidenceFailure[]>(
+        `/api/v1/evidence/${encodeURIComponent(selectedEvidenceId)}/confirmed-failures/`
+      ),
+    staleTime: 15 * 1000,
+    retry: false,
+  });
+
+  const confirmFailureMutation = useMutation({
+    mutationFn: ({ evidenceId, payload }: { evidenceId: string; payload: ConfirmEvidenceFailureRequest }) =>
+      apiFetch<ConfirmedEvidenceFailure>(
+        `/api/v1/evidence/${encodeURIComponent(evidenceId)}/confirm-failure/`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["confirmedFailures", selectedEvidenceId] });
+      setFailureCriterionId("");
+      setFailureReason("");
+      setFailureError(null);
+      setPendingFailureConfirm(false);
+      setNotification({
+        type: "success",
+        title: "Confirmed Failure Recorded (NEW-28)",
+        message: "Confirmed evidence failure recorded. It will take effect on the next match run.",
+      });
+    },
+    onError: (err) => {
+      const fieldMsg =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.criterion_id || []),
+              ...(err.fieldErrors.reason || []),
+            ].join(" ")
+          : "";
+      setFailureError(
+        fieldMsg || (err instanceof ApiError ? err.message : "Failed to record confirmed failure.")
+      );
+    },
+  });
+
+  const handleConfirmFailureSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEvidenceId || !canConfirmFailure) return;
+    const trimmedCrit = failureCriterionId.trim();
+    const trimmedReason = failureReason.trim();
+    if (!/^[A-Za-z0-9_.:-]{1,100}$/.test(trimmedCrit)) {
+      setFailureError("criterion_id must use letters, digits, _ . : - (no spaces, max 100 chars).");
+      return;
+    }
+    if (!trimmedReason || trimmedReason.length > 255) {
+      setFailureError("Reason is required (max 255 characters).");
+      return;
+    }
+    setFailureError(null);
+    if (!pendingFailureConfirm) {
+      setPendingFailureConfirm(true);
+      return;
+    }
+    confirmFailureMutation.mutate({
+      evidenceId: selectedEvidenceId,
+      payload: { criterion_id: trimmedCrit, reason: trimmedReason },
     });
   };
 
@@ -1170,6 +1307,19 @@ export default function SuppliersPage() {
                             )}
                             <StatusBadge status={evd.presence_status} />
                             <StatusBadge status={evd.review_status} />
+                            {(evd.id || evd.evidence_id) && (
+                              <Button
+                                variant="secondary"
+                                onClick={() => {
+                                  setSelectedEvidenceForFailure(evd);
+                                  setFailureCriterionId("");
+                                  setFailureReason("");
+                                  setFailureError(null);
+                                }}
+                              >
+                                {canConfirmFailure ? "Confirm Failure" : "Failures"}
+                              </Button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1263,25 +1413,37 @@ export default function SuppliersPage() {
                       value={productFormData.product_category}
                       onChange={(e) => setProductFormData({ ...productFormData, product_category: e.target.value })}
                     >
-                      <option value="Textiles & Garments">Textiles & Garments</option>
-                      <option value="Agricultural Products">Agricultural Products</option>
-                      <option value="Home & Living">Home & Living</option>
-                      <option value="Chemicals & Polymers">Chemicals & Polymers</option>
-                      <option value="Electronics & Components">Electronics & Components</option>
-                      <option value="Machinery & Tools">Machinery & Tools</option>
-                      <option value="Other">Other</option>
+                      {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </Select>
                   </FormField>
 
-                  <FormField label="Country of Origin" htmlFor="p_origin" errors={productFormErrors.origin}>
-                    <Input
-                      id="p_origin"
-                      placeholder="e.g. India"
-                      value={productFormData.origin}
-                      onChange={(e) => setProductFormData({ ...productFormData, origin: e.target.value })}
-                    />
+                  <FormField label="Product Type" htmlFor="p_type_code" required errors={productFormErrors.product_type_code}>
+                    <Select
+                      id="p_type_code"
+                      value={productFormData.product_type_code}
+                      onChange={(e) => setProductFormData({ ...productFormData, product_type_code: e.target.value as ProductTypeCode })}
+                    >
+                      {MVP_PRODUCT_TYPES.map((pt) => (
+                        <option key={pt.code} value={pt.code}>
+                          {pt.label}
+                        </option>
+                      ))}
+                    </Select>
                   </FormField>
                 </div>
+
+                <FormField label="Country of Origin" htmlFor="p_origin" errors={productFormErrors.origin}>
+                  <Input
+                    id="p_origin"
+                    placeholder="e.g. India"
+                    value={productFormData.origin}
+                    onChange={(e) => setProductFormData({ ...productFormData, origin: e.target.value })}
+                  />
+                </FormField>
 
                 <FormField label="Product Description" htmlFor="p_desc" errors={productFormErrors.description}>
                   <Textarea
@@ -1525,6 +1687,142 @@ export default function SuppliersPage() {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: NEW-28 Confirmed Evidence Failure */}
+      {selectedEvidenceForFailure && (
+        <div className={styles.modalOverlay} onClick={closeFailureModal}>
+          <div
+            className={styles.modalDialog}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirmed Evidence Failures (NEW-28)"
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h2 className={styles.modalTitle}>Confirmed Evidence Failures (NEW-28)</h2>
+                <p className={styles.modalSubtitle}>
+                  {selectedEvidenceForFailure.document_type} — {selectedEvidenceForFailure.document_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.closeButton}
+                onClick={closeFailureModal}
+                aria-label="Close"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className={styles.modalBody} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              {isLoadingFailures ? (
+                <LoadingSpinner label="Loading confirmed failures..." />
+              ) : isFailuresError ? (
+                <AlertBanner
+                  type="error"
+                  title="Failed to Load Confirmed Failures"
+                  message={
+                    failuresQueryError instanceof ApiError
+                      ? failuresQueryError.message
+                      : "Could not load confirmed evidence failures."
+                  }
+                />
+              ) : confirmedFailures.length === 0 ? (
+                <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
+                  No confirmed evidence failures recorded for this evidence item.
+                </p>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                  {confirmedFailures.map((cf) => (
+                    <div key={cf.id} className={styles.evidenceRow}>
+                      <div className={styles.evidenceLeft}>
+                        <span className={styles.evidenceDocType}>{cf.criterion_id}</span>
+                        <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
+                          {cf.reason}
+                        </span>
+                        {(cf.reviewer_email || cf.confirmed_at) && (
+                          <span className={styles.evidenceRef}>
+                            Confirmed by {cf.reviewer_email || "Reviewer"}{" "}
+                            {cf.confirmed_at ? `(${new Date(cf.confirmed_at).toLocaleString()})` : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {canConfirmFailure && (
+                <form onSubmit={handleConfirmFailureSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.75rem", borderTop: "1px solid var(--color-border)", paddingTop: "0.75rem" }}>
+                  <FormField label="Criterion ID" htmlFor="cf_criterion_id" required>
+                    <Input
+                      id="cf_criterion_id"
+                      placeholder="e.g. BUY-022"
+                      value={failureCriterionId}
+                      onChange={(e) => {
+                        setFailureCriterionId(e.target.value);
+                        if (pendingFailureConfirm) setPendingFailureConfirm(false);
+                      }}
+                      required
+                    />
+                  </FormField>
+                  <FormField label="Confirmed Failure Reason (max 255 chars)" htmlFor="cf_reason" required>
+                    <Textarea
+                      id="cf_reason"
+                      rows={2}
+                      maxLength={255}
+                      placeholder="Objective failure established by Reviewer..."
+                      value={failureReason}
+                      onChange={(e) => {
+                        setFailureReason(e.target.value);
+                        if (pendingFailureConfirm) setPendingFailureConfirm(false);
+                      }}
+                      required
+                    />
+                  </FormField>
+                  {failureError && (
+                    <AlertBanner type="error" title="Validation Error" message={failureError} />
+                  )}
+                  {pendingFailureConfirm && (
+                    <AlertBanner
+                      type="warning"
+                      title="Confirm Permanent Evidence Failure"
+                      message={`Record confirmed failure for "${selectedEvidenceForFailure.document_type} — ${selectedEvidenceForFailure.document_name}" on criterion ${failureCriterionId.trim()} ("${failureReason.trim()}")? This record is append-only and cannot be withdrawn.`}
+                    />
+                  )}
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+                    {pendingFailureConfirm ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setPendingFailureConfirm(false)}
+                          disabled={confirmFailureMutation.isPending}
+                        >
+                          Back
+                        </Button>
+                        <Button type="submit" variant="primary" isLoading={confirmFailureMutation.isPending}>
+                          Confirm &amp; Record Failure
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button type="button" variant="outline" onClick={closeFailureModal}>
+                          Close
+                        </Button>
+                        <Button type="submit" variant="primary" isLoading={confirmFailureMutation.isPending}>
+                          Confirm Failure
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       )}

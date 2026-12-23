@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiMatchRun } from "@/lib/api/types";
-import { normalizeApiMatchRun, toDispositionCode } from "./adapter";
+import { fromDispositionCode, normalizeApiMatchRun, toDispositionCode } from "./adapter";
 
 describe("normalizeApiMatchRun (M6 live contract)", () => {
   it("maps completed M6 run results, neutral order, and NEW-31 excluded_candidates", () => {
@@ -28,7 +28,7 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
           detail: "No Review Complete readiness assessment is linked to this product.",
         },
       ],
-      run_warnings: [],
+      run_warnings: ["Synthetic fixture data; not a live matching evaluation."],
       error_code: "",
       error_message: "",
       error_reference: "",
@@ -43,12 +43,23 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
             { rule: "CATEGORY_FIT", criterion_key: "category_code", outcome: "PASS", detail: "Matched" },
           ],
           preference_findings: [
+            { preference_key: "lead_time_days", outcome: "MET", detail: "Meets preferred 14-day lead time" },
+            { preference_key: "cert_iso", outcome: "NOT_MET", detail: "No ISO certificate" },
             { preference_key: "free_text_1", outcome: "UNKNOWN", detail: "Not evaluated" },
           ],
-          preferences_met: 0,
-          preferences_total: 1,
+          preferences_met: 1,
+          preferences_total: 3,
           explanation: ["Result ELIGIBLE"],
           warnings: [],
+          current_disposition: {
+            id: "disp-1",
+            outcome: "ACCEPT_FOR_FOLLOW_UP",
+            reason: "Meets all buyer specifications.",
+            version: 1,
+            actor_email: "reviewer@bncs.local",
+            created_at: "2026-12-20T10:00:00Z",
+          },
+          disposition_count: 1,
         },
         {
           id: "res-2",
@@ -90,6 +101,18 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
     expect(normalized.excluded_candidates).toHaveLength(1);
     expect(normalized.ranked[0].eligibility).toBe("eligible");
     expect(normalized.ranked[0].rank).toBeNull();
+    expect(normalized.ranked[0].match_result_id).toBe("res-1");
+    expect(normalized.ranked[0].disposition).toBe("Accept for Follow-up");
+    expect(normalized.ranked[0].disposition_rationale).toBe("Meets all buyer specifications.");
+    expect(normalized.ranked[0].disposition_count).toBe(1);
+    expect(normalized.ranked[0].preferences[0].outcome).toBe("MET");
+    expect(normalized.ranked[0].preferences[0].is_met).toBe(true);
+    expect(normalized.ranked[0].preferences[1].outcome).toBe("NOT_MET");
+    expect(normalized.ranked[0].preferences[1].is_met).toBe(false);
+    expect(normalized.ranked[0].preferences[2].outcome).toBe("UNKNOWN");
+    expect(normalized.ranked[0].preferences[2].is_met).toBe(false);
+    expect(normalized.ranked[0].preferences_met_count).toBe(1);
+    expect(normalized.run_warnings).toEqual(["Synthetic fixture data; not a live matching evaluation."]);
     expect(normalized.insufficient_data[0].eligibility).toBe("insufficient_data");
     expect(normalized.excluded[0].eligibility).toBe("excluded");
   });
@@ -112,7 +135,7 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
       candidates_not_eligible: 0,
       candidates_not_included: 0,
       excluded_candidates: [],
-      run_warnings: [],
+      run_warnings: ["Synthetic fixture data; not a live matching evaluation."],
       error_code: "matching_engine_unavailable",
       error_message: "Matching could not be completed, so no results were produced.",
       error_reference: "MRD-1A2B3C4D5E6F7A8B9C0D",
@@ -126,9 +149,13 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
     expect(normalized.ranked).toEqual([]);
   });
 
-  it("maps UI disposition labels to decided D-06 canonical codes", () => {
+  it("maps UI disposition labels to and from decided D-06 canonical codes", () => {
     expect(toDispositionCode("Accept for Follow-up")).toBe("ACCEPT_FOR_FOLLOW_UP");
     expect(toDispositionCode("Hold for Information")).toBe("HOLD_FOR_INFORMATION");
     expect(toDispositionCode("Reject")).toBe("REJECT");
+    expect(fromDispositionCode("ACCEPT_FOR_FOLLOW_UP")).toBe("Accept for Follow-up");
+    expect(fromDispositionCode("HOLD_FOR_INFORMATION")).toBe("Hold for Information");
+    expect(fromDispositionCode("REJECT")).toBe("Reject");
+    expect(fromDispositionCode(null)).toBe("Pending Review");
   });
 });

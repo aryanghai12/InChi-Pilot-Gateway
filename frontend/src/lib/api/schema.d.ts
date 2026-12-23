@@ -517,6 +517,46 @@ export interface paths {
         patch: operations["v1_evidence_partial_update"];
         trace?: never;
     };
+    "/api/v1/evidence/{id}/confirm-failure/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an evidence failure
+         * @description NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory evidence for one structured evidence criterion, with a mandatory reason. Reviewer only (UNAPPROVED, D-09). Free-text or non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit event and the record commit together; the record is append-only. Later match runs send it to the engine, which then gives Fail instead of Unknown for that evidence type unless the evidence satisfies the criterion.
+         */
+        post: operations["v1_evidence_confirm_failure_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evidence/{id}/confirmed-failures/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List confirmed evidence failures
+         * @description Reviewer-confirmed failures recorded for this evidence item, newest first (NEW-28).
+         */
+        get: operations["v1_evidence_confirmed_failures_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evidence/{id}/verify/": {
         parameters: {
             query?: never;
@@ -531,6 +571,51 @@ export interface paths {
          * @description Records an evidence condition (default Official Source Checked) with a mandatory reason. Commercial Analyst and Platform Admin only (v2.2 §4.2, §7.1; UNAPPROVED, D-09); Reviewers are denied. The status change and its audit event commit together.
          */
         post: operations["v1_evidence_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matching/dispositions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dispositions
+         * @description Recorded dispositions, newest first, paginated. Read-only for every role. Filter by result, run, requirement or outcome.
+         */
+        get: operations["v1_matching_dispositions_list"];
+        put?: never;
+        /**
+         * Record a disposition
+         * @description A Reviewer records a human decision with a mandatory reason on one evaluated candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP is allowed only for an ELIGIBLE result (M7-AC5); HOLD_FOR_INFORMATION and REJECT for any result. A later disposition on the same result is a new version that supersedes the previous one; nothing is overwritten. The disposition and its audit event commit together.
+         */
+        post: operations["v1_matching_dispositions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/matching/dispositions/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a disposition
+         * @description M7 dispositions (DEP-04). Policy resource "disposition" (UNAPPROVED, D-09): every role
+         *     reads; only the Reviewer records (M7-AC1).
+         */
+        get: operations["v1_matching_dispositions_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -986,6 +1071,13 @@ export interface components {
             target_market?: string;
             product_category: components["schemas"]["ProductCategoryEnum"];
             product_category_id?: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code: components["schemas"]["ProductTypeCodeEnum"];
             product_specifications?: string;
             /** Format: decimal */
             quantity_value?: string | null;
@@ -1041,6 +1133,13 @@ export interface components {
             target_market?: string;
             product_category: components["schemas"]["ProductCategoryEnum"];
             product_category_id?: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code: components["schemas"]["ProductTypeCodeEnum"];
             product_specifications?: string;
             /** Format: decimal */
             quantity_value?: string | null;
@@ -1089,6 +1188,23 @@ export interface components {
          * @enum {string}
          */
         CapacityUnitEnum: "MT" | "KG" | "PIECES" | "BOXES" | "CONTAINERS";
+        /** @description A stored Reviewer-confirmed evidence failure (append-only; NEW-28). */
+        ConfirmedEvidenceFailure: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly evidence_item: string;
+            readonly criterion_id: string;
+            /** Format: uuid */
+            readonly reviewer: string;
+            /** Format: email */
+            readonly reviewer_email: string;
+            readonly reason: string;
+            /** Format: uuid */
+            readonly audit_event_id: string;
+            /** Format: date-time */
+            readonly confirmed_at: string;
+        };
         /**
          * @description * `USD` - US Dollar
          *     * `INR` - Indian Rupee
@@ -1140,14 +1256,42 @@ export interface components {
          */
         EvidenceConditionEnum: "not_provided" | "self_declared" | "document_received_unverified" | "official_source_checked" | "third_party_report_received_unverified" | "third_party_report_source_checked" | "expired" | "discrepancy" | "not_applicable";
         /**
+         * @description Input for POST /api/v1/evidence/{id}/confirm-failure/ (NEW-28, CFG-01, CFG-02).
+         *
+         *     A Reviewer records an objective failure of this mandatory evidence for one structured
+         *     evidence criterion, with a mandatory reason. UNAPPROVED (D-09): Reviewer only.
+         */
+        EvidenceConfirmFailureRequest: {
+            /** @description Structured evidence criterion ID: letters, digits and _ . : - only, no spaces, at most 100 characters (e.g. BUY-022, CR-07, ISO_9001, REQUIRED_EVIDENCE:ISO_9001). Non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). */
+            criterion_id: string;
+            /** @description Mandatory objective reason, at most 255 characters. */
+            reason: string;
+        };
+        /**
          * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-         *     Dual compatible with frontend entity_type and entity_id format.
+         *
+         *     The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+         *     (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+         *     are still accepted during the cutover and are kept in sync; when both forms are sent
+         *     they must name the same record. Every response carries both forms.
          */
         EvidenceItem: {
             /** Format: uuid */
             readonly id: string;
             /** Format: uuid */
             readonly evidence_id: string;
+            /**
+             * @description Canonical link: supplier or product. Send together with subject_id.
+             *
+             *     * `supplier` - Supplier
+             *     * `product` - Product
+             */
+            subject_type?: components["schemas"]["SubjectTypeEnum"];
+            /**
+             * Format: uuid
+             * @description ID of the supplier or product named by subject_type.
+             */
+            subject_id?: string;
             /** Format: uuid */
             supplier?: string | null;
             /** Format: uuid */
@@ -1168,9 +1312,25 @@ export interface components {
         };
         /**
          * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-         *     Dual compatible with frontend entity_type and entity_id format.
+         *
+         *     The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+         *     (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+         *     are still accepted during the cutover and are kept in sync; when both forms are sent
+         *     they must name the same record. Every response carries both forms.
          */
         EvidenceItemRequest: {
+            /**
+             * @description Canonical link: supplier or product. Send together with subject_id.
+             *
+             *     * `supplier` - Supplier
+             *     * `product` - Product
+             */
+            subject_type?: components["schemas"]["SubjectTypeEnum"];
+            /**
+             * Format: uuid
+             * @description ID of the supplier or product named by subject_type.
+             */
+            subject_id?: string;
             /** Format: uuid */
             supplier?: string | null;
             /** Format: uuid */
@@ -1234,6 +1394,61 @@ export interface components {
             readonly outcome: string;
             readonly detail: string;
         };
+        /** @description One recorded disposition (M7-AC2): who decided what, when, why, on which run and result. */
+        MatchDisposition: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly match_result: string;
+            /** Format: uuid */
+            readonly match_run_id: string;
+            readonly candidate_id: string;
+            /** Format: uuid */
+            readonly requirement_id: string;
+            /**
+             * @description Provisional D-06 choices; confirm before treating as approved.
+             *
+             *     * `ACCEPT_FOR_FOLLOW_UP` - Accept for Follow-up
+             *     * `HOLD_FOR_INFORMATION` - Hold for Information
+             *     * `REJECT` - Reject
+             */
+            readonly outcome: components["schemas"]["OutcomeEnum"];
+            readonly outcome_label: string;
+            readonly reason: string;
+            /** Format: uuid */
+            readonly actor: string | null;
+            readonly actor_email: string | null;
+            readonly version: number;
+            /**
+             * Format: uuid
+             * @description The previous disposition of the same result, or null for the first one.
+             */
+            readonly supersedes: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description Record a disposition on one evaluated candidate (M7). The run must be completed (D-26: a
+         *     failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs an ELIGIBLE result
+         *     (M7-AC5). HOLD_FOR_INFORMATION and REJECT are allowed for any result.
+         */
+        MatchDispositionCreateRequest: {
+            /**
+             * Format: uuid
+             * @description ID of the MatchResult (one candidate in one run).
+             */
+            match_result: string;
+            /**
+             * @description Provisional D-06 values (UNAPPROVED).
+             *
+             *     * `ACCEPT_FOR_FOLLOW_UP` - Accept for Follow-up
+             *     * `HOLD_FOR_INFORMATION` - Hold for Information
+             *     * `REJECT` - Reject
+             */
+            outcome: components["schemas"]["OutcomeEnum"];
+            /** @description Mandatory; blank or whitespace only is rejected. */
+            reason: string;
+        };
         /** @description One evaluated candidate. It has an eligibility result; it carries no score. */
         MatchResult: {
             /** Format: uuid */
@@ -1253,6 +1468,9 @@ export interface components {
             readonly preferences_total: number;
             readonly explanation: string[];
             readonly warnings: components["schemas"]["ResultWarning"][];
+            /** @description The latest disposition (highest version), or null when no person has decided yet. The system never sets one (M7-AC4). */
+            readonly current_disposition: components["schemas"]["MatchDisposition"] | null;
+            readonly disposition_count: number;
         };
         /**
          * @description A stored match run (completed or failed). A failed run (D-26) has no results, keeps its
@@ -1324,6 +1542,13 @@ export interface components {
          * @enum {string}
          */
         OrderFrequencyEnum: "one_off" | "monthly" | "quarterly" | "annual";
+        /**
+         * @description * `ACCEPT_FOR_FOLLOW_UP` - Accept for Follow-up
+         *     * `HOLD_FOR_INFORMATION` - Hold for Information
+         *     * `REJECT` - Reject
+         * @enum {string}
+         */
+        OutcomeEnum: "ACCEPT_FOR_FOLLOW_UP" | "HOLD_FOR_INFORMATION" | "REJECT";
         PaginatedAssessmentEvidenceList: {
             /** @example 123 */
             count: number;
@@ -1369,6 +1594,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["BuyerRequirement"][];
         };
+        PaginatedConfirmedEvidenceFailureList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["ConfirmedEvidenceFailure"][];
+        };
         PaginatedEvidenceItemList: {
             /** @example 123 */
             count: number;
@@ -1383,6 +1623,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["EvidenceItem"][];
+        };
+        PaginatedMatchDispositionList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["MatchDisposition"][];
         };
         PaginatedMatchRunList: {
             /** @example 123 */
@@ -1490,6 +1745,13 @@ export interface components {
             target_market?: string;
             product_category?: components["schemas"]["ProductCategoryEnum"];
             product_category_id?: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code?: components["schemas"]["ProductTypeCodeEnum"];
             product_specifications?: string;
             /** Format: decimal */
             quantity_value?: string | null;
@@ -1524,9 +1786,25 @@ export interface components {
         };
         /**
          * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
-         *     Dual compatible with frontend entity_type and entity_id format.
+         *
+         *     The canonical link is ``subject_type`` ("supplier" or "product") plus ``subject_id``
+         *     (PR #159). The legacy ``supplier`` / ``product`` and ``entity_type`` / ``entity_id`` inputs
+         *     are still accepted during the cutover and are kept in sync; when both forms are sent
+         *     they must name the same record. Every response carries both forms.
          */
         PatchedEvidenceItemRequest: {
+            /**
+             * @description Canonical link: supplier or product. Send together with subject_id.
+             *
+             *     * `supplier` - Supplier
+             *     * `product` - Product
+             */
+            subject_type?: components["schemas"]["SubjectTypeEnum"];
+            /**
+             * Format: uuid
+             * @description ID of the supplier or product named by subject_type.
+             */
+            subject_id?: string;
             /** Format: uuid */
             supplier?: string | null;
             /** Format: uuid */
@@ -1550,6 +1828,13 @@ export interface components {
             supplier?: string;
             product_name?: string;
             product_category?: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code?: components["schemas"]["ProductTypeCodeEnum"];
             description?: string;
             product_name_zh?: string;
             short_description_zh?: string;
@@ -1657,6 +1942,13 @@ export interface components {
             readonly supplier_name: string;
             product_name: string;
             product_category: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code: components["schemas"]["ProductTypeCodeEnum"];
             readonly record_status: components["schemas"]["ProductRecordStatusEnum"];
             description?: string;
             product_name_zh?: string;
@@ -1716,6 +2008,13 @@ export interface components {
             supplier: string;
             product_name: string;
             product_category: string;
+            /**
+             * @description CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).
+             *
+             *     * `CUMIN_SEEDS` - Cumin seeds
+             *     * `BLACK_PEPPER` - Black pepper
+             */
+            product_type_code: components["schemas"]["ProductTypeCodeEnum"];
             description?: string;
             product_name_zh?: string;
             short_description_zh?: string;
@@ -1741,6 +2040,12 @@ export interface components {
             /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
+        /**
+         * @description * `CUMIN_SEEDS` - Cumin seeds
+         *     * `BLACK_PEPPER` - Black pepper
+         * @enum {string}
+         */
+        ProductTypeCodeEnum: "CUMIN_SEEDS" | "BLACK_PEPPER";
         /**
          * @description Serializer for ReadinessAssessment with optimistic concurrency and nested relations.
          *
@@ -1871,6 +2176,12 @@ export interface components {
          * @enum {string}
          */
         StatusEnum: "completed" | "failed";
+        /**
+         * @description * `supplier` - Supplier
+         *     * `product` - Product
+         * @enum {string}
+         */
+        SubjectTypeEnum: "supplier" | "product";
         /**
          * @description M2: Serializer for Supplier Registry.
          *     Supports partial draft save, complete transition validation, and version concurrency.
@@ -2937,6 +3248,10 @@ export interface operations {
             query?: {
                 /** @description A page number within the paginated result set. */
                 page?: number;
+                /** @description Evidence of this supplier or product. */
+                subject_id?: string;
+                /** @description Canonical link type: supplier or product. */
+                subject_type?: "product" | "supplier";
             };
             header?: never;
             path?: never;
@@ -3078,6 +3393,66 @@ export interface operations {
             };
         };
     };
+    v1_evidence_confirm_failure_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Evidence Item. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceConfirmFailureRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EvidenceConfirmFailureRequest"];
+                "multipart/form-data": components["schemas"]["EvidenceConfirmFailureRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmedEvidenceFailure"];
+                };
+            };
+            /** @description validation_error: blank or free-text criterion_id, a non-evidence criterion, blank or over-long reason, or evidence without a usable document type. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_evidence_confirmed_failures_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+            };
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this Evidence Item. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedConfirmedEvidenceFailureList"];
+                };
+            };
+        };
+    };
     v1_evidence_verify_create: {
         parameters: {
             query?: never;
@@ -3110,6 +3485,97 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    v1_matching_dispositions_list: {
+        parameters: {
+            query?: {
+                /** @description One evaluated candidate. */
+                match_result_id?: string;
+                /** @description One match run. */
+                match_run_id?: string;
+                /** @description Disposition outcome (case-insensitive). */
+                outcome?: "ACCEPT_FOR_FOLLOW_UP" | "HOLD_FOR_INFORMATION" | "REJECT";
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description One buyer requirement. */
+                requirement_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMatchDispositionList"];
+                };
+            };
+        };
+    };
+    v1_matching_dispositions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchDispositionCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MatchDispositionCreateRequest"];
+                "multipart/form-data": components["schemas"]["MatchDispositionCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchDisposition"];
+                };
+            };
+            /** @description validation_error: unknown result, blank reason, unknown outcome, a failed run (D-26), or Accept for a candidate that is not ELIGIBLE (M7-AC5). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: another disposition for the same result was saved at the same time. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    v1_matching_dispositions_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this match disposition. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchDisposition"];
+                };
             };
         };
     };
@@ -3263,6 +3729,8 @@ export interface operations {
             query?: {
                 /** @description A page number within the paginated result set. */
                 page?: number;
+                /** @description Only records of this product type (case-insensitive). */
+                product_type_code?: "BLACK_PEPPER" | "CUMIN_SEEDS";
                 /** @description A search term. */
                 search?: string;
             };
@@ -3411,6 +3879,8 @@ export interface operations {
             query?: {
                 /** @description A page number within the paginated result set. */
                 page?: number;
+                /** @description Only records of this product type (case-insensitive). */
+                product_type_code?: "BLACK_PEPPER" | "CUMIN_SEEDS";
                 /** @description A search term. */
                 search?: string;
             };

@@ -9,6 +9,7 @@ import {
   BuyerRequirement,
   RequirementStatus,
   ProductCategory,
+  ProductTypeCode,
   OrderFrequency,
   ApiError,
 } from "@/lib/api/types";
@@ -26,9 +27,11 @@ import {
   ACTIVE_MVP_CATEGORY,
   ACTIVE_PRODUCT_CATEGORY_OPTIONS,
   EvidenceAssuranceChoice,
+  MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORY_OPTIONS,
   buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  formatProductTypeLabel,
   hasMissingMandatoryEvidenceAssurance,
   validatePriceBounds,
 } from "@/lib/requirements/completeness";
@@ -98,6 +101,7 @@ export default function RequirementsPage() {
     requirement_title: "",
     target_market: "China",
     product_category_id: ACTIVE_MVP_CATEGORY as ProductCategory,
+    product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     product_specifications: "",
     quantity_value: "",
     quantity_unit: "tonnes",
@@ -142,6 +146,7 @@ export default function RequirementsPage() {
       requirement_title: "",
       target_market: "China",
       product_category_id: ACTIVE_MVP_CATEGORY,
+      product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
       product_specifications: "",
       quantity_value: "",
       quantity_unit: "tonnes",
@@ -235,6 +240,7 @@ export default function RequirementsPage() {
         err instanceof ApiError && err.fieldErrors
           ? [
               ...(err.fieldErrors.product_category || []),
+              ...(err.fieldErrors.product_type_code || []),
               ...(err.fieldErrors.required_evidence || []),
             ].join(" ")
           : "";
@@ -265,6 +271,7 @@ export default function RequirementsPage() {
         err instanceof ApiError && err.fieldErrors
           ? [
               ...(err.fieldErrors.product_category || []),
+              ...(err.fieldErrors.product_type_code || []),
               ...(err.fieldErrors.required_evidence || []),
             ].join(" ")
           : "";
@@ -328,6 +335,7 @@ export default function RequirementsPage() {
       owner_user_id: "priyanka.singh",
       target_market: formData.target_market,
       product_category_id: formData.product_category_id,
+      product_type_code: formData.product_type_code,
       requirement_title: formData.requirement_title.trim(),
       product_specifications: formData.product_specifications.trim() || undefined,
       quantity_value: formData.quantity_value ? Number(formData.quantity_value) : undefined,
@@ -586,7 +594,10 @@ export default function RequirementsPage() {
                       </div>
                     </td>
                     <td style={{ padding: "0.9rem 1rem", fontSize: "0.875rem", color: "var(--color-text-main)" }}>
-                      {req.product_category_id}
+                      <div>{req.product_category_id}</div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                        {formatProductTypeLabel(req.product_type_code)}
+                      </div>
                     </td>
                     <td style={{ padding: "0.9rem 1rem", fontSize: "0.875rem" }}>
                       {req.quantity_value ? (
@@ -754,6 +765,28 @@ export default function RequirementsPage() {
                   </Select>
                 </FormField>
 
+                <FormField
+                  label="Product Type (CFG-04)"
+                  htmlFor="prod_type_code"
+                  required
+                  hint="Active MVP demonstration products only"
+                  errors={formErrors.product_type_code}
+                >
+                  <Select
+                    id="prod_type_code"
+                    value={formData.product_type_code}
+                    onChange={(e) => setFormData({ ...formData, product_type_code: e.target.value as ProductTypeCode })}
+                  >
+                    {MVP_PRODUCT_TYPES.map((pt) => (
+                      <option key={pt.code} value={pt.code}>
+                        {pt.label}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              </div>
+
+              <div className={styles.formRow2}>
                 <FormField label="Delivery Destination (BUY-017)" htmlFor="delivery_loc" hint="Port or city where goods must arrive">
                   <Input
                     id="delivery_loc"
@@ -1195,6 +1228,14 @@ export default function RequirementsPage() {
                         Category
                       </span>
                       <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>{selectedReq.product_category_id}</div>
+                    </div>
+                    <div>
+                      <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
+                        Product Type
+                      </span>
+                      <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
+                        {formatProductTypeLabel(selectedReq.product_type_code)}
+                      </div>
                     </div>
                     <div>
                       <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
