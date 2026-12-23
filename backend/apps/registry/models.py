@@ -39,9 +39,17 @@ class TranslationStatus(models.TextChoices):
 
 
 class QuantityUnit(models.TextChoices):
-    MT = "MT", "Metric Tonnes"
-    KG = "KG", "Kilograms"
-    PIECES = "PIECES", "Pieces"
+    """
+    The five units approved under CFG-03, plus two older units that stay storable so the
+    user can correct them. The API flags the older units (NEW-04).
+    """
+
+    PIECE = "PIECE", "Pieces"
+    KILOGRAM = "KILOGRAM", "Kilograms"
+    METRIC_TONNE = "METRIC_TONNE", "Metric tonnes"
+    LITRE = "LITRE", "Litres"
+    CARTON = "CARTON", "Cartons"
+    # Not approved: flagged, never converted.
     BOXES = "BOXES", "Boxes"
     CONTAINERS = "CONTAINERS", "Containers"
 
@@ -60,6 +68,8 @@ class CurrencyCode(models.TextChoices):
 
 
 class LeadTimeUnit(models.TextChoices):
+    """Only DAYS is approved (CFG-09). Weeks and months are flagged, never converted."""
+
     DAYS = "DAYS", "Days"
     WEEKS = "WEEKS", "Weeks"
     MONTHS = "MONTHS", "Months"
@@ -158,7 +168,8 @@ class Product(models.Model):
         default=TranslationStatus.NOT_PROVIDED,
     )
 
-    origin = models.CharField(max_length=100, blank=True, default="India")
+    # ISO 3166-1 alpha-2 code (CFG-12). Blank means not entered: no country is assumed (ISSUE-030).
+    origin = models.CharField(max_length=100, blank=True, default="")
     specifications = models.TextField(blank=True, default="")
 
     # Minimum Order Quantity (MOQ)

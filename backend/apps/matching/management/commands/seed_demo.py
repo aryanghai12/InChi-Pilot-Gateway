@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
-from apps.demand.models import BuyerRequirement, ProductCategory, RequirementStatus
+from apps.demand.models import BuyerRequirement, RequirementStatus
 from apps.matching.models import MatchResult, MatchRun
 from apps.matching.services.persister import DjangoMatchRunPersister
 from apps.matching.services.result_handler import MatchResultRecord, MatchRunRecord
@@ -23,6 +23,7 @@ from apps.readiness.models import (
     ReadinessOutcome,
     WorkflowState,
 )
+from apps.registry.controlled_values import ProductCategoryCode
 from apps.registry.models import (
     CapacityPeriod,
     EvidenceItem,
@@ -56,7 +57,7 @@ PRODUCTS = (
         "supplier_id": SUPPLIERS[0][0],
         "name": "Cumin seeds",
         "product_type_code": ProductTypeCode.CUMIN_SEEDS,
-        "category": "Agriculture & Food",
+        "category": ProductCategoryCode.AGRICULTURE_FOOD,
         "price_min": "800",
         "price_max": "1000",
     },
@@ -65,7 +66,7 @@ PRODUCTS = (
         "supplier_id": SUPPLIERS[0][0],
         "name": "Black pepper",
         "product_type_code": ProductTypeCode.BLACK_PEPPER,
-        "category": "Agriculture & Food",
+        "category": ProductCategoryCode.AGRICULTURE_FOOD,
         "price_min": "800",
         "price_max": "1000",
     },
@@ -74,7 +75,7 @@ PRODUCTS = (
         "supplier_id": SUPPLIERS[1][0],
         "name": "Cumin seeds",
         "product_type_code": ProductTypeCode.CUMIN_SEEDS,
-        "category": "Agriculture & Food",
+        "category": ProductCategoryCode.AGRICULTURE_FOOD,
         "price_min": "900",
         "price_max": "1100",
     },
@@ -83,7 +84,7 @@ PRODUCTS = (
         "supplier_id": SUPPLIERS[1][0],
         "name": "Black pepper",
         "product_type_code": ProductTypeCode.BLACK_PEPPER,
-        "category": "Agriculture & Food",
+        "category": ProductCategoryCode.AGRICULTURE_FOOD,
         "price_min": "900",
         "price_max": "1150",
     },
@@ -92,7 +93,7 @@ PRODUCTS = (
         "supplier_id": SUPPLIERS[2][0],
         "name": "Cumin seeds",
         "product_type_code": ProductTypeCode.CUMIN_SEEDS,
-        "category": "Agriculture & Food",
+        "category": ProductCategoryCode.AGRICULTURE_FOOD,
         "price_min": "1500",
         "price_max": "1800",
     },
@@ -101,7 +102,7 @@ PRODUCTS = (
         "supplier_id": SUPPLIERS[2][0],
         "name": "Black pepper",
         "product_type_code": ProductTypeCode.BLACK_PEPPER,
-        "category": "Agriculture & Food",
+        "category": ProductCategoryCode.AGRICULTURE_FOOD,
         "price_min": "800",
         "price_max": "1000",
     },
@@ -288,14 +289,14 @@ class Command(BaseCommand):
                     "origin": "IN",
                     "specifications": values["name"],
                     "moq_value": Decimal("1"),
-                    "moq_unit": "MT",
+                    "moq_unit": "METRIC_TONNE",
                     "price_min": Decimal(values["price_min"]),
                     "price_max": Decimal(values["price_max"]),
                     "currency": "USD",
                     "price_basis": "FOB",
                     "price_unit": "METRIC_TONNE",
                     "capacity_quantity": Decimal("10"),
-                    "capacity_unit": "MT",
+                    "capacity_unit": "METRIC_TONNE",
                     "capacity_period": CapacityPeriod.MONTH,
                     "lead_time_value": 15,
                     "lead_time_unit": "DAYS",
@@ -470,7 +471,7 @@ class Command(BaseCommand):
                     "owner": analyst,
                     "requirement_title": values["title"],
                     "target_market": "CN",
-                    "product_category": ProductCategory.AGRICULTURE_AND_FOOD,
+                    "product_category": ProductCategoryCode.AGRICULTURE_FOOD,
                     "product_type_code": values["product_type_code"],
                     "product_specifications": values["product"],
                     "quantity_value": Decimal("5"),

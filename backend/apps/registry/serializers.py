@@ -4,6 +4,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.readiness.models import EvidenceCondition
+from apps.registry.controlled_values import legacy_fields, normalise_unit
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
     CurrencyCode,
@@ -167,6 +168,16 @@ class SupplierSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+PRODUCT_CONTROLLED_FIELDS = {
+    "product_category": "category",
+    "origin": "country",
+    "moq_unit": "unit",
+    "capacity_unit": "unit",
+    "price_unit": "unit",
+    "lead_time_unit": "lead_time_unit",
+}
+
+
 class ProductSerializer(serializers.ModelSerializer):
     """
     M3: Serializer for Product Catalogue.
@@ -183,6 +194,9 @@ class ProductSerializer(serializers.ModelSerializer):
         choices=ProductTypeCode.choices,
         allow_blank=False,
         help_text="CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).",
+    )
+    legacy_fields = serializers.SerializerMethodField(
+        help_text="Fields whose stored value is not an approved code and needs correcting.",
     )
 
     class Meta:
@@ -214,6 +228,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "capacity_period",
             "lead_time_value",
             "lead_time_unit",
+            "legacy_fields",
             "version",
             "created_by",
             "created_at",
@@ -229,6 +244,9 @@ class ProductSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    def get_legacy_fields(self, obj) -> list[str]:
+        return legacy_fields(obj, PRODUCT_CONTROLLED_FIELDS)
+
     def to_internal_value(self, data):
         data_copy = data.copy() if hasattr(data, "copy") else dict(data)
 
@@ -242,33 +260,10 @@ class ProductSerializer(serializers.ModelSerializer):
         if "minimum_order_unit" in data_copy and "moq_unit" not in data_copy:
             data_copy["moq_unit"] = data_copy.get("minimum_order_unit")
 
-        # Normalize quantity unit (MT, KG, PIECES, BOXES, CONTAINERS)
-        if "moq_unit" in data_copy and isinstance(data_copy["moq_unit"], str):
-            u = data_copy["moq_unit"].strip().upper()
-            if "TONNE" in u or "MT" in u:
-                data_copy["moq_unit"] = "MT"
-            elif "KG" in u or "KILO" in u:
-                data_copy["moq_unit"] = "KG"
-            elif "PIECE" in u:
-                data_copy["moq_unit"] = "PIECES"
-            elif "BOX" in u:
-                data_copy["moq_unit"] = "BOXES"
-            elif "CONTAINER" in u:
-                data_copy["moq_unit"] = "CONTAINERS"
-
-        # Map capacity aliases and units
-        if "capacity_unit" in data_copy and isinstance(data_copy["capacity_unit"], str):
-            cu = data_copy["capacity_unit"].strip().upper()
-            if "TONNE" in cu or "MT" in cu:
-                data_copy["capacity_unit"] = "MT"
-            elif "KG" in cu or "KILO" in cu:
-                data_copy["capacity_unit"] = "KG"
-            elif "PIECE" in cu:
-                data_copy["capacity_unit"] = "PIECES"
-            elif "BOX" in cu:
-                data_copy["capacity_unit"] = "BOXES"
-            elif "CONTAINER" in cu:
-                data_copy["capacity_unit"] = "CONTAINERS"
+        # Normalise the spelling of approved units; other values are kept and flagged (NEW-04)
+        for unit_field in ("moq_unit", "capacity_unit", "price_unit"):
+            if unit_field in data_copy:
+                data_copy[unit_field] = normalise_unit(data_copy[unit_field])
 
         if "capacity_period" in data_copy and isinstance(
             data_copy["capacity_period"], str
