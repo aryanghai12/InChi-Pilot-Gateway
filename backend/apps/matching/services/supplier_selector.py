@@ -28,15 +28,23 @@ its `not_included` list.)
 
 Evidence condition mapping (registry EvidenceItem -> v2.2 §7 code):
 * presence_status "not_provided" / "missing" / "absent"  -> NOT_PROVIDED
-* review_status already a v2.2 condition code (set by the
-  registry verify action, e.g. "official_source_checked") -> that code
-* anything else (e.g. the default "provided"/"unreviewed") -> DOCUMENT_RECEIVED_UNVERIFIED
-  (v2.2 §7.1 and AC-05: a recorded document defaults to Document Received Unverified)
+* review_status already a v2.2 condition code (set explicitly through the registry
+  verify action, e.g. "official_source_checked" or "document_received_unverified")
+  -> that code
+* anything else (e.g. the registry default "unreviewed") -> "" (no condition)
+APR-19 (BNCS, December 2026): the evidence condition must be explicit and has no
+default. An item with no explicitly recorded condition is sent with an empty
+condition, which the engine flags as unrecognised: it cannot satisfy any criterion,
+so the finding is Unknown until a user records the condition. (Earlier, AC-05, such
+an item defaulted to Document Received Unverified.)
 The engine then judges expiry against the run's evaluation date.
+
+The product's product_type_code (BNCS Q5) is sent as recorded; the engine applies the
+exact-match gate (missing or different gives NOT_ELIGIBLE).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0 (payload mapping and CFG-05 inclusion logic).
+Status: Contract 0.5.0 (payload mapping and CFG-05 inclusion logic).
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database
@@ -79,7 +87,8 @@ V22_EVIDENCE_CONDITIONS = frozenset(
     }
 )
 _NOT_PROVIDED_PRESENCE = frozenset({"NOT_PROVIDED", "MISSING", "ABSENT"})
-DEFAULT_RECORDED_CONDITION = "DOCUMENT_RECEIVED_UNVERIFIED"
+# APR-19: no default evidence condition. Sent when none was explicitly recorded.
+NO_RECORDED_CONDITION = ""
 
 # CFG-05 supplier status mapping. Configuration v1.3 (BNCS): the registry "complete"
 # state may be treated as Active for this MVP only, recorded as an explicit,
@@ -222,7 +231,7 @@ def evidence_condition(item) -> str:
     if _code(item.presence_status) in _NOT_PROVIDED_PRESENCE:
         return "NOT_PROVIDED"
     review = _code(item.review_status)
-    return review if review in V22_EVIDENCE_CONDITIONS else DEFAULT_RECORDED_CONDITION
+    return review if review in V22_EVIDENCE_CONDITIONS else NO_RECORDED_CONDITION
 
 
 def _confirmed_failure(item) -> ConfirmedEvidenceFailurePayload | None:
@@ -272,6 +281,7 @@ def candidate_from_product(
         supplier_industry_description=supplier.industry_description or "",
         product_name=product.product_name,
         product_category=product.product_category or "",
+        product_type_code=getattr(product, "product_type_code", "") or "",
         description=product.description or "",
         specifications=product.specifications or "",
         origin=product.origin or "",

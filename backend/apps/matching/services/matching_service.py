@@ -32,7 +32,7 @@ Ready is a blocked precondition with no match run, never a failed eligibility re
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0.
+Status: Contract 0.5.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # Candidates come from the caller (Vishal's candidate query, C6). The DRF view that

@@ -80,6 +80,30 @@ _PERCENT_OR_SCORE = re.compile(
 )
 
 
+class ProductTypeScopeTests(unittest.TestCase):
+    """BNCS Q5: the gate exists only for a category with approved product types (AGRICULTURE_FOOD)."""
+
+    def test_worked_example_categories_have_no_product_type_gate(self):
+        for build in (worked_example_a, worked_example_b, worked_example_c):
+            with self.subTest(example=build.__name__):
+                result = _only(_worked(build()))
+                self.assertNotIn(MatchingRule.PRODUCT_TYPE, _by_rule(result))
+
+    def test_requirement_in_a_category_without_product_types_must_not_name_one(self):
+        body = worked_example_c()
+        body["requirement"]["product_type_code"] = "CUMIN_SEEDS"
+        with self.assertRaises(RequirementIncompleteError) as raised:
+            _worked(body)
+        self.assertIn("requirement.product_type_code", raised.exception.field_errors)
+
+    def test_candidate_product_type_is_ignored_where_no_gate_exists(self):
+        body = worked_example_c()
+        body["candidates"][0]["product_type_code"] = "BLACK_PEPPER"
+        result = _only(_worked(body))
+        self.assertEqual(result.eligibility_result, EligibilityResult.NOT_ELIGIBLE)
+        self.assertNotIn(MatchingRule.PRODUCT_TYPE, _by_rule(result))
+
+
 class WorkedExampleTests(unittest.TestCase):
     """Baseline v2.2 §11 — the three worked examples reproduce exactly."""
 
@@ -606,10 +630,12 @@ class EvidenceAssuranceLevelTests(unittest.TestCase):
             for f in _only(_run([candidate_payload(1)], requirement)).mandatory_findings
         ]
         # Rule 9 (export and language) produces no mandatory finding in the MVP (CFG-10).
+        # The BNCS Q5 product type gate follows category fit.
         self.assertEqual(
             rules,
             [
                 MatchingRule.CATEGORY_FIT,
+                MatchingRule.PRODUCT_TYPE,
                 MatchingRule.TECHNICAL_SPECIFICATION,
                 MatchingRule.QUANTITY_CAPACITY,
                 MatchingRule.MOQ,

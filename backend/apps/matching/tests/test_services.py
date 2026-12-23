@@ -4,7 +4,8 @@ Integration Tests: Candidate payload mapping from registry records (Component A)
 Uses real registry models (synthetic records) to prove the Product -> candidate
 payload mapping is field-for-field, keeps unknown values unknown (M3-AC2),
 carries input versions (v2.2 AC-18), maps registry evidence to v2.2 §7
-conditions (AC-05 default) and does not filter candidates (the rules engine does).
+conditions with no default (APR-19), carries the product type (BNCS Q5) and does
+not filter candidates (the rules engine does).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
@@ -112,12 +113,32 @@ class SupplierSelectorTests(TestCase):
         expiry = {e.evidence_type: e.expiry_date for e in payload.evidence}
         self.assertEqual(expiry["QUALITY_CERTIFICATE"], "2027-01-31")
 
-    def test_recorded_unreviewed_evidence_defaults_to_document_received_unverified(
-        self,
-    ):
-        """v2.2 §7.1 / AC-05: receipt is not verification."""
+    def test_unreviewed_evidence_has_no_default_condition(self):
+        """APR-19: no default; the registry's "unreviewed" is sent as no condition (the engine gives Unknown)."""
+        self.assertEqual(self._conditions()["QUALITY_CERTIFICATE"], "")
+
+    def test_explicitly_recorded_unverified_condition_is_passed_through(self):
+        """v2.2 §7.1: receipt is not verification, so Document Received Unverified must be recorded explicitly."""
+        self.product_evidence.review_status = "document_received_unverified"
+        self.product_evidence.save()
         self.assertEqual(
             self._conditions()["QUALITY_CERTIFICATE"], "DOCUMENT_RECEIVED_UNVERIFIED"
+        )
+
+    def test_unrecognised_review_status_has_no_condition(self):
+        for status_value in ("verified", "approved", "provided"):
+            with self.subTest(review_status=status_value):
+                self.product_evidence.review_status = status_value
+                self.product_evidence.save()
+                self.assertEqual(self._conditions()["QUALITY_CERTIFICATE"], "")
+
+    def test_carries_product_type_code(self):
+        """BNCS Q5: the product's product_type_code travels as recorded; missing stays empty."""
+        self.assertEqual(candidate_from_product(self.product).product_type_code, "")
+        self.product.product_type_code = "BLACK_PEPPER"
+        self.product.save()
+        self.assertEqual(
+            candidate_from_product(self.product).product_type_code, "BLACK_PEPPER"
         )
 
     def test_reviewed_condition_is_passed_through(self):

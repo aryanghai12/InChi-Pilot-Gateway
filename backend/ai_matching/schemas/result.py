@@ -18,7 +18,7 @@ is in exactly one of `results` and `not_included`.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from datetime import date

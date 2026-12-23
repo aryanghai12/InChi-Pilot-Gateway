@@ -7,7 +7,7 @@ there is nothing else to report. No secret or payload value is reported.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0.
+Status: Contract 0.5.0.
 """
 
 from fastapi import APIRouter

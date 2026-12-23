@@ -26,10 +26,12 @@ lists; the adapter maps each entry without inventing rules:
   accepted unless the entry permits it explicitly.
 * price_unit (CFG-07) is read from BuyerRequirement and compared exactly by the engine.
 * delivery_window_start/end are the fulfilment window for CFG-08.
+* product_type_code (BNCS Q5) is read from BuyerRequirement and compared by the engine
+  with the product's by exact equality. The demand Ready gate requires it.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0.
+Status: Contract 0.5.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # The requirement must be Ready for Matching (v2.2 §9.2 rule 1, AC-12).
@@ -228,6 +230,7 @@ def requirement_payload_from_model(requirement) -> BuyerRequirementPayload:
         requirement_status=requirement.requirement_status or "",
         title=requirement.requirement_title or "",
         product_category=requirement.product_category or "",
+        product_type_code=requirement.product_type_code or "",
         specification_text=specification,
         target_market=requirement.target_market or "",
         quantity_value=requirement.quantity_value,

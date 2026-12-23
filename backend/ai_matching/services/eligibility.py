@@ -5,6 +5,8 @@ Rule 1 (requirement gate) runs in services/matching_pipeline.py before any
 candidate is evaluated. This module evaluates, in order:
 
     2 Category fit ........... always: the requirement's category vs the product's.
+      Product type ........... BNCS Q5 exact-match gate, for a category with approved product
+                               types: missing, unrecognised or different gives FAIL.
     3 Technical specification  configured `spec.*` attributes; free text alone is Unknown.
     4 Quantity and capacity .. monthly capacity vs the one-month quantity, same unit (CFG-08).
     5 MOQ .................... requested quantity >= supplier MOQ, same unit only.
@@ -18,16 +20,18 @@ Findings are PASS, UNKNOWN or FAIL. Unknown is never a pass. CFG-02: only a
 structured, comparable contradiction gives FAIL. Missing data, free text,
 incompatible units or periods and non-comparable values give UNKNOWN, and are
 never turned into a Reviewer-confirmed failure. Nothing is converted (AC-16,
-AC-17, CFG-03). The §9.3 result is computed by schemas.result.result_for().
+AC-17, CFG-03). The one exception is the product type gate: BNCS (Q5) decided that a
+missing or mismatched product_type_code gives NOT_ELIGIBLE, so it is FAIL, never UNKNOWN.
+The §9.3 result is computed by schemas.result.result_for().
 
 A structurally invalid configured criterion (unknown key, unsupported operator,
 bad value) fails the run with a validation error instead of being guessed.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Rules v2.2-rules-r2: D-21 (30 Nov 2026) plus the BNCS CFG
-directions (docs/ai/BNCS_CFG_DIRECTIONS.md). CFG-03 and CFG-09 are approved; the
-other directions await BNCS confirmation of configuration v1.3.
+Status: Rules v2.2-rules-r3: D-21 (30 Nov 2026), the BNCS CFG directions
+(docs/ai/BNCS_CFG_DIRECTIONS.md) confirmed in configuration v1.3, and the BNCS Q5
+product type gate (December 2026).
 """
 
 from __future__ import annotations
@@ -42,6 +46,8 @@ from ai_matching.core.constants import (
     LEAD_TIME_UNIT_DAYS,
     MANUAL_REVIEW_OPERATOR,
     MONTHLY_CAPACITY_PERIOD,
+    PRODUCT_TYPE_CODE_KEY,
+    PRODUCT_TYPE_CODES_BY_CATEGORY,
     RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS,
     SOURCE_CHECKED_EVIDENCE_CONDITIONS,
     CriterionOutcome,
@@ -52,6 +58,7 @@ from ai_matching.core.constants import (
 from ai_matching.core.exceptions import InvalidRequestError, RequirementIncompleteError
 from ai_matching.services.preprocessing import (
     EvidenceRequirement,
+    NormalisedCode,
     PreparedEvidence,
     PreparedRequirement,
     _token,
@@ -231,6 +238,19 @@ def _as_decimal(raw: Any) -> Decimal | None:
     return value if value.is_finite() else None
 
 
+def refuse_product_type_key(key: str, path: str) -> None:
+    """
+    BNCS Q5: product_type_code is a built-in exact-match gate read from the requirement and the
+    product. It can never be configured as a mandatory criterion or a preference.
+    """
+    if _token(key) == PRODUCT_TYPE_CODE_KEY.upper():
+        raise _invalid(
+            path,
+            "product_type_code is an exact-match eligibility gate set on the requirement (BNCS Q5); "
+            "it cannot be configured as a criterion or a preference.",
+        )
+
+
 def _attribute_rule(criterion_key: str) -> MatchingRule | None:
     for prefix, rule in ATTRIBUTE_PREFIXES.items():
         if criterion_key.startswith(prefix) and len(criterion_key) > len(prefix):
@@ -283,6 +303,7 @@ def parse_criterion(
     criterion_key: str, operator: str, value: dict[str, Any], path: str
 ) -> ParsedCriterion:
     """Validate one configured criterion against the comparison vocabulary. Raises InvalidRequestError."""
+    refuse_product_type_key(criterion_key, path)
     if operator == MANUAL_REVIEW_OPERATOR:
         text = normalise_text(str(value.get("text", "")))[:200]
         return ParsedCriterion(
@@ -408,6 +429,8 @@ class RulePlan:
     configured: tuple[ParsedCriterion, ...] = field(default_factory=tuple)
     price_unit: str | None = None
     delivery_window: tuple[date, date] | None = None
+    # BNCS Q5: the required product type; None when the category has no approved product types.
+    product_type: str | None = None
 
     def configured_for(self, rule: MatchingRule) -> tuple[ParsedCriterion, ...]:
         return tuple(c for c in self.configured if c.rule == rule)
@@ -462,6 +485,11 @@ def build_rule_plan(
         errors["requirement.specification_text"] = [
             "A required specification is required (§9.2 rule 3)."
         ]
+    product_type, product_type_error = _required_product_type(
+        category, values["product_type"]
+    )
+    if product_type_error:
+        errors["requirement.product_type_code"] = [product_type_error]
     if errors:
         raise RequirementIncompleteError(field_errors=errors)
 
@@ -482,6 +510,34 @@ def build_rule_plan(
             if values.get("delivery_window_start") and values.get("delivery_window_end")
             else None
         ),
+        product_type=product_type,
+    )
+
+
+def _required_product_type(
+    category: str | None, requested: NormalisedCode
+) -> tuple[str | None, str | None]:
+    """
+    BNCS Q5 on the requirement side: (product type to enforce, error message or None).
+
+    A category with approved product types needs one of them; the gate then runs for every
+    candidate. A category without any must not name one (there is nothing to compare it with).
+    """
+    if category is None:  # already refused as a missing category
+        return None, None
+    allowed = PRODUCT_TYPE_CODES_BY_CATEGORY.get(category)
+    if allowed is None:
+        if requested.raw:
+            return None, f"Category {category} has no approved product types (BNCS Q5)."
+        return None, None
+    if requested.code in allowed:
+        return requested.code, None
+    names = " or ".join(sorted(allowed))
+    if requested.raw:
+        return None, f"The product type is not {names} (BNCS Q5)."
+    return (
+        None,
+        f"A product type ({names}) is required for category {category} (BNCS Q5).",
     )
 
 
@@ -794,6 +850,47 @@ def _category_fit(plan: RulePlan, values: dict[str, Any]) -> Finding:
     )
 
 
+def _product_type(plan: RulePlan, values: dict[str, Any]) -> Finding:
+    """
+    BNCS Q5 exact-match gate. Exact code equality only: no alias, fuzzy, semantic or
+    cross-code matching. A missing, unrecognised or different candidate value is FAIL,
+    so the candidate is NOT_ELIGIBLE: BNCS made this an explicit exception to
+    "missing = Unknown". It is never a preference.
+    """
+    rule, key = MatchingRule.PRODUCT_TYPE, PRODUCT_TYPE_CODE_KEY
+    actual: NormalisedCode = values["product_type"]
+    if not actual.raw:
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.FAIL,
+            f"The product type is not recorded; {plan.product_type} is required and product type "
+            "is an exact-match eligibility gate (BNCS).",
+        )
+    if actual.code is None:
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.FAIL,
+            f"The product type is not a recognised product type code; {plan.product_type} is "
+            "required (exact match, BNCS).",
+        )
+    if actual.code != plan.product_type:
+        return Finding(
+            rule,
+            key,
+            CriterionOutcome.FAIL,
+            f"Product type {actual.code} differs from the required {plan.product_type} "
+            "(exact match, BNCS).",
+        )
+    return Finding(
+        rule,
+        key,
+        CriterionOutcome.PASS,
+        f"Product type {actual.code} matches the requirement.",
+    )
+
+
 def _specification_free_text() -> Finding:
     return Finding(
         MatchingRule.TECHNICAL_SPECIFICATION,
@@ -1015,6 +1112,9 @@ def evaluate_candidate(
     # Rule 2 — category fit, always evaluated.
     findings.append(_category_fit(plan, values))
     configured(MatchingRule.CATEGORY_FIT)
+    # BNCS Q5 — product type exact-match gate, for a category with approved product types.
+    if plan.product_type is not None:
+        findings.append(_product_type(plan, values))
     # Rule 3 — technical specification.
     if plan.configured_for(MatchingRule.TECHNICAL_SPECIFICATION):
         configured(MatchingRule.TECHNICAL_SPECIFICATION)

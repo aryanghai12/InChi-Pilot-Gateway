@@ -1,12 +1,13 @@
 """
-Synthetic test payload factories (contract 0.4.0).
+Synthetic test payload factories (contract 0.5.0).
 
 All values are synthetic and clearly fake. The baseline requirement and
 candidate are built so that the candidate is ELIGIBLE under the v2.2 rules;
 tests override one field at a time to exercise each rule.
 
 The baseline requirement and candidate use the only active MVP category,
-AGRICULTURE_FOOD (configuration v1.3). The worked_example_* builders encode
+AGRICULTURE_FOOD (configuration v1.3), with the same product type, CUMIN_SEEDS, so the
+BNCS Q5 product type gate passes. The worked_example_* builders encode
 Baseline v2.2 §11 Examples A, B and C as synthetic payloads in their own v2.2
 categories, which are Phase 2 for the MVP: run them with
 active_categories=WORKED_EXAMPLE_CATEGORIES. Supplier and product names are the
@@ -35,6 +36,7 @@ _REQUIREMENT = {
     "requirement_status": "ready_for_matching",
     "title": "Synthetic valve bodies",
     "product_category": "AGRICULTURE_FOOD",
+    "product_type_code": "CUMIN_SEEDS",
     "specification_text": "Synthetic stainless steel valve body, grade and bore as configured.",
     "target_market": "CN",
     "quantity_value": "8000",
@@ -76,6 +78,7 @@ _CANDIDATE = {
     "supplier_industry_description": "Synthetic precision machining.",
     "product_name": "Synthetic valve body",
     "product_category": "Agriculture & Food",
+    "product_type_code": "CUMIN_SEEDS",
     "description": "Synthetic stainless steel valve body.",
     "specifications": "Synthetic grade SS316.",
     "origin": "IN",
@@ -144,6 +147,7 @@ def worked_example_a() -> dict:
     requirement = requirement_payload(
         title="Stainless steel valve bodies",
         product_category="ENG_COMPONENT",
+        product_type_code="",  # no product types in Phase 2 categories
         specification_text="Required material grade and dimensions.",
         quantity_value="8000",
         quantity_unit="PIECE",
@@ -179,6 +183,7 @@ def worked_example_a() -> dict:
         supplier_name="Bharat Precision Components Pvt Ltd",
         product_name="Stainless steel valve body VB-40",
         product_category="Engineering Component",
+        product_type_code="",
         capacity_quantity="10000",
         capacity_unit="PIECE",
         capacity_period="month",  # 10,000 pieces/month
@@ -209,6 +214,7 @@ def worked_example_b() -> dict:
     requirement = requirement_payload(
         title="Shelf-stable mango pulp",
         product_category="SHELF_STABLE_FOOD",
+        product_type_code="",
         specification_text="Specified Brix range.",
         quantity_value="10",
         quantity_unit="METRIC_TONNE",  # 10 tonnes
@@ -240,6 +246,7 @@ def worked_example_b() -> dict:
         supplier_name="Southern Harvest Foods LLP",
         product_name="Shelf-stable mango pulp",
         product_category="SHELF_STABLE_FOOD",
+        product_type_code="",
         capacity_quantity="20",
         capacity_unit="METRIC_TONNE",
         capacity_period="month",  # 20 MT/month
@@ -261,6 +268,7 @@ def worked_example_c() -> dict:
     requirement = requirement_payload(
         title="Industrial additive trial order",
         product_category="INDUSTRIAL_INPUT",
+        product_type_code="",
         specification_text="Synthetic industrial additive.",
         quantity_value="200",
         quantity_unit="KILOGRAM",  # 200 kg trial order
@@ -272,6 +280,7 @@ def worked_example_c() -> dict:
         1,
         product_name="Industrial additive",
         product_category="INDUSTRIAL_INPUT",
+        product_type_code="",
         capacity_quantity="5000",
         capacity_unit="KG",
         capacity_period="month",

@@ -11,7 +11,7 @@ D-28) and D-11 is closed, so the engine reads no embedding settings (NEW-29).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0.
+Status: Contract 0.5.0.
 
 Environment variables:
     MATCHING_ENGINE_HOST / MATCHING_ENGINE_PORT  bind address (default 127.0.0.1:8001)

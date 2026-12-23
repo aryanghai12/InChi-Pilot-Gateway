@@ -7,7 +7,7 @@ codes and technical payload bounds.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # D-21 (30 Nov 2026): the MVP engine IS the Baseline v2.2 deterministic rules
@@ -30,14 +30,17 @@ from enum import Enum
 #        delivery window, price unit, reviewer-confirmed evidence failure,
 #        candidate inclusion, active category); semantic health fields removed
 #        (NEW-29). Finalised after PR #130 merged, as v1.3-C8 requires.
-CONTRACT_VERSION = "0.4.0"
+# 0.5.0: product_type_code on the requirement and the candidate (BNCS Q5, Mohan Das
+#        review comments, December 2026).
+CONTRACT_VERSION = "0.5.0"
 
 # Version of the deterministic rule set implemented in services/eligibility.py and
 # services/preferences.py (Baseline v2.2 §9.2–§9.4). Bump whenever a rule's
 # behaviour changes. Django sends it with every request and stores it on every
 # run, including failed runs (AC-18, D-26). r2 implements the BNCS CFG
-# directions and the v1.3 conditions; finalised as v1.3-C8 requires.
-RULES_VERSION = "v2.2-rules-r2"
+# directions and the v1.3 conditions; finalised as v1.3-C8 requires. r3 adds the
+# product type exact-match eligibility gate (BNCS Q5).
+RULES_VERSION = "v2.2-rules-r3"
 
 SERVICE_NAME = "inchi-ai-matching"
 
@@ -91,9 +94,12 @@ class MatchingRule(str, Enum):
     (preferences) produces preference findings, not mandatory ones.
     UNSTRUCTURED_CRITERION holds buyer mandatory criteria recorded as free text,
     which no deterministic rule can evaluate; they are always Unknown.
+    PRODUCT_TYPE is the BNCS Q5 exact-match gate, evaluated right after category fit
+    for a category with approved product types (PRODUCT_TYPE_CODES_BY_CATEGORY).
     """
 
     CATEGORY_FIT = "CATEGORY_FIT"
+    PRODUCT_TYPE = "PRODUCT_TYPE"
     TECHNICAL_SPECIFICATION = "TECHNICAL_SPECIFICATION"
     QUANTITY_CAPACITY = "QUANTITY_CAPACITY"
     MOQ = "MOQ"
@@ -108,6 +114,7 @@ RULE_ORDER: tuple[MatchingRule, ...] = tuple(MatchingRule)
 
 RULE_LABELS: dict[MatchingRule, str] = {
     MatchingRule.CATEGORY_FIT: "Category fit",
+    MatchingRule.PRODUCT_TYPE: "Product type",
     MatchingRule.TECHNICAL_SPECIFICATION: "Technical specification",
     MatchingRule.QUANTITY_CAPACITY: "Quantity and capacity",
     MatchingRule.MOQ: "MOQ",
@@ -186,6 +193,19 @@ ACTIVE_CATEGORY_CODES = frozenset({"AGRICULTURE_FOOD"})
 
 # Reason code for a candidate the engine did not evaluate (v1.3 inactive category).
 NOT_INCLUDED_CATEGORY_NOT_ACTIVE = "category_not_active"
+
+# BNCS Q5 (Mohan Das review comments, December 2026): product_type_code is a mandatory,
+# dedicated registry field, separate from the category and declared attributes, with the
+# MVP values CUMIN_SEEDS and BLACK_PEPPER (registry and demand ProductTypeCode). It is an
+# exact-match eligibility gate that a buyer can never make Preferred, and a missing,
+# unrecognised or different candidate value gives NOT_ELIGIBLE: an explicit BNCS exception
+# to "missing = Unknown". Product types exist only for the categories listed here; a
+# requirement in one of them must name one, and a requirement in any other category must
+# not name one.
+PRODUCT_TYPE_CODES_BY_CATEGORY: dict[str, frozenset[str]] = {
+    "AGRICULTURE_FOOD": frozenset({"CUMIN_SEEDS", "BLACK_PEPPER"}),
+}
+PRODUCT_TYPE_CODE_KEY = "product_type_code"
 
 
 # Operator emitted by Django for criteria recorded as free text. No rule can

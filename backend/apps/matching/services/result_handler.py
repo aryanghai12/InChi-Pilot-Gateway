@@ -26,7 +26,7 @@ Nothing here records a disposition. Dispositions are human decisions (M7).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0. Django storage is implemented in
+Status: Contract 0.5.0. Django storage is implemented in
 apps.matching.models and apps.matching.services.persister.
 
 STRICT OWNERSHIP BOUNDARY:

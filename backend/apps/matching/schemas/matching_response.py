@@ -13,7 +13,7 @@ which run_matching() records as a failed run (D-26).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ CRITERION_OUTCOMES = {"PASS", "UNKNOWN", "FAIL"}
 PREFERENCE_OUTCOMES = {"MET", "NOT_MET", "UNKNOWN"}
 MATCHING_RULES = {
     "CATEGORY_FIT",
+    "PRODUCT_TYPE",
     "TECHNICAL_SPECIFICATION",
     "QUANTITY_CAPACITY",
     "MOQ",
