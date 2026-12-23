@@ -12,9 +12,10 @@ carry the buyer's configured attributes (docs/ai/MATCHING_CONTRACT.md §6).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
+# BNCS Q5: product_type_code is a built-in exact-match gate, not a configured criterion.
 # D-04 / D-05 are decided by Baseline v2.2: a fixed rule sequence and no weights.
 # No weight or weight key travels in the requirement.
 # BNCS CFG-01: each evidence criterion says whether presence is enough or a
@@ -97,6 +98,13 @@ class BuyerRequirementInput(ContractModel):
     )
     title: ShortText = ""
     product_category: Code = ""
+    product_type_code: Code = Field(
+        default="",
+        description=(
+            "BNCS Q5 product type (CUMIN_SEEDS or BLACK_PEPPER). Required for a category with "
+            "approved product types; compared by exact equality, never Preferred."
+        ),
+    )
     specification_text: LongText = ""
     target_market: Code = ""
 

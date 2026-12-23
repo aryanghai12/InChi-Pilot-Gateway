@@ -6,7 +6,7 @@
 | **Modules** | M6 (explainable matching), feeding M7 (human review and disposition) |
 | **Governing source** | [Baseline v2.2](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §9 (matching rules), §11 (worked examples), §12 (AC-12 to AC-18), §14.2 (AI boundary) |
 | **Decisions** | **D-21** (30 Nov 2026): the MVP engine is the v2.2 deterministic rules engine. **D-26**: on failure, the run fails with an error reference and no results; there is no alternative engine. D-04 and D-05 were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md), verbatim): confirmed with comments in Configuration Request v1.3 (14 Dec 2026, reference `CFG-v1.3-CONF-01`); D-25 names Mohan Das as approver of record. **D-28** (8 Dec 2026): semantic similarity not approved. |
-| **Status** | Engine and Django integration implemented to contract `0.4.0` and rules `v2.2-rules-r2`: the CFG directions as confirmed with comments in Configuration Request v1.3. PR #130 merged; versions finalised and post-merge regression run on `main` on 16 Dec 2026 ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §4). Semantic module fully removed (NEW-29, closed 22 Dec 2026). **Integrated on `main` (22 Dec 2026):** match-run storage and persister (Vishal), the match-run API with authorised retry, the disposition API and the Reviewer confirmed-failure action (Abhishek), the demand Ready gate for evidence assurance levels (NEW-33), and `price_unit` and the product archive state at the source ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §5). Waiting on: BNCS's final acceptance (v1.3-C8) and the cumin seeds and black pepper dictionary (v1.3-C6); the service-authentication decision (ISSUE-048); declared attributes at the source ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
+| **Status** | **Contract `0.5.0`, rules `v2.2-rules-r3` (PR from branch `fix/alok-product-type-gate`, 23 Dec 2026):** the BNCS Q5 product type exact-match gate, and no default evidence condition (APR-19). Before it, the engine and Django integration were implemented to contract `0.4.0` and rules `v2.2-rules-r2`: the CFG directions as confirmed with comments in Configuration Request v1.3. PR #130 merged; versions finalised and post-merge regression run on `main` on 16 Dec 2026 ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §4). Semantic module fully removed (NEW-29, closed 22 Dec 2026). **Integrated on `main` (22 Dec 2026):** match-run storage and persister (Vishal), the match-run API with authorised retry, the disposition API and the Reviewer confirmed-failure action (Abhishek), the demand Ready gate for evidence assurance levels (NEW-33), and `price_unit` and the product archive state at the source ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §5). Waiting on: BNCS's final acceptance (v1.3-C8) and the cumin seeds and black pepper dictionary (v1.3-C6); the service-authentication decision (ISSUE-048); declared attributes at the source ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) §9). |
 
 ## 1. Purpose and principles
 
@@ -18,6 +18,7 @@ The workstream matches one buyer requirement version against candidate supplier�
 **Principles:**
 - **Mandatory rules decide; preferences never do.** A confirmed mandatory failure gives `NOT_ELIGIBLE`, and preferences aren't even evaluated unless every mandatory criterion passes (AC-13, AC-15).
 - **Unknown is not a pass.** Missing values, different units, currencies, price units, bases or capacity periods, lead times not in days, and expired, missing or discrepant evidence all give Unknown and `INFORMATION_REQUIRED` (AC-14, AC-16, AC-17, CFG-02). Nothing is converted or guessed. Only a structured, comparable contradiction, or a Reviewer-confirmed evidence failure, gives Fail.
+- **Product type is an exact-match gate (BNCS Q5).** A product whose `product_type_code` is missing or differs from the requirement's is Fail and `NOT_ELIGIBLE`: BNCS's explicit exception to "missing = Unknown". Product type can never be a criterion or a preference.
 - **Only eligible candidates enter a run (CFG-05, v1.3).** Django prefilters out suppliers that are not Active (Complete counts as Active for the MVP, through a versioned mapping), archived products, and products whose own latest Review Complete assessment is not `READY_FOR_MATCHING`. The engine reports candidates in a Phase 2 category as not included. Both are recorded as not included and get no eligibility result. Only Agriculture & Food (`AGRICULTURE_FOOD`) is active; a requirement in any other category is blocked before a run.
 - **No hidden weights.** There are no scores, ranks, weights or confidence percentages anywhere (D-05, §9.4).
 - **Explicit failure (D-26).** If rule evaluation can't be completed, the run fails with an error reference, preserved input and rules versions, an audit event and a safe message. There is no partial result, no mandatory-rule bypass and no alternative or fallback engine. The engine never records a disposition.
@@ -37,7 +38,7 @@ backend/
 |---|---|
 | `services/matching_service.py` | `run_matching()`. Applies the requirement gate (no run unless Ready for Matching, AC-12), the CFG-05 prefilter, builds the request, calls the engine, checks the response answers the request (#119), and turns every engine-side failure into a failed outcome with an error reference (D-26). |
 | `services/request_builder.py` | Maps `BuyerRequirement` read-only to the contract. Free-text criteria become `manual_review`. Evidence entries carry the CFG-01 verification level. |
-| `services/supplier_selector.py` | CFG-05 prefilter (`prefilter_candidates`, `latest_review_complete_assessment`). Maps registry `Product` and `Supplier` to candidates: input versions, and evidence conditions per v2.2 §7 (AC-05 default). Defines no query; candidate queries are Vishal's. |
+| `services/supplier_selector.py` | CFG-05 prefilter (`prefilter_candidates`, `latest_review_complete_assessment`). Maps registry `Product` and `Supplier` to candidates: input versions, the product type (BNCS Q5), and evidence conditions per v2.2 §7 with no default (APR-19: a condition not explicitly recorded is sent empty, so it satisfies no criterion). Defines no query; candidate queries are Vishal's. |
 | `services/result_handler.py` | Builds `MatchRunRecord` (including the not-included candidates) and `MatchResultRecord`. Stores the run and its audit event atomically through Vishal's persister. |
 | `services/weekly_summary.py` | Weekly counts for reports |
 | `integrations/ai_engine_client.py` | Standard-library HTTP client with typed errors |
@@ -57,7 +58,7 @@ The DRF endpoints, serializers and permissions (`views.py`, `serializers.py`, `u
 | `schemas/` | Pydantic contract; `CandidateResult` enforces §9.3 and rule 10 |
 | `api/`, `main.py` | `POST /match`, `GET /health`, and the error envelope with `error_reference` |
 
-## 3. Pipeline (rules `v2.2-rules-r2`)
+## 3. Pipeline (rules `v2.2-rules-r3`)
 
 ```mermaid
 flowchart TD
@@ -67,7 +68,7 @@ flowchart TD
     Q --> B["POST /match: requirement, admitted candidates with input versions, rules version, evaluation date"]
     B --> C["Rule 1 gate + requirement validation (§9.1)"]
     C -->|"Invalid / incomplete"| F["Error envelope + error reference, no results (D-26)"]
-    C --> D["Rules 2–8 per candidate: category, specification, monthly capacity, MOQ, lead time in days, evidence (CFG-01), price range (CFG-07)"]
+    C --> D["Rules 2–8 per candidate: category, product type (exact match, BNCS Q5), specification, monthly capacity, MOQ, lead time in days, evidence (CFG-01), price range (CFG-07)"]
     D --> E["§9.3: any FAIL → NOT_ELIGIBLE; else any UNKNOWN → INFORMATION_REQUIRED; else ELIGIBLE"]
     E -->|ELIGIBLE only| P["Rule 10: preferences Met / Not Met / Unknown"]
     E --> G["§9.4 deterministic explanation"]
@@ -96,7 +97,7 @@ Any future AI experiment needs a new BNCS approval; the only one proposed is dra
 
 | Partner | Boundary |
 |---|---|
-| **Abhishek (C5)** | The match-run API that calls `run_matching()` with each product's linked assessments and Vishal's persister, the authorised retry, the disposition API and the Reviewer confirmed-failure action (`match_run`, `disposition` policies, UNAPPROVED D-09). Built on contract `0.4.0`. |
+| **Abhishek (C5)** | The match-run API that calls `run_matching()` with each product's linked assessments and Vishal's persister, the authorised retry, the disposition API and the Reviewer confirmed-failure action (`match_run`, `disposition` policies, UNAPPROVED D-09). Built on contract `0.4.0`; `product_type_code` in the serializers and the Ready gate (PR #160), which contract `0.5.0` sends to the engine. |
 | **Vishal (C6)** | `MatchRun`, `MatchResult`, `MatchDisposition` and `ConfirmedEvidenceFailure` models and `DjangoMatchRunPersister`; candidate queries; `seed_demo`; attribute storage and v2.2 controlled values (D-23) |
 | **Adrika (C3)** | Structured criteria in the field dictionary. Issues configuration v1.3 for BNCS. With Alok, the CFG-06/CFG-11 attribute dictionary ([proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md)). Explanation wording. |
 | **Priyanka (C4)** | Shows results, findings, "Met X of Y" and explanations, with no scores or percentages, and failures with their reference |
@@ -115,6 +116,9 @@ Any future AI experiment needs a new BNCS approval; the only one proposed is dra
 | CFG-04 | Categories | **v1.3:** Agriculture & Food (`AGRICULTURE_FOOD`) active; second category Phase 2. D-02/CRQ-001 source goes in the closure package. |
 | CFG-06 + CFG-11 | Attribute dictionary (cumin seeds, black pepper) | Proposal skeleton with stable IDs; Adrika completes; submitted separately to BNCS before implementation |
 | D-25 | Approver of record | **Decided:** Mohan Das, BNCS Product Authority |
+| Q5 | Product type | **Decided by BNCS** (Mohan Das review comments on the attribute dictionary, December 2026): mandatory `product_type_code` (`CUMIN_SEEDS`, `BLACK_PEPPER`), exact-match gate, never Preferred, missing or mismatched `NOT_ELIGIBLE`. Implemented in rules `v2.2-rules-r3`. Aryan to record it in the decision register. |
+| APR-19 | Evidence condition | **BNCS: may proceed** (Mohan Das comments on the Decision and Approval Request): explicit, no default. Implemented in `supplier_selector`. Aryan to record it. |
+| APR-18 | Evidence matched by IDs, not names | **Not implemented:** needs controlled evidence types and criterion IDs at the source first ([MATCHING_CONTRACT.md](MATCHING_CONTRACT.md) O-11) |
 | D-23 | Controlled values (category, unit) | Open for categories. The engine accepts both category lists and maps neither onto the other. Units are settled by CFG-03. |
 | D-11 | Embedding model | **Closed, not approved** (BNCS, 8 Dec 2026; D-28). Semantic module removed (NEW-29). |
 | TD-11 | Engine as its own Compose service | Approved with the stack (D-01, 30 Nov 2026) |

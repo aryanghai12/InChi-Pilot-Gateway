@@ -15,7 +15,8 @@ Preferences come from two places in the requirement:
   Reviewer-confirmed failure -> NOT_MET, otherwise UNKNOWN).
 
 Export-market and language criteria (CFG-10) may only appear here, never as
-mandatory criteria.
+mandatory criteria. product_type_code may never appear here (BNCS Q5: it is an
+exact-match eligibility gate, never Preferred).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
@@ -36,6 +37,7 @@ from ai_matching.services.eligibility import (
     assess_evidence,
     evaluate_criterion,
     parse_criterion,
+    refuse_product_type_key,
 )
 from ai_matching.services.preprocessing import EvidenceRequirement, normalise_text
 
@@ -67,6 +69,10 @@ def parse_preferences(
     """Validate every preference once per run. A structured preference with a bad operator or value fails the run."""
     parsed: list[ParsedPreference] = []
     for i, pref in enumerate(preferences):
+        # BNCS Q5: product type is an exact-match gate and can never be Preferred.
+        refuse_product_type_key(
+            pref.preference_key, f"requirement.preference_criteria.{i}"
+        )
         value: dict[str, Any] = pref.value or {}
         operator = value.get("operator")
         if isinstance(operator, str) and operator:

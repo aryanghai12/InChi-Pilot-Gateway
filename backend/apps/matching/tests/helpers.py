@@ -1,8 +1,9 @@
 """
-Synthetic payload helpers for Django matching integration tests (contract 0.4.0).
+Synthetic payload helpers for Django matching integration tests (contract 0.5.0).
 
 All values are synthetic. The baseline requirement and candidate are ELIGIBLE
-under the v2.2 rules; criterion keys are examples of the data shape, not
+under the v2.2 rules, with the same product type (CUMIN_SEEDS) so the BNCS Q5
+gate passes; criterion keys are examples of the data shape, not
 approved business criteria.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
@@ -35,6 +36,7 @@ def requirement(**overrides) -> BuyerRequirementPayload:
         "requirement_status": "ready_for_matching",
         "title": "Synthetic valve bodies",
         "product_category": "AGRICULTURE_FOOD",
+        "product_type_code": "CUMIN_SEEDS",
         "specification_text": "Synthetic stainless steel valve body.",
         "target_market": "CN",
         "quantity_value": Decimal(8000),
@@ -71,6 +73,7 @@ def candidate(index: int = 1, **overrides) -> SupplierCandidatePayload:
         "supplier_name": "Synthetic Supplier",
         "supplier_country": "IN",
         "product_category": "Agriculture & Food",
+        "product_type_code": "CUMIN_SEEDS",
         "description": "Synthetic stainless steel valve body.",
         "origin": "IN",
         "moq_value": Decimal("1000.00"),

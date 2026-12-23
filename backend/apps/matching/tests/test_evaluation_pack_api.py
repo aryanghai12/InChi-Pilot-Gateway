@@ -13,6 +13,13 @@ one case of docs/ai/EVALUATION_PACK.md, with the same ID:
   event; then an authorised retry that is a new, independent run.
 * EV-27: the stored run keeps its true execution time (started_at, finished_at; UTC)
   separately from the as-of evaluation date.
+* EV-18 (BNCS Q5, contract 0.5.0): the product and requirement product_type_code reach
+  the engine; a mismatch or a missing product type is Product Type FAIL and NOT_ELIGIBLE.
+* APR-19: an evidence item with no explicitly recorded condition cannot satisfy a
+  criterion (UNKNOWN); recording the condition explicitly is what lets it pass.
+
+The shared fixtures (MatchRunApiBase) create a product and a requirement without a
+product type; setUp gives both CUMIN_SEEDS, as the demand Ready gate requires.
 
 The engine adapter answers like AIEngineClient.match: a parsed response on 200, otherwise
 MatchingEngineResponseError built from the engine's error envelope.
@@ -57,6 +64,7 @@ REQUIRE_ENGINE_TESTS = os.environ.get("REQUIRE_ENGINE_TESTS") == "1"
 REQUIREMENTS = "/api/v1/requirements/"
 EVIDENCE_TYPE = "PHYTOSANITARY_CERTIFICATE"
 NO_ASSURANCE_LEVEL = [{"document_name": EVIDENCE_TYPE, "is_mandatory": True}]
+CUMIN, PEPPER = "CUMIN_SEEDS", "BLACK_PEPPER"
 
 
 class _InProcessEngine:
@@ -88,6 +96,27 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
     def setUp(self):
         super().setUp()
         self.engine = _InProcessEngine()
+        self.set_product_type(self.product, CUMIN)
+        self.set_product_type(self.requirement, CUMIN)
+
+    @staticmethod
+    def set_product_type(record, code):
+        type(record).objects.filter(pk=record.pk).update(product_type_code=code)
+        record.refresh_from_db()
+
+    def make_requirement(self, **overrides):
+        overrides.setdefault("product_type_code", CUMIN)
+        return super().make_requirement(**overrides)
+
+    def only_result(self, requirement=None):
+        response = self.start(requirement)
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
+        body = response.json()
+        self.assertEqual(body["status"], "completed", body)
+        [result] = body["results"]
+        return result
 
     def mark_ready(self, requirement):
         return self.client_as(self.analyst).post(
@@ -229,3 +258,65 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
         self.assertEqual(run.started_at.utcoffset(), UTC.utcoffset(None))
         self.assertEqual(run.evaluation_date, timezone.localdate(run.started_at))
         self.assertEqual(run.rules_version, RULES_VERSION)
+
+    # EV-18 -------------------------------------------------------------------------------
+
+    def product_type_finding(self, result):
+        [finding] = [
+            f for f in result["mandatory_findings"] if f["rule"] == "PRODUCT_TYPE"
+        ]
+        return finding
+
+    def test_ev18_product_types_reach_the_engine_and_a_match_passes(self):
+        result = self.only_result()
+        [request] = self.engine.requests
+        self.assertEqual(request.requirement.product_type_code, CUMIN)
+        self.assertEqual(request.candidates[0].product_type_code, CUMIN)
+        self.assertEqual(self.product_type_finding(result)["outcome"], "PASS")
+
+    def test_ev18_mismatched_product_type_is_not_eligible_through_the_endpoint(self):
+        """EV-18: a black pepper product against a cumin seeds requirement; stored with its finding."""
+        self.set_product_type(self.product, PEPPER)
+        result = self.only_result()
+        self.assertEqual(result["eligibility_result"], "NOT_ELIGIBLE")
+        finding = self.product_type_finding(result)
+        self.assertEqual(finding["outcome"], "FAIL")
+        self.assertIn(PEPPER, finding["detail"])
+        stored = MatchResult.objects.get(candidate_id=str(self.product.pk))
+        self.assertEqual(stored.eligibility_result, "NOT_ELIGIBLE")
+
+    def test_ev18_product_without_a_product_type_is_not_eligible(self):
+        """BNCS: a missing product type is NOT_ELIGIBLE, never INFORMATION_REQUIRED."""
+        self.set_product_type(self.product, "")
+        result = self.only_result()
+        self.assertEqual(result["eligibility_result"], "NOT_ELIGIBLE")
+        self.assertEqual(self.product_type_finding(result)["outcome"], "FAIL")
+
+    # APR-19 ------------------------------------------------------------------------------
+
+    def evidence_outcome(self, **evidence):
+        EvidenceItem.objects.create(
+            product=self.product,
+            document_type=EVIDENCE_TYPE,
+            evidence_reference="SYNTHETIC-PHYTO-APR19",
+            **evidence,
+        )
+        result = self.only_result()
+        [finding] = [
+            f for f in result["mandatory_findings"] if EVIDENCE_TYPE in f["detail"]
+        ]
+        return finding["outcome"], self.engine.requests[-1].candidates[0].evidence[0]
+
+    def test_apr19_unreviewed_evidence_has_no_default_condition(self):
+        """APR-19: the registry default "unreviewed" is not a condition, so it cannot pass even presence."""
+        # review_status is left at the registry default, "unreviewed".
+        outcome, sent = self.evidence_outcome()
+        self.assertEqual(sent.condition, "")
+        self.assertEqual(outcome, "UNKNOWN")
+
+    def test_apr19_an_explicitly_recorded_condition_is_used(self):
+        outcome, sent = self.evidence_outcome(
+            review_status="document_received_unverified"
+        )
+        self.assertEqual(sent.condition, "DOCUMENT_RECEIVED_UNVERIFIED")
+        self.assertEqual(outcome, "PASS")  # the requirement asks for presence only

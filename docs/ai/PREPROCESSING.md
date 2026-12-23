@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Implemented; contract `0.4.0`, with the BNCS CFG directions ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md)): units per CFG-03 (approved), countries per CFG-12. |
+| **Status** | Implemented; contract `0.5.0` (adds the exact product type code, BNCS Q5), with the BNCS CFG directions ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md)): units per CFG-03 (approved), countries per CFG-12. |
 | **Owner** | Alok Tiwari (C7) |
 | **Code** | [`backend/ai_matching/services/preprocessing.py`](../../backend/ai_matching/services/preprocessing.py), tests in [`test_preprocessing.py`](../../backend/ai_matching/tests/test_preprocessing.py) |
 

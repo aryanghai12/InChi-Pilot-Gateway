@@ -15,7 +15,7 @@ Configuration (environment variables):
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0.
+Status: Contract 0.5.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # TD-11: the engine runs as its own `matching` Compose service; mentor confirmation pending.
