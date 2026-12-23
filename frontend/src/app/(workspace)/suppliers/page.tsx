@@ -13,6 +13,8 @@ import {
   ProductTypeCode,
   EvidenceMetadata,
   EvidenceItemRequest,
+  EvidenceVerifyCondition,
+  EvidenceVerifyRequest,
   ConfirmedEvidenceFailure,
   ConfirmEvidenceFailureRequest,
   CurrentUser,
@@ -63,6 +65,19 @@ export default function SuppliersPage() {
 
   useEscapeKey(Boolean(selectedEvidenceForFailure), closeFailureModal);
 
+  const [selectedEvidenceForVerify, setSelectedEvidenceForVerify] = useState<EvidenceMetadata | null>(null);
+  const [verifyCondition, setVerifyCondition] = useState<EvidenceVerifyCondition>("document_received_unverified");
+  const [verifyReason, setVerifyReason] = useState("");
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+
+  const closeVerifyModal = () => {
+    setSelectedEvidenceForVerify(null);
+    setVerifyReason("");
+    setVerifyError(null);
+  };
+
+  useEscapeKey(Boolean(selectedEvidenceForVerify), closeVerifyModal);
+
   const { data: currentUser } = useQuery<CurrentUser | null>({
     queryKey: ["currentUser"],
     queryFn: async () => {
@@ -77,6 +92,8 @@ export default function SuppliersPage() {
   });
 
   const canConfirmFailure = currentUser?.role === "reviewer";
+  const canRecordEvidenceCondition =
+    currentUser?.role === "commercial_analyst" || currentUser?.role === "platform_admin";
 
   // Notification Banner
   const [notification, setNotification] = useState<{
@@ -636,6 +653,52 @@ export default function SuppliersPage() {
       );
     },
   });
+
+  const verifyEvidenceMutation = useMutation({
+    mutationFn: ({ evidenceId, payload }: { evidenceId: string; payload: EvidenceVerifyRequest }) =>
+      apiFetch<EvidenceMetadata>(`/api/v1/evidence/${encodeURIComponent(evidenceId)}/verify/`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["evidence", selectedSupplierId] });
+      closeVerifyModal();
+      setNotification({
+        type: "success",
+        title: "Evidence Condition Recorded",
+        message: "Evidence condition updated and audited.",
+      });
+    },
+    onError: (err) => {
+      const fieldMsg =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.condition || []),
+              ...(err.fieldErrors.evidence_condition || []),
+              ...(err.fieldErrors.reason || []),
+            ].join(" ")
+          : "";
+      setVerifyError(
+        fieldMsg || (err instanceof ApiError ? err.message : "Failed to record evidence condition.")
+      );
+    },
+  });
+
+  const handleVerifyEvidenceSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetId = selectedEvidenceForVerify?.id || selectedEvidenceForVerify?.evidence_id || "";
+    if (!targetId || !canRecordEvidenceCondition) return;
+    const trimmedReason = verifyReason.trim();
+    if (!trimmedReason) {
+      setVerifyError("A reason is required when recording an evidence condition.");
+      return;
+    }
+    setVerifyError(null);
+    verifyEvidenceMutation.mutate({
+      evidenceId: targetId,
+      payload: { condition: verifyCondition, reason: trimmedReason },
+    });
+  };
 
   const handleConfirmFailureSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1307,6 +1370,19 @@ export default function SuppliersPage() {
                             )}
                             <StatusBadge status={evd.presence_status} />
                             <StatusBadge status={evd.review_status} />
+                            {(evd.id || evd.evidence_id) && canRecordEvidenceCondition && (
+                              <Button
+                                variant="outline"
+                                onClick={() => {
+                                  setSelectedEvidenceForVerify(evd);
+                                  setVerifyCondition("document_received_unverified");
+                                  setVerifyReason("");
+                                  setVerifyError(null);
+                                }}
+                              >
+                                Record Condition
+                              </Button>
+                            )}
                             {(evd.id || evd.evidence_id) && (
                               <Button
                                 variant="secondary"
@@ -1684,6 +1760,84 @@ export default function SuppliersPage() {
                 </Button>
                 <Button variant="primary" type="submit" isLoading={createEvidenceMutation.isPending}>
                   Record Evidence Reference
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Record Evidence Condition (POST /api/v1/evidence/{id}/verify/) */}
+      {selectedEvidenceForVerify && (
+        <div className={styles.modalOverlay} onClick={closeVerifyModal}>
+          <div
+            className={styles.modalDialog}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Record Evidence Condition"
+          >
+            <div className={styles.modalHeader}>
+              <div>
+                <h2 className={styles.modalTitle}>Record Evidence Condition</h2>
+                <p className={styles.modalSubtitle}>
+                  {selectedEvidenceForVerify.document_type} — {selectedEvidenceForVerify.document_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.closeButton}
+                onClick={closeVerifyModal}
+                aria-label="Close"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleVerifyEvidenceSubmit}
+              className={styles.modalBody}
+              style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}
+            >
+              <FormField label="Evidence Condition (UNAPPROVED – D-09)" htmlFor="evd_condition" required>
+                <Select
+                  id="evd_condition"
+                  value={verifyCondition}
+                  onChange={(e) => setVerifyCondition(e.target.value as EvidenceVerifyCondition)}
+                >
+                  <option value="document_received_unverified">Document Received (Unverified)</option>
+                  <option value="official_source_checked">Official Source Checked</option>
+                  <option value="third_party_report_received_unverified">Third Party Report Received (Unverified)</option>
+                  <option value="third_party_report_source_checked">Third Party Report Source Checked</option>
+                  <option value="self_declared">Self Declared</option>
+                  <option value="not_provided">Not Provided</option>
+                  <option value="expired">Expired</option>
+                  <option value="discrepancy">Discrepancy</option>
+                  <option value="not_applicable">Not Applicable</option>
+                </Select>
+              </FormField>
+
+              <FormField label="Reason" htmlFor="evd_verify_reason" required>
+                <Textarea
+                  id="evd_verify_reason"
+                  rows={2}
+                  placeholder="Basis for recording this evidence condition..."
+                  value={verifyReason}
+                  onChange={(e) => setVerifyReason(e.target.value)}
+                  required
+                />
+              </FormField>
+
+              {verifyError && (
+                <AlertBanner type="error" title="Validation Error" message={verifyError} />
+              )}
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+                <Button type="button" variant="outline" onClick={closeVerifyModal}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" isLoading={verifyEvidenceMutation.isPending}>
+                  Save Condition
                 </Button>
               </div>
             </form>

@@ -261,6 +261,22 @@ export interface EvidenceItem {
   updated_at?: string;
 }
 
+export type EvidenceVerifyCondition =
+  | "not_provided"
+  | "self_declared"
+  | "document_received_unverified"
+  | "official_source_checked"
+  | "third_party_report_received_unverified"
+  | "third_party_report_source_checked"
+  | "expired"
+  | "discrepancy"
+  | "not_applicable";
+
+export interface EvidenceVerifyRequest {
+  condition: EvidenceVerifyCondition;
+  reason: string;
+}
+
 export interface EvidenceItemRequest {
   subject_type?: EvidenceSubjectType;
   subject_id?: string;

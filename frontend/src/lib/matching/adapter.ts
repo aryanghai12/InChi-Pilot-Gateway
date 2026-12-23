@@ -41,6 +41,11 @@ function mapCriterionOutcome(value: string): CriterionGateOutcome {
   return "insufficient_data";
 }
 
+function formatRuleLabel(rule: string | undefined, criterionKey: string | undefined, index: number): string {
+  if (rule === "PRODUCT_TYPE") return "Product type";
+  return rule || criterionKey || `Criterion ${index + 1}`;
+}
+
 function mapPreferenceOutcome(value: string): PreferenceOutcomeValue {
   const upper = value.toUpperCase();
   if (upper === "MET") return "MET";
@@ -71,7 +76,7 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
     const eligibility = mapEligibility(r.eligibility_result);
     const criteria: CriterionEvaluation[] = (r.mandatory_findings || []).map((f, idx) => ({
       criterion_key: f.criterion_key || f.rule || `CRIT-${idx + 1}`,
-      criterion_name: f.rule || f.criterion_key || `Criterion ${idx + 1}`,
+      criterion_name: formatRuleLabel(f.rule, f.criterion_key, idx),
       outcome: mapCriterionOutcome(f.outcome),
       required_value: f.rule || "Mandatory rule",
       declared_value: f.outcome,
