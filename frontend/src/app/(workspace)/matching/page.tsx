@@ -6,7 +6,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./matching.module.css";
 import { apiFetch } from "@/lib/api/client";
 import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
+import { isRequirementEligibleForMatchRun } from "@/lib/requirements/completeness";
+import { fromDispositionCode, normalizeApiMatchRun, toDispositionCode } from "@/lib/matching/adapter";
 import {
+  ApiDispositionRecord,
+  ApiMatchRun,
   MatchRun,
   RankedCandidate,
   BuyerRequirement,
@@ -23,310 +27,6 @@ import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
-/**
- * ============================================================================
- * Canonical Baseline v2.2 Worked Examples (Section 11)
- * High-fidelity synthetic match run covering:
- * - Candidate 1: Eligible (#1 Ranked, met 4/4 preferences, all gates passed)
- * - Candidate 2: Information Required (Unranked, missing phytosanitary cert)
- * - Candidate 3: Not Eligible (Unranked, failed price & MOQ hard gates)
- * ============================================================================
- */
-const CANONICAL_BASELINE_REQUIREMENT: BuyerRequirement = {
-  requirement_id: "BUY-2026-001",
-  buyer_organisation_name: "Shanghai Precision Machinery Imp & Exp Corp",
-  buyer_reference: "SPM-2026-VALVE-09",
-  owner_user_id: "priyanka.singh",
-  target_market: "China (Tier-1 Coastal Manufacturing Hubs)",
-  product_category_id: "Engineering Goods",
-  requirement_title: "Precision Industrial Valve Bodies & Flow Assemblies",
-  product_specifications: "Stainless steel valve bodies VB-40, alloy grade 316, CNC precision machined to ISO standards.",
-  quantity_value: 10000,
-  quantity_unit: "pieces",
-  order_frequency: "Monthly",
-  target_price_min: 40,
-  target_price_max: 48,
-  currency_code: "USD",
-  price_basis: "FOB Nhava Sheva",
-  delivery_location: "Shanghai Port, China",
-  required_lead_time_value: 30,
-  required_lead_time_unit: "days",
-  requirement_status: "Ready for Matching",
-  completeness_status: "Complete",
-  version: 1,
-  matching_ready: true,
-};
-
-const CANONICAL_BASELINE_RUN: MatchRun = {
-  run_id: "RUN-2026-001",
-  requirement_id: "BUY-2026-001",
-  requirement_title: "Precision Industrial Valve Bodies & Flow Assemblies",
-  requirement_version: 1,
-  criteria_version: "v2.2-approved",
-  status: "completed",
-  created_at: new Date().toISOString(),
-  total_candidates: 3,
-  eligible_count: 1,
-  insufficient_data_count: 1,
-  excluded_count: 1,
-  ranked: [
-    {
-      candidate_id: "CAND-001",
-      supplier_id: "SUP-001",
-      supplier_name: "Bharat Precision Components Pvt Ltd",
-      product_id: "PRD-001",
-      product_name: "Stainless steel valve body VB-40",
-      eligibility: "eligible",
-      rank: 1, // Only eligible candidates carry rank (M6-AC1)
-      readiness_status: "Ready for Matching",
-      preferences_met_count: 4,
-      preferences_total_count: 4,
-      declared_price: "$45.00 USD / pc",
-      moq: "1,000 pcs",
-      fob_port: "Nhava Sheva Port, India",
-      lead_time: "28 days",
-      criteria: [
-        {
-          criterion_key: "HS_CODE_MATCH",
-          criterion_name: "Harmonized System (HS) Code Match",
-          outcome: "pass",
-          required_value: "8481.80.30 (Precision Industrial Valves)",
-          declared_value: "8481.80.30 declared on product registration",
-          detail: "Exact HS code alignment confirmed against export declarations.",
-        },
-        {
-          criterion_key: "MAX_UNIT_PRICE",
-          criterion_name: "Maximum Unit Price Ceiling",
-          outcome: "pass",
-          required_value: "Max $48.00 USD / pc FOB",
-          declared_value: "$45.00 USD / pc FOB Nhava Sheva",
-          detail: "Supplier price is within the buyer's maximum allowable budget.",
-        },
-        {
-          criterion_key: "MIN_ORDER_QTY",
-          criterion_name: "Minimum Order Quantity (MOQ)",
-          outcome: "pass",
-          required_value: "Min 1,000 pcs per order",
-          declared_value: "MOQ: 1,000 pcs (Monthly capacity: 10,000 pcs)",
-          detail: "Supplier batch capacity matches buyer minimum order constraint.",
-        },
-        {
-          criterion_key: "EXPORT_PORT_COMPAT",
-          criterion_name: "Designated Export Port & Incoterm",
-          outcome: "pass",
-          required_value: "FOB Indian West Coast Port (Nhava Sheva/Mundra)",
-          declared_value: "FOB Nhava Sheva Port declared",
-          detail: "Direct shipping lane available to Shanghai Port.",
-        },
-        {
-          criterion_key: "MANUFACTURER_STATUS",
-          criterion_name: "Direct Manufacturer Legal Entity",
-          outcome: "pass",
-          required_value: "Direct Manufacturer (Not Trader)",
-          declared_value: "Registered Manufacturer (GSTIN: 24AAACB1234D1Z5)",
-          detail: "Supplier operates dedicated production facility in Vadodara, Gujarat.",
-        },
-      ],
-      preferences: [
-        {
-          preference_key: "PREF-01",
-          preference_name: "Mandarin Technical Datasheet",
-          is_met: true,
-          preferred_condition: "Mandarin documentation available",
-          supplier_capability: "Draft Mandarin technical datasheet on record",
-        },
-        {
-          preference_key: "PREF-02",
-          preference_name: "ISO 9001:2015 Quality Certificate",
-          is_met: true,
-          preferred_condition: "ISO 9001 certified manufacturer",
-          supplier_capability: "ISO 9001:2015 Certificate uploaded (ISO-9001-2015-BPC.pdf)",
-        },
-        {
-          preference_key: "PREF-03",
-          preference_name: "Technical Drawings & Tolerances",
-          is_met: true,
-          preferred_condition: "Dimensional CAD drawings provided",
-          supplier_capability: "Dimensional test reports & CNC drawings on record",
-        },
-        {
-          preference_key: "PREF-04",
-          preference_name: "Delivery Lead Time <= 30 Days",
-          is_met: true,
-          preferred_condition: "Lead time 30 calendar days or less",
-          supplier_capability: "Declared lead time: 28 calendar days",
-        },
-      ],
-      warnings: [],
-      explanation: [
-        "All mandatory commercial and regulatory hard gates satisfied.",
-        "Met 4 of 4 transparent buyer preferences without hidden weights.",
-        "China Readiness: Ready for Matching on record.",
-      ],
-      disposition: "Pending Review",
-      history: [],
-    },
-  ],
-  insufficient_data: [
-    {
-      candidate_id: "CAND-002",
-      supplier_id: "SUP-002",
-      supplier_name: "Deccan Agro & Spices Exports",
-      product_id: "PRD-002",
-      product_name: "Organic Dehydrated White Onion Powder (Mesh 80-100)",
-      eligibility: "insufficient_data",
-      rank: null, // Ineligible candidates must not be ranked (M6-AC4)
-      readiness_status: "Information Required",
-      preferences_met_count: 2,
-      preferences_total_count: 4,
-      declared_price: "$3.20 USD / kg",
-      moq: "5,000 kg",
-      fob_port: "Mundra Port, India",
-      lead_time: "Unstated",
-      criteria: [
-        {
-          criterion_key: "HS_CODE_MATCH",
-          criterion_name: "Harmonized System (HS) Code Match",
-          outcome: "pass",
-          required_value: "0712.20.00 (Dehydrated Allium / Onion)",
-          declared_value: "0712.20.00 declared",
-          detail: "HS code alignment confirmed.",
-        },
-        {
-          criterion_key: "MAX_UNIT_PRICE",
-          criterion_name: "Maximum Unit Price Ceiling",
-          outcome: "pass",
-          required_value: "Max $3.50 USD / kg",
-          declared_value: "$3.20 USD / kg",
-          detail: "Price is within budget bounds.",
-        },
-        {
-          criterion_key: "PHYTOSANITARY_CERT",
-          criterion_name: "Mandatory Export Certificate",
-          outcome: "insufficient_data",
-          required_value: "Valid Phytosanitary Inspection Certificate on record",
-          declared_value: "No certificate uploaded (Missing from vault)",
-          detail: "M6-AC2: Unknown is not a pass. Mandatory regulatory evidence is missing.",
-        },
-        {
-          criterion_key: "LEAD_TIME_SPEC",
-          criterion_name: "Commercial Lead Time Definition",
-          outcome: "insufficient_data",
-          required_value: "Standard delivery lead time in calendar days",
-          declared_value: "Value unstated in registration",
-          detail: "Supplier profile has not specified order fulfillment lead time.",
-        },
-      ],
-      preferences: [
-        {
-          preference_key: "PREF-01",
-          preference_name: "Mandarin Packaging Specifications",
-          is_met: false,
-          preferred_condition: "Mandarin labeling samples available",
-          supplier_capability: "English only; no Mandarin draft available",
-        },
-        {
-          preference_key: "PREF-02",
-          preference_name: "FSSAI / APEDA Export Registration",
-          is_met: true,
-          preferred_condition: "APEDA registered exporter",
-          supplier_capability: "APEDA registration reference on record",
-        },
-      ],
-      warnings: [
-        {
-          flag: "MISSING_MANDATORY_EVIDENCE",
-          field: "phytosanitary_certificate",
-          message: "Phytosanitary inspection certificate has not been provided in the document vault.",
-        },
-        {
-          flag: "DATA_GAP",
-          field: "lead_time_days",
-          message: "Standard lead time is unstated, blocking deterministic readiness evaluation.",
-        },
-      ],
-      explanation: [
-        "Phytosanitary inspection certificate not uploaded on record.",
-        "Per M6-AC2 & M7-AC5, candidates with unknown or missing mandatory criteria cannot be accepted for commercial follow-up.",
-      ],
-      disposition: "Pending Review",
-      history: [],
-    },
-  ],
-  excluded: [
-    {
-      candidate_id: "CAND-003",
-      supplier_id: "SUP-003",
-      supplier_name: "Shreeji Solar PV Panels Ltd",
-      product_id: "PRD-003",
-      product_name: "Monocrystalline Solar PV Module 540W",
-      eligibility: "excluded",
-      rank: null, // Ineligible candidates must not be ranked (M6-AC4)
-      readiness_status: "Not Currently Eligible",
-      preferences_met_count: 1,
-      preferences_total_count: 4,
-      declared_price: "$120.00 USD / panel",
-      moq: "5,000 units",
-      fob_port: "Pipavav Port, India",
-      lead_time: "45 days",
-      criteria: [
-        {
-          criterion_key: "MAX_UNIT_PRICE",
-          criterion_name: "Maximum Unit Price Ceiling",
-          outcome: "fail",
-          required_value: "Max $95.00 USD / unit",
-          declared_value: "$120.00 USD / unit declared",
-          detail: "Declared price exceeds buyer's maximum acceptable commercial limit by $25.00 USD.",
-        },
-        {
-          criterion_key: "MIN_ORDER_QTY",
-          criterion_name: "Minimum Order Quantity (MOQ)",
-          outcome: "fail",
-          required_value: "Max MOQ 2,000 units",
-          declared_value: "Declared MOQ: 5,000 units",
-          detail: "Supplier's minimum order volume exceeds the buyer's required delivery scale.",
-        },
-        {
-          criterion_key: "HS_CODE_MATCH",
-          criterion_name: "Harmonized System (HS) Code Match",
-          outcome: "pass",
-          required_value: "8541.40.11",
-          declared_value: "8541.40.11",
-          detail: "HS code match confirmed.",
-        },
-      ],
-      preferences: [
-        {
-          preference_key: "PREF-01",
-          preference_name: "IEC 61215 / 61730 Certification",
-          is_met: true,
-          preferred_condition: "IEC certification on record",
-          supplier_capability: "IEC certificate on record",
-        },
-      ],
-      warnings: [
-        {
-          flag: "CRITICAL_CONSTRAINT_FAILED",
-          field: "target_price_max",
-          message: "Unit price exceeds maximum budget constraint.",
-        },
-        {
-          flag: "MOQ_CONSTRAINT_FAILED",
-          field: "quantity_value",
-          message: "Supplier minimum order quantity is higher than buyer requirement.",
-        },
-      ],
-      explanation: [
-        "Failed mandatory hard gate: Declared unit price ($120.00 USD) exceeds maximum budget constraint ($95.00 USD).",
-        "Failed mandatory hard gate: MOQ (5,000 units) exceeds required order quantity (2,000 units).",
-        "Excluded from commercial ranking in accordance with M6-AC4.",
-      ],
-      disposition: "Pending Review",
-      history: [],
-    },
-  ],
-};
-
 function MatchingDeskContent() {
   const searchParams = useSearchParams();
   const queryParamReqId = searchParams.get("requirement_id");
@@ -334,19 +34,21 @@ function MatchingDeskContent() {
 
   // Active Target Requirement
   const [selectedReqId, setSelectedReqId] = useState<string>(queryParamReqId || "");
+  const [selectedRunId, setSelectedRunId] = useState<string>("");
 
-  // Active Tab: "eligible" | "insufficient_data" | "excluded"
-  const [activeTab, setActiveTab] = useState<"eligible" | "insufficient_data" | "excluded">("eligible");
+  // Active Tab: "eligible" | "insufficient_data" | "excluded" | "not_included"
+  const [activeTab, setActiveTab] = useState<"eligible" | "insufficient_data" | "excluded" | "not_included">("eligible");
 
   // Selected Candidate for Breakdown Drawer
   const [activeCandidate, setActiveCandidate] = useState<RankedCandidate | null>(null);
   useEscapeKey(Boolean(activeCandidate), () => setActiveCandidate(null));
 
   // Disposition Review Form State
-  const [selectedDisposition, setSelectedDisposition] = useState<ReviewerDisposition>("Accept for Follow-up");
+  const [selectedDisposition, setSelectedDisposition] = useState<Exclude<ReviewerDisposition, "Pending Review">>("Accept for Follow-up");
   const [rationale, setRationale] = useState("");
   const [dispositionError, setDispositionError] = useState<string | null>(null);
   const [isSubmittingDisposition, setIsSubmittingDisposition] = useState(false);
+  const [pendingDispositionConfirm, setPendingDispositionConfirm] = useState(false);
 
   // Notifications
   const [notification, setNotification] = useState<{
@@ -356,8 +58,6 @@ function MatchingDeskContent() {
     correlationId?: string;
   } | null>(null);
 
-  // Explicit opt-in synthetic demo preview (never used as an error fallback)
-  const [isDemoPreview, setIsDemoPreview] = useState(false);
   const [lastExecutedRun, setLastExecutedRun] = useState<MatchRun | null>(null);
 
   // ==========================================================================
@@ -377,6 +77,8 @@ function MatchingDeskContent() {
   });
 
   const canRecordDisposition = currentUser?.role === "reviewer";
+  const canRunMatching =
+    currentUser?.role === "commercial_analyst" || currentUser?.role === "reviewer";
 
   // ==========================================================================
   // Fetch Requirements List (real empty, error, and 403 states)
@@ -388,24 +90,49 @@ function MatchingDeskContent() {
     error: reqError,
   } = useQuery<BuyerRequirement[]>({
     queryKey: ["requirements"],
-    queryFn: async () => {
-      const res = await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>(
-        "/api/v1/requirements/"
-      );
-      return unwrapPaginated(res);
+    queryFn: async (): Promise<BuyerRequirement[]> => {
+      const collected: BuyerRequirement[] = [];
+      const visited = new Set<string>();
+      let nextPath: string | null = "/api/v1/requirements/";
+      let pageCount = 0;
+
+      while (nextPath && !visited.has(nextPath) && pageCount < 50) {
+        visited.add(nextPath);
+        pageCount += 1;
+        const res: BuyerRequirement[] | PaginatedResponse<BuyerRequirement> =
+          await apiFetch<BuyerRequirement[] | PaginatedResponse<BuyerRequirement>>(nextPath);
+        if (Array.isArray(res)) {
+          collected.push(...res);
+          break;
+        }
+        collected.push(...unwrapPaginated(res));
+        const nextRaw: string | null = res?.next || null;
+        if (!nextRaw) {
+          nextPath = null;
+        } else if (nextRaw.startsWith("/")) {
+          nextPath = nextRaw;
+        } else {
+          try {
+            const parsed: URL = new URL(nextRaw);
+            nextPath = `${parsed.pathname}${parsed.search}`;
+          } catch {
+            nextPath = null;
+          }
+        }
+      }
+      return collected;
     },
     staleTime: 60 * 1000,
     retry: false,
   });
 
   const activeRequirement = useMemo(() => {
-    if (isDemoPreview) return CANONICAL_BASELINE_REQUIREMENT;
     if (requirementsList.length === 0) return null;
     return (
       requirementsList.find((r) => r.requirement_id === selectedReqId) ||
       requirementsList[0]
     );
-  }, [requirementsList, selectedReqId, isDemoPreview]);
+  }, [requirementsList, selectedReqId]);
 
   const effectiveReqId = activeRequirement?.requirement_id || "";
 
@@ -413,21 +140,22 @@ function MatchingDeskContent() {
   // Fetch Matching Run (real empty, 404 pending, error, and 403 states)
   // ==========================================================================
   const {
-    data: remoteMatchRun,
+    data: remoteMatchRuns = [],
     isLoading: isRunLoading,
     isError: isRunError,
     error: runError,
-  } = useQuery<MatchRun | null>({
+  } = useQuery<MatchRun[]>({
     queryKey: ["matchRun", effectiveReqId],
-    enabled: Boolean(effectiveReqId) && !isDemoPreview,
+    enabled: Boolean(effectiveReqId),
     queryFn: async () => {
       try {
-        return await apiFetch<MatchRun>(
+        const res = await apiFetch<ApiMatchRun[] | PaginatedResponse<ApiMatchRun>>(
           `/api/v1/matching/runs/?requirement_id=${encodeURIComponent(effectiveReqId)}`
         );
+        return unwrapPaginated(res).map(normalizeApiMatchRun);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
-          return null;
+          return [];
         }
         throw err;
       }
@@ -436,20 +164,23 @@ function MatchingDeskContent() {
     retry: false,
   });
 
-  const currentMatchRun: MatchRun | null = useMemo(
-    () =>
-      isDemoPreview
-        ? { ...CANONICAL_BASELINE_RUN, criteria_version: "UNAPPROVED-SYNTHETIC-DEMO" }
-        : lastExecutedRun || remoteMatchRun || null,
-    [isDemoPreview, lastExecutedRun, remoteMatchRun]
-  );
+  const currentMatchRun: MatchRun | null = useMemo(() => {
+    if (lastExecutedRun) return lastExecutedRun;
+    if (remoteMatchRuns.length === 0) return null;
+    if (selectedRunId) {
+      const found = remoteMatchRuns.find((r) => r.run_id === selectedRunId);
+      if (found) return found;
+    }
+    return remoteMatchRuns[0];
+  }, [lastExecutedRun, remoteMatchRuns, selectedRunId]);
 
-  // Filter candidates by active tab
+  // Filter candidates by active tab (preserving neutral backend order, D-21)
   const candidatesForTab = useMemo(() => {
     if (!currentMatchRun) return [];
     if (activeTab === "eligible") return currentMatchRun.ranked;
     if (activeTab === "insufficient_data") return currentMatchRun.insufficient_data;
-    return currentMatchRun.excluded;
+    if (activeTab === "excluded") return currentMatchRun.excluded;
+    return [];
   }, [currentMatchRun, activeTab]);
 
   // Synchronize active candidate details if updated
@@ -463,42 +194,145 @@ function MatchingDeskContent() {
     return all.find((c) => c.candidate_id === activeCandidate.candidate_id) || activeCandidate;
   }, [currentMatchRun, activeCandidate]);
 
+  const activeResultId = currentActiveCandidate?.match_result_id || "";
+  const {
+    data: remoteDispositionHistory = [],
+    isError: isDispositionHistoryError,
+    error: dispositionHistoryQueryError,
+  } = useQuery<ApiDispositionRecord[]>({
+    queryKey: ["dispositionHistory", activeResultId],
+    enabled: Boolean(activeResultId),
+    queryFn: async () => {
+      try {
+        const res = await apiFetch<ApiDispositionRecord[] | PaginatedResponse<ApiDispositionRecord>>(
+          `/api/v1/matching/dispositions/?match_result_id=${encodeURIComponent(activeResultId)}`
+        );
+        return unwrapPaginated(res);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return [];
+        throw err;
+      }
+    },
+    staleTime: 15 * 1000,
+    retry: false,
+  });
+
   // ==========================================================================
   // Trigger Match Run (no client-invented IDs or fake fallback results)
   // ==========================================================================
   const [isRunningEvaluation, setIsRunningEvaluation] = useState(false);
 
+  const isRequirementReadyForMatching = isRequirementEligibleForMatchRun(activeRequirement);
+
   const handleExecuteMatchRun = async () => {
-    if (!activeRequirement || isDemoPreview) return;
+    if (!activeRequirement) return;
+    if (!isRequirementReadyForMatching) {
+      setNotification({
+        type: "error",
+        title: "Requirement Not Ready for Matching",
+        message: "Only requirements with status Ready for Matching can start a match run (Configuration Request v1.3).",
+      });
+      return;
+    }
     setIsRunningEvaluation(true);
     setNotification(null);
 
     try {
-      const res = await apiFetch<MatchRun>("/api/v1/matching/runs/", {
+      const apiRes = await apiFetch<ApiMatchRun>("/api/v1/matching/runs/", {
         method: "POST",
         body: JSON.stringify({
           requirement_id: activeRequirement.requirement_id,
           version: activeRequirement.version,
         }),
       });
+      const res = normalizeApiMatchRun(apiRes);
+      setSelectedRunId(res.run_id);
       setLastExecutedRun(res);
       queryClient.invalidateQueries({ queryKey: ["matchRun", activeRequirement.requirement_id] });
-      setNotification({
-        type: "success",
-        title: "Match Run Completed",
-        message: `Evaluation completed against criteria ${res.criteria_version}. Found ${res.eligible_count} eligible candidates.`,
-      });
+      if (res.status === "failed") {
+        setNotification({
+          type: "error",
+          title: "Matching Run Failed (D-26)",
+          message: `${res.error_message || "Evaluation could not be completed."} (Ref: ${res.error_reference || "N/A"})`,
+          correlationId: apiRes.correlation_id,
+        });
+      } else {
+        setNotification({
+          type: "success",
+          title: "Match Run Completed",
+          message: `Evaluation completed against rules ${res.criteria_version}. Found ${res.eligible_count} eligible candidate(s).`,
+        });
+      }
     } catch (err) {
       setActiveCandidate(null);
       const isNotAvailable = err instanceof ApiError && err.status === 404;
+      const isConflict = err instanceof ApiError && err.status === 409;
+      const fieldMsg =
+        err instanceof ApiError && err.fieldErrors?.requirement_id
+          ? err.fieldErrors.requirement_id.join(" ")
+          : "";
       setNotification({
         type: "error",
-        title: isNotAvailable ? "Matching API Not Yet Available" : "Matching Run Failed (D-21)",
-        message: isNotAvailable
-          ? "Not yet available: backend M6 matching endpoint (/api/v1/matching/runs/) is pending."
+        title: isConflict
+          ? "Requirement Version Changed (409)"
+          : isNotAvailable
+            ? "Matching API Not Yet Available"
+            : "Matching Run Failed (D-21)",
+        message: isConflict
+          ? "Requirement was modified since you loaded it. Refresh requirements and try again."
+          : isNotAvailable
+            ? "Not yet available: backend M6 matching endpoint (/api/v1/matching/runs/) is pending."
+            : fieldMsg ||
+              (err instanceof ApiError
+                ? err.message
+                : "Deterministic matching evaluation could not be completed. No fallback results were generated."),
+        correlationId: err instanceof ApiError ? err.correlationId : undefined,
+      });
+    } finally {
+      setIsRunningEvaluation(false);
+    }
+  };
+
+  const handleRetryMatchRun = async () => {
+    if (!currentMatchRun || !activeRequirement) return;
+    setIsRunningEvaluation(true);
+    setNotification(null);
+    try {
+      const apiRes = await apiFetch<ApiMatchRun>(
+        `/api/v1/matching/runs/${encodeURIComponent(currentMatchRun.run_id)}/retry/`,
+        {
+          method: "POST",
+          body: JSON.stringify({ version: activeRequirement.version }),
+        }
+      );
+      const res = normalizeApiMatchRun(apiRes);
+      setSelectedRunId(res.run_id);
+      setLastExecutedRun(res);
+      queryClient.invalidateQueries({ queryKey: ["matchRun", activeRequirement.requirement_id] });
+      if (res.status === "failed") {
+        setNotification({
+          type: "error",
+          title: "Retry Failed (D-26)",
+          message: `${res.error_message || "Retry did not complete."} (Ref: ${res.error_reference || "N/A"})`,
+          correlationId: apiRes.correlation_id,
+        });
+      } else {
+        setNotification({
+          type: "success",
+          title: "Match Run Retry Completed",
+          message: `New run ${res.run_id} completed against rules ${res.criteria_version}.`,
+        });
+      }
+    } catch (err) {
+      const isConflict = err instanceof ApiError && err.status === 409;
+      setNotification({
+        type: "error",
+        title: isConflict ? "Requirement Version Changed (409)" : "Retry Failed",
+        message: isConflict
+          ? "Requirement was modified since you loaded it. Refresh requirements and try again."
           : err instanceof ApiError
             ? err.message
-            : "Deterministic matching evaluation could not be completed. No fallback results were generated.",
+            : "Failed to retry matching run.",
         correlationId: err instanceof ApiError ? err.correlationId : undefined,
       });
     } finally {
@@ -511,11 +345,6 @@ function MatchingDeskContent() {
   // ==========================================================================
   const handleRecordDisposition = async () => {
     if (!currentActiveCandidate || !currentMatchRun) return;
-
-    if (isDemoPreview) {
-      setDispositionError("Synthetic demo preview is read-only and cannot be persisted.");
-      return;
-    }
 
     // M7-AC1 Safeguard: Only the Reviewer role may record dispositions (policy.py)
     if (!canRecordDisposition) {
@@ -539,14 +368,25 @@ function MatchingDeskContent() {
       return;
     }
 
+    const matchResultId = currentActiveCandidate.match_result_id;
+    if (!matchResultId) {
+      setDispositionError("Missing server match_result ID. Refresh the match run and try again.");
+      return;
+    }
+
+    if (!pendingDispositionConfirm) {
+      setDispositionError(null);
+      setPendingDispositionConfirm(true);
+      return;
+    }
+
     setIsSubmittingDisposition(true);
     setDispositionError(null);
 
     const payload: DispositionRequest = {
-      match_run_id: currentMatchRun.run_id,
-      candidate_id: currentActiveCandidate.candidate_id,
-      outcome: selectedDisposition,
-      rationale: rationale.trim(),
+      match_result: matchResultId,
+      outcome: toDispositionCode(selectedDisposition),
+      reason: rationale.trim(),
     };
 
     try {
@@ -554,7 +394,12 @@ function MatchingDeskContent() {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      await queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] }),
+        queryClient.invalidateQueries({ queryKey: ["dispositionHistory", matchResultId] }),
+      ]);
+      setLastExecutedRun(null);
+      setPendingDispositionConfirm(false);
       setRationale("");
       setNotification({
         type: "success",
@@ -562,12 +407,26 @@ function MatchingDeskContent() {
         message: `Successfully recorded disposition "${selectedDisposition}" for ${currentActiveCandidate.supplier_name}.`,
       });
     } catch (err) {
-      const msg =
-        err instanceof ApiError && err.status === 404
+      const isConflict = err instanceof ApiError && err.status === 409;
+      if (isConflict) {
+        await queryClient.invalidateQueries({ queryKey: ["matchRun", effectiveReqId] });
+        setLastExecutedRun(null);
+      }
+      setPendingDispositionConfirm(false);
+      const fieldMsg =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.outcome || []),
+              ...(err.fieldErrors.reason || []),
+              ...(err.fieldErrors.match_result || []),
+            ].join(" ")
+          : "";
+      const msg = isConflict
+        ? "A disposition was recorded concurrently. Refreshing latest match run."
+        : err instanceof ApiError && err.status === 404
           ? "Not yet available: backend M7 disposition endpoint (/api/v1/matching/dispositions/) is pending."
-          : err instanceof ApiError
-            ? err.message
-            : "Failed to record disposition on the server.";
+          : fieldMsg ||
+            (err instanceof ApiError ? err.message : "Failed to record disposition on the server.");
       setDispositionError(msg);
       setNotification({
         type: "error",
@@ -593,19 +452,18 @@ function MatchingDeskContent() {
         <Button
           variant="primary"
           onClick={handleExecuteMatchRun}
-          disabled={isRunningEvaluation || isDemoPreview || !activeRequirement?.matching_ready}
+          disabled={isRunningEvaluation || !isRequirementReadyForMatching || !canRunMatching}
+          title={
+            !canRunMatching
+              ? "Only Commercial Analysts or Reviewers may execute matching runs."
+              : !isRequirementReadyForMatching
+                ? "Requirement must be Ready for Matching before running evaluation."
+                : undefined
+          }
         >
           {isRunningEvaluation ? "Evaluating Hard Gates..." : "Execute Candidate Match Run"}
         </Button>
       </div>
-
-      {isDemoPreview && (
-        <AlertBanner
-          type="warning"
-          title="Synthetic Demo Data: Not Persisted"
-          message="Displaying Baseline v2.2 Section 11 worked example fixtures for UI walkthrough only. No actions are persisted to the backend."
-        />
-      )}
 
       {notification && (
         <AlertBanner
@@ -616,7 +474,7 @@ function MatchingDeskContent() {
         />
       )}
 
-      {isReqError && !isDemoPreview && (
+      {isReqError && (
         <AlertBanner
           type="error"
           title={reqError instanceof ApiError && reqError.status === 403 ? "Access Denied" : "Unable to Load Requirements"}
@@ -629,7 +487,7 @@ function MatchingDeskContent() {
         />
       )}
 
-      {isRunError && !isDemoPreview && (
+      {isRunError && (
         <AlertBanner
           type="error"
           title={runError instanceof ApiError && runError.status === 403 ? "Access Denied" : "Unable to Load Matching Run"}
@@ -643,7 +501,7 @@ function MatchingDeskContent() {
       )}
 
       {/* Target Buyer Requirement Selector */}
-      {isReqLoading && !isDemoPreview ? (
+      {isReqLoading ? (
         <div style={{ padding: "2rem", display: "flex", justifyContent: "center" }}>
           <LoadingSpinner label="Loading buyer requirements..." />
         </div>
@@ -657,13 +515,13 @@ function MatchingDeskContent() {
                 value={effectiveReqId}
                 onChange={(e) => {
                   setSelectedReqId(e.target.value);
+                  setSelectedRunId("");
                   setLastExecutedRun(null);
                   setActiveCandidate(null);
                 }}
-                disabled={isDemoPreview}
                 aria-label="Select buyer requirement"
               >
-                {(isDemoPreview ? [CANONICAL_BASELINE_REQUIREMENT] : requirementsList).map((req) => (
+                {requirementsList.map((req) => (
                   <option key={req.requirement_id} value={req.requirement_id}>
                     {req.requirement_title} ({req.requirement_id})
                   </option>
@@ -713,16 +571,11 @@ function MatchingDeskContent() {
         <EmptyState
           title="No Buyer Requirements Available"
           guidance="Create and mark a buyer requirement Ready for Matching before running candidate discovery."
-          action={
-            <Button variant="secondary" onClick={() => setIsDemoPreview(true)}>
-              Load Synthetic Worked Example (Not Persisted)
-            </Button>
-          }
         />
       ) : null}
 
       {/* Matching Run Summary & Candidates */}
-      {isRunLoading && !isDemoPreview ? (
+      {isRunLoading ? (
         <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
           <LoadingSpinner label="Loading matching run..." />
         </div>
@@ -730,18 +583,19 @@ function MatchingDeskContent() {
         activeRequirement && !isRunError ? (
           <EmptyState
             title="No Matching Run Recorded"
-            guidance="No persisted matching run exists for this requirement yet (or the backend M6 matching API is pending)."
-            action={
-              !isDemoPreview ? (
-                <Button variant="secondary" onClick={() => setIsDemoPreview(true)}>
-                  Load Synthetic Worked Example (Not Persisted)
-                </Button>
-              ) : undefined
-            }
+            guidance="No persisted matching run exists for this requirement yet. Execute a candidate match run once the requirement is Ready for Matching."
           />
         ) : null
       ) : (
         <>
+          {currentMatchRun.engine === "issue_029_synthetic_fixture" && (
+            <AlertBanner
+              type="warning"
+              title="Synthetic Demo Fixture (ISSUE-029)"
+              message="This stored run was generated from seeded synthetic fixture data for walkthrough purposes."
+            />
+          )}
+
           {/* Matching Run Summary Header */}
           <section className={styles.runBanner} aria-label="Active Run Summary">
         <div className={styles.runInfoGroup}>
@@ -770,6 +624,30 @@ function MatchingDeskContent() {
             {currentMatchRun.error_reference && (
               <span>Error Ref: <strong>{currentMatchRun.error_reference}</strong></span>
             )}
+            {remoteMatchRuns.length > 1 && (
+              <label style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                <span>Run History:</span>
+                <select
+                  aria-label="Select match run"
+                  className={styles.requirementSelect}
+                  style={{ padding: "0.2rem 0.45rem", fontSize: "0.78rem" }}
+                  value={currentMatchRun.run_id}
+                  onChange={(e) => {
+                    setSelectedRunId(e.target.value);
+                    setLastExecutedRun(null);
+                    setActiveCandidate(null);
+                  }}
+                >
+                  {remoteMatchRuns.map((run, idx) => (
+                    <option key={run.run_id} value={run.run_id}>
+                      {idx === 0 ? "Latest — " : ""}
+                      {run.run_id.slice(0, 8)} ({run.status} · {new Date(run.created_at).toLocaleString()}
+                      {run.engine === "issue_029_synthetic_fixture" ? " · Seeded" : ""})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         </div>
 
@@ -796,6 +674,12 @@ function MatchingDeskContent() {
             </span>
             <span className={styles.metricPillLabel}>Not Eligible</span>
           </div>
+          <div className={styles.metricPill}>
+            <span className={styles.metricPillNumber}>
+              {currentMatchRun.candidates_not_included ?? currentMatchRun.excluded_candidates?.length ?? 0}
+            </span>
+            <span className={styles.metricPillLabel}>Not Included</span>
+          </div>
         </div>
       </section>
 
@@ -814,8 +698,8 @@ function MatchingDeskContent() {
               <div>
                 <Button
                   variant="primary"
-                  onClick={handleExecuteMatchRun}
-                  disabled={isRunningEvaluation || !activeRequirement?.matching_ready}
+                  onClick={handleRetryMatchRun}
+                  disabled={isRunningEvaluation || !isRequirementReadyForMatching || !canRunMatching}
                 >
                   {isRunningEvaluation ? "Retrying Match Run..." : "Retry Match Run"}
                 </Button>
@@ -859,6 +743,19 @@ function MatchingDeskContent() {
                 <span>Not Eligible</span>
                 <span className={`${styles.tabBadge} ${styles.tabBadgeDanger}`}>{currentMatchRun.excluded_count}</span>
               </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "not_included"}
+                className={`${styles.tabButton} ${activeTab === "not_included" ? styles.tabActive : ""}`}
+                onClick={() => setActiveTab("not_included")}
+              >
+                <span>Not Included (Prefilter)</span>
+                <span className={styles.tabBadge}>
+                  {currentMatchRun.candidates_not_included ?? currentMatchRun.excluded_candidates?.length ?? 0}
+                </span>
+              </button>
             </div>
 
             {/* Candidates Roster Grid */}
@@ -866,6 +763,33 @@ function MatchingDeskContent() {
               <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
                 <LoadingSpinner label="Loading match evaluation results..." />
               </div>
+            ) : activeTab === "not_included" ? (
+              (currentMatchRun.excluded_candidates?.length || 0) === 0 ? (
+                <EmptyState
+                  title="No Prefilter Exclusions"
+                  guidance="All active candidates were submitted to deterministic rule evaluation."
+                />
+              ) : (
+                <div className={styles.candidatesGrid}>
+                  {currentMatchRun.excluded_candidates!.map((excl) => (
+                    <article key={excl.candidate_id} className={styles.candidateCard}>
+                      <div className={styles.cardHeader}>
+                        <div>
+                          <h3 className={styles.supplierName}>Supplier {excl.supplier_id}</h3>
+                          <span className={styles.productName}>Candidate {excl.candidate_id}</span>
+                        </div>
+                        <StatusBadge status="Not Included (Not Evaluated)" variant="neutral" />
+                      </div>
+                      <div className={styles.cardMetaRow}>
+                        <span className={styles.metaChip}>Reason: {excl.reason_code}</span>
+                      </div>
+                      <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)", margin: 0 }}>
+                        {excl.detail}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )
             ) : candidatesForTab.length === 0 ? (
               <EmptyState
                 title={`No Candidates in ${activeTab.replace(/_/g, " ").toUpperCase()}`}
@@ -972,6 +896,7 @@ function MatchingDeskContent() {
                               );
                               setRationale(candidate.disposition_rationale || "");
                               setDispositionError(null);
+                              setPendingDispositionConfirm(false);
                             }}
                           >
                             Inspect Breakdown &amp; Review
@@ -1108,10 +1033,15 @@ function MatchingDeskContent() {
                                   </span>
                                 </div>
                                 <span
-                                  className={`${styles.gateOutcomeBadge} ${pref.is_met ? styles.gatePass : styles.gateUnknown
-                                    }`}
+                                  className={`${styles.gateOutcomeBadge} ${
+                                    pref.outcome === "MET"
+                                      ? styles.gatePass
+                                      : pref.outcome === "NOT_MET"
+                                        ? styles.gateFail
+                                        : styles.gateUnknown
+                                  }`}
                                 >
-                                  {pref.is_met ? "MET" : "NOT MET"}
+                                  {pref.outcome === "MET" ? "MET" : pref.outcome === "NOT_MET" ? "NOT MET" : "UNKNOWN"}
                                 </span>
                               </div>
                             ))}
@@ -1176,6 +1106,7 @@ function MatchingDeskContent() {
                               onClick={() => {
                                 setSelectedDisposition("Accept for Follow-up");
                                 setDispositionError(null);
+                                setPendingDispositionConfirm(false);
                               }}
                               disabled={!canRecordDisposition || currentActiveCandidate.eligibility !== "eligible"}
                               title={
@@ -1197,6 +1128,7 @@ function MatchingDeskContent() {
                               onClick={() => {
                                 setSelectedDisposition("Hold for Information");
                                 setDispositionError(null);
+                                setPendingDispositionConfirm(false);
                               }}
                               disabled={!canRecordDisposition}
                             >
@@ -1211,6 +1143,7 @@ function MatchingDeskContent() {
                               onClick={() => {
                                 setSelectedDisposition("Reject");
                                 setDispositionError(null);
+                                setPendingDispositionConfirm(false);
                               }}
                               disabled={!canRecordDisposition}
                             >
@@ -1245,6 +1178,7 @@ function MatchingDeskContent() {
                               onChange={(e) => {
                                 setRationale(e.target.value);
                                 if (dispositionError) setDispositionError(null);
+                                if (pendingDispositionConfirm) setPendingDispositionConfirm(false);
                               }}
                             />
                           </div>
@@ -1255,23 +1189,70 @@ function MatchingDeskContent() {
                             </div>
                           )}
 
-                          <Button
-                            variant="primary"
-                            onClick={handleRecordDisposition}
-                            disabled={!canRecordDisposition || isSubmittingDisposition || !rationale.trim()}
-                          >
-                            {isSubmittingDisposition ? "Recording Disposition..." : "Save Reviewer Disposition"}
-                          </Button>
+                          {pendingDispositionConfirm ? (
+                            <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+                              <AlertBanner
+                                type="warning"
+                                title="Confirm Reviewer Disposition"
+                                message={`Save "${selectedDisposition}" for ${currentActiveCandidate.supplier_name} with reason: "${rationale.trim()}"?`}
+                              />
+                              <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                                <Button
+                                  variant="outline"
+                                  onClick={() => setPendingDispositionConfirm(false)}
+                                  disabled={isSubmittingDisposition}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  variant="primary"
+                                  onClick={handleRecordDisposition}
+                                  disabled={!canRecordDisposition || isSubmittingDisposition}
+                                >
+                                  {isSubmittingDisposition ? "Recording Disposition..." : "Confirm & Save Disposition"}
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <Button
+                              variant="primary"
+                              onClick={handleRecordDisposition}
+                              disabled={!canRecordDisposition || isSubmittingDisposition || !rationale.trim()}
+                            >
+                              {isSubmittingDisposition ? "Recording Disposition..." : "Save Reviewer Disposition"}
+                            </Button>
+                          )}
 
                           {/* Audit Trail Log of Previous Dispositions */}
-                          {currentActiveCandidate.history && currentActiveCandidate.history.length > 0 && (
+                          {isDispositionHistoryError ? (
                             <div style={{ marginTop: "0.5rem" }}>
-                              <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase" }}>
-                                Disposition Audit Trail
-                              </span>
-                              <div className={styles.historyTimeline} style={{ marginTop: "0.4rem" }}>
-                                {currentActiveCandidate.history.map((h) => (
-                                  <div key={h.id} className={styles.historyItem}>
+                              <AlertBanner
+                                type="error"
+                                title="Failed to Load Disposition History"
+                                message={
+                                  dispositionHistoryQueryError instanceof ApiError
+                                    ? dispositionHistoryQueryError.message
+                                    : "Could not load disposition audit trail."
+                                }
+                              />
+                            </div>
+                          ) : (() => {
+                            const historyEntries = remoteDispositionHistory.map((d) => ({
+                              id: d.id,
+                              outcome: fromDispositionCode(d.outcome),
+                              rationale: d.reason,
+                              actor: d.actor_email || "Reviewer",
+                              timestamp: d.created_at || "",
+                            }));
+                            if (historyEntries.length === 0) return null;
+                            return (
+                              <div style={{ marginTop: "0.5rem" }}>
+                                <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)", textTransform: "uppercase" }}>
+                                  Disposition Audit Trail
+                                </span>
+                                <div className={styles.historyTimeline} style={{ marginTop: "0.4rem" }}>
+                                  {historyEntries.map((h) => (
+                                    <div key={h.id} className={styles.historyItem}>
                                     <div className={styles.historyMeta}>
                                       <strong>{h.outcome}</strong>
                                       <span>{new Date(h.timestamp).toLocaleString()}</span>
@@ -1282,7 +1263,8 @@ function MatchingDeskContent() {
                                 ))}
                               </div>
                             </div>
-                          )}
+                            );
+                          })()}
                         </section>
                       </div>
                     </div>

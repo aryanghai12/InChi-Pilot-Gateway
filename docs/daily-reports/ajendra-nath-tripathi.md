@@ -6,6 +6,44 @@ Only Ajendra Nath Tripathi writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## Week 8 - 14-18 December 2026
+
+_Recorded on 22 December 2026, after the due date. The follow-up work of 21-22 December is listed under "In progress" because its pull request is not yet merged._
+
+**Completed**
+- Addressed the PR #133 review: checks that need a repository checkout are skipped inside the backend image; PR #133 (Week 7 retests and hardening) merged on 15 Dec - merged - evidence: PR #133, commit `3dd1b41`
+- Week 8 security handover pack for Gate 5: threat model, data classification, access-control matrix, staging checklist, remediation register with the 16 Dec scan evidence (§4), and the residual-risk statement with residuals R1 to R10 for decision by BNCS; `NEW-06` status updated - merged on 17 Dec - evidence: PR #139, commit `01437a9`, [`docs/security/`](../security/)
+- Follow-up to PR #140 (`NEW-29`): `test_sec_19` no longer imports `ai_matching.providers`, three security tests updated for the removed semantic module, and the CI audit loop no longer reads `requirements-semantic.txt` - merged on 17 Dec - evidence: PR #142, commit `d79e3ee`, [`.github/workflows/security.yml`](../../.github/workflows/security.yml)
+
+**Meetings, reviews and coordination**
+- Security review of PR #138 (`NEW-33`, Abhishek Kumar) posted on 15 Dec: the denied `mark_ready` audit event survives the rolled-back transition and there is no bypass path; two Low notes. PR #138 merged on 18 Dec - evidence: PR #138, [`docs/security/REMEDIATION_REGISTER.md`](../security/REMEDIATION_REGISTER.md) §4
+- Sent Security's conditions to Abhishek Kumar on 15 Dec for engine service authentication (`X-Engine-Token`, `O-3`), removal of the unused CORS line (`ISSUE-017`) and the shared `DatabaseCache` for the login throttle (`TD-04`) - evidence: [`docs/security/RESIDUAL_RISK_STATEMENT.md`](../security/RESIDUAL_RISK_STATEMENT.md) Risk 4
+- Reviewed PR #140 (Alok Tiwari, `NEW-29`), where I was mentioned; the security-test follow-up is PR #142 - evidence: PR #140, PR #142
+
+**In progress**
+- Branch `security/week8-unblock-reviews` (pushed 22 Dec, pull request to be opened): `test_sec_22` accepts an absent `CORS_ALLOWED_ORIGINS`, so Abhishek can remove the Compose line (`ISSUE-017`); throttle docstring; R5 closed after a two-process retest of the shared throttle (PR #150); `ISSUE-028` browser CSP check recorded; permission retest of PRs #148 and #153 - `NEW-06`, `ISSUE-017`, `ISSUE-028` - review and merge remain
+- `NEW-29`: make `test_sec_19` strict and update the `MATCHING_THREAT_REVIEW.md` row once Alok Tiwari's PR #157 merges
+- Access-control matrix: align to the three roles and add the new match-run, evidence-failure and disposition permissions once PR #143 (`D-22` record) merges
+
+**Tests and validation**
+- 16 Dec, `main` `379b814`: `pip-audit -r` on all six Python manifests -> `No known vulnerabilities found`; `bandit -r backend/ -ll -ii` (CI flags) -> no Medium or High findings; Gitleaks 8.24.3 working tree and history (219 commits) -> no leaks.
+- 16 Dec: `npm audit --omit=dev --audit-level=high` (frontend) -> passes, 1 Moderate (`semver` via `sharp`, `SEC-09`); `npm audit` (frontend, all) -> 12 advisories; `npm audit` (e2e) -> 0.
+- 16 Dec: `manage.py check --deploy` (non-dev settings) -> only `security.W004` and `security.W008` security warnings (local HTTP, residual R2).
+- 16 Dec: `pytest --ds=config.settings apps/accounts/tests/test_security_posture.py` -> `62 passed`; `pytest --ds=config.settings apps` -> `283 passed, 12 skipped`; the CI backend list -> `270 passed, 10 skipped`.
+- 17 Dec, PR #142 on `19e0e7b`: security tests -> `62 passed`; `pytest apps` -> `283 passed, 12 skipped`; simulated backend-only image -> `54 passed, 8 skipped`.
+- Not run in Week 8: Docker Compose stack, PostgreSQL-only behaviour, Playwright, live browser CSP check (run later, on 21 Dec, for the branch above).
+
+**Blocked, dependencies and decisions needed**
+- `O-3` / `ISSUE-048` engine service authentication - waiting on Abhishek Kumar's agreement and Aryan Ghai's ARCHITECTURE §9 record - since 2026-12-03 - `ISSUES.md`, PR #154
+- `ISSUE-017` CORS line removal - waiting on my branch above, then Abhishek Kumar - since 2026-12-15 - `ISSUES.md`
+- `NEW-05` five-role matrix - waiting on BNCS (`D-22`) - since 2026-11-21 - `ISSUES.md`, `docs/governance/AUDIT_2026-11-21.md`
+- `F2` / `ISSUE-032` PostgreSQL rollback and trigger proof - waiting on Vishal Chauhan - since 2026-12-08 - remediation register
+- `SEC-09` frontend advisories - waiting on Priyanka Singh - since 2026-12-14 - remediation register
+- Decisions on residuals R1 to R10 - waiting on BNCS (Mohan Das), mentor advising - since 2026-12-16 - `RESIDUAL_RISK_STATEMENT.md` §3
+
+**Next week**
+- Handover follow-ups: open and merge the PR for `security/week8-unblock-reviews`, then retest `ISSUE-017`, `ISSUE-048` and `SEC-09` once their owners have changed them - `NEW-06`, `ISSUE-017`, `ISSUE-048`
+
 ## Week 7 - 7-11 December 2026
 
 _Recorded on 14 December 2026. The Week 7 retests listed under "Completed on branch" were finished on 14 Dec and are in a pull request awaiting review._

@@ -1,29 +1,28 @@
 import uuid
+
 from django.contrib.auth import login, logout
 from django.db import transaction
 from django.utils.decorators import method_decorator
-from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
-
-from drf_spectacular.utils import extend_schema, OpenApiResponse
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.permissions import IsPlatformAdmin, RolePermission
-from apps.accounts.throttling import FailedLoginRateThrottle, normalise_attempted_email
 from apps.accounts.serializers import (
-    UserSerializer,
     LoginSerializer,
-    UserCreateSerializer,
     UserAdminUpdateSerializer,
+    UserCreateSerializer,
+    UserSerializer,
 )
+from apps.accounts.throttling import FailedLoginRateThrottle, normalise_attempted_email
 from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
-
 
 _attempted_email = normalise_attempted_email
 
@@ -34,7 +33,9 @@ def _error_summary(detail):
         parts = []
         for key, value in detail.items():
             text = _error_summary(value)
-            parts.append(text if key in ("non_field_errors", "detail") else f"{key}: {text}")
+            parts.append(
+                text if key in ("non_field_errors", "detail") else f"{key}: {text}"
+            )
         return "; ".join(parts)
     if isinstance(detail, (list, tuple)):
         return "; ".join(_error_summary(item) for item in detail)
@@ -48,8 +49,8 @@ class CsrfCookieView(APIView):
     The client reads the csrftoken cookie and sends it as X-CSRFToken.
     """
 
-    permission_classes = [AllowAny]
-    authentication_classes = []
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
 
     @extend_schema(
         summary="Set CSRF Cookie",
@@ -68,9 +69,9 @@ class LoginView(APIView):
     Emits audit events for successful and failed authentication attempts (AC-23, §14.1).
     """
 
-    permission_classes = [AllowAny]
-    authentication_classes = []
-    throttle_classes = [FailedLoginRateThrottle]
+    permission_classes = (AllowAny,)
+    authentication_classes = ()
+    throttle_classes = (FailedLoginRateThrottle,)
     throttle_scope = "login"
 
     def get_throttles(self):
@@ -84,7 +85,9 @@ class LoginView(APIView):
         request=LoginSerializer,
         responses={
             200: UserSerializer,
-            400: OpenApiResponse(description="Invalid credentials or inactive account."),
+            400: OpenApiResponse(
+                description="Invalid credentials or inactive account."
+            ),
             429: OpenApiResponse(description="Too many failed login attempts."),
         },
     )
@@ -139,7 +142,7 @@ class LogoutView(APIView):
     Terminate session and clear session cookies.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = (IsAuthenticated,)
 
     @extend_schema(
         summary="User Logout",
@@ -149,7 +152,9 @@ class LogoutView(APIView):
     )
     def post(self, request):
         logout(request)
-        return Response({"detail": "Logged out successfully."}, status=status.HTTP_200_OK)
+        return Response(
+            {"detail": "Logged out successfully."}, status=status.HTTP_200_OK
+        )
 
 
 class MeView(APIView):
@@ -158,7 +163,7 @@ class MeView(APIView):
     Used by the frontend for role-aware routing and navigation shells.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = (IsAuthenticated,)
 
     @extend_schema(
         summary="Current Authenticated User",
@@ -179,10 +184,10 @@ class UserManagementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
 
     queryset = User.objects.all().order_by("-date_joined")
-    permission_classes = [IsPlatformAdmin, RolePermission]
+    permission_classes = (IsPlatformAdmin, RolePermission)
     policy_resource = "user"
     serializer_class = UserSerializer
-    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+    http_method_names = ("get", "post", "put", "patch", "head", "options")
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -235,7 +240,10 @@ class UserManagementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         # Prevent admin from deactivating their own account
         if user == request.user:
             return Response(
-                {"code": "permission_denied", "message": "You cannot deactivate your own account."},
+                {
+                    "code": "permission_denied",
+                    "message": "You cannot deactivate your own account.",
+                },
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -255,7 +263,10 @@ class UserManagementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         )
 
         return Response(
-            {"message": f"User {user.email} has been deactivated.", "user": UserSerializer(user).data},
+            {
+                "message": f"User {user.email} has been deactivated.",
+                "user": UserSerializer(user).data,
+            },
             status=status.HTTP_200_OK,
         )
 
@@ -283,6 +294,9 @@ class UserManagementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         )
 
         return Response(
-            {"message": f"User {user.email} has been activated.", "user": UserSerializer(user).data},
+            {
+                "message": f"User {user.email} has been activated.",
+                "user": UserSerializer(user).data,
+            },
             status=status.HTTP_200_OK,
         )

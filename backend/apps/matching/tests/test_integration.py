@@ -43,7 +43,9 @@ class _StubEngine(BaseHTTPRequestHandler):
 
     def _respond(self):
         length = int(self.headers.get("Content-Length") or 0)
-        self.server.received_body = json.loads(self.rfile.read(length)) if length else None
+        self.server.received_body = (
+            json.loads(self.rfile.read(length)) if length else None
+        )
         self.server.received_correlation_id = self.headers.get("X-Correlation-ID")
         if self.server.delay:
             time.sleep(self.server.delay)
@@ -68,15 +70,22 @@ class AIEngineClientTests(SimpleTestCase):
         self.server.reply = (200, b"{}")
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
-        self.client = AIEngineClient(f"http://127.0.0.1:{self.server.server_port}", timeout_seconds=2)
-        self.payload = build_matching_request(requirement(), [candidate(1)], EVALUATION_DATE, "corr-123")
+        self.client = AIEngineClient(
+            f"http://127.0.0.1:{self.server.server_port}", timeout_seconds=2
+        )
+        self.payload = build_matching_request(
+            requirement(), [candidate(1)], EVALUATION_DATE, "corr-123"
+        )
 
     def tearDown(self):
         self.server.shutdown()
         self.server.server_close()
 
     def _reply(self, status: int, body):
-        self.server.reply = (status, body if isinstance(body, bytes) else json.dumps(body).encode())
+        self.server.reply = (
+            status,
+            body if isinstance(body, bytes) else json.dumps(body).encode(),
+        )
 
     def test_success_response_is_validated_and_parsed(self):
         self._reply(200, engine_success_response())
@@ -92,8 +101,16 @@ class AIEngineClientTests(SimpleTestCase):
         self.assertEqual(self.server.received_correlation_id, "corr-123")
 
     def test_engine_error_envelope_raises_typed_error_with_reference(self):
-        self._reply(500, {"code": "rule_evaluation_failed", "message": "failed", "field_errors": {},
-                          "correlation_id": "x", "error_reference": "MER-0123456789ABCDEF0123"})
+        self._reply(
+            500,
+            {
+                "code": "rule_evaluation_failed",
+                "message": "failed",
+                "field_errors": {},
+                "correlation_id": "x",
+                "error_reference": "MER-0123456789ABCDEF0123",
+            },
+        )
         with self.assertRaises(MatchingEngineResponseError) as ctx:
             self.client.match(self.payload)
         self.assertEqual(ctx.exception.status_code, 500)
@@ -119,7 +136,9 @@ class AIEngineClientTests(SimpleTestCase):
     def test_timeout_raises_timeout_error(self):
         self.server.delay = 1.0
         self._reply(200, engine_success_response())
-        fast_client = AIEngineClient(f"http://127.0.0.1:{self.server.server_port}", timeout_seconds=0.2)
+        fast_client = AIEngineClient(
+            f"http://127.0.0.1:{self.server.server_port}", timeout_seconds=0.2
+        )
         with self.assertRaises(MatchingEngineTimeoutError):
             fast_client.match(self.payload)
 
@@ -136,7 +155,9 @@ class AIEngineClientConfigurationTests(SimpleTestCase):
         client = AIEngineClient(f"http://127.0.0.1:{free_port}", timeout_seconds=1)
         # Linux refuses immediately (connection error); Windows retries the SYN until
         # the timeout. Either way the failure is explicit and typed.
-        with self.assertRaises((MatchingEngineConnectionError, MatchingEngineTimeoutError)):
+        with self.assertRaises(
+            (MatchingEngineConnectionError, MatchingEngineTimeoutError)
+        ):
             client.health()
 
     def test_missing_url_rejected(self):
@@ -153,11 +174,19 @@ class AIEngineClientConfigurationTests(SimpleTestCase):
 
     def test_environment_configuration(self):
         client = AIEngineClient.from_environment(
-            {"FASTAPI_MATCHING_URL": "http://matching:8001/", "MATCHING_ENGINE_TIMEOUT_SECONDS": "5"}
+            {
+                "FASTAPI_MATCHING_URL": "http://matching:8001/",
+                "MATCHING_ENGINE_TIMEOUT_SECONDS": "5",
+            }
         )
         self.assertEqual(client.base_url, "http://matching:8001")
         self.assertEqual(client.timeout_seconds, 5.0)
 
     def test_invalid_timeout_rejected(self):
         with self.assertRaises(MatchingEngineConnectionError):
-            AIEngineClient.from_environment({"FASTAPI_MATCHING_URL": "http://backend:8001", "MATCHING_ENGINE_TIMEOUT_SECONDS": "x"})
+            AIEngineClient.from_environment(
+                {
+                    "FASTAPI_MATCHING_URL": "http://backend:8001",
+                    "MATCHING_ENGINE_TIMEOUT_SECONDS": "x",
+                }
+            )

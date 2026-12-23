@@ -1,25 +1,25 @@
 from django.db import transaction
-from rest_framework import viewsets, status, filters
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from drf_spectacular.utils import extend_schema, OpenApiResponse
 
 from apps.accounts.permissions import RolePermission
 from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.readiness.models import (
-    ReadinessAssessment,
     AssessmentEvidence,
+    ReadinessAssessment,
     WorkflowState,
 )
-from config.exceptions import InvalidTransition
 from apps.readiness.serializers import (
-    ReadinessAssessmentSerializer,
-    AssessmentEvidenceSerializer,
-    AssessmentSubmitSerializer,
-    AssessmentRequestInfoSerializer,
     AssessmentCompleteReviewSerializer,
+    AssessmentEvidenceSerializer,
+    AssessmentRequestInfoSerializer,
+    AssessmentSubmitSerializer,
+    ReadinessAssessmentSerializer,
 )
+from config.exceptions import InvalidTransition
 
 # The 18 China Readiness questions, verbatim from Baseline v2.2 §6 (pp. 11-13); NEW-23.
 # "response" and "required" are the baseline's Response and Required columns; "evidence_rule"
@@ -28,61 +28,194 @@ from apps.readiness.serializers import (
 # mirrors the §6.1 gate enforced by ReadinessAssessment.evaluate_submission_gate()
 # (CR-01, CR-02, CR-04, CR-06 to CR-18). Note: §6 marks CR-05 Required while §6.1 omits it
 # from the gate; open question for Adrika (Reviewer of NEW-23).
-SUBMISSION_GATE_CRITERIA = {"CR-01", "CR-02", "CR-04", *(f"CR-{i:02d}" for i in range(6, 19))}
+SUBMISSION_GATE_CRITERIA = {
+    "CR-01",
+    "CR-02",
+    "CR-04",
+    *(f"CR-{i:02d}" for i in range(6, 19)),
+}
 
 _QUESTIONNAIRE_V22 = [
-    ("CR-01", "Legal & Business Identity", "What is the supplier legal name and registered Indian address?",
-     "Text", "text", "yes", "No evidence required at draft; identity document may be referenced.", None),
-    ("CR-02", "Legal & Business Identity", "What is the supplier type and its relationship to the product?",
-     "Enum + text", "enum_text", "yes",
-     "If not manufacturer, record authorisation or supply relationship as self-declared or document received.", None),
-    ("CR-03", "Legal & Business Identity", "What GSTIN applies?",
-     "Text / N/A", "text_or_na", "conditional",
-     "Required when legally applicable. Syntax check only; no legal conclusion.", None),
-    ("CR-04", "Export Authorization", "What IEC applies to the proposed export?",
-     "Text / Unknown", "text_or_unknown", "yes",
-     "Unknown permitted in draft; blocks Ready for Matching when export is proposed.", None),
-    ("CR-05", "Export Authorization", "Which countries or regions has the supplier exported to in the last three years?",
-     "List / None", "list_or_none", "yes",
-     "Self-declaration is sufficient for MVP; optional document reference.", None),
-    ("CR-06", "Product & Specification", "What specific product, model, grade or variant is being assessed?",
-     "Linked product", "linked_product", "yes", "Must link at least one Product record.", None),
-    ("CR-07", "Product & Specification", "What product category and declared HS code apply?",
-     "Enum + text", "enum_text", "yes",
-     "Category required. HS code may be Unknown and is never treated as customs confirmation.", None),
-    ("CR-08", "Product & Specification", "Are the technical specifications complete enough for buyer comparison?",
-     "Yes / No / Partial", "choice", "yes", "No or Partial produces Information Required.", ["Yes", "No", "Partial"]),
-    ("CR-09", "Production & Commercial Terms", "What available capacity can be supplied and over what period?",
-     "Number + unit + period", "number_unit_period", "yes",
-     "All three values required; value must be greater than zero.", None),
-    ("CR-10", "Production & Commercial Terms", "What are the MOQ and declared lead time?",
-     "Number + unit + days", "number_unit_days", "yes",
-     "MOQ and lead time must be positive and use approved units.", None),
-    ("CR-11", "Production & Commercial Terms", "What indicative price, currency and price basis apply?",
-     "Amount + text / Unknown", "amount_text_unknown", "conditional",
-     "Required only when the buyer requirement includes price as mandatory.", None),
-    ("CR-12", "Packaging & Logistics", "What packaging and shipping configuration is offered?",
-     "Text", "text", "yes", "Must state pack size and shipping unit.", None),
-    ("CR-13", "Quality & Regulatory Evidence",
-     "Which quality certificates, test reports or product documents are available?",
-     "Multi-select", "multi_select", "yes",
-     "None is allowed but must be explicit; each referenced item receives an evidence condition.", None),
-    ("CR-14", "Quality & Regulatory Evidence", "Are any required documents expired, inconsistent or limited in scope?",
-     "Yes / No / Unknown", "choice", "yes", "Yes requires a note and condition Expired or Discrepancy.",
-     ["Yes", "No", "Unknown"]),
-    ("CR-15", "China Market Preparedness", "What is known about China-specific product or market requirements?",
-     "Text / Unknown", "text_or_unknown", "yes",
-     "A declaration only; no automatic regulatory or customs conclusion.", None),
-    ("CR-16", "China Market Preparedness", "Are English product information and Mandarin-ready fields available?",
-     "Status pair", "status_pair", "yes",
-     "Mandarin may be Not Available, Draft or Human Reviewed. Machine output alone is Draft.",
-     ["Not Available", "Draft", "Human Reviewed"]),
-    ("CR-17", "Packaging & Logistics", "What logistics route, dispatch point and proposed Incoterm are available?",
-     "Text / Unknown", "text_or_unknown", "yes",
-     "Unknown is allowed but may block a requirement with mandatory delivery terms.", None),
-    ("CR-18", "Contributor Declaration", "Has the contributor declared all known limitations and discrepancies?",
-     "Checkbox + text", "declaration_checkbox", "yes",
-     "Submission blocked until checked. Notes required when any limitation exists.", None),
+    (
+        "CR-01",
+        "Legal & Business Identity",
+        "What is the supplier legal name and registered Indian address?",
+        "Text",
+        "text",
+        "yes",
+        "No evidence required at draft; identity document may be referenced.",
+        None,
+    ),
+    (
+        "CR-02",
+        "Legal & Business Identity",
+        "What is the supplier type and its relationship to the product?",
+        "Enum + text",
+        "enum_text",
+        "yes",
+        "If not manufacturer, record authorisation or supply relationship as self-declared or document received.",
+        None,
+    ),
+    (
+        "CR-03",
+        "Legal & Business Identity",
+        "What GSTIN applies?",
+        "Text / N/A",
+        "text_or_na",
+        "conditional",
+        "Required when legally applicable. Syntax check only; no legal conclusion.",
+        None,
+    ),
+    (
+        "CR-04",
+        "Export Authorization",
+        "What IEC applies to the proposed export?",
+        "Text / Unknown",
+        "text_or_unknown",
+        "yes",
+        "Unknown permitted in draft; blocks Ready for Matching when export is proposed.",
+        None,
+    ),
+    (
+        "CR-05",
+        "Export Authorization",
+        "Which countries or regions has the supplier exported to in the last three years?",
+        "List / None",
+        "list_or_none",
+        "yes",
+        "Self-declaration is sufficient for MVP; optional document reference.",
+        None,
+    ),
+    (
+        "CR-06",
+        "Product & Specification",
+        "What specific product, model, grade or variant is being assessed?",
+        "Linked product",
+        "linked_product",
+        "yes",
+        "Must link at least one Product record.",
+        None,
+    ),
+    (
+        "CR-07",
+        "Product & Specification",
+        "What product category and declared HS code apply?",
+        "Enum + text",
+        "enum_text",
+        "yes",
+        "Category required. HS code may be Unknown and is never treated as customs confirmation.",
+        None,
+    ),
+    (
+        "CR-08",
+        "Product & Specification",
+        "Are the technical specifications complete enough for buyer comparison?",
+        "Yes / No / Partial",
+        "choice",
+        "yes",
+        "No or Partial produces Information Required.",
+        ["Yes", "No", "Partial"],
+    ),
+    (
+        "CR-09",
+        "Production & Commercial Terms",
+        "What available capacity can be supplied and over what period?",
+        "Number + unit + period",
+        "number_unit_period",
+        "yes",
+        "All three values required; value must be greater than zero.",
+        None,
+    ),
+    (
+        "CR-10",
+        "Production & Commercial Terms",
+        "What are the MOQ and declared lead time?",
+        "Number + unit + days",
+        "number_unit_days",
+        "yes",
+        "MOQ and lead time must be positive and use approved units.",
+        None,
+    ),
+    (
+        "CR-11",
+        "Production & Commercial Terms",
+        "What indicative price, currency and price basis apply?",
+        "Amount + text / Unknown",
+        "amount_text_unknown",
+        "conditional",
+        "Required only when the buyer requirement includes price as mandatory.",
+        None,
+    ),
+    (
+        "CR-12",
+        "Packaging & Logistics",
+        "What packaging and shipping configuration is offered?",
+        "Text",
+        "text",
+        "yes",
+        "Must state pack size and shipping unit.",
+        None,
+    ),
+    (
+        "CR-13",
+        "Quality & Regulatory Evidence",
+        "Which quality certificates, test reports or product documents are available?",
+        "Multi-select",
+        "multi_select",
+        "yes",
+        "None is allowed but must be explicit; each referenced item receives an evidence condition.",
+        None,
+    ),
+    (
+        "CR-14",
+        "Quality & Regulatory Evidence",
+        "Are any required documents expired, inconsistent or limited in scope?",
+        "Yes / No / Unknown",
+        "choice",
+        "yes",
+        "Yes requires a note and condition Expired or Discrepancy.",
+        ["Yes", "No", "Unknown"],
+    ),
+    (
+        "CR-15",
+        "China Market Preparedness",
+        "What is known about China-specific product or market requirements?",
+        "Text / Unknown",
+        "text_or_unknown",
+        "yes",
+        "A declaration only; no automatic regulatory or customs conclusion.",
+        None,
+    ),
+    (
+        "CR-16",
+        "China Market Preparedness",
+        "Are English product information and Mandarin-ready fields available?",
+        "Status pair",
+        "status_pair",
+        "yes",
+        "Mandarin may be Not Available, Draft or Human Reviewed. Machine output alone is Draft.",
+        ["Not Available", "Draft", "Human Reviewed"],
+    ),
+    (
+        "CR-17",
+        "Packaging & Logistics",
+        "What logistics route, dispatch point and proposed Incoterm are available?",
+        "Text / Unknown",
+        "text_or_unknown",
+        "yes",
+        "Unknown is allowed but may block a requirement with mandatory delivery terms.",
+        None,
+    ),
+    (
+        "CR-18",
+        "Contributor Declaration",
+        "Has the contributor declared all known limitations and discrepancies?",
+        "Checkbox + text",
+        "declaration_checkbox",
+        "yes",
+        "Submission blocked until checked. Notes required when any limitation exists.",
+        None,
+    ),
 ]
 
 CRITERIA_METADATA = [
@@ -111,18 +244,24 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     information requests, and reviewer dispositions with strict RBAC.
     """
 
-    queryset = ReadinessAssessment.objects.all().select_related("supplier", "assigned_analyst", "submitted_by", "reviewer", "created_by").prefetch_related("linked_products", "evidence_items")
+    queryset = (
+        ReadinessAssessment.objects.all()
+        .select_related(
+            "supplier", "assigned_analyst", "submitted_by", "reviewer", "created_by"
+        )
+        .prefetch_related("linked_products", "evidence_items")
+    )
     serializer_class = ReadinessAssessmentSerializer
-    permission_classes = [RolePermission]
+    permission_classes = (RolePermission,)
     policy_resource = "assessment"
 
-    filter_backends = [filters.SearchFilter]
-    search_fields = [
+    filter_backends = (filters.SearchFilter,)
+    search_fields = (
         "supplier__legal_name",
         "supplier__trade_name",
         "submission_notes",
         "reviewer_notes",
-    ]
+    )
 
     def initial(self, request, *args, **kwargs):
         # Map custom view actions to policy.py actions before check_permissions runs in super().initial()
@@ -143,15 +282,25 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         qs = super().get_queryset()
         supplier_id = self.request.query_params.get("supplier")
-        state_param = self.request.query_params.get("state") or self.request.query_params.get("workflow_state") or self.request.query_params.get("status")
-        outcome_param = self.request.query_params.get("outcome") or self.request.query_params.get("readiness_outcome")
+        state_param = (
+            self.request.query_params.get("state")
+            or self.request.query_params.get("workflow_state")
+            or self.request.query_params.get("status")
+        )
+        outcome_param = self.request.query_params.get(
+            "outcome"
+        ) or self.request.query_params.get("readiness_outcome")
 
         if supplier_id:
             qs = qs.filter(supplier_id=supplier_id)
         if state_param:
-            qs = qs.filter(workflow_state__iexact=state_param.strip().lower().replace(" ", "_"))
+            qs = qs.filter(
+                workflow_state__iexact=state_param.strip().lower().replace(" ", "_")
+            )
         if outcome_param:
-            norm_outcome = outcome_param.strip().lower().replace("-", "_").replace(" ", "_")
+            norm_outcome = (
+                outcome_param.strip().lower().replace("-", "_").replace(" ", "_")
+            )
             qs = qs.filter(readiness_outcome__iexact=norm_outcome)
 
         return qs
@@ -163,7 +312,9 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     @extend_schema(
         responses={
             200: ReadinessAssessmentSerializer,
-            400: OpenApiResponse(description="invalid_transition: assessment is locked in its current state."),
+            400: OpenApiResponse(
+                description="invalid_transition: assessment is locked in its current state."
+            ),
         }
     )
     def update(self, request, *args, **kwargs):
@@ -181,7 +332,11 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
         assessment = serializer.save(created_by=user, assigned_analyst=user)
-        supplier_name = assessment.supplier.legal_name or assessment.supplier.trade_name or "Supplier"
+        supplier_name = (
+            assessment.supplier.legal_name
+            or assessment.supplier.trade_name
+            or "Supplier"
+        )
         record_event(
             actor=user,
             action="create",
@@ -251,8 +406,12 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         )
 
     @staticmethod
-    def _record_transition(request, assessment, action_name, from_state, reason, extra_changes=None):
-        changes = {"workflow_state": {"before": from_state, "after": assessment.workflow_state}}
+    def _record_transition(
+        request, assessment, action_name, from_state, reason, extra_changes=None
+    ):
+        changes = {
+            "workflow_state": {"before": from_state, "after": assessment.workflow_state}
+        }
         changes.update(extra_changes or {})
         record_event(
             actor=request.user,
@@ -273,9 +432,13 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         with transaction.atomic():
             assessment = self._lock(self.get_object())
             from_state = assessment.workflow_state
-            if from_state not in (WorkflowState.DRAFT, WorkflowState.INFORMATION_REQUIRED):
+            if from_state not in (
+                WorkflowState.DRAFT,
+                WorkflowState.INFORMATION_REQUIRED,
+            ):
                 return self._invalid_transition(
-                    request, f"Cannot submit assessment in state '{assessment.get_workflow_state_display()}'."
+                    request,
+                    f"Cannot submit assessment in state '{assessment.get_workflow_state_display()}'.",
                 )
 
             can_submit, reasons = assessment.evaluate_submission_gate()
@@ -297,12 +460,18 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             assessment.workflow_state = WorkflowState.SUBMITTED
             assessment.submitted_by = request.user
             if submit_serializer.validated_data.get("submission_notes"):
-                assessment.submission_notes = submit_serializer.validated_data["submission_notes"]
+                assessment.submission_notes = submit_serializer.validated_data[
+                    "submission_notes"
+                ]
             assessment.version += 1
             assessment.save()
 
             self._record_transition(
-                request, assessment, "submit", from_state, "Readiness assessment submitted for reviewer evaluation."
+                request,
+                assessment,
+                "submit",
+                from_state,
+                "Readiness assessment submitted for reviewer evaluation.",
             )
 
         return Response(ReadinessAssessmentSerializer(assessment).data)
@@ -316,8 +485,12 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         request=None,
         responses={
             200: ReadinessAssessmentSerializer,
-            400: OpenApiResponse(description="Assessment is not in the Submitted state (invalid_transition)."),
-            403: OpenApiResponse(description="Role not permitted, or self-review attempted."),
+            400: OpenApiResponse(
+                description="Assessment is not in the Submitted state (invalid_transition)."
+            ),
+            403: OpenApiResponse(
+                description="Role not permitted, or self-review attempted."
+            ),
         },
     )
     @action(detail=True, methods=["post"], url_path="start-review")
@@ -349,7 +522,9 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
                 "Reviewer started review of the submitted assessment.",
                 extra_changes={
                     "reviewer": {
-                        "before": None if previous_reviewer is None else str(previous_reviewer),
+                        "before": None
+                        if previous_reviewer is None
+                        else str(previous_reviewer),
                         "after": str(request.user.pk),
                     }
                 },
@@ -377,7 +552,9 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
 
             assessment.workflow_state = WorkflowState.INFORMATION_REQUIRED
-            assessment.information_request_notes = serializer.validated_data["request_notes"]
+            assessment.information_request_notes = serializer.validated_data[
+                "request_notes"
+            ]
             assessment.version += 1
             assessment.save()
 
@@ -415,7 +592,9 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
             previous_outcome = assessment.readiness_outcome
             assessment.workflow_state = WorkflowState.REVIEW_COMPLETE
-            assessment.readiness_outcome = serializer.validated_data["readiness_outcome"]
+            assessment.readiness_outcome = serializer.validated_data[
+                "readiness_outcome"
+            ]
             assessment.reviewer_notes = serializer.validated_data["reviewer_notes"]
             assessment.reviewer = request.user
             assessment.version += 1
@@ -428,7 +607,10 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
                 from_state,
                 f"Assessment review completed with outcome: {assessment.get_readiness_outcome_display()}.",
                 extra_changes={
-                    "readiness_outcome": {"before": previous_outcome, "after": assessment.readiness_outcome}
+                    "readiness_outcome": {
+                        "before": previous_outcome,
+                        "after": assessment.readiness_outcome,
+                    }
                 },
             )
 
@@ -442,11 +624,11 @@ class AssessmentEvidenceViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
     queryset = AssessmentEvidence.objects.all().order_by("criterion_id", "-created_at")
     serializer_class = AssessmentEvidenceSerializer
-    permission_classes = [RolePermission]
+    permission_classes = (RolePermission,)
     policy_resource = "evidence"
     # NEW-25: evidence history is never deleted (v2.2 §4.2 "cannot silently alter ... evidence
     # history"), so DELETE is not an allowed method (405).
-    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+    http_method_names = ("get", "post", "put", "patch", "head", "options")
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -486,7 +668,8 @@ class AssessmentEvidenceViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             actor=user,
             action="update",
             obj=evidence,
-            reason=reason or f"Evidence {evidence.document_name} on criterion {evidence.criterion_id} updated.",
+            reason=reason
+            or f"Evidence {evidence.document_name} on criterion {evidence.criterion_id} updated.",
             changes=changes,
             correlation_id=getattr(self.request, "correlation_id", ""),
             raise_on_error=True,

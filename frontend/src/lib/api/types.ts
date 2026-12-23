@@ -79,6 +79,10 @@ export function unwrapPaginated<T>(data: T[] | PaginatedResponse<T> | null | und
  * Lifecycle: draft / complete / archived
  * ============================================================================
  */
+/**
+ * Supplier lifecycle status (CR v1.3: `Complete` is treated as `Active` for this MVP only,
+ * subject to the backend's explicit versioned mapping).
+ */
 export type SupplierStatus =
   | "draft"
   | "complete"
@@ -162,6 +166,9 @@ export type CapacityUnit = "MT" | "KG" | "PIECES" | "BOXES" | "CONTAINERS" | str
 export type CapacityPeriod = "MONTH" | "YEAR" | "QUARTER" | string;
 export type LeadTimeUnit = "DAYS" | "WEEKS" | "MONTHS" | string;
 
+export type ProductTypeCode = "CUMIN_SEEDS" | "BLACK_PEPPER";
+export type EvidenceSubjectType = "supplier" | "product";
+
 export interface Product {
   id: string;
   product_id: string; // Backwards compatibility alias for id
@@ -170,6 +177,7 @@ export interface Product {
   supplier_name?: string;
   product_name: string;
   product_category: string;
+  product_type_code?: ProductTypeCode | "";
   description?: string;
   product_name_zh?: string;
   short_description_zh?: string;
@@ -202,6 +210,7 @@ export interface ProductRequest {
   supplier: string;
   product_name: string;
   product_category: string;
+  product_type_code: ProductTypeCode;
   description?: string;
   product_name_zh?: string;
   short_description_zh?: string;
@@ -235,6 +244,8 @@ export type EvidenceReviewStatus = "Pending Review" | "Verified" | "Rejected" | 
 export interface EvidenceItem {
   id: string;
   evidence_id: string; // Backwards compatibility alias for id
+  subject_type?: EvidenceSubjectType;
+  subject_id?: string;
   supplier?: string | null;
   product?: string | null;
   entity_type?: "supplier" | "product"; // Backwards compatibility alias
@@ -251,6 +262,8 @@ export interface EvidenceItem {
 }
 
 export interface EvidenceItemRequest {
+  subject_type?: EvidenceSubjectType;
+  subject_id?: string;
   supplier?: string | null;
   product?: string | null;
   document_type: string;
@@ -313,18 +326,18 @@ export interface ReadinessQuestion {
   guidance: string;
   is_mandatory: boolean;
   response_type?:
-    | "text"
-    | "enum_text"
-    | "text_or_na"
-    | "text_or_unknown"
-    | "linked_product"
-    | "choice"
-    | "number_unit_period"
-    | "number_unit_days"
-    | "amount_text_unknown"
-    | "multi_select"
-    | "status_pair"
-    | "declaration_checkbox";
+  | "text"
+  | "enum_text"
+  | "text_or_na"
+  | "text_or_unknown"
+  | "linked_product"
+  | "choice"
+  | "number_unit_period"
+  | "number_unit_days"
+  | "amount_text_unknown"
+  | "multi_select"
+  | "status_pair"
+  | "declaration_checkbox";
   options?: string[];
   evidence_rule?: string;
   required_evidence_type?: string;
@@ -377,10 +390,24 @@ export interface SupplierAssessment {
  * M5: Buyer Requirement Types (from Buyer Requirement Field Dictionary v1.2)
  * ============================================================================
  */
-export type RequirementStatus = "Draft" | "Ready for Matching" | "Closed";
+/**
+ * Requirement lifecycle status matching OpenAPI `docs/api/openapi.yaml` (`draft` | `ready_for_matching` | `closed`).
+ */
+export type RequirementStatus =
+  | "draft"
+  | "ready_for_matching"
+  | "closed"
+  | "Draft"
+  | "Ready for Matching"
+  | "Closed";
 export type CompletenessStatus = "Complete" | "Incomplete";
 export type OrderFrequency = "One-off" | "Monthly" | "Quarterly" | "Annual";
 
+/**
+ * Current backend/OpenAPI wire values (`backend/apps/demand/models.py`).
+ * Display labels mark `Agriculture and Food` as `Agriculture & Food (Active MVP)`
+ * (`AGRICULTURE_FOOD` under CR v1.3) until the backend migration updates stored values.
+ */
 export type ProductCategory =
   | "Agriculture and Food"
   | "Textiles"
@@ -390,6 +417,9 @@ export type ProductCategory =
   | "Minerals & Metals"
   | "Marine Products";
 
+export type MvpCategoryCode = "AGRICULTURE_FOOD";
+export type MvpProductTypeCode = "CUMIN_SEEDS" | "BLACK_PEPPER";
+
 export interface RequirementCriterion {
   id: string;
   name: string;
@@ -397,10 +427,19 @@ export interface RequirementCriterion {
   notes?: string;
 }
 
+/**
+ * UNAPPROVED – DEP-13 (v1.3-C3 / CFG-01):
+ * Mandatory evidence items must specify `verification` (`"presence"` | `"source_check"`)
+ * OR `declaration_permitted: true` (never `"source_check"` + `declaration_permitted: true`).
+ */
+export type EvidenceAssuranceVerification = "presence" | "source_check";
+
 export interface RequiredEvidenceItem {
   id: string;
   document_name: string;
   is_mandatory: boolean; // Mandatory eligibility vs Preference
+  verification?: EvidenceAssuranceVerification;
+  declaration_permitted?: boolean;
 }
 
 export interface BuyerRequirement {
@@ -410,6 +449,7 @@ export interface BuyerRequirement {
   owner_user_id: string; // BUY-004
   target_market: string; // BUY-005 (Target market != delivery destination)
   product_category_id: ProductCategory; // BUY-006 (One of the 7 working categories)
+  product_type_code?: ProductTypeCode | "";
   requirement_title: string; // BUY-007
   product_specifications?: string; // BUY-008
   quantity_value?: number; // BUY-009
@@ -449,10 +489,9 @@ export interface BuyerRequirement {
 export type MatchingEligibility = "eligible" | "insufficient_data" | "excluded";
 export type CriterionGateOutcome = "pass" | "fail" | "insufficient_data";
 /**
- * UNAPPROVED – D-06: Disposition vocabulary ("Accept for Follow-up" | "Hold for Information" |
- * "Reject" vs. Accepted / Rejected / On hold) is pending BNCS approval and alignment with
- * the backend disposition API once published.
+ * D-06 (Decided, REGISTERS.md): Canonical disposition codes for M7 API payloads.
  */
+export type DispositionCode = "ACCEPT_FOR_FOLLOW_UP" | "HOLD_FOR_INFORMATION" | "REJECT";
 export type ReviewerDisposition = "Accept for Follow-up" | "Hold for Information" | "Reject" | "Pending Review";
 
 export interface CriterionEvaluation {
@@ -464,9 +503,12 @@ export interface CriterionEvaluation {
   detail: string;
 }
 
+export type PreferenceOutcomeValue = "MET" | "NOT_MET" | "UNKNOWN";
+
 export interface PreferenceEvaluation {
   preference_key: string;
   preference_name: string;
+  outcome: PreferenceOutcomeValue;
   is_met: boolean;
   preferred_condition: string;
   supplier_capability: string;
@@ -486,8 +528,34 @@ export interface DispositionHistoryEntry {
   timestamp: string;
 }
 
+export interface ApiDispositionRecord {
+  id: string;
+  match_result?: string;
+  outcome: DispositionCode;
+  reason: string;
+  version?: number;
+  supersedes?: string | null;
+  actor_email?: string;
+  created_at?: string;
+}
+
+export interface ConfirmedEvidenceFailure {
+  id: string;
+  evidence_item?: string;
+  criterion_id: string;
+  reason: string;
+  reviewer_email?: string;
+  confirmed_at?: string;
+}
+
+export interface ConfirmEvidenceFailureRequest {
+  criterion_id: string;
+  reason: string;
+}
+
 export interface RankedCandidate {
   candidate_id: string;
+  match_result_id?: string;
   supplier_id: string;
   supplier_name: string;
   product_id?: string;
@@ -509,7 +577,80 @@ export interface RankedCandidate {
   disposition_rationale?: string;
   disposition_actor?: string;
   disposition_timestamp?: string;
+  disposition_version?: number;
+  disposition_count?: number;
   history?: DispositionHistoryEntry[];
+}
+
+export interface ApiMandatoryFinding {
+  rule: string;
+  criterion_key: string;
+  outcome: "PASS" | "FAIL" | "UNKNOWN" | string;
+  detail: string;
+}
+
+export interface ApiPreferenceFinding {
+  preference_key: string;
+  outcome: "MET" | "NOT_MET" | "UNKNOWN" | string;
+  detail: string;
+}
+
+export interface ApiExcludedCandidate {
+  candidate_id: string;
+  supplier_id: string;
+  reason_code: string;
+  detail: string;
+}
+
+export interface ApiMatchRunResult {
+  id: string;
+  candidate_id: string;
+  supplier_id: string;
+  supplier_name?: string;
+  product_name?: string;
+  supplier_version?: number;
+  product_version?: number;
+  assessment_id?: string;
+  assessment_version?: number;
+  readiness_outcome: string | null;
+  eligibility_result: "ELIGIBLE" | "INFORMATION_REQUIRED" | "NOT_ELIGIBLE";
+  mandatory_findings: ApiMandatoryFinding[];
+  preferences_evaluated?: boolean;
+  preference_findings: ApiPreferenceFinding[];
+  preferences_met: number;
+  preferences_total: number;
+  explanation: string[];
+  warnings: Array<{ flag: string; field: string; message: string }>;
+  current_disposition?: ApiDispositionRecord | null;
+  disposition_count?: number;
+}
+
+export interface ApiMatchRun {
+  id: string;
+  run_id: string;
+  requirement_id: string;
+  requirement_title: string;
+  requirement_version: number;
+  status: "completed" | "failed";
+  engine: string;
+  rules_version: string;
+  evaluation_date?: string;
+  supplier_status_mapping_version?: string;
+  actor?: string;
+  correlation_id?: string;
+  started_at: string;
+  finished_at?: string;
+  candidates_submitted: number;
+  candidates_eligible: number;
+  candidates_information_required: number;
+  candidates_not_eligible: number;
+  candidates_not_included: number;
+  excluded_candidates: ApiExcludedCandidate[];
+  run_warnings: string[];
+  error_code: string;
+  error_message: string;
+  error_reference: string;
+  results: ApiMatchRunResult[];
 }
 
 export interface MatchRun {
@@ -519,6 +660,7 @@ export interface MatchRun {
   requirement_version: number;
   criteria_version: string;
   status: "completed" | "in_progress" | "failed";
+  engine?: string;
   error_reference?: string;
   error_message?: string;
   created_at: string;
@@ -526,17 +668,18 @@ export interface MatchRun {
   eligible_count: number;
   insufficient_data_count: number;
   excluded_count: number;
+  candidates_not_included?: number;
+  excluded_candidates?: ApiExcludedCandidate[];
+  run_warnings?: string[];
   ranked: RankedCandidate[];
   insufficient_data: RankedCandidate[];
   excluded: RankedCandidate[];
 }
 
 export interface DispositionRequest {
-  match_run_id: string;
-  candidate_id: string;
-  outcome: ReviewerDisposition;
-  rationale: string;
-  actor?: string;
+  match_result: string;
+  outcome: DispositionCode;
+  reason: string;
 }
 
 /**
@@ -620,11 +763,11 @@ export interface WorkQueueItem {
   age_days: number;
   updated_at: string;
   action:
-    | "start_review"
-    | "complete_review"
-    | "submit_assessment"
-    | "mark_ready"
-    | "ready_for_matching";
+  | "start_review"
+  | "complete_review"
+  | "submit_assessment"
+  | "mark_ready"
+  | "ready_for_matching";
   route: "/readiness" | "/requirements";
 }
 

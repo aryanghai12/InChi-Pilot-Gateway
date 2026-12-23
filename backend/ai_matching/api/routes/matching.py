@@ -25,7 +25,10 @@ router = APIRouter(tags=["matching"])
 
 
 @router.post("/match", response_model=MatchResponse)
-def match(request: MatchRequest, correlation_id: Annotated[str, Depends(correlation_id_dependency)]) -> MatchResponse:
+def match(
+    request: MatchRequest,
+    correlation_id: Annotated[str, Depends(correlation_id_dependency)],
+) -> MatchResponse:
     if not request.correlation_id:
         request = request.model_copy(update={"correlation_id": correlation_id})
     return run_pipeline(request)

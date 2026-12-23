@@ -71,39 +71,71 @@ def parse_preferences(
         operator = value.get("operator")
         if isinstance(operator, str) and operator:
             criterion = parse_criterion(
-                pref.preference_key, operator, {k: v for k, v in value.items() if k != "operator"},
+                pref.preference_key,
+                operator,
+                {k: v for k, v in value.items() if k != "operator"},
                 f"requirement.preference_criteria.{i}",
             )
             parsed.append(ParsedPreference(pref.preference_key, criterion=criterion))
         else:
             text = normalise_text(str(value.get("text", "")))[:200]
-            parsed.append(ParsedPreference(pref.preference_key, free_text=text or pref.preference_key))
-    parsed.extend(ParsedPreference(f"evidence.{item.evidence_type}", evidence=item) for item in preferred_evidence)
+            parsed.append(
+                ParsedPreference(
+                    pref.preference_key, free_text=text or pref.preference_key
+                )
+            )
+    parsed.extend(
+        ParsedPreference(f"evidence.{item.evidence_type}", evidence=item)
+        for item in preferred_evidence
+    )
 
     keys = [p.preference_key for p in parsed]
     if len(keys) != len(set(keys)):
         raise InvalidRequestError(
             "A matching preference is invalid.",
-            field_errors={"requirement.preference_criteria": ["preference_key values must be unique."]},
+            field_errors={
+                "requirement.preference_criteria": [
+                    "preference_key values must be unique."
+                ]
+            },
         )
     return tuple(parsed)
 
 
 def evaluate_preferences(
-    preferences: Sequence[ParsedPreference], values: dict[str, Any], evaluation_date: date
+    preferences: Sequence[ParsedPreference],
+    values: dict[str, Any],
+    evaluation_date: date,
 ) -> tuple[PreferenceResult, ...]:
     """Evaluate preferences for one ELIGIBLE candidate. Callers must not call this for other results."""
     results: list[PreferenceResult] = []
     for pref in preferences:
         if pref.criterion is not None:
             finding = evaluate_criterion(pref.criterion, values)
-            results.append(PreferenceResult(pref.preference_key, _OUTCOME_MAP[finding.outcome], finding.detail))
+            results.append(
+                PreferenceResult(
+                    pref.preference_key, _OUTCOME_MAP[finding.outcome], finding.detail
+                )
+            )
         elif pref.evidence is not None:
-            assessment = assess_evidence(pref.evidence, values["evidence"], evaluation_date)
-            results.append(PreferenceResult(pref.preference_key, _OUTCOME_MAP[assessment.outcome],
-                                            assessment.detail[:255]))
+            assessment = assess_evidence(
+                pref.evidence, values["evidence"], evaluation_date
+            )
+            results.append(
+                PreferenceResult(
+                    pref.preference_key,
+                    _OUTCOME_MAP[assessment.outcome],
+                    assessment.detail[:255],
+                )
+            )
         else:
-            detail = (f"Free-text preference ('{pref.free_text}') cannot be evaluated automatically; "
-                      "a reviewer must judge it.")
-            results.append(PreferenceResult(pref.preference_key, PreferenceOutcome.UNKNOWN, detail[:255]))
+            detail = (
+                f"Free-text preference ('{pref.free_text}') cannot be evaluated automatically; "
+                "a reviewer must judge it."
+            )
+            results.append(
+                PreferenceResult(
+                    pref.preference_key, PreferenceOutcome.UNKNOWN, detail[:255]
+                )
+            )
     return tuple(results)

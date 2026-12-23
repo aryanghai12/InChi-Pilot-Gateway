@@ -16,8 +16,7 @@ prefilter_candidates() admits a product only when:
   allows its "complete" state to be treated as Active for the MVP only, through the
   explicit, versioned SUPPLIER_STATUS_MAPPING (version SUPPLIER_STATUS_MAPPING_VERSION,
   stored on every run record);
-* the product is not archived (the registry has no product archive state yet, so
-  every product currently passes this check);
+* the product is not archived;
 * the latest Review Complete readiness assessment LINKED TO THAT PRODUCT has the
   outcome READY_FOR_MATCHING (v1.3: not merely the supplier's latest assessment;
   latest_review_complete_assessment(assessments, product_id)).
@@ -52,8 +51,7 @@ STRICT OWNERSHIP BOUNDARY:
 - The registry has no structured attribute store for v2.2 specification attributes
   yet (D-23, Vishal; dictionary CFG-06/CFG-11 pending BNCS), so declared_attributes
   is sent empty and configured `spec.*` criteria are reported Unknown.
-- The registry has no price unit (CFG-07), so price_unit is sent empty and a buyer
-  target price is Unknown until Vishal adds one.
+- Product price units are stored on the registry model and passed through without conversion.
 """
 
 from __future__ import annotations
@@ -62,15 +60,24 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from apps.matching.schemas.matching_request import (
+    ConfirmedEvidenceFailurePayload,
     EvidencePayload,
     SupplierCandidatePayload,
 )
 
-V22_EVIDENCE_CONDITIONS = frozenset({
-    "NOT_PROVIDED", "SELF_DECLARED", "DOCUMENT_RECEIVED_UNVERIFIED", "OFFICIAL_SOURCE_CHECKED",
-    "THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED", "THIRD_PARTY_REPORT_SOURCE_CHECKED", "EXPIRED",
-    "DISCREPANCY", "NOT_APPLICABLE",
-})
+V22_EVIDENCE_CONDITIONS = frozenset(
+    {
+        "NOT_PROVIDED",
+        "SELF_DECLARED",
+        "DOCUMENT_RECEIVED_UNVERIFIED",
+        "OFFICIAL_SOURCE_CHECKED",
+        "THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED",
+        "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+        "EXPIRED",
+        "DISCREPANCY",
+        "NOT_APPLICABLE",
+    }
+)
 _NOT_PROVIDED_PRESENCE = frozenset({"NOT_PROVIDED", "MISSING", "ABSENT"})
 DEFAULT_RECORDED_CONDITION = "DOCUMENT_RECEIVED_UNVERIFIED"
 
@@ -125,7 +132,9 @@ def _linked_product_ids(assessment) -> set[str]:
     return {str(product_id) for product_id in ids}
 
 
-def latest_review_complete_assessment(assessments: Iterable, product_id) -> CandidateAssessment | None:
+def latest_review_complete_assessment(
+    assessments: Iterable, product_id
+) -> CandidateAssessment | None:
     """
     The latest Review Complete readiness assessment linked to the exact candidate product, or None.
 
@@ -138,40 +147,58 @@ def latest_review_complete_assessment(assessments: Iterable, product_id) -> Cand
     """
     wanted = str(product_id)
     complete = [
-        a for a in assessments
-        if _code(a.workflow_state) == REVIEW_COMPLETE and wanted in _linked_product_ids(a)
+        a
+        for a in assessments
+        if _code(a.workflow_state) == REVIEW_COMPLETE
+        and wanted in _linked_product_ids(a)
     ]
     if not complete:
         return None
     latest = max(complete, key=lambda a: (a.created_at, a.version or 0))
-    return CandidateAssessment(str(latest.id), latest.version, latest.readiness_outcome, latest.workflow_state)
+    return CandidateAssessment(
+        str(latest.id), latest.version, latest.readiness_outcome, latest.workflow_state
+    )
 
 
 def supplier_is_active(supplier) -> bool:
     """CFG-05 through the versioned SUPPLIER_STATUS_MAPPING (v1.3: Complete = Active, MVP only)."""
-    return SUPPLIER_STATUS_MAPPING.get(_code(getattr(supplier, "record_status", ""))) == "ACTIVE"
+    return (
+        SUPPLIER_STATUS_MAPPING.get(_code(getattr(supplier, "record_status", "")))
+        == "ACTIVE"
+    )
 
 
-def _exclusion(product, assessment: CandidateAssessment | None) -> tuple[str, str] | None:
+def _exclusion(
+    product, assessment: CandidateAssessment | None
+) -> tuple[str, str] | None:
     """(reason_code, detail) when a product may not enter a run (CFG-05, v1.3); None when it may."""
     if not supplier_is_active(product.supplier):
-        status = _code(getattr(product.supplier, "record_status", "")).lower() or "unknown"
-        return (SUPPLIER_NOT_ACTIVE,
-                f"Supplier status is '{status}', not Active (mapping {SUPPLIER_STATUS_MAPPING_VERSION}).")
+        status = (
+            _code(getattr(product.supplier, "record_status", "")).lower() or "unknown"
+        )
+        return (
+            SUPPLIER_NOT_ACTIVE,
+            f"Supplier status is '{status}', not Active (mapping {SUPPLIER_STATUS_MAPPING_VERSION}).",
+        )
     if _code(getattr(product, "record_status", "")) == "ARCHIVED":
         return PRODUCT_ARCHIVED, "The product is archived."
     if assessment is None or _code(assessment.workflow_state) != REVIEW_COMPLETE:
-        return (NO_REVIEW_COMPLETE_ASSESSMENT,
-                "No Review Complete readiness assessment is linked to this product.")
+        return (
+            NO_REVIEW_COMPLETE_ASSESSMENT,
+            "No Review Complete readiness assessment is linked to this product.",
+        )
     if _code(assessment.readiness_outcome) != READY_FOR_MATCHING:
         outcome = (assessment.readiness_outcome or "none").lower()
-        return (ASSESSMENT_NOT_READY_FOR_MATCHING,
-                f"The product's latest Review Complete assessment outcome is '{outcome}', not Ready for Matching.")
+        return (
+            ASSESSMENT_NOT_READY_FOR_MATCHING,
+            f"The product's latest Review Complete assessment outcome is '{outcome}', not Ready for Matching.",
+        )
     return None
 
 
 def prefilter_candidates(
-    products: Iterable, assessments_by_product: Mapping[str, CandidateAssessment] | None = None
+    products: Iterable,
+    assessments_by_product: Mapping[str, CandidateAssessment] | None = None,
 ) -> tuple[list, tuple[ExcludedCandidate, ...]]:
     """
     Split products into those that may enter the run and those reported as not included (CFG-05).
@@ -184,7 +211,9 @@ def prefilter_candidates(
         if reason is None:
             included.append(product)
         else:
-            excluded.append(ExcludedCandidate(str(product.id), str(product.supplier_id), *reason))
+            excluded.append(
+                ExcludedCandidate(str(product.id), str(product.supplier_id), *reason)
+            )
     return included, tuple(excluded)
 
 
@@ -196,18 +225,39 @@ def evidence_condition(item) -> str:
     return review if review in V22_EVIDENCE_CONDITIONS else DEFAULT_RECORDED_CONDITION
 
 
+def _confirmed_failure(item) -> ConfirmedEvidenceFailurePayload | None:
+    """The latest Reviewer-confirmed failure of this evidence (NEW-28, CFG-01), or None."""
+    failures = getattr(item, "confirmed_failures", None)
+    if failures is None:
+        return None
+    records = list(failures.all()) if hasattr(failures, "all") else list(failures)
+    if not records:
+        return None
+    latest = max(records, key=lambda f: (f.confirmed_at, str(f.id)))
+    return ConfirmedEvidenceFailurePayload(
+        reason=latest.reason, audit_event_id=str(latest.audit_event_id)
+    )
+
+
 def _evidence_payload(item) -> EvidencePayload:
     return EvidencePayload(
         evidence_type=item.document_type or "",
         condition=evidence_condition(item),
         expiry_date=item.expiry_date.isoformat() if item.expiry_date else None,
+        reviewer_confirmed_failure=_confirmed_failure(item),
     )
 
 
-def candidate_from_product(product, assessment: CandidateAssessment | None = None) -> SupplierCandidatePayload:
+def candidate_from_product(
+    product, assessment: CandidateAssessment | None = None
+) -> SupplierCandidatePayload:
     """Map a registry Product to the engine candidate payload. Unknown values stay None or empty."""
     supplier = product.supplier
-    evidence = [item for item in (*product.evidence_items.all(), *supplier.evidence_items.all()) if item.document_type]
+    evidence = [
+        item
+        for item in (*product.evidence_items.all(), *supplier.evidence_items.all())
+        if item.document_type
+    ]
 
     return SupplierCandidatePayload(
         candidate_id=str(product.id),
@@ -231,7 +281,7 @@ def candidate_from_product(product, assessment: CandidateAssessment | None = Non
         price_max=product.price_max,
         currency=product.currency or "",
         price_basis=product.price_basis or "",
-        price_unit=getattr(product, "price_unit", "") or "",  # no registry field yet (CFG-07)
+        price_unit=product.price_unit or "",
         capacity_quantity=product.capacity_quantity,
         capacity_unit=product.capacity_unit or "",
         capacity_period=product.capacity_period or "",
@@ -243,8 +293,11 @@ def candidate_from_product(product, assessment: CandidateAssessment | None = Non
 
 
 def build_candidate_payloads(
-    products: Iterable, assessments_by_product: Mapping[str, CandidateAssessment] | None = None
+    products: Iterable,
+    assessments_by_product: Mapping[str, CandidateAssessment] | None = None,
 ) -> tuple[SupplierCandidatePayload, ...]:
     """Map every product in order. assessments_by_product maps product ID -> the assessment to cite (v1.3)."""
     assessments = assessments_by_product or {}
-    return tuple(candidate_from_product(p, assessments.get(str(p.id))) for p in products)
+    return tuple(
+        candidate_from_product(p, assessments.get(str(p.id))) for p in products
+    )

@@ -40,10 +40,14 @@ def record_event(
     The insert runs in its own savepoint, so a swallowed failure never leaves an
     enclosing PostgreSQL transaction unusable.
     """
-    should_raise = connection.in_atomic_block if raise_on_error is None else raise_on_error
+    should_raise = (
+        connection.in_atomic_block if raise_on_error is None else raise_on_error
+    )
     try:
         if object_type is None:
-            object_type = obj.__class__.__name__.lower() if obj is not None else "unknown"
+            object_type = (
+                obj.__class__.__name__.lower() if obj is not None else "unknown"
+            )
         if object_id is None:
             object_id = getattr(obj, "pk", None) if obj is not None else None
 
@@ -52,7 +56,9 @@ def record_event(
                 actor=actor if (actor and actor.is_authenticated) else None,
                 action=action,
                 object_type=str(object_type)[:_OBJECT_TYPE_MAX],
-                object_id=("" if object_id is None else str(object_id))[:_OBJECT_ID_MAX],
+                object_id=("" if object_id is None else str(object_id))[
+                    :_OBJECT_ID_MAX
+                ],
                 outcome=outcome,
                 reason=reason or "",
                 changes=changes or {},
@@ -86,12 +92,20 @@ def capture_field_state(instance, field_names):
             continue
 
         if field.many_to_many:
-            pks = getattr(instance, name).values_list("pk", flat=True) if instance.pk else []
+            pks = (
+                getattr(instance, name).values_list("pk", flat=True)
+                if instance.pk
+                else []
+            )
             state[name] = ("m2m", sorted(str(pk) for pk in pks))
         elif field.is_relation:
             related = getattr(instance, name)
             pk = getattr(instance, field.attname)
-            state[name] = ("fk", None if pk is None else str(pk), None if related is None else str(related))
+            state[name] = (
+                "fk",
+                None if pk is None else str(pk),
+                None if related is None else str(related),
+            )
         else:
             state[name] = ("value", getattr(instance, name))
     return state
@@ -120,5 +134,8 @@ def build_field_diff(before_state, instance):
         elif kind == "m2m":
             changes[name] = {"before": before[1], "after": after[1]}
         else:
-            changes[name] = {"before": _json_safe(before[1]), "after": _json_safe(after[1])}
+            changes[name] = {
+                "before": _json_safe(before[1]),
+                "after": _json_safe(after[1]),
+            }
     return changes

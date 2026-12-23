@@ -71,13 +71,19 @@ class EvidenceCriterionInput(ContractModel):
         ),
     )
     declaration_permitted: bool = Field(
-        default=False, description="CFG-01: a SELF_DECLARED item may satisfy this criterion only when true."
+        default=False,
+        description="CFG-01: a SELF_DECLARED item may satisfy this criterion only when true.",
     )
 
     @model_validator(mode="after")
     def _declaration_needs_presence_only(self) -> "EvidenceCriterionInput":
-        if self.declaration_permitted and self.verification == EvidenceVerification.SOURCE_CHECK:
-            raise ValueError("A source-check evidence criterion cannot also permit a self-declaration.")
+        if (
+            self.declaration_permitted
+            and self.verification == EvidenceVerification.SOURCE_CHECK
+        ):
+            raise ValueError(
+                "A source-check evidence criterion cannot also permit a self-declaration."
+            )
         return self
 
 
@@ -86,7 +92,9 @@ class BuyerRequirementInput(ContractModel):
 
     requirement_id: Identifier
     requirement_version: int = Field(ge=1)
-    requirement_status: Code = Field(description="Must be Ready for Matching (v2.2 §9.2 rule 1).")
+    requirement_status: Code = Field(
+        description="Must be Ready for Matching (v2.2 §9.2 rule 1)."
+    )
     title: ShortText = ""
     product_category: Code = ""
     specification_text: LongText = ""
@@ -98,7 +106,9 @@ class BuyerRequirementInput(ContractModel):
     target_price_max: PositiveDecimal | None = None
     currency_code: Code = ""
     price_basis: Code = ""
-    price_unit: Code = Field(default="", description="Quantity unit the target price is per (CFG-07).")
+    price_unit: Code = Field(
+        default="", description="Quantity unit the target price is per (CFG-07)."
+    )
     required_lead_time_value: int | None = Field(default=None, gt=0)
     required_lead_time_unit: Code = ""
     delivery_window_start: date | None = None
@@ -118,5 +128,7 @@ class BuyerRequirementInput(ContractModel):
     def _delivery_window_ordered(self) -> "BuyerRequirementInput":
         start, end = self.delivery_window_start, self.delivery_window_end
         if start is not None and end is not None and end < start:
-            raise ValueError("delivery_window_end must not be before delivery_window_start.")
+            raise ValueError(
+                "delivery_window_end must not be before delivery_window_start."
+            )
         return self

@@ -9,11 +9,19 @@ import {
   Product,
   ProductRequest,
   ProductCategory,
+  ProductTypeCode,
   TranslationStatus,
   MoqUnit,
   Supplier,
   ApiError,
 } from "@/lib/api/types";
+import {
+  ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  MVP_PRODUCT_TYPES,
+  PRODUCT_CATEGORIES,
+  PRODUCT_CATEGORY_OPTIONS,
+  formatProductTypeLabel,
+} from "@/lib/requirements/completeness";
 import { Button } from "@/components/forms/Button";
 import { FormField } from "@/components/forms/FormField";
 import { Input } from "@/components/forms/Input";
@@ -22,17 +30,6 @@ import { Textarea } from "@/components/forms/Textarea";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
-
-// 7 Top-Level Working Categories defined in Lean Field Dictionary / Buyer Dictionary v1.2
-const PRODUCT_CATEGORIES: ProductCategory[] = [
-  "Agriculture and Food",
-  "Textiles",
-  "Engineering Goods",
-  "Electronic Goods",
-  "Chemicals",
-  "Minerals & Metals",
-  "Marine Products",
-];
 
 export default function ProductsPage() {
   const queryClient = useQueryClient();
@@ -83,6 +80,7 @@ export default function ProductsPage() {
     supplier_id: "",
     product_name: "",
     product_category: PRODUCT_CATEGORIES[0],
+    product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     description: "",
     specifications: "",
     origin: "India",
@@ -249,6 +247,7 @@ export default function ProductsPage() {
       supplier: supplierId!,
       product_name: formData.product_name.trim(),
       product_category: formData.product_category,
+      product_type_code: formData.product_type_code,
       description: formData.description.trim() || undefined,
       specifications: formData.specifications.trim() || undefined,
       origin: formData.origin.trim() || undefined,
@@ -365,9 +364,9 @@ export default function ProductsPage() {
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
             <option value="All">All Categories</option>
-            {PRODUCT_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
+            {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
@@ -464,7 +463,10 @@ export default function ProductsPage() {
                       <span style={{ fontWeight: 500 }}>{supplierName}</span>
                     </td>
                     <td>
-                      <span style={{ fontSize: "0.8125rem" }}>{p.product_category}</span>
+                      <div style={{ fontSize: "0.8125rem" }}>{p.product_category}</div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                        {formatProductTypeLabel(p.product_type_code)}
+                      </div>
                     </td>
                     <td>
                       {p.minimum_order_quantity ? (
@@ -579,6 +581,10 @@ export default function ProductsPage() {
                   <span style={{ fontSize: "0.875rem" }}>{selectedProduct.product_category}</span>
                 </div>
                 <div>
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Product Type:</span>{" "}
+                  <span style={{ fontSize: "0.875rem" }}>{formatProductTypeLabel(selectedProduct.product_type_code)}</span>
+                </div>
+                <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Origin:</span>{" "}
                   <span style={{ fontSize: "0.875rem" }}>{selectedProduct.origin || "India"}</span>
                 </div>
@@ -679,14 +685,29 @@ export default function ProductsPage() {
                       value={formData.product_category}
                       onChange={(e) => setFormData({ ...formData, product_category: e.target.value as ProductCategory })}
                     >
-                      {PRODUCT_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
+                      {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
                         </option>
                       ))}
                     </Select>
                   </FormField>
 
+                  <FormField label="Product Type" required errors={formErrors.product_type_code}>
+                    <Select
+                      value={formData.product_type_code}
+                      onChange={(e) => setFormData({ ...formData, product_type_code: e.target.value as ProductTypeCode })}
+                    >
+                      {MVP_PRODUCT_TYPES.map((pt) => (
+                        <option key={pt.code} value={pt.code}>
+                          {pt.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                </div>
+
+                <div className={styles.formGrid}>
                   <FormField label="Country of Origin" errors={formErrors.origin}>
                     <Input
                       value={formData.origin}

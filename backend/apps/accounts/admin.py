@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from django.contrib import admin
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.admin.utils import unquote
@@ -6,7 +8,7 @@ from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
-from apps.accounts.models import User, Role
+from apps.accounts.models import Role, User
 from apps.audit.services import record_event
 
 
@@ -17,7 +19,7 @@ class VerifiedAdminAuthenticationForm(AdminAuthenticationForm):
     that session against the API through SessionAuthentication.
     """
 
-    error_messages = {
+    error_messages: ClassVar[dict] = {
         **AdminAuthenticationForm.error_messages,
         "unverified": "Account verification required. Please contact an administrator.",
     }
@@ -74,17 +76,45 @@ class UserAdmin(BaseUserAdmin):
     form = CustomUserChangeForm
     add_form = CustomUserCreationForm
 
-    list_display = ("email", "role", "is_active", "is_verified", "is_staff", "date_joined")
+    list_display = (
+        "email",
+        "role",
+        "is_active",
+        "is_verified",
+        "is_staff",
+        "date_joined",
+    )
     list_filter = ("role", "is_active", "is_verified", "is_staff")
     search_fields = ("email", "first_name", "last_name")
     ordering = ("-date_joined",)
-    readonly_fields = ("date_joined", "last_login", "updated_at", "version", "is_superuser", "is_staff")
+    readonly_fields = (
+        "date_joined",
+        "last_login",
+        "updated_at",
+        "version",
+        "is_superuser",
+        "is_staff",
+    )
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Personal info", {"fields": ("first_name", "last_name")}),
-        ("Permissions & Roles", {"fields": ("role", "is_active", "is_verified", "is_staff", "is_superuser")}),
-        ("Metadata", {"fields": ("date_joined", "last_login", "updated_at", "version")}),
+        (
+            "Permissions & Roles",
+            {
+                "fields": (
+                    "role",
+                    "is_active",
+                    "is_verified",
+                    "is_staff",
+                    "is_superuser",
+                )
+            },
+        ),
+        (
+            "Metadata",
+            {"fields": ("date_joined", "last_login", "updated_at", "version")},
+        ),
     )
 
     add_fieldsets = (
@@ -98,7 +128,9 @@ class UserAdmin(BaseUserAdmin):
     )
 
     def has_module_permission(self, request):
-        return bool(request.user.is_authenticated and request.user.role == Role.PLATFORM_ADMIN)
+        return bool(
+            request.user.is_authenticated and request.user.role == Role.PLATFORM_ADMIN
+        )
 
     def has_view_permission(self, request, obj=None):
         return self.has_module_permission(request)
@@ -138,7 +170,9 @@ class UserAdmin(BaseUserAdmin):
         # is_superuser can never be granted through Django Admin, but an account that
         # is already a superuser (created with createsuperuser) keeps its flag.
         if change and obj.pk:
-            obj.is_superuser = User.objects.filter(pk=obj.pk, is_superuser=True).exists()
+            obj.is_superuser = User.objects.filter(
+                pk=obj.pk, is_superuser=True
+            ).exists()
         else:
             obj.is_superuser = False
 
@@ -190,7 +224,9 @@ class UserAdmin(BaseUserAdmin):
                         action="admin_password_change",
                         obj=target,
                         reason=f"Admin changed the password of user {target.email}.",
-                        changes={"password": {"before": "[redacted]", "after": "[redacted]"}},
+                        changes={
+                            "password": {"before": "[redacted]", "after": "[redacted]"}
+                        },
                         raise_on_error=True,
                     )
         return response

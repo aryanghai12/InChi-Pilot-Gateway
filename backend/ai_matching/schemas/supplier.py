@@ -63,7 +63,9 @@ class EvidenceInput(ContractModel):
     """One evidence record (v2.2 EVD-003, EVD-004, EVD-007). Receipt is not verification (§7)."""
 
     evidence_type: Identifier
-    condition: Code = Field(description="v2.2 §7 evidence condition code, e.g. DOCUMENT_RECEIVED_UNVERIFIED.")
+    condition: Code = Field(
+        description="v2.2 §7 evidence condition code, e.g. DOCUMENT_RECEIVED_UNVERIFIED."
+    )
     expiry_date: date | None = None
     reviewer_confirmed_failure: ConfirmedEvidenceFailure | None = None
 
@@ -75,7 +77,10 @@ class SupplierCandidateInput(ContractModel):
     supplier_id: Identifier
     supplier_version: Version | None = None
     product_version: Version | None = None
-    assessment_id: Code = Field(min_length=1, description="Latest Review Complete readiness assessment (CFG-05).")
+    assessment_id: Code = Field(
+        min_length=1,
+        description="Latest Review Complete readiness assessment (CFG-05).",
+    )
     assessment_version: Version
     readiness_outcome: Code = Field(description="Must be READY_FOR_MATCHING (CFG-05).")
 
@@ -95,7 +100,9 @@ class SupplierCandidateInput(ContractModel):
     price_max: PositiveDecimal | None = None
     currency: Code = ""
     price_basis: Code = ""
-    price_unit: Code = Field(default="", description="Quantity unit the price is per (CFG-07).")
+    price_unit: Code = Field(
+        default="", description="Quantity unit the price is per (CFG-07)."
+    )
     capacity_quantity: PositiveDecimal | None = None
     capacity_unit: Code = ""
     capacity_period: Code = ""
@@ -103,12 +110,19 @@ class SupplierCandidateInput(ContractModel):
     lead_time_unit: Code = ""
 
     declared_attributes: BoundedJsonObject = Field(default_factory=dict)
-    evidence: list[EvidenceInput] = Field(default_factory=list, max_length=MAX_EVIDENCE_ITEMS_PER_CANDIDATE)
+    evidence: list[EvidenceInput] = Field(
+        default_factory=list, max_length=MAX_EVIDENCE_ITEMS_PER_CANDIDATE
+    )
 
     @field_validator("readiness_outcome")
     @classmethod
     def _ready_for_matching_only(cls, value: str) -> str:
         """CFG-05: a candidate that is not ready must be prefiltered by Django, never evaluated."""
-        if value.strip().upper().replace("-", "_").replace(" ", "_") != READY_FOR_MATCHING:
-            raise ValueError("Only candidates with a READY_FOR_MATCHING readiness outcome may enter a match run.")
+        if (
+            value.strip().upper().replace("-", "_").replace(" ", "_")
+            != READY_FOR_MATCHING
+        ):
+            raise ValueError(
+                "Only candidates with a READY_FOR_MATCHING readiness outcome may enter a match run."
+            )
         return value

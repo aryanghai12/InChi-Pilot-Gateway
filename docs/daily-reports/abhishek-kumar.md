@@ -6,6 +6,46 @@ Only Abhishek Kumar writes in this file. Newest entry first.
 
 <!-- Add new entries directly below this line. -->
 
+## Week 8 - 14 December-18 December 2026
+
+_Prepared on 2026-12-19 with an AI coding agent from git log, PRs and repository files._
+
+**Completed**
+- NEW-33 Ready gate (BNCS v1.3-C3 assurance level, C4 active category only), shared by `mark-ready/`, create-as-Ready and PATCH-of-Ready, with a denied audit event for inactive categories - merged 18 Dec (`3e9d6f7`), approved by Aryan after review fixes (locked-row category in the audit event, ISC004, gate reasons computed once; e2e edits removed, fixture fixed by Harish in [PR #145](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/145)) - [PR #138](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/138).
+- M6 match-run and retry API (IF-08, D-21, D-26): list, detail, create and `retry/`; failed runs stored with a safe message and error reference; 400 for blocked preconditions, 409 for a stale version, 405 on PUT/PATCH/DELETE; OpenAPI regenerated; M6 frontend guide `backend/FRONTEND_INTEGRATION_M6_MATCHING.md` (in the PR) - in review (head `2353f68`, includes the e2e "not built" placeholder sync approved by Harish) - [PR #148](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/148).
+- Weeks 5-7 weekly reports - merged 14 Dec - [PR #131](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/131).
+
+**Meetings, reviews and coordination**
+- Reviewed Vishal's [PR #141](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/141) (seed, `MatchRun`/`MatchResult`, `price_unit`, `record_status`): duplicate C3 check, writable `Product.record_status`, seeded runs labelled as the real engine, OpenAPI regeneration - comments 16 and 17 Dec; addressed in `7754c5b` / `b700687`; merged 18 Dec.
+- Reviewed Aryan's [PR #143](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/143) (17 Dec decision closure): D-09 "as built" matches `policy.py`; asked for the MVP_FEATURES §5 wording fix, the D-22/D-09 confirmation date and how `opportunity` entries are marked - comment 17 Dec; PR still open.
+- Answered the PR #138 reviews (Ajendra 15 Dec; Aryan changes requested 17 Dec, approved 18 Dec).
+- Meetings: none recorded in the repo.
+
+**In progress**
+- NEW-05 - remove `UNAPPROVED` from the decided `policy.py` entries - waits on PR #143 (D-22 three roles); still "Blocked — D-22" on main (residual R9).
+- NEW-29 - `EMBEDDING_*` / Hugging Face lines in `.env.example` and `docker-compose.yml` - with Ajendra's `test_sec_21` / `test_sec_33`; not started.
+- NEW-06 - shared `DatabaseCache` for the login throttle (residual R5) - needs the TD-04 entry in ARCHITECTURE §9; not started.
+- NEW-19 - backend Ruff / format clean-up and Django 5.2 pin - separate formatting-only PR; not started.
+
+**Tests and validation**
+- No code changes in this report PR; see PR #138 and PR #148 checks.
+- PR #148 GitHub checks at `2353f68` -> backend, e2e, frontend, qa-tooling and security jobs success (external-api-regression skipped).
+- Run locally in the agent session (SQLite, 18 Dec), PR #148 code before the main sync: `pytest apps/matching/tests/test_api.py` -> 16 passed; `REQUIRE_ENGINE_TESTS=1 pytest apps/matching` -> 137 passed; CI backend command -> 286 passed, 10 skipped; `manage.py spectacular` (PostgreSQL backend) -> 0 errors, no drift.
+- Run locally (18 Dec), `main` `998d0d6` + PR #138: CI backend command -> 286 passed, 10 skipped.
+
+**Blocked, dependencies and decisions needed**
+- M7 disposition API and NEW-28 Reviewer evidence-failure action - waiting on Vishal (disposition and confirmed-failure storage; DEP-04 still "Not started (overdue)" in REGISTERS) - since 2026-12-16 - raised in the PR #141 review.
+- NEW-04 code-list migration (`AGRICULTURE_FOOD`, product types) and ISSUE-016 `CheckConstraint` - waiting on Vishal (C6), ownership to confirm with Aryan - since 2026-12-14 - ISSUES.md.
+- ISSUE-048 `X-Engine-Token` (residual R6) - decision with Ajendra, both sides with Alok (contract bump) - since 2026-12-03 - ISSUES.md.
+- NEW-32 cumin seeds / black pepper dictionary - waiting on BNCS approval (Adrika, Alok propose); until then no live ELIGIBLE result (RSK-12) - since 2026-12-14 - ISSUES.md.
+- DEP-13 assurance-level wording (NEW-33 stays UNAPPROVED) - waiting on Adrika - since 2026-12-14 - REGISTERS.
+
+**Next week**
+- Merge PR #148; Priyanka regenerates types and wires `/matching` - IF-08.
+- M7 disposition API once the model lands - M7, NEW-28.
+- NEW-05 after PR #143; NEW-29, NEW-06 and ISSUE-017 as small PRs; NEW-19 formatting PR.
+- Backend handover notes: API, auth and RBAC, environment variables - C5 Week 8 task.
+
 ## Week 7 - 7-11 December 2026
 
 _Recorded late on 2026-12-13, prepared with an AI coding agent from git log, PRs and repository files._

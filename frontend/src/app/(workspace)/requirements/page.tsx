@@ -9,6 +9,7 @@ import {
   BuyerRequirement,
   RequirementStatus,
   ProductCategory,
+  ProductTypeCode,
   OrderFrequency,
   ApiError,
 } from "@/lib/api/types";
@@ -23,8 +24,15 @@ import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 import {
-  PRODUCT_CATEGORIES,
+  ACTIVE_MVP_CATEGORY,
+  ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  EvidenceAssuranceChoice,
+  MVP_PRODUCT_TYPES,
+  PRODUCT_CATEGORY_OPTIONS,
+  buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  formatProductTypeLabel,
+  hasMissingMandatoryEvidenceAssurance,
   validatePriceBounds,
 } from "@/lib/requirements/completeness";
 
@@ -92,7 +100,8 @@ export default function RequirementsPage() {
     buyer_reference: "",
     requirement_title: "",
     target_market: "China",
-    product_category_id: "Agriculture and Food" as ProductCategory,
+    product_category_id: ACTIVE_MVP_CATEGORY as ProductCategory,
+    product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     product_specifications: "",
     quantity_value: "",
     quantity_unit: "tonnes",
@@ -120,6 +129,14 @@ export default function RequirementsPage() {
   ]);
   const [newPreferredInput, setNewPreferredInput] = useState("");
 
+  // Required Evidence with UNAPPROVED DEP-13 assurance level (no default assumed)
+  const [evidenceDrafts, setEvidenceDrafts] = useState<
+    Array<{ document_name: string; is_mandatory: boolean; assurance: EvidenceAssuranceChoice }>
+  >([]);
+  const [newEvidenceName, setNewEvidenceName] = useState("");
+  const [newEvidenceMandatory, setNewEvidenceMandatory] = useState(true);
+  const [newEvidenceAssurance, setNewEvidenceAssurance] = useState<EvidenceAssuranceChoice>("");
+
   const [formErrors, setFormErrors] = useState<Record<string, string[]>>({});
 
   const handleResetForm = () => {
@@ -128,7 +145,8 @@ export default function RequirementsPage() {
       buyer_reference: "",
       requirement_title: "",
       target_market: "China",
-      product_category_id: "Agriculture and Food",
+      product_category_id: ACTIVE_MVP_CATEGORY,
+      product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
       product_specifications: "",
       quantity_value: "",
       quantity_unit: "tonnes",
@@ -146,7 +164,31 @@ export default function RequirementsPage() {
     });
     setMandatoryList(["Valid Organic / Quality Accreditation Certificate"]);
     setPreferredList(["Prior China export track record preferred"]);
+    setEvidenceDrafts([]);
+    setNewEvidenceName("");
+    setNewEvidenceMandatory(true);
+    setNewEvidenceAssurance("");
     setFormErrors({});
+  };
+
+  const handleAddEvidence = () => {
+    if (newEvidenceName.trim()) {
+      setEvidenceDrafts([
+        ...evidenceDrafts,
+        {
+          document_name: newEvidenceName.trim(),
+          is_mandatory: newEvidenceMandatory,
+          assurance: newEvidenceAssurance,
+        },
+      ]);
+      setNewEvidenceName("");
+      setNewEvidenceMandatory(true);
+      setNewEvidenceAssurance("");
+    }
+  };
+
+  const handleRemoveEvidence = (idx: number) => {
+    setEvidenceDrafts(evidenceDrafts.filter((_, i) => i !== idx));
   };
 
   const handleAddMandatory = () => {
@@ -191,10 +233,21 @@ export default function RequirementsPage() {
       });
     },
     onError: (err) => {
+      if (err instanceof ApiError && err.fieldErrors) {
+        setFormErrors(err.fieldErrors);
+      }
+      const fieldDetail =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.product_category || []),
+              ...(err.fieldErrors.product_type_code || []),
+              ...(err.fieldErrors.required_evidence || []),
+            ].join(" ")
+          : "";
       setNotification({
         type: "error",
         title: "Save Failed",
-        message: err instanceof ApiError ? err.message : "Failed to create requirement.",
+        message: fieldDetail || (err instanceof ApiError ? err.message : "Failed to create requirement."),
       });
     },
   });
@@ -214,10 +267,18 @@ export default function RequirementsPage() {
       });
     },
     onError: (err) => {
+      const fieldDetail =
+        err instanceof ApiError && err.fieldErrors
+          ? [
+              ...(err.fieldErrors.product_category || []),
+              ...(err.fieldErrors.product_type_code || []),
+              ...(err.fieldErrors.required_evidence || []),
+            ].join(" ")
+          : "";
       setNotification({
         type: "error",
         title: "Update Failed",
-        message: err instanceof ApiError ? err.message : "Failed to update requirement status.",
+        message: fieldDetail || (err instanceof ApiError ? err.message : "Failed to update requirement status."),
       });
     },
   });
@@ -243,6 +304,19 @@ export default function RequirementsPage() {
       errors.target_price_max = [priceCheck.errorMessage];
     }
 
+    const requiredEvidencePayload = evidenceDrafts.map((ev, i) =>
+      buildRequiredEvidenceItem(`ev-${i + 1}`, ev.document_name, ev.is_mandatory, ev.assurance)
+    );
+
+    if (
+      targetStatus === "Ready for Matching" &&
+      hasMissingMandatoryEvidenceAssurance(requiredEvidencePayload)
+    ) {
+      errors.required_evidence = [
+        "Each mandatory evidence item must select an assurance level (presence, source check, or declaration permitted — UNAPPROVED DEP-13).",
+      ];
+    }
+
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       return;
@@ -261,6 +335,7 @@ export default function RequirementsPage() {
       owner_user_id: "priyanka.singh",
       target_market: formData.target_market,
       product_category_id: formData.product_category_id,
+      product_type_code: formData.product_type_code,
       requirement_title: formData.requirement_title.trim(),
       product_specifications: formData.product_specifications.trim() || undefined,
       quantity_value: formData.quantity_value ? Number(formData.quantity_value) : undefined,
@@ -277,6 +352,7 @@ export default function RequirementsPage() {
       required_lead_time_unit: formData.required_lead_time_unit,
       mandatory_criteria: mandatoryList.map((m, i) => ({ id: `m-${i}`, name: m, type: "mandatory" })),
       preferred_criteria: preferredList.map((p, i) => ({ id: `p-${i}`, name: p, type: "preferred" })),
+      required_evidence: requiredEvidencePayload.length > 0 ? requiredEvidencePayload : undefined,
       requirement_notes: formData.requirement_notes.trim() || undefined,
       requirement_status: isReady ? "Ready for Matching" : targetStatus,
       completeness_status: completeness,
@@ -302,10 +378,17 @@ export default function RequirementsPage() {
         return;
       } catch (err) {
         if (!(err instanceof ApiError && err.status === 404)) {
+          const fieldDetail =
+            err instanceof ApiError && err.fieldErrors
+              ? [
+                  ...(err.fieldErrors.product_category || []),
+                  ...(err.fieldErrors.required_evidence || []),
+                ].join(" ")
+              : "";
           setNotification({
             type: "error",
             title: "Transition Blocked",
-            message: err instanceof ApiError ? err.message : "Failed to mark requirement ready for matching.",
+            message: fieldDetail || (err instanceof ApiError ? err.message : "Failed to mark requirement ready for matching."),
           });
           return;
         }
@@ -411,9 +494,9 @@ export default function RequirementsPage() {
             aria-label="Filter by category"
           >
             <option value="All">All Categories</option>
-            {PRODUCT_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
+            {PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </Select>
@@ -511,7 +594,10 @@ export default function RequirementsPage() {
                       </div>
                     </td>
                     <td style={{ padding: "0.9rem 1rem", fontSize: "0.875rem", color: "var(--color-text-main)" }}>
-                      {req.product_category_id}
+                      <div>{req.product_category_id}</div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                        {formatProductTypeLabel(req.product_type_code)}
+                      </div>
                     </td>
                     <td style={{ padding: "0.9rem 1rem", fontSize: "0.875rem" }}>
                       {req.quantity_value ? (
@@ -660,20 +746,47 @@ export default function RequirementsPage() {
               </div>
 
               <div className={styles.formRow2}>
-                <FormField label="Top-Level Category (BUY-006)" htmlFor="prod_cat" hint="7 approved working categories">
+                <FormField
+                  label="Top-Level Category (BUY-006)"
+                  htmlFor="prod_cat"
+                  hint="Active MVP category only (CR v1.3)"
+                  errors={formErrors.product_category || formErrors.product_category_id}
+                >
                   <Select
                     id="prod_cat"
                     value={formData.product_category_id}
                     onChange={(e) => setFormData({ ...formData, product_category_id: e.target.value as ProductCategory })}
                   >
-                    {PRODUCT_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                    {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
                     ))}
                   </Select>
                 </FormField>
 
+                <FormField
+                  label="Product Type (CFG-04)"
+                  htmlFor="prod_type_code"
+                  required
+                  hint="Active MVP demonstration products only"
+                  errors={formErrors.product_type_code}
+                >
+                  <Select
+                    id="prod_type_code"
+                    value={formData.product_type_code}
+                    onChange={(e) => setFormData({ ...formData, product_type_code: e.target.value as ProductTypeCode })}
+                  >
+                    {MVP_PRODUCT_TYPES.map((pt) => (
+                      <option key={pt.code} value={pt.code}>
+                        {pt.label}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              </div>
+
+              <div className={styles.formRow2}>
                 <FormField label="Delivery Destination (BUY-017)" htmlFor="delivery_loc" hint="Port or city where goods must arrive">
                   <Input
                     id="delivery_loc"
@@ -930,6 +1043,74 @@ export default function RequirementsPage() {
                 </div>
               </div>
 
+              {/* Required Evidence & Assurance Level (NEW-33 / UNAPPROVED – DEP-13) */}
+              <div className={styles.criteriaBox}>
+                <div className={styles.criteriaHeader}>
+                  <span style={{ fontWeight: 700, fontSize: "0.875rem", color: "var(--color-text-main)" }}>
+                    Required Evidence &amp; Assurance Level (UNAPPROVED – DEP-13)
+                  </span>
+                </div>
+                <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                  Mandatory evidence must specify an accepted assurance level (`presence`, `source_check`, or `declaration_permitted`) before Ready for Matching.
+                </p>
+
+                {formErrors.required_evidence && formErrors.required_evidence.length > 0 && (
+                  <AlertBanner
+                    type="error"
+                    title="Evidence Validation Error"
+                    message={formErrors.required_evidence.join(" ")}
+                  />
+                )}
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                  {evidenceDrafts.map((ev, idx) => (
+                    <div key={idx} className={styles.criteriaItemRow}>
+                      <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
+                        {ev.document_name} ({ev.is_mandatory ? "Mandatory" : "Optional"} ·{" "}
+                        {ev.assurance || "No assurance selected"})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveEvidence(idx)}
+                        style={{ border: "none", background: "none", color: "var(--color-danger-text)", cursor: "pointer", fontSize: "0.75rem" }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr auto", gap: "0.5rem", marginTop: "0.5rem", alignItems: "center" }}>
+                  <Input
+                    placeholder="Document name (e.g. Phytosanitary Certificate)..."
+                    value={newEvidenceName}
+                    onChange={(e) => setNewEvidenceName(e.target.value)}
+                    style={{ fontSize: "0.8125rem" }}
+                  />
+                  <label style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: "0.78rem" }}>
+                    <input
+                      type="checkbox"
+                      checked={newEvidenceMandatory}
+                      onChange={(e) => setNewEvidenceMandatory(e.target.checked)}
+                    />
+                    Mandatory
+                  </label>
+                  <Select
+                    aria-label="Evidence assurance level (UNAPPROVED DEP-13)"
+                    value={newEvidenceAssurance}
+                    onChange={(e) => setNewEvidenceAssurance(e.target.value as EvidenceAssuranceChoice)}
+                  >
+                    <option value="">Select assurance level...</option>
+                    <option value="presence">Presence check (presence)</option>
+                    <option value="source_check">Source check (source_check)</option>
+                    <option value="declaration_permitted">Declaration permitted</option>
+                  </Select>
+                  <Button variant="secondary" type="button" onClick={handleAddEvidence}>
+                    Add
+                  </Button>
+                </div>
+              </div>
+
               {/* Context Notes */}
               <FormField label="Commercial Notes & Context (BUY-026)" htmlFor="notes">
                 <Textarea
@@ -1047,6 +1228,14 @@ export default function RequirementsPage() {
                         Category
                       </span>
                       <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>{selectedReq.product_category_id}</div>
+                    </div>
+                    <div>
+                      <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
+                        Product Type
+                      </span>
+                      <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
+                        {formatProductTypeLabel(selectedReq.product_type_code)}
+                      </div>
                     </div>
                     <div>
                       <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>

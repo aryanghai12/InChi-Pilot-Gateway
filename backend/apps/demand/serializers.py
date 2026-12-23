@@ -1,12 +1,16 @@
 from decimal import Decimal
+
 from rest_framework import serializers
-from config.exceptions import InvalidTransition, ensure_version_current
+
 from apps.demand.models import (
     BuyerRequirement,
-    RequirementStatus,
     OrderFrequency,
     ProductCategory,
+    RequirementStatus,
 )
+from apps.demand.services import product_type_code_errors, ready_gate_errors
+from apps.registry.models import ProductTypeCode
+from config.exceptions import InvalidTransition, ensure_version_current
 
 
 class BuyerRequirementSerializer(serializers.ModelSerializer):
@@ -17,14 +21,24 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
     """
 
     requirement_id = serializers.UUIDField(source="id", read_only=True)
-    product_category_id = serializers.CharField(source="product_category", required=False)
+    product_category_id = serializers.CharField(
+        source="product_category", required=False
+    )
+    # CFG-04 (BNCS v1.3 confirmation, 14 Dec 2026). Required on create and full update; a
+    # partial update validates it only when sent. Legacy rows stored with "" (PR #159) are
+    # blocked from Ready for Matching by services.ready_gate_errors.
+    product_type_code = serializers.ChoiceField(
+        choices=ProductTypeCode.choices,
+        allow_blank=False,
+        help_text="CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).",
+    )
     completeness_status = serializers.SerializerMethodField()
     matching_ready = serializers.SerializerMethodField()
     blocking_reasons = serializers.SerializerMethodField()
 
     class Meta:
         model = BuyerRequirement
-        fields = [
+        fields = (
             "id",
             "requirement_id",
             "buyer_organisation_name",
@@ -34,6 +48,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "target_market",
             "product_category",
             "product_category_id",
+            "product_type_code",
             "product_specifications",
             "quantity_value",
             "quantity_unit",
@@ -42,6 +57,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "target_price_max",
             "currency_code",
             "price_basis",
+            "price_unit",
             "delivery_location",
             "delivery_window_start",
             "delivery_window_end",
@@ -61,8 +77,8 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "created_by",
             "created_at",
             "updated_at",
-        ]
-        read_only_fields = [
+        )
+        read_only_fields = (
             "id",
             "requirement_id",
             "completeness_status",
@@ -71,18 +87,35 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "created_by",
             "created_at",
             "updated_at",
-        ]
+        )
+
+    def _all_blocking_reasons(self, obj):
+        # BUY-032 completeness reasons plus the v1.3 Ready-gate conditions (NEW-33), so the
+        # client sees every reason mark-ready/ would give before calling it. Computed once per
+        # object and reused by completeness_status and blocking_reasons.
+        cached = getattr(obj, "_ready_gate_reasons", None)
+        if cached is None:
+            _, reasons = obj.evaluate_readiness()
+            gate = ready_gate_errors(
+                obj.product_category, obj.required_evidence, obj.product_type_code
+            )
+            cached = list(reasons) + [
+                message for messages in gate.values() for message in messages
+            ]
+            obj._ready_gate_reasons = cached
+        return cached
 
     def get_completeness_status(self, obj):
-        is_ready, _ = obj.evaluate_readiness()
-        return "Complete" if is_ready else "Incomplete"
+        return "Incomplete" if self._all_blocking_reasons(obj) else "Complete"
 
     def get_matching_ready(self, obj):
-        return obj.requirement_status == RequirementStatus.READY_FOR_MATCHING
+        # A legacy Ready row without a product type (PR #159) cannot be matched (CFG-04).
+        return obj.requirement_status == RequirementStatus.READY_FOR_MATCHING and not (
+            product_type_code_errors(obj.product_type_code)
+        )
 
     def get_blocking_reasons(self, obj):
-        _, reasons = obj.evaluate_readiness()
-        return reasons
+        return self._all_blocking_reasons(obj)
 
     def to_internal_value(self, data):
         data_copy = data.copy() if hasattr(data, "copy") else dict(data)
@@ -92,8 +125,16 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             data_copy["product_category"] = data_copy.get("product_category_id")
 
         # Normalize Order Frequency
-        if "order_frequency" in data_copy and isinstance(data_copy["order_frequency"], str):
-            freq = data_copy["order_frequency"].strip().lower().replace("-", "_").replace(" ", "_")
+        if "order_frequency" in data_copy and isinstance(
+            data_copy["order_frequency"], str
+        ):
+            freq = (
+                data_copy["order_frequency"]
+                .strip()
+                .lower()
+                .replace("-", "_")
+                .replace(" ", "_")
+            )
             if "one_off" in freq:
                 data_copy["order_frequency"] = OrderFrequency.ONE_OFF
             elif "month" in freq:
@@ -104,8 +145,16 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
                 data_copy["order_frequency"] = OrderFrequency.ANNUAL
 
         # Normalize Requirement Status
-        if "requirement_status" in data_copy and isinstance(data_copy["requirement_status"], str):
-            st = data_copy["requirement_status"].strip().lower().replace(" ", "_").replace("-", "_")
+        if "requirement_status" in data_copy and isinstance(
+            data_copy["requirement_status"], str
+        ):
+            st = (
+                data_copy["requirement_status"]
+                .strip()
+                .lower()
+                .replace(" ", "_")
+                .replace("-", "_")
+            )
             if "ready" in st:
                 data_copy["requirement_status"] = RequirementStatus.READY_FOR_MATCHING
             elif "close" in st:
@@ -135,38 +184,63 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
         # Minimum Draft Gate: Buyer organisation name
         buyer_org = attrs.get(
             "buyer_organisation_name",
-            getattr(self.instance, "buyer_organisation_name", "")
+            getattr(self.instance, "buyer_organisation_name", ""),
         )
         if not buyer_org or not buyer_org.strip():
             errors["buyer_organisation_name"] = ["Buyer organisation name is required."]
 
         # Category validation
-        category = attrs.get("product_category", getattr(self.instance, "product_category", ""))
+        category = attrs.get(
+            "product_category", getattr(self.instance, "product_category", "")
+        )
         if not category:
             errors["product_category"] = ["Product category is required."]
         elif category not in [c.value for c in ProductCategory]:
-            errors["product_category"] = [f"'{category}' is not an approved product category."]
+            errors["product_category"] = [
+                f"'{category}' is not an approved product category."
+            ]
 
         # Positive quantity validation if provided
-        qty = attrs.get("quantity_value", getattr(self.instance, "quantity_value", None))
-        if qty is not None and qty <= Decimal("0"):
-            errors["quantity_value"] = ["Procurement quantity must be greater than zero."]
+        qty = attrs.get(
+            "quantity_value", getattr(self.instance, "quantity_value", None)
+        )
+        if qty is not None and qty <= Decimal(0):
+            errors["quantity_value"] = [
+                "Procurement quantity must be greater than zero."
+            ]
 
         # Target Pricing bounds
-        price_min = attrs.get("target_price_min", getattr(self.instance, "target_price_min", None))
-        price_max = attrs.get("target_price_max", getattr(self.instance, "target_price_max", None))
-        if price_min is not None and price_min <= Decimal("0"):
-            errors["target_price_min"] = ["Minimum target price must be greater than zero."]
-        if price_max is not None and price_max <= Decimal("0"):
-            errors["target_price_max"] = ["Maximum target price must be greater than zero."]
+        price_min = attrs.get(
+            "target_price_min", getattr(self.instance, "target_price_min", None)
+        )
+        price_max = attrs.get(
+            "target_price_max", getattr(self.instance, "target_price_max", None)
+        )
+        if price_min is not None and price_min <= Decimal(0):
+            errors["target_price_min"] = [
+                "Minimum target price must be greater than zero."
+            ]
+        if price_max is not None and price_max <= Decimal(0):
+            errors["target_price_max"] = [
+                "Maximum target price must be greater than zero."
+            ]
         if price_min is not None and price_max is not None and price_min > price_max:
-            errors["target_price_max"] = ["Maximum target price cannot be less than minimum target price."]
+            errors["target_price_max"] = [
+                "Maximum target price cannot be less than minimum target price."
+            ]
 
         # Delivery window bounds
-        w_start = attrs.get("delivery_window_start", getattr(self.instance, "delivery_window_start", None))
-        w_end = attrs.get("delivery_window_end", getattr(self.instance, "delivery_window_end", None))
+        w_start = attrs.get(
+            "delivery_window_start",
+            getattr(self.instance, "delivery_window_start", None),
+        )
+        w_end = attrs.get(
+            "delivery_window_end", getattr(self.instance, "delivery_window_end", None)
+        )
         if w_start and w_end and w_start > w_end:
-            errors["delivery_window_end"] = ["Delivery window end date cannot precede start date."]
+            errors["delivery_window_end"] = [
+                "Delivery window end date cannot precede start date."
+            ]
 
         # ISSUE-007: status changes only through POST mark-ready / close (apps/demand/services.py).
         # On update, a PATCH that tries to change requirement_status is rejected (400
@@ -185,23 +259,61 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
                 raise InvalidTransition("A requirement cannot be created Closed.")
 
         # Full validation gate when target status is Ready for Matching
-        status_val = attrs.get("requirement_status", getattr(self.instance, "requirement_status", RequirementStatus.DRAFT))
+        status_val = attrs.get(
+            "requirement_status",
+            getattr(self.instance, "requirement_status", RequirementStatus.DRAFT),
+        )
         if status_val == RequirementStatus.READY_FOR_MATCHING:
-            target_mkt = attrs.get("target_market", getattr(self.instance, "target_market", "")).strip()
-            deliv_loc = attrs.get("delivery_location", getattr(self.instance, "delivery_location", "")).strip()
-            unit = attrs.get("quantity_unit", getattr(self.instance, "quantity_unit", "")).strip()
+            target_mkt = attrs.get(
+                "target_market", getattr(self.instance, "target_market", "")
+            ).strip()
+            deliv_loc = attrs.get(
+                "delivery_location", getattr(self.instance, "delivery_location", "")
+            ).strip()
+            unit = attrs.get(
+                "quantity_unit", getattr(self.instance, "quantity_unit", "")
+            ).strip()
 
             if not target_mkt:
-                errors["target_market"] = ["Target destination market must be specified."]
-            if qty is None or qty <= Decimal("0"):
-                errors["quantity_value"] = ["Positive procurement quantity is required for matching."]
+                errors["target_market"] = [
+                    "Target destination market must be specified."
+                ]
+            if qty is None or qty <= Decimal(0):
+                errors["quantity_value"] = [
+                    "Positive procurement quantity is required for matching."
+                ]
             if not unit:
-                errors["quantity_unit"] = ["Approved quantity unit is required for matching."]
+                errors["quantity_unit"] = [
+                    "Approved quantity unit is required for matching."
+                ]
             if not deliv_loc:
-                errors["delivery_location"] = ["Delivery location in destination market is required for matching."]
-            specs = attrs.get("product_specifications", getattr(self.instance, "product_specifications", ""))
+                errors["delivery_location"] = [
+                    "Delivery location in destination market is required for matching."
+                ]
+            specs = attrs.get(
+                "product_specifications",
+                getattr(self.instance, "product_specifications", ""),
+            )
             if not specs or not str(specs).strip():
-                errors["product_specifications"] = ["Product specifications are required for matching."]
+                errors["product_specifications"] = [
+                    "Product specifications are required for matching."
+                ]
+
+            # NEW-33: the same v1.3 conditions as mark-ready/ (services.ready_gate_errors), so
+            # creating a requirement as Ready, or PATCHing a Ready one, cannot bypass them.
+            # C4: only AGRICULTURE_FOOD; C3: assurance level on every mandatory evidence entry.
+            # A Draft may still be saved in any ProductCategory. A blocked create has no saved
+            # record, so it returns 400 without an audit event.
+            evidence = attrs.get(
+                "required_evidence", getattr(self.instance, "required_evidence", [])
+            )
+            product_type_code = attrs.get(
+                "product_type_code", getattr(self.instance, "product_type_code", "")
+            )
+            for field, messages in ready_gate_errors(
+                category, evidence, product_type_code
+            ).items():
+                errors.setdefault(field, []).extend(messages)
 
         if errors:
             raise serializers.ValidationError(errors)

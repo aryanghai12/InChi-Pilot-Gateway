@@ -50,7 +50,7 @@ Verified against CIS Docker v1.6.0 & `TD-09` single-origin design (automated reg
 * **Internal Service Isolation (`CIS 5.13`)**: `backend` (`expose: ["8000"]`) and `matching` (`expose: ["8001"]`) publish zero host ports.
 * **Fail-Fast Secrets**: Compose requires explicit `POSTGRES_PASSWORD:?` and `DJANGO_SECRET_KEY:?` in `.env` before boot.
 * **Single-Origin CORS Override**: `docker-compose.yml` explicitly injects `CORS_ALLOWED_ORIGINS: ""` into `backend`, disabling cross-origin headers inside the container stack even before `ISSUE-017` removes `django-cors-headers`.
-* **No Egress Telemetry**: `NEXT_TELEMETRY_DISABLED: "1"`, `HF_HUB_DISABLE_TELEMETRY: "1"`, `TRANSFORMERS_OFFLINE: "1"`.
+* **No Egress Telemetry**: `NEXT_TELEMETRY_DISABLED: "1"`, `HF_HUB_DISABLE_TELEMETRY: "1"`, `TRANSFORMERS_OFFLINE: "1"`. *(Update 22 Dec 2026: the engine loads no model after `NEW-29`, so the two Hugging Face flags are no longer needed and may be removed; `test_sec_33` only requires that any kept flag stays `1`.)*
 
 **Remaining Compose / Runtime Hardening Backlog:**
 1. **`CIS 5.10` Resource Limits** (`ISSUE-048` / infrastructure): Add `mem_limit` / `cpus` caps on `matching` and `backend` in `docker-compose.yml`.

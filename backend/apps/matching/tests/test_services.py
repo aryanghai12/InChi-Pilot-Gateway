@@ -19,8 +19,15 @@ from apps.matching.services.supplier_selector import (
     CandidateAssessment,
     build_candidate_payloads,
     candidate_from_product,
+    prefilter_candidates,
 )
-from apps.registry.models import EvidenceItem, Product, Supplier, SupplierStatus
+from apps.registry.models import (
+    EvidenceItem,
+    Product,
+    ProductStatus,
+    Supplier,
+    SupplierStatus,
+)
 
 
 class SupplierSelectorTests(TestCase):
@@ -44,15 +51,22 @@ class SupplierSelectorTests(TestCase):
             lead_time_unit="DAYS",
         )
         self.product_evidence = EvidenceItem.objects.create(
-            product=self.product, document_type="QUALITY_CERTIFICATE", evidence_reference="SYN-001",
+            product=self.product,
+            document_type="QUALITY_CERTIFICATE",
+            evidence_reference="SYN-001",
             expiry_date=date(2027, 1, 31),
         )
         EvidenceItem.objects.create(
-            supplier=self.supplier, document_type="ORIGIN_CERTIFICATE", evidence_reference="SYN-002"
+            supplier=self.supplier,
+            document_type="ORIGIN_CERTIFICATE",
+            evidence_reference="SYN-002",
         )
 
     def _conditions(self):
-        return {e.evidence_type: e.condition for e in candidate_from_product(self.product).evidence}
+        return {
+            e.evidence_type: e.condition
+            for e in candidate_from_product(self.product).evidence
+        }
 
     def test_maps_product_and_supplier_fields(self):
         payload = candidate_from_product(self.product)
@@ -64,24 +78,54 @@ class SupplierSelectorTests(TestCase):
 
     def test_carries_input_versions(self):
         payload = candidate_from_product(self.product)
-        self.assertEqual((payload.supplier_version, payload.product_version),
-                         (self.supplier.version, self.product.version))
+        self.assertEqual(
+            (payload.supplier_version, payload.product_version),
+            (self.supplier.version, self.product.version),
+        )
+
+    def test_carries_product_price_unit(self):
+        self.product.price_unit = "METRIC_TONNE"
+        self.product.save()
+
+        payload = candidate_from_product(self.product)
+
+        self.assertEqual(payload.price_unit, "METRIC_TONNE")
+
+    def test_prefilter_excludes_archived_product_model(self):
+        self.product.record_status = ProductStatus.ARCHIVED
+        self.product.save()
+
+        included, excluded = prefilter_candidates(
+            [self.product],
+            {str(self.product.id): CandidateAssessment("assessment-1", 1, "ready_for_matching")},
+        )
+
+        self.assertEqual(included, [])
+        self.assertEqual([item.reason_code for item in excluded], ["product_archived"])
 
     def test_includes_product_and_supplier_evidence_with_expiry(self):
         payload = candidate_from_product(self.product)
-        self.assertEqual(sorted(item.evidence_type for item in payload.evidence),
-                         ["ORIGIN_CERTIFICATE", "QUALITY_CERTIFICATE"])
+        self.assertEqual(
+            sorted(item.evidence_type for item in payload.evidence),
+            ["ORIGIN_CERTIFICATE", "QUALITY_CERTIFICATE"],
+        )
         expiry = {e.evidence_type: e.expiry_date for e in payload.evidence}
         self.assertEqual(expiry["QUALITY_CERTIFICATE"], "2027-01-31")
 
-    def test_recorded_unreviewed_evidence_defaults_to_document_received_unverified(self):
+    def test_recorded_unreviewed_evidence_defaults_to_document_received_unverified(
+        self,
+    ):
         """v2.2 §7.1 / AC-05: receipt is not verification."""
-        self.assertEqual(self._conditions()["QUALITY_CERTIFICATE"], "DOCUMENT_RECEIVED_UNVERIFIED")
+        self.assertEqual(
+            self._conditions()["QUALITY_CERTIFICATE"], "DOCUMENT_RECEIVED_UNVERIFIED"
+        )
 
     def test_reviewed_condition_is_passed_through(self):
         self.product_evidence.review_status = "official_source_checked"
         self.product_evidence.save()
-        self.assertEqual(self._conditions()["QUALITY_CERTIFICATE"], "OFFICIAL_SOURCE_CHECKED")
+        self.assertEqual(
+            self._conditions()["QUALITY_CERTIFICATE"], "OFFICIAL_SOURCE_CHECKED"
+        )
 
     def test_not_provided_presence_wins(self):
         self.product_evidence.presence_status = "not_provided"
@@ -100,13 +144,25 @@ class SupplierSelectorTests(TestCase):
     def test_does_not_filter_archived_suppliers(self):
         self.supplier.record_status = SupplierStatus.ARCHIVED
         self.supplier.save()
-        self.assertEqual(len(build_candidate_payloads(Product.objects.select_related("supplier"))), 1)
+        self.assertEqual(
+            len(build_candidate_payloads(Product.objects.select_related("supplier"))), 1
+        )
 
     def test_assessment_lookup_by_product(self):
         """Configuration v1.3: the assessment is cited per exact product, not per supplier."""
         assessment = CandidateAssessment("assessment-1", 2, "ready_for_matching")
-        payloads = build_candidate_payloads([self.product], {str(self.product.id): assessment})
-        self.assertEqual((payloads[0].assessment_id, payloads[0].assessment_version, payloads[0].readiness_outcome),
-                         ("assessment-1", 2, "ready_for_matching"))
-        by_supplier = build_candidate_payloads([self.product], {str(self.supplier.id): assessment})
+        payloads = build_candidate_payloads(
+            [self.product], {str(self.product.id): assessment}
+        )
+        self.assertEqual(
+            (
+                payloads[0].assessment_id,
+                payloads[0].assessment_version,
+                payloads[0].readiness_outcome,
+            ),
+            ("assessment-1", 2, "ready_for_matching"),
+        )
+        by_supplier = build_candidate_payloads(
+            [self.product], {str(self.supplier.id): assessment}
+        )
         self.assertIsNone(by_supplier[0].assessment_id)

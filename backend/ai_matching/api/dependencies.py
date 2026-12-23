@@ -40,5 +40,7 @@ def resolve_correlation_id(raw: str | None) -> str:
     return str(uuid.uuid4())
 
 
-def correlation_id_dependency(x_correlation_id: Annotated[str | None, Header()] = None) -> str:
+def correlation_id_dependency(
+    x_correlation_id: Annotated[str | None, Header()] = None,
+) -> str:
     return resolve_correlation_id(x_correlation_id)

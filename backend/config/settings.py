@@ -30,7 +30,11 @@ if not SECRET_KEY:
 
 DEBUG = env_flag("DEBUG", default=False)
 
-ALLOWED_HOSTS = [host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if host.strip()]
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+    if host.strip()
+]
 
 # Application definition
 INSTALLED_APPS = [
@@ -41,11 +45,9 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-
     # Third-party
     "rest_framework",
     "drf_spectacular",
-
     # InChi Core Apps
     "apps.accounts.apps.AccountsConfig",
     "apps.registry.apps.RegistryConfig",
@@ -99,6 +101,7 @@ USE_SQLITE = env_flag("USE_SQLITE", default=False)
 
 if DATABASE_URL:
     import urllib.parse
+
     parsed_db = urllib.parse.urlparse(DATABASE_URL)
     DATABASES = {
         "default": {
@@ -128,8 +131,13 @@ AUTH_USER_MODEL = "accounts.User"
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 8},
+    },
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
@@ -168,6 +176,18 @@ REST_FRAMEWORK = {
     },
 }
 
+# Shared cache for the login throttle (TD-04 §3.4, NEW-06). The default LocMemCache is per
+# process, so 3 Gunicorn workers allowed up to 15 failed logins/minute. DatabaseCache keeps
+# the attempt history in the existing database, so every worker shares one 5/minute limit.
+# No new service. The table is created by `migrate` (post_migrate hook in AccountsConfig),
+# by `createcachetable` in docker-entrypoint.sh, and automatically for test databases.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+    }
+}
+
 # drf-spectacular OpenAPI Settings
 SPECTACULAR_SETTINGS = {
     "TITLE": "InChi Pilot Gateway API",
@@ -186,12 +206,17 @@ SPECTACULAR_SETTINGS = {
 }
 
 # Session & Cookie Security
-SESSION_COOKIE_AGE = int(os.getenv("SESSION_COOKIE_AGE", 28800))  # 8 hours
+SESSION_COOKIE_AGE = int(os.getenv("SESSION_COOKIE_AGE", "28800"))  # 8 hours
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
-SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "False").lower() in ("true", "1")
+SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "False").lower() in (
+    "true",
+    "1",
+)
 
-CSRF_COOKIE_HTTPONLY = False  # Allows Next.js frontend to read token for X-CSRFToken header
+CSRF_COOKIE_HTTPONLY = (
+    False  # Allows Next.js frontend to read token for X-CSRFToken header
+)
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = os.getenv("CSRF_COOKIE_SECURE", "False").lower() in ("true", "1")
 CSRF_FAILURE_VIEW = "config.exceptions.csrf_failure"
@@ -199,8 +224,12 @@ CSRF_FAILURE_VIEW = "config.exceptions.csrf_failure"
 # CSRF Trusted Origins
 # No CORS: the browser reaches Django only through the Next.js same-origin proxy (TD-09),
 # so django-cors-headers and its credentialed allow-list are removed (ISSUE-017).
-csrf_trusted = os.getenv("CSRF_TRUSTED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
-CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in csrf_trusted.split(",") if origin.strip()]
+csrf_trusted = os.getenv(
+    "CSRF_TRUSTED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+)
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip() for origin in csrf_trusted.split(",") if origin.strip()
+]
 
 # Admin Path
 ADMIN_URL_PATH = os.getenv("ADMIN_URL_PATH", "admin/").strip("/") + "/"

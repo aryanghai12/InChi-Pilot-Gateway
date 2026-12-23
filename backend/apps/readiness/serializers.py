@@ -1,14 +1,17 @@
 from rest_framework import serializers
-from config.exceptions import ensure_version_current
+
 from apps.readiness.models import (
-    ReadinessAssessment,
     AssessmentEvidence,
+    ReadinessAssessment,
     ReadinessOutcome,
 )
+from config.exceptions import ensure_version_current
 
 
 class AssessmentEvidenceSerializer(serializers.ModelSerializer):
-    condition_display = serializers.CharField(source="get_evidence_condition_display", read_only=True)
+    condition_display = serializers.CharField(
+        source="get_evidence_condition_display", read_only=True
+    )
     # NEW-25 / v2.2 §7.1: "Changing an evidence condition creates a new audit event with actor,
     # timestamp and reason." Not stored on the record; it goes into the audit event.
     change_reason = serializers.CharField(
@@ -21,7 +24,7 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AssessmentEvidence
-        fields = [
+        fields = (
             "id",
             "assessment",
             "criterion_id",
@@ -36,8 +39,8 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
             "change_reason",
             "created_at",
             "updated_at",
-        ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
 
     def validate(self, attrs):
         condition_changes = (
@@ -47,7 +50,11 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
         )
         if condition_changes and not attrs.get("change_reason"):
             raise serializers.ValidationError(
-                {"change_reason": ["A reason is required when the evidence condition changes."]}
+                {
+                    "change_reason": [
+                        "A reason is required when the evidence condition changes."
+                    ]
+                }
             )
         return attrs
 
@@ -73,15 +80,19 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
     supplier_name = serializers.CharField(source="supplier.legal_name", read_only=True)
     status = serializers.CharField(source="workflow_state", read_only=True)
     outcome = serializers.CharField(source="readiness_outcome", read_only=True)
-    state_display = serializers.CharField(source="get_workflow_state_display", read_only=True)
-    outcome_display = serializers.CharField(source="get_readiness_outcome_display", read_only=True)
+    state_display = serializers.CharField(
+        source="get_workflow_state_display", read_only=True
+    )
+    outcome_display = serializers.CharField(
+        source="get_readiness_outcome_display", read_only=True
+    )
     completeness = serializers.SerializerMethodField()
     evidence_items = AssessmentEvidenceSerializer(many=True, read_only=True)
     linked_product_details = serializers.SerializerMethodField()
 
     class Meta:
         model = ReadinessAssessment
-        fields = [
+        fields = (
             "id",
             "supplier",
             "supplier_name",
@@ -107,8 +118,8 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
             "created_by",
             "created_at",
             "updated_at",
-        ]
-        read_only_fields = [
+        )
+        read_only_fields = (
             "id",
             "workflow_state",
             "status",
@@ -122,7 +133,7 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "evidence_items",
-        ]
+        )
 
     def get_completeness(self, obj) -> int:
         return obj.calculate_completion_percentage()
@@ -142,7 +153,9 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
         # NEW-26: compare the validated integer ("1.0" is already 1; "abc" was rejected with 400),
         # never int() of the raw request value, which raised 500.
         ensure_version_current(
-            self.instance, attrs.get("version"), "Assessment has been modified by another transaction. Please reload."
+            self.instance,
+            attrs.get("version"),
+            "Assessment has been modified by another transaction. Please reload.",
         )
 
         return attrs
@@ -180,7 +193,9 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
 
 
 class AssessmentSubmitSerializer(serializers.Serializer):
-    submission_notes = serializers.CharField(required=False, allow_blank=True, default="")
+    submission_notes = serializers.CharField(
+        required=False, allow_blank=True, default=""
+    )
 
 
 class AssessmentRequestInfoSerializer(serializers.Serializer):
@@ -188,5 +203,7 @@ class AssessmentRequestInfoSerializer(serializers.Serializer):
 
 
 class AssessmentCompleteReviewSerializer(serializers.Serializer):
-    readiness_outcome = serializers.ChoiceField(choices=ReadinessOutcome.choices, required=True)
+    readiness_outcome = serializers.ChoiceField(
+        choices=ReadinessOutcome.choices, required=True
+    )
     reviewer_notes = serializers.CharField(required=True, allow_blank=False)

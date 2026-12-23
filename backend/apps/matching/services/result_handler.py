@@ -26,13 +26,14 @@ Nothing here records a disposition. Dispositions are human decisions (M7).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0. Waiting on Vishal's MatchRun / MatchResult models.
+Status: Contract 0.4.0. Django storage is implemented in
+apps.matching.models and apps.matching.services.persister.
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database
   models, migrations, tables, and persistence schemas.
-- MatchRun / MatchResult models do not exist yet. The concrete MatchRunPersister that
-  writes them is Vishal's to provide; this module only defines the hand-off shape.
+- This module defines the persistence hand-off and coordinates the atomic audit write;
+  the concrete database adapter lives in apps.matching.services.persister.
 """
 
 from __future__ import annotations
@@ -94,7 +95,9 @@ class MatchRunRecord:
     error_reference: str = ""
     run_warnings: tuple[str, ...] = ()
     results: tuple[MatchResultRecord, ...] = field(default_factory=tuple)
-    excluded_candidates: tuple[dict[str, str], ...] = ()  # not-included report; never evaluated
+    excluded_candidates: tuple[
+        dict[str, str], ...
+    ] = ()  # not-included report; never evaluated
     supplier_status_mapping_version: str = ""
 
 
@@ -116,18 +119,30 @@ def _result(item) -> MatchResultRecord:
         readiness_outcome=item.readiness_outcome,
         eligibility_result=item.eligibility_result,
         mandatory_findings=tuple(
-            {"rule": f.rule, "criterion_key": f.criterion_key, "outcome": f.outcome, "detail": f.detail}
+            {
+                "rule": f.rule,
+                "criterion_key": f.criterion_key,
+                "outcome": f.outcome,
+                "detail": f.detail,
+            }
             for f in item.mandatory_findings
         ),
         preferences_evaluated=item.preferences_evaluated,
         preference_findings=tuple(
-            {"preference_key": p.preference_key, "outcome": p.outcome, "detail": p.detail}
+            {
+                "preference_key": p.preference_key,
+                "outcome": p.outcome,
+                "detail": p.detail,
+            }
             for p in item.preference_findings
         ),
         preferences_met=item.preferences_met,
         preferences_total=item.preferences_total,
         explanation=item.explanation,
-        warnings=tuple({"flag": w.flag, "field": w.field, "message": w.message} for w in item.warnings),
+        warnings=tuple(
+            {"flag": w.flag, "field": w.field, "message": w.message}
+            for w in item.warnings
+        ),
     )
 
 
@@ -135,7 +150,11 @@ def _not_included(outcome) -> tuple[dict[str, str], ...]:
     """Django's CFG-05 prefilter exclusions, then the engine's Phase 2 category exclusions (v1.3)."""
     prefiltered = tuple(asdict(e) for e in getattr(outcome, "excluded_candidates", ()))
     response = outcome.response
-    by_engine = tuple(asdict(n) for n in getattr(response, "not_included", ())) if response is not None else ()
+    by_engine = (
+        tuple(asdict(n) for n in getattr(response, "not_included", ()))
+        if response is not None
+        else ()
+    )
     return prefiltered + by_engine
 
 
@@ -153,7 +172,9 @@ def build_run_record(outcome) -> MatchRunRecord:
         "candidates_submitted": outcome.candidates_submitted,
         "input_versions": tuple(asdict(v) for v in outcome.input_versions),
         "excluded_candidates": _not_included(outcome),
-        "supplier_status_mapping_version": getattr(outcome, "supplier_status_mapping_version", ""),
+        "supplier_status_mapping_version": getattr(
+            outcome, "supplier_status_mapping_version", ""
+        ),
     }
     if response is None:
         return MatchRunRecord(
@@ -199,7 +220,9 @@ def persist_outcome(outcome, persister: MatchRunPersister, actor=None) -> Any:
             action=AUDIT_ACTION,
             obj=saved,
             outcome="success" if record.status == "completed" else "failure",
-            reason="" if record.status == "completed" else f"{record.error_code} ({record.error_reference})",
+            reason=""
+            if record.status == "completed"
+            else f"{record.error_code} ({record.error_reference})",
             changes={
                 "engine": record.engine,
                 "rules_version": record.rules_version,

@@ -110,7 +110,7 @@ Legacy pre-screening controls already verified in the repository (to prevent acc
 | Security & Compliance Dimension | Specification & Audit Finding | DevSecOps Assessment |
 |---|---|---|
 | **Supply Chain & Code Execution** | `trust_remote_code=False` hardcoded in `ai_matching/providers/embedding_provider.py::_load_sentence_transformer` (verified via `test_sec_19`). | **PASS** (Blocks remote code execution). |
-| **Execution Sandbox & Privacy** | CPU-only (`device="cpu"`), offline flags (`TRANSFORMERS_OFFLINE=1`, `HF_HUB_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1`, `EMBEDDING_LOCAL_FILES_ONLY=true`). | **PASS** (Zero outbound network telemetry). |
+| **Execution Sandbox & Privacy** | No model is loaded and no Hugging Face library is installed in the engine (`D-11` closed, `NEW-29`), so the offline flags (`TRANSFORMERS_OFFLINE`, `HF_HUB_OFFLINE`, `HF_HUB_DISABLE_TELEMETRY`) are no longer needed and may be removed from `.env.example` and `docker-compose.yml`. If kept, they must stay `1` (`test_sec_33`). | **PASS** (No model download or telemetry path; updated 22 Dec 2026). |
 | **Current MVP Action (`AUD-07` / `F5`)** | Root `.env.example` cleared (`EMBEDDING_PROVIDER=none`, empty model). Reassess `scoring_config.py::require_usable()` HTTP 503 (`hybrid_weights` / `semantic_score_mapping`) gate and remove semantic defaults under `NEW-01`; clarify `D-25` / Product Authority structure with Aryan. | **Pending `NEW-01` & `D-25`** |
 
 ---

@@ -1,5 +1,34 @@
 # Harish Pal — QA & Test Automation Engineer
 
+## Week 8 - 14 December–18 December 2026
+
+**Completed**
+
+- Reconciled the Week 7 UAT findings with the BNCS-confirmed v1.3 configuration. Updated prerequisites and expected results, mapped decisions to test cases, and recorded defect owners and retest status. Preserved the original Week 7 execution results. [QA addendum](https://chatgpt.com/library?file_id=libfile_58042ecbc3d0819191a86d30e2b44fa6&account_id=personal) · [Revised UAT checklist](https://chatgpt.com/library?file_id=libfile_93a1714a86548191a8f4b9acb7aae757&account_id=personal)
+- Prepared a UAT runbook with test steps, pass criteria and evidence requirements for all 13 runnable cases, plus owners and prerequisites for all 36 blocked cases. Added one targeted regression case for the v1.3 Ready gate. [UAT runbook](https://chatgpt.com/library?file_id=libfile_7d07c15f84048191a48da3c24811f02c&account_id=personal)
+- Refreshed the Week 5–6 QA branch with merged frontend fixes and updated the matching regression fixtures for the v1.3 contract. Opened a separate one-file PR to update the Week 4 Ready workflow fixture, preserving the test name and assertions for traceability. [PR #121](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/121) · [PR #145](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/145)
+
+**Meetings, reviews and coordination**
+
+- Reviewed Alok’s Matching Evaluation Pack with Aryan on 17 December. The revised pack includes the requested boundary-test references, candidate-order checks, clarification of engine versus API coverage, and reproducibility details. [Revised evaluation pack](https://chatgpt.com/library?file_id=libfile_4fa5498ea6d48191894538429d3f7e66&account_id=personal)
+- Confirmed QA support for retaining the synthetic `ELIGIBLE` example for ISSUE-029 with its fixture-only identifiers and warning. Live matching still requires separate AC-25 verification. [Issue #129](https://github.com/aryanghai12/InChi-Pilot-Gateway/issues/129) · [PR #141](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/141)
+
+**Tests and validation**
+
+- **PR #121:** Local validation recorded 91 frontend, 290 Django and 197 matching-engine tests passed. The cross-stack suite recorded 269 passed, 20 skipped and 1 failed. The failure was the missing `seed_demo` command in the live backend. GitHub backend CI remained red. [PR #121 CI](https://github.com/aryanghai12/InChi-Pilot-Gateway/actions/runs/49269761827)
+- **PR #145:** The targeted Ready workflow test passed locally against PR #138 with the fixture change applied. Both CI and Security & DevSecOps CI passed on PR #145. [CI](https://github.com/aryanghai12/InChi-Pilot-Gateway/actions/runs/50224581436) · [Security CI](https://github.com/aryanghai12/InChi-Pilot-Gateway/actions/runs/50224581536)
+- **Integrated UAT:** The revised v1.3 plan records 0 passed, 0 failed, 13 not run, 36 blocked and 2 out of scope. The reconciliation recorded no new integrated executions. The original Week 7 results are preserved in the workbook.
+
+**Blocked, dependencies and decisions needed**
+
+- Full integrated UAT remains **Not Ready** pending the Ready-gate fix, live match-run persistence and authorised retry, Reviewer disposition, and approval of the cumin seeds and black pepper attribute dictionary. [PR #138](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/138) · [QA addendum](https://chatgpt.com/library?file_id=libfile_58042ecbc3d0819191a86d30e2b44fa6&account_id=personal)
+
+**Next steps**
+
+- Run the 13 runnable UAT cases and record the build revision, actual results and evidence.
+- Retest the Ready workflow on PR #138 after PR #145 merges. Rerun PR #121 and the affected UAT cases after the seed fix and their integration dependencies are available.
+
+
 ## Week 7 - 7 December-11 December 2026
 
 **Completed**
