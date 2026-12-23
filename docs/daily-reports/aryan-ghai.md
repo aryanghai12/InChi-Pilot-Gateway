@@ -6,6 +6,37 @@ Only Aryan Ghai writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## Week 8 - 14-18 December 2026
+
+_Recorded late on 2026-12-23._
+
+**Completed**
+- Recorded the BNCS confirmation of Configuration Request v1.3 with its eight conditions - 14 Dec - merged - evidence: [record](../governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md), PR #124.
+- Logged Adrika's decision and gate closure draft, and closed ten decisions on the basis of a BNCS meeting or call - 17 Dec - in review - evidence: PR #143. _On 23 Dec these were set back to "proposed as built", because no written record is on file._
+- Merged team PRs: #130, #134, #136, #137 (14 Dec); #133 (15 Dec); #135, #139, #140, #142, #144 (17 Dec); #138, #141, #145, #146, #147 (18 Dec) - evidence: `merged_by` on each PR.
+
+**Meetings, reviews and coordination**
+- PR reviews: #130 approved 14 Dec; #133 changes requested 14 Dec, approved 15 Dec; #135 changes requested 14 Dec, approved 17 Dec; #138 and #141 changes requested 17 Dec, approved 18 Dec; #142 and #144 approved 17 Dec; #145 approved 18 Dec - evidence: GitHub review history.
+- Abhishek reviewed PR #143 on 17 Dec and asked for a wording fix in MVP_FEATURES §5 and the date and form of the BNCS confirmation for D-22 and D-09.
+
+**In progress**
+- PR #143 - open at the end of the week.
+- Approval request to BNCS (version 1.1 dated 18 Dec, later replaced by version 1.2) - NEW-03.
+- Gate 2, 3 and 4 outcomes - not recorded by the end of the week.
+
+**Tests and validation**
+- 14 Dec, `main` at `339a6b4` (SQLite): `pytest --ds=config.settings apps` -> 263 passed, 1 skipped; `pytest ai_matching` -> 164 passed, 2 skipped; `vitest run` -> 83 passed.
+- 17 Dec, `main` at `19e0e7b` (SQLite): `pytest --ds=config.settings apps` -> 294 passed, 1 skipped; `pytest` in `ai_matching` -> 158 passed; `ruff check .` -> 161 errors; `makemigrations --check --dry-run` -> no changes. Docker Compose, PostgreSQL-only behaviour and Playwright not run.
+
+**Blocked, dependencies and decisions needed**
+- Attribute dictionary (D-29) - waiting on Adrika, Alok and then BNCS - since 2026-12-14 - NEW-32.
+- The integrated journey was not ready for UAT or the Gate 5 demonstration on 18 Dec: the match-run and disposition APIs were still in review.
+
+**Next week**
+- Get the decisions signed by BNCS and record the gate outcomes - NEW-03.
+- Correct PR #143 after Abhishek's review.
+
+
 ## Week 7 - 7-11 December 2026
 
 _Recorded late on 2026-12-14._

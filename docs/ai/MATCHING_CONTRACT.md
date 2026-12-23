@@ -39,7 +39,7 @@ matching_service.run_matching
 
 **Headers:** `Content-Type: application/json`. `X-Correlation-ID` is optional: letters, digits and `-_.`, at most 100 characters. It is echoed back in errors.
 
-There is no service-to-service authentication (O-3).
+Service-to-service authentication is decided but not built (`X-Engine-Token`, TD-13; O-3).
 
 ## 3. Request: `MatchRequest`
 
@@ -275,7 +275,7 @@ Breaking changes bump `contract_version` on both sides in the same PR. Abhishek 
 |---|---|---|
 | O-1 | **Structured criteria and attributes at the source.** The demand UI saves free-text criteria, which can only become `manual_review`, so a real requirement can't be `ELIGIBLE` until criteria are structured. The registry has no store for declared `spec.*`, `export.*` or `language.*` attributes. Controlled values (categories, units) still differ from v2.2 §5.1. | Adrika (field dictionary); Vishal (attribute storage, D-23); Priyanka and Abhishek (structured entry) |
 | O-2 | Confirm the rule interpretations in §6. **Answered by the BNCS CFG directions** and confirmed with comments in configuration v1.3 (14 Dec 2026); implemented in `v2.2-rules-r2`. Remaining: the final controlled copy. | Adrika issues the controlled copy; Aryan records it |
-| O-3 | **Django → engine service authentication (ISSUE-048).** The engine is on the internal Compose network only (`expose`, no published port) and accepts any caller there. **Proposal for decision:** a shared-secret header (`X-Engine-Token`) read from an environment variable on both sides and compared in constant time, refusing every call when it's missing. The engine side would be a FastAPI dependency in `ai_matching/api/dependencies.py`. **Not implemented:** it waits for the decision. | Ajendra and Abhishek decide; Aryan records it in ARCHITECTURE.md §9 |
+| O-3 | **Django → engine service authentication (ISSUE-048).** The engine is on the internal Compose network only (`expose`, no published port) and accepts any caller there. **Decided 21 Dec 2026 ([ARCHITECTURE §9](../ARCHITECTURE.md#9-technical-decision-record), TD-13):** a shared-secret header (`X-Engine-Token`) read from `MATCHING_INTERNAL_TOKEN` on both sides and compared in constant time, refusing every call when it's missing. The engine side would be a FastAPI dependency in `ai_matching/api/dependencies.py`. **Not implemented yet.** Both sides ship together. | Abhishek (client, Compose) and Alok (engine); Ajendra reviews |
 | O-4 | `MatchRun` / `MatchResult` models and a `MatchRunPersister` that stores `MatchRunRecord` as-is, including the input versions, rules version and error reference | **Done** (Vishal, merged on `main`): `apps/matching/models.py`, `services/persister.py` (`DjangoMatchRunPersister`); every `MatchRunRecord` field is stored |
 | O-5 | DRF endpoint that calls `run_matching()`: who may run (`match_run` policy), which assessment to cite per supplier, the candidate query, and showing `SAFE_FAILURE_MESSAGE` with the error reference | **Done** (Abhishek, merged on `main`): `POST /api/v1/matching/runs/` and `/{id}/retry/` (`apps/matching/views.py`) with each product's linked assessments (v1.3-C1); policy `match_run` UNAPPROVED (D-09) |
 | O-6 | Engine deployment as its own Compose service (TD-11) | Approved with the stack (D-01, 30 Nov 2026); nothing further from C7 |
