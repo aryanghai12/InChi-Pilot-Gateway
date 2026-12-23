@@ -10,7 +10,9 @@ import {
 import { AssessmentAnswer } from "@/lib/api/types";
 
 describe("China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine", () => {
-  const mandatoryQuestions = READINESS_QUESTIONS.filter((q) => q.is_mandatory);
+  const mandatoryQuestions = READINESS_QUESTIONS.filter((q) =>
+    q.in_submission_gate !== undefined ? q.in_submission_gate : q.is_mandatory && q.id !== "CR-05"
+  );
   const mandatoryQuestionIds = mandatoryQuestions.map((q) => q.id);
 
   it("verifies questionnaire version 2.2 and exactly 18 baseline questions", () => {
@@ -36,6 +38,20 @@ describe("China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine", 
     const result = calculateReadinessCompleteness(completeAnswers);
     expect(result.completeness).toBe("Complete");
     expect(result.missingItems).toHaveLength(0);
+  });
+
+  it("NEW-43: allows submission when only CR-05 is blank (in_submission_gate: false)", () => {
+    const answersWithoutCR05: AssessmentAnswer[] = READINESS_QUESTIONS.filter((q) => q.id !== "CR-05").map(
+      (q) => ({
+        question_id: q.id,
+        response: q.id === "CR-06" ? "PRD-2026-001" : "Verified details",
+        is_limitation_declared: q.id === "CR-18" ? true : undefined,
+      })
+    );
+
+    const submissionCheck = canSubmitAssessment(answersWithoutCR05);
+    expect(submissionCheck.canSubmit).toBe(true);
+    expect(submissionCheck.blockingItems).toHaveLength(0);
   });
 
   it("enforces Section 6.1 Submission Gate: blocks submission if CR-18 declaration is unconfirmed", () => {
