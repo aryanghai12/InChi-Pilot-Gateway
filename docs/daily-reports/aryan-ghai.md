@@ -12,7 +12,7 @@ _Recorded late on 2026-12-23._
 
 **Completed**
 - Recorded the BNCS confirmation of Configuration Request v1.3 with its eight conditions - 14 Dec - merged - evidence: [record](../governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md), PR #124.
-- Logged Adrika's decision and gate closure draft, and closed ten decisions on the basis of a BNCS meeting or call - 17 Dec - in review - evidence: PR #143. _On 23 Dec these were set back to "proposed as built", because no written record is on file._
+- Logged Adrika's decision and gate closure draft, and closed ten decisions on the basis of a BNCS meeting or call - 17 Dec - in review - evidence: PR #143. _Written basis added later: BNCS approved the same points through request v1.2 on 23 Dec._
 - Merged team PRs: #130, #134, #136, #137 (14 Dec); #133 (15 Dec); #135, #139, #140, #142, #144 (17 Dec); #138, #141, #145, #146, #147 (18 Dec) - evidence: `merged_by` on each PR.
 
 **Meetings, reviews and coordination**

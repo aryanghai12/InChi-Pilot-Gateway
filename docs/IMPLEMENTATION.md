@@ -197,7 +197,7 @@ print('created')
 
 Natively, run the same `python manage.py shell -c "..."` from `backend/`.
 
-The three roles implemented today are `platform_admin`, `commercial_analyst` and `reviewer`. Baseline v2.2 defines five roles; keeping three is proposed to BNCS as built and awaits signature (D-22, APR-01).
+The three roles implemented today are `platform_admin`, `commercial_analyst` and `reviewer`. Baseline v2.2 defines five roles; BNCS approved keeping three on 23 Dec 2026 (D-22, APR-01, CRQ-002).
 
 ### 3.8 Seed the synthetic ISSUE-029 demo dataset
 
@@ -312,14 +312,14 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | Path | What it does | Module | Status |
 |---|---|---|---|
 | `config/` | Settings from environment variables, URL routes, structured error handler (`{code, message, field_errors, correlation_id}`), JSON 404 for unknown `/api/` paths | — | Live |
-| `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, marked UNAPPROVED), `create_platform_admin`, restricted Django admin | M1 | Live. AUD-01 fixed (anonymous `register/` and `verify/` routes removed, PR #83) |
+| `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, approved 23 Dec; `UNAPPROVED` marker to be removed, NEW-05), `create_platform_admin`, restricted Django admin | M1 | Live. AUD-01 fixed (anonymous `register/` and `verify/` routes removed, PR #83) |
 | `apps/registry/` | Suppliers (draft → complete → archived), products linked to suppliers, evidence metadata; `version` field for 409-on-conflict edits | M2, M3 | Live. Also product type, price unit, `verify/` and `confirm-failure/` |
 | `apps/readiness/` | China-readiness assessments: 18 questions (CR-01–CR-18), submission gate, six workflow states, three outcomes, nine evidence conditions, reviewer cannot review own submission | M4 | Live; v2.2 §6 question text (PR #118) |
 | `apps/demand/` | Buyer requirements: draft → ready_for_matching → closed, `mark-ready` completeness gate, mandatory vs preferred criteria | M5 | Live; the gate also checks category, product type and evidence setting (PRs #138, #160) |
 | `apps/audit/` | Append-only `AuditEvent`, `record_event()`; migration `0002` adds a PostgreSQL trigger that rejects UPDATE/DELETE; read-only, role-scoped history API | M10 | Live (write and read, PR #110); tests in `tests/` |
 | `apps/dashboard/` | SCR-01 summary: supplier, product, assessments-needing-review and open-requirement counts, plus the work queue | M9 | API live (PR #110); tests in `tests/` |
 | `apps/matching/` | Django side of matching: `supplier_selector.py`, `request_builder.py`, `integrations/ai_engine_client.py`, `result_handler.py`, `persister.py`, `weekly_summary.py`; models, views and URLs for runs, results and dispositions; `seed_demo` | M6, M7 | Live (PRs #141, #148, #151, #153); 170 tests |
-| `apps/opportunities/` | Empty app shell | M8 | Not started (proposed for Phase 2, D-24) |
+| `apps/opportunities/` | Empty app shell | M8 | Not started (Phase 2, D-24) |
 | `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r2`, contract `0.4.0`; 171 tests |
 | `Dockerfile` | Two targets: `django` (gunicorn) and `matching` (uvicorn) | — | Live |
 | `docker-entrypoint.sh` | Waits for DB, migrates, collects static, bootstraps admin | — | Live |
@@ -348,7 +348,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | `lib/readiness/`, `lib/requirements/` | Client-side display helpers (with tests). The server remains the authority. |
 | `components/` | Shared form, table, feedback and navigation components |
 
-Every page except `opportunities` calls a live endpoint. `opportunities` has no API (M8, proposed for Phase 2).
+Every page except `opportunities` calls a live endpoint. `opportunities` has no API (M8, Phase 2).
 
 ### 5.3 Other top-level folders
 
@@ -518,7 +518,7 @@ Native frontend (`frontend/.env.local`, optional): `BACKEND_ORIGIN` (default `ht
 | Saving a form returns 403 `csrf_failed` | You opened the site on a different host or port from the trusted origins | Use `http://localhost:3000` (or add your origin to `DJANGO_CSRF_TRUSTED_ORIGINS`), clear cookies, sign in again. |
 | Redirect loop to `/login` | Stale `sessionid` cookie | Clear cookies for `localhost` and sign in again. |
 | Admin page has no styling | Static prefix mismatch after changing `DJANGO_STATIC_PREFIX` | Rebuild both images. |
-| `/opportunities` is empty | It has no API (M8, proposed for Phase 2) | Expected (§5.2). |
+| `/opportunities` is empty | It has no API (M8, Phase 2) | Expected (§5.2). |
 | A match run shows `Failed` | The engine is not running or not reachable | `docker compose ps matching`; natively, start §4.3. Then retry the run. |
 | Swagger at `/api/schema/swagger-ui/` is 404 | Wrong path | Use `/api/docs/`. |
 | `npm ci` fails with an engine error | Node older than 20 | Install Node 20 or 22. |

@@ -40,25 +40,25 @@ Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
 Position on **23 December 2026**, `main` at `d3f38d5`: the matching journey is built end to end in code and covered by automated tests, but it has **not been demonstrated live, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
 
-- **BNCS response, 23 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): approval request v1.2 is approved subject to six corrections. It gives a direction on 14 items. The other items, including the roles and field values as built, are submitted but not signed.
+- **BNCS response, 23 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): approval request v1.2 is approved, and the [final decision record](docs/source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) contains the six corrections. Still open: the attribute dictionary (APR-14), an extension with a new end date (APR-44) and the name of the Programme Sponsor.
 - **Demonstration scope:** Agriculture & Food only (`AGRICULTURE_FOOD`), with cumin seeds and black pepper.
 - **Main limitation:** the attribute dictionary (v0.9) is not approved, so every product specification comes out as Unknown and a live run cannot produce an *Eligible* result yet.
-- **What happens next:** the [closure sequence](docs/governance/INTEGRATION_PLAN.md#8-closure-sequence-after-18-december-2026). Open issues by owner: [ISSUES.md](ISSUES.md).
+- **What happens next:** the [closure sequence](docs/governance/INTEGRATION_PLAN.md#8-closure-sequence-after-18-december-2026) and [what each member does next](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next). Open issues by owner: [ISSUES.md](ISSUES.md).
 
 | Module | What it covers | State on 23 Dec 2026 |
 |---|---|---|
-| **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** Five failed logins a minute, counted across all workers, then 429 (TD-04). Three roles and the permission matrix are proposed as built (D-22, D-09); `policy.py` stays marked `UNAPPROVED` until signed (NEW-05). |
+| **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** Five failed logins a minute, counted across all workers, then 429 (TD-04). Three roles and the permission matrix are approved (D-22, D-09); the `UNAPPROVED` marker in `policy.py` is to be removed (NEW-05). |
 | **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Product type and price unit stored; evidence needs exactly one parent; a Reviewer can confirm an evidence failure. Open: legacy units and countries (NEW-04), origin defaults to India (ISSUE-030), default evidence condition (NEW-37). |
 | **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live.** Questions served verbatim; locked after submission. Open: evidence must be linked by IDs, not by document name (NEW-36). |
 | **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live.** The Ready gate checks category, product type and evidence setting (PRs #138, #160). Open: assurance level separate from the declaration answer (NEW-34), version history (ISSUE-008). |
 | **M6** Matching | Baseline v2.2 deterministic rules engine, candidate prefilter, stored runs, authorised retry | **Live on `main`** (contract `0.4.0`, rules `v2.2-rules-r2`; PRs #130, #140, #148, #151). No AI influence, weights or scores. Open: product-type rule (PR #165, NEW-38), reach of a confirmed evidence failure (NEW-39), engine token (ISSUE-048), attribute dictionary (D-29). |
 | **M7** Disposition | ACCEPT_FOR_FOLLOW_UP / HOLD_FOR_INFORMATION / REJECT, with reason | **Live on `main`**, Reviewer only (PRs #151, #153, #155). Not yet demonstrated live. |
-| **M8** Opportunities | Opportunity pipeline | **Not built.** Proposed for Phase 2 (D-24, not signed). A screen exists, but it has no API behind it and must not be presented as working. |
+| **M8** Opportunities | Opportunity pipeline | **Not built.** Phase 2 (D-24, approved 23 Dec). A screen exists, but it has no API behind it and must not be presented as working. |
 | **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live.** Open: readiness status must count only the latest assessment per product (NEW-35). |
 | **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Live** (PRs #110, #113). |
 | **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check and Playwright smoke (PR #121). Open: backend Ruff is not clean or enforced (NEW-19), and `main` does not require passing CI or an approval (NEW-41). |
 
-**Gates** (BNCS direction, 23 Dec; formal once the corrected v1.2 is signed). Gate 1: demonstrated, proposed as Passed. Gate 2: **Not Passed**. Gate 3: **Not Declared**. Gate 4: **Not Passed**. Gate 5: **Not accepted as a completed MVP**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
+**Gates** (BNCS, 23 Dec). Gate 1: **Passed**. Gate 2: **Not Passed**. Gate 3: **Not Declared**. Gate 4: **Not Passed**. Gate 5: **Not accepted as a completed MVP**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
 
 **Decisions pending now:** see the [escalation list](docs/governance/REGISTERS.md#13-pending-decisions--escalation-list).
 
@@ -80,7 +80,7 @@ The journey the pilot must demonstrate ([Baseline v2.2 §2.1](docs/source-docume
 8. **Record a disposition**: *Accept for Follow-up*, *Hold for Information* or *Reject for this requirement*, with a reason.
 9. **Trace it**: every material action appears in the audit history; a basic dashboard shows current counts.
 
-The build manual also includes an opportunity pipeline after step 8. It is not built and is proposed for Phase 2 (D-24, awaiting BNCS signature).
+The build manual also includes an opportunity pipeline after step 8. It is not built and is Phase 2 (D-24, approved by BNCS on 23 Dec 2026).
 
 ---
 
@@ -131,7 +131,7 @@ The stack (D-01), including Django instead of the build manual's Spring Boot, is
 │   ├── apps/matching/                  M6–M7 runs, retry, dispositions; client for the engine
 │   ├── apps/audit/                     M10 append-only audit events
 │   ├── apps/dashboard/                 M9 dashboard summary
-│   ├── apps/opportunities/             M8 (empty shell; proposed for Phase 2)
+│   ├── apps/opportunities/             M8 (empty shell; Phase 2)
 │   └── ai_matching/                    FastAPI matching engine
 ├── frontend/                           Next.js app (src/app, src/components, src/lib/api)
 ├── e2e/                                Playwright suite
@@ -178,7 +178,7 @@ Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEM
 | Weekly progress | [docs/daily-reports/](docs/daily-reports/README.md) |
 | Original source documents (PDFs and the BNCS-approved field dictionaries) and precedence | [docs/source-documents/](docs/source-documents/README.md) |
 
-**Which source wins.** Baseline v2.2 (BNCS, 16 Nov 2026) governs readiness, buyer requirements, matching and disposition. The revised ownership and timeline govern people and dates. The build manual governs everything else. Later dated BNCS decisions amend these ([decision records](docs/governance/README.md)); a proposal does not count until it is signed.
+**Which source wins.** Baseline v2.2 (BNCS, 16 Nov 2026) governs readiness, buyer requirements, matching and disposition. The revised ownership and timeline govern people and dates. The build manual governs everything else. Later dated BNCS decisions amend these ([decision records](docs/governance/README.md)); a proposal does not count until BNCS approves it on record.
 
 ---
 

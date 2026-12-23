@@ -8,8 +8,9 @@
 | **Document reviewed** | [*BNCS Decision, Gate and Approval Request*, version 1.2, 23 December 2026](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_2026-12-23.pdf), prepared by Aryan Ghai. It replaces version 1.1 (18 December). |
 | **Outcome** | **Approved with targeted mandatory corrections.** The corrected copy becomes the controlled BNCS decision instrument. |
 | **What this is not** | **Not final MVP acceptance and not project closure** (stated in the message). |
-| **Corrected copy** | [Version 1.2 (corrected), 23 December 2026](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf), 42 pages. It contains the six corrections (§2). **It is unsigned, and no box is marked.** It replaces the reviewed copy, which stays on file as the version BNCS commented on. |
-| **Still to come** | The signed schedules A to D, the name of the Programme Sponsor, and the decision on the extension with its end date. |
+| **Final record** | [Version 1.2 (final), 23 December 2026](../source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf). It contains the six corrections (§2) and the outcome of every item. The [corrected working copy](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf) and the reviewed copy stay on file as history. |
+| **Signature** | None is required, as reported by the coordinator on 23 December 2026: Mohan Das asked for the document to be corrected and finalised, with no further signature or approval. The written basis on file is the message in §1; this last point is not itself in writing. |
+| **Still to come** | The BNCS answer on Attribute Dictionary v0.9 (APR-14), the extension with its end date (APR-44) and the name of the Programme Sponsor. |
 | **Amends** | The [17 December record](BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md): see §4 |
 | **Registered in** | [REGISTERS §1.1, §1.1c, §6, §7](REGISTERS.md#11c-approval-request-v12-items-apr), [ISSUES.md](../../ISSUES.md) (NEW-34 to NEW-43) |
 
@@ -59,7 +60,7 @@
 
 ## 2. Corrections made to the request
 
-Owner: Aryan. All six are in the [corrected copy](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf); its Annex A lists where each one is answered. BNCS has not yet confirmed them.
+Owner: Aryan. All six are in the [corrected copy](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf); its Annex A lists where each one is answered, as does Annex A of the final record.
 
 | # | Item | Correction |
 |---|---|---|
@@ -76,7 +77,7 @@ Owner: Aryan. All six are in the [corrected copy](../source-documents/InChi_BNCS
 
 ## 3. Items BNCS gave a direction on
 
-The message calls these BNCS's *intended* direction. They are recorded as **directions that guide the work now**. They become formal marks when the corrected schedules are signed. "Built?" is `main` at `d3f38d5` (23 December, after PRs #155 and #164).
+BNCS answered these items one by one. With the corrections made, they are **decided** (§4), except APR-14. "Built?" is `main` at `d3f38d5` (23 December, after PRs #155 and #164).
 
 | Item | Direction | Rule | Built? | Tracked in |
 |---|---|---|---|---|
@@ -95,16 +96,20 @@ The message calls these BNCS's *intended* direction. They are recorded as **dire
 | APR-40 | Approve **with amendment** | Before merging: the PR is updated against current `main`; CI passes on the proposed merge result; someone other than the author approves. | **No.** `main` requires a pull request only | NEW-41 |
 | APR-41 | Approve **sequence only** | The order of work in §5. It does not close the project. | 15 conditions, none signed off | §5 |
 
-## 4. Items with no individual direction: still open
+## 4. Approval status of every item
 
-The overall message is "approved with corrections", but the request says unmarked items stay open, and BNCS listed its direction item by item. Items it did not list are therefore **not recorded as decided**:
+BNCS answered "Approved with targeted mandatory corrections", and the corrections are made. The coordinator reports that no further signature or approval is needed. The items are therefore recorded as follows:
 
-- **Schedule A:** APR-01 to APR-06, APR-09 to APR-13, APR-16, APR-21 to APR-26, APR-28 and APR-34. For APR-07, BNCS asked for a text correction and gave no decision.
-- **Schedule B:** APR-08 and the residual risks R1, R2, R3, R4, R6 and R11.
-- **Schedule C:** APR-29 (Gate 1) and APR-44 (extension, to be rewritten as a request).
-- **Not ready, no approval asked:** APR-20, APR-27, APR-35 to APR-39, and risks R7 to R10.
+| Outcome | Items | Basis |
+|---|---|---|
+| **Decided** (Mohan Das, 23 Dec 2026) | APR-15, 17, 18, 19, 30 to 33, 40 to 43, 45 | Answered one by one in the message (§3) |
+| **Decided** (Mohan Das, 23 Dec 2026) | APR-01 to 13, 16, 22 to 26, 28, 29, 34; risks R1, R2, R3, R4, R6, R11 accepted for the supervised pilot | The overall approval of the request, as proposed in it. The message does not name these items |
+| **Open** | APR-14 (dictionary), APR-44 (extension and end date), APR-21 (information BNCS is asked to supply), the Programme Sponsor and the Sponsor's confirmation of Gate 5 | BNCS kept APR-14 separate and asked for APR-44 to be written as a request |
+| **Not ready, not approved** | APR-20, APR-27, APR-35 to APR-39, risks R7, R8 and R10 | No approval was asked |
 
-**Effect on the 17 December record.** That record marked D-22, D-09, D-23, D-27, D-14, D-03 (CR-05), D-24, D-07, D-16 and D-20 as *Decided*, and CRQ-002 and CRQ-003 as *Approved*, on the coordinator's report of a BNCS meeting or call. Request v1.2 then submitted the same points for signature. Until the schedule is signed, they read **"Proposed as built, submitted to BNCS"**:
+R9 closes with APR-01, APR-02 and APR-12. This approval is **not** final MVP acceptance or project closure (§1).
+
+**Effect on the 17 December record.** The decisions it closed on a reported meeting or call now have a dated approval:
 
 | Decision | Item | Decision | Item |
 |---|---|---|---|
@@ -116,7 +121,7 @@ The overall message is "approved with corrections", but the request says unmarke
 | D-14 Mandarin fields | APR-06 | CRQ-003 | APR-13 |
 | D-03 CR-05 gate | APR-07 | | |
 
-The code already behaves this way, so nothing is blocked except removing the `UNAPPROVED` marker (NEW-05). Decisions with an earlier dated record (16 and 19 November; 30 November; 8, 11 and 14 December) are unchanged.
+The code already behaves this way. Abhishek can now remove the `UNAPPROVED` marker (NEW-05). Decisions with an earlier dated record (16 and 19 November; 30 November; 8, 11 and 14 December) are unchanged.
 
 ## 5. Closure sequence (APR-41, sequence only)
 
@@ -124,11 +129,11 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 
 | No. | Condition | Owner → verifier | State |
 |---|---|---|---|
-| 1 | v1.2 decisions recorded; PR #143 corrected before it merges | Aryan → Adrika | Recorded in PR #143; Adrika to verify |
+| 1 | v1.2 decisions recorded; PR #143 merged | Aryan → Adrika | Recorded in PR #143; Adrika to verify |
 | 2 | `main` enforces passing CI and an independent approval | Aryan → Ajendra | Not started (NEW-41) |
-| 3 | Dictionary approved (APR-14, APR-45); APR-20 wording submitted and approved | Adrika, Alok → BNCS | Dictionary submitted; APR-20 wording not written |
-| 4 | Product-type gate (APR-42) and approved attributes (APR-14) built | Vishal, Abhishek, Alok, Priyanka → Harish | Gate rule in open PR #165; attributes wait for approval |
-| 5 | APR-15, 17, 18 and 19 built | Abhishek, Vishal, Alok, Priyanka → Harish | Not complete (NEW-34 to NEW-37) |
+| 3 | Dictionary approved (APR-14, APR-45); APR-20 wording submitted and approved | Adrika, Alok → BNCS | Dictionary with BNCS; APR-45 decided; APR-20 wording not written |
+| 4 | Product-type gate (APR-42) and approved attributes (APR-14, APR-45) built | Vishal, Abhishek, Alok, Priyanka → Harish | Gate rule in open PR #165; attributes wait for approval |
+| 5 | APR-07, 15, 17, 18, 19 and 43 built | Abhishek, Vishal, Alok, Priyanka → Harish | Not complete (NEW-34 to NEW-37, NEW-39, NEW-43) |
 | 6 | PR #155 merged with passing CI; disposition works live | Priyanka → Harish | Merged 23 December; live check outstanding |
 | 7 | Remaining unused embedding settings removed (R7) | Abhishek → Ajendra | Merged in PR #164 on 23 December; Ajendra to verify |
 | 8 | Frontend package vulnerabilities fixed or reassessed (R8) | Priyanka → Ajendra | PR #155 ran `npm audit fix`; 4 development-only findings remain (2 high, 2 moderate); reassessment outstanding |
@@ -140,7 +145,7 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 | 14 | Build tagged `v0.1-pilot`; handover index published | Aryan → BNCS | Outstanding |
 | 15 | Final Closure Confirmation signed | BNCS | Outstanding |
 
-The corrected copy adds APR-43 and the APR-07 screen change to condition 5, and APR-45 to condition 4.
+What each member does next is in [INTEGRATION_PLAN §9](INTEGRATION_PLAN.md#9-what-each-member-does-next).
 
 ## 6. Verification for this record
 
