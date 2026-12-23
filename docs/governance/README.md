@@ -9,7 +9,7 @@
 |---|---|---|
 | [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), matching directions (§1.1a, §1.1b), approval request items `APR-xx` (§1.1c), risks, issues, dependencies, interface contracts, change-request log (`CRQ-001` approved; `CRQ-002` to `CRQ-004` awaiting signature), gate register and source discrepancies DS-17+. | 23 Dec 2026 |
 | [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md) | Components, the eight interface contracts with their verified endpoints and wiring status, gate content, the Week 6 integration sequence (replanned after Week 5), the Week 7 sequence and the Week 8 sequence after the v1.3 confirmation, and the closure sequence after 18 December (§8). | 23 Dec 2026 |
-| [`BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md`](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) | BNCS response to approval request v1.2, **approved with targeted mandatory corrections** (Mohan Das). Message text, corrections still to make, directions per APR item with build status, items still unsigned, Gates 2 to 5, closure sequence, and the check of `main` at `d3f38d5`. Not final acceptance. | 23 Dec 2026 |
+| [`BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md`](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) | BNCS response to approval request v1.2, **approved with targeted mandatory corrections** (Mohan Das). Message text, corrections made in the corrected copy, directions per APR item with build status, items still unsigned, Gates 2 to 5, closure sequence, and the check of `main` at `d3f38d5`. Not final acceptance. | 23 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md`](BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md) | BNCS reviews received 21 Dec: evaluation pack (**changes required**; interim evidence only) and attribute dictionary (**not approved**; Q5 to Q7 decided). Message text and state of each correction. | 23 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md`](BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md) | Log of Adrika's 17 Dec closure draft, the source-document audit, and D-22, D-09, D-23, D-27, D-14, D-16, D-20, D-24, D-07 and the CR-05 point. **Corrected 23 Dec: these are "Proposed as built", awaiting signature.** Build status is as of `19e0e7b`. | 17 Dec 2026, corrected 23 Dec |
 | [`BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md`](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md) | BNCS confirmation of Configuration Request v1.3, **confirmed with comments** by Mohan Das (reference `CFG-v1.3-CONF-01`). Active category Agriculture & Food (`AGRICULTURE_FOOD`) with `CUMIN_SEEDS` and `BLACK_PEPPER`; v1.3 §5 readings confirmed with amendments; final conditions v1.3-C1 to C8; closure status, code check, actions and closure package. | 14 Dec 2026 |
@@ -35,7 +35,7 @@
 
 ## Still to add
 
-- **Corrected approval request v1.2** with the six corrections in the [23 Dec record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §2, then the signed schedules A to D.
+- **The signed schedules A to D** of the [corrected approval request v1.2](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf).
 - A dated written BNCS record of the programme extension and its end date (D-30), and the name of the Programme Sponsor.
 - BNCS's decision on attribute dictionary v0.9 (APR-14).
 - The original approval of the product shortlist (19 Nov 2026) and the approval date of the field dictionaries (APR-21).

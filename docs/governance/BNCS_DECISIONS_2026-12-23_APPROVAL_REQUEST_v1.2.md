@@ -8,9 +8,10 @@
 | **Document reviewed** | [*BNCS Decision, Gate and Approval Request*, version 1.2, 23 December 2026](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_2026-12-23.pdf), prepared by Aryan Ghai. It replaces version 1.1 (18 December). |
 | **Outcome** | **Approved with targeted mandatory corrections.** The corrected copy becomes the controlled BNCS decision instrument. |
 | **What this is not** | **Not final MVP acceptance and not project closure** (stated in the message). |
-| **Still to come** | The corrected v1.2, then the signed schedules A to D. The filed copy is the one BNCS reviewed: it does **not** contain the corrections, and its signature blocks are blank. |
+| **Corrected copy** | [Version 1.2 (corrected), 23 December 2026](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf), 42 pages. It contains the six corrections (§2). **It is unsigned, and no box is marked.** It replaces the reviewed copy, which stays on file as the version BNCS commented on. |
+| **Still to come** | The signed schedules A to D, the name of the Programme Sponsor, and the decision on the extension with its end date. |
 | **Amends** | The [17 December record](BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md): see §4 |
-| **Registered in** | [REGISTERS §1.1, §1.1c, §6, §7](REGISTERS.md#11c-approval-request-v12-items-apr), [ISSUES.md](../../ISSUES.md) (NEW-34 to NEW-42) |
+| **Registered in** | [REGISTERS §1.1, §1.1c, §6, §7](REGISTERS.md#11c-approval-request-v12-items-apr), [ISSUES.md](../../ISSUES.md) (NEW-34 to NEW-43) |
 
 ## 1. Message as received
 
@@ -56,9 +57,9 @@
 >
 > Once these corrections are made, Version 1.2 will be suitable as the controlled BNCS decision instrument. It must still not be treated as final MVP acceptance or project closure.
 
-## 2. Corrections the request needs before it is the controlled copy
+## 2. Corrections made to the request
 
-Owner: Aryan. None is made yet.
+Owner: Aryan. All six are in the [corrected copy](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf); its Annex A lists where each one is answered. BNCS has not yet confirmed them.
 
 | # | Item | Correction |
 |---|---|---|
@@ -68,6 +69,8 @@ Owner: Aryan. None is made yet.
 | 4 | APR-40 | Add the three merge conditions in §3 |
 | 5 | Cover | "Attribute Dictionary technical compatibility sign-off by Alok Tiwari" |
 | 6 | Cover, APR-33, APR-44 | Keep the requests to name the Programme Sponsor and to give the revised end date |
+
+**Found while correcting APR-07.** v2.2 §6 says "Required means required before submission", while the §6.1 list leaves CR-05 out. The two sections conflict. The reviewed copy said the build follows §6.1; that is true of the backend only. The readiness screen still blocks Submit while CR-05 is blank, and nothing stops a Reviewer from recording Ready for Matching without the answer. The corrected APR-07 states both (NEW-43).
 
 **No dated written record of an extension is on file**, so the extension is recorded as **requested, not confirmed** (D-30).
 
@@ -137,7 +140,7 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 | 14 | Build tagged `v0.1-pilot`; handover index published | Aryan → BNCS | Outstanding |
 | 15 | Final Closure Confirmation signed | BNCS | Outstanding |
 
-APR-43 has no closure condition of its own in v1.2. It belongs with condition 5 and should be added to the corrected copy.
+The corrected copy adds APR-43 and the APR-07 screen change to condition 5, and APR-45 to condition 4.
 
 ## 6. Verification for this record
 
@@ -149,5 +152,7 @@ Run by Aryan on 23 December 2026 on PR #143 merged with `main` at `d3f38d5` (the
 | `pytest` in `backend/ai_matching` | **171 passed** |
 | `manage.py check` · `makemigrations --check --dry-run` | No issues · No changes detected |
 | `ruff check .` · `ruff format --check .` in `backend/` | **67 errors** · **24 files** to reformat |
+| QA cross-stack suite (`e2e/backend`, the four CI files), run on `main` | **268 passed, 20 skipped, 1 failed**: the unreachable-engine case gets a timeout on Windows. CI on the same commit: 271 passed, 18 skipped |
+| `npm audit` · `npm audit --omit=dev` on `main` | **4 findings** (2 high, 2 moderate) · **0** |
 
 **Not run:** PostgreSQL-only behaviour, the Docker Compose stack, Playwright, and a live demonstration. Frontend checks were last run on the PR #155 head before its merge: 98 Vitest tests passed, type-check and lint clean.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Re-verified on** | **23 December 2026**, `main` at `d3f38d5` (after PRs #155 and #164), every open issue checked against the code, together with the BNCS response to approval request v1.2 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Eleven issues closed; NEW-34 to NEW-42 added. Earlier audits: 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
+| **Re-verified on** | **23 December 2026**, `main` at `d3f38d5` (after PRs #155 and #164), every open issue checked against the code, together with the BNCS response to approval request v1.2 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Eleven issues closed; NEW-34 to NEW-43 added. Earlier audits: 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
 | **How verified** | Source reading of `main` at `d3f38d5`, merged pull requests, and test runs on 23 Dec (SQLite, Python 3.14, `REQUIRE_ENGINE_TESTS=1`): every backend app → **416 passed**; `ai_matching` → **171 passed**; `makemigrations --check --dry-run` → no changes; `ruff check .` → 67 errors; `ruff format --check .` → 24 files. Frontend on the PR #155 head: 98 Vitest tests passed, lint and typecheck clean. **Not run:** Docker Compose, PostgreSQL-only behaviour, Playwright. |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
@@ -25,7 +25,7 @@
 | [Aryan Ghai](#aryan-ghai) | NEW-03, **NEW-41** (High), NEW-08 (Low) |
 | [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | None as primary owner; reviews and retests listed in the section |
 | [Adrika T Kumar](#adrika-t-kumar) | NEW-32 (High), ISSUE-021, ISSUE-046, NEW-15 (Medium) |
-| [Priyanka Singh](#priyanka-singh) | ISSUE-043 (Medium), ISSUE-028 (Low) |
+| [Priyanka Singh](#priyanka-singh) | **NEW-43**, ISSUE-043 (Medium), ISSUE-028 (Low) |
 | [Abhishek Kumar](#abhishek-kumar) | **NEW-39** (High), **NEW-34**, **NEW-35**, **NEW-37**, NEW-05 (Medium), NEW-19 (Low) |
 | [Vishal Chauhan](#vishal-chauhan) | ISSUE-042 (High), **NEW-36**, **NEW-40**, ISSUE-008, ISSUE-030, NEW-04 (Medium), ISSUE-031, ISSUE-032 (Low) |
 | [Alok Tiwari](#alok-tiwari) | **NEW-38** (High), **NEW-42**, ISSUE-048 (Medium) |
@@ -33,7 +33,7 @@
 
 **Bold** marks issues added on 23 December. No Critical issue is open.
 
-**Changed on 23 Dec.** Closed: NEW-06, NEW-22, NEW-28, NEW-29, NEW-30, NEW-31, NEW-33, ISSUE-016, ISSUE-017, ISSUE-029 and ISSUE-038 (see the [closed log](#closed-log)). Added: NEW-34 to NEW-40 from the BNCS directions, NEW-41 for the merge rule and NEW-42 for the evaluation pack. The decisions recorded on 17 Dec (D-22, D-09, D-23, D-27, D-14, D-16, D-20, D-24, D-07 and the CR-05 point) are **proposed as built and awaiting signature**, so NEW-05 waits for APR-01 and APR-02.
+**Changed on 23 Dec.** Closed: NEW-06, NEW-22, NEW-28, NEW-29, NEW-30, NEW-31, NEW-33, ISSUE-016, ISSUE-017, ISSUE-029 and ISSUE-038 (see the [closed log](#closed-log)). Added: NEW-34 to NEW-40 from the BNCS directions, NEW-41 for the merge rule, NEW-42 for the evaluation pack and NEW-43 for the CR-05 submit check. The decisions recorded on 17 Dec (D-22, D-09, D-23, D-27, D-14, D-16, D-20, D-24, D-07 and the CR-05 point) are **proposed as built and awaiting signature**, so NEW-05 waits for APR-01 and APR-02.
 
 ---
 
@@ -43,13 +43,13 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 ### [High] NEW-03: Record the remaining BNCS decisions and the Gate outcomes
 
-**Status:** Partly resolved (23 Dec 2026). The BNCS responses of 21 and 23 Dec are recorded ([21 Dec](docs/governance/BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md), [23 Dec](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Remaining: correct request v1.2 and get it signed.
+**Status:** Partly resolved (23 Dec 2026). The BNCS responses of 21 and 23 Dec are recorded ([21 Dec](docs/governance/BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md), [23 Dec](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). The [corrected request v1.2](docs/source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf) is ready. Remaining: send it to BNCS and get it signed.
 **Labels:** `governance` `severity:high` `owner:aryan` · **Approver:** Mohan Das (D-25) · **Refs:** [REGISTERS §1.1c](docs/governance/REGISTERS.md#11c-approval-request-v12-items-apr), [REGISTERS §7](docs/governance/REGISTERS.md#7-gate-register)
 
 **Description.** BNCS approved request v1.2 subject to six corrections. It listed a direction for 14 items and did not list the others. Until the corrected schedules are signed, D-22, D-09, D-23, D-27, D-14, D-03 (CR-05), D-24, D-07, D-16, D-20, CRQ-002 and CRQ-003 stay *proposed as built*.
 
 **Fix**
-- Make the six corrections in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §2 (APR-07, APR-43, APR-44, APR-40, the cover wording, and the request for the Programme Sponsor and end date). Add APR-43 to the closure conditions.
+- Done 23 Dec: the six corrections in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §2 (APR-07, APR-43, APR-44, APR-40, the cover wording, and the request for the Programme Sponsor and end date). APR-43 is added to the closure conditions.
 - Get schedules A to D signed, file the signed copy and update the register.
 - Ask BNCS for a written decision on the extension (D-30).
 - File the original D-02/CRQ-001 approval message of 19 Nov (v1.3-C7).
@@ -58,7 +58,8 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 - [x] D-01, D-02, D-19, D-21, D-25 and D-26, and the BNCS directions of 8, 11 and 14 Dec, recorded with approver and date.
 - [x] BNCS messages of 21 and 23 Dec recorded word for word, with the reviewed documents filed (23 Dec 2026).
 - [x] Gate 2 to Gate 5 directions recorded in the gate register (23 Dec 2026).
-- [ ] Corrected request v1.2 returned to BNCS.
+- [x] Six corrections made in request v1.2 and the corrected copy filed (23 Dec 2026).
+- [ ] Corrected request v1.2 sent to BNCS.
 - [ ] Signed schedules filed; each APR item marked Approved, Amended or Refused with approver and date.
 - [ ] D-30 (extension, end date, Programme Sponsor) answered in writing.
 - [ ] D-29 dictionary decision recorded (APR-14, NEW-32).
@@ -192,7 +193,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 - **BNCS, 8 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)): partial specifications are Unknown; eligible results are in **neutral deterministic order** with no ranking by preference count; semantic similarity is **not approved** (so the v2.2 §3 *Could* drops out of the criteria). M6-AC1 ("never ranked as eligible ... whatever its preference or semantic score") drops the score wording.
 - **BNCS, 11 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)): comparable contradictions give Fail automatically (CFG-02); only missing, expired or discrepant mandatory evidence needs a Reviewer-confirmed failure (CFG-01); only candidates that pass the prefilter get a result (CFG-05); Requirement Not Ready is a blocked precondition, not a failed result.
 - **BNCS, 14 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)): Agriculture & Food is the only active category, with cumin seeds and black pepper. Readiness is checked per candidate product (C1). Any requirement that is not Ready for Matching is blocked before a run, with no "Not Ready" status (C2). A mandatory evidence criterion with no assurance level blocks Ready (C3). Inactive categories are excluded with a reason, never failed (C4).
-- **CR-05 gate question** (moved here from NEW-23, closed 8 Dec): v2.2 §6 marks CR-05 Required but §6.1 does not list it in the submission gate. The code follows §6.1. Confirm, or ask BNCS if it changes the gate.
+- **CR-05 gate question** (moved here from NEW-23, closed 8 Dec): v2.2 §6 marks CR-05 Required but §6.1 does not list it in the submission gate. The API follows §6.1; the readiness screen still blocks Submit (NEW-43). BNCS decides it as APR-07.
 
 **Fix.** Rewrite M6-AC1, M6-AC3, M6-AC6, M7, M11-AC8 and §7 to v2.2 §9 as clarified on 8 and 11 Dec (Pass / Unknown / Fail, Reviewer-confirmed evidence failure, prefilter, Met X of Y, neutral order, rules version, `Failed` run per D-26).
 
@@ -206,6 +207,20 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 ## Priyanka Singh
 
 Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
+
+### [Medium] NEW-43: The readiness screen blocks Submit while CR-05 is blank, but the API does not
+
+**Status:** Blocked — APR-07 (BNCS). Found 23 Dec 2026 while correcting request v1.2; read in the code, not run in a browser.
+**Labels:** `frontend` `M4` `severity:medium` `owner:priyanka` · **Reviewer:** Adrika · **Tester:** Harish · **Refs:** v2.2 §6, §6.1, §6.2; D-03
+
+**Description.** `canSubmitAssessment()` in `frontend/src/lib/readiness/evaluation.ts` treats every question with `is_mandatory: true` as blocking, and CR-05 has that flag. The API follows the §6.1 list, which leaves CR-05 out (`in_submission_gate: false`). The comment above the function also leaves CR-05 out, so the screen does not do what it says.
+
+**Fix.** After BNCS decides APR-07: if approved, block only on the questions the API marks `in_submission_gate`, and keep CR-05 visible as unanswered. If BNCS wants CR-05 to block, the API gate changes instead (Abhishek).
+
+**Acceptance**
+- [ ] Screen and API give the same answer for an assessment with only CR-05 blank, with a unit test.
+
+---
 
 ### [Medium] ISSUE-043: List pages silently hide records beyond the first 25
 
