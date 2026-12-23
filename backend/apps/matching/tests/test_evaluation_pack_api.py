@@ -100,6 +100,7 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
         """EV-13 (v1.3-C3): the requirement cannot become Ready, so no match run is created."""
         requirement = self.make_requirement(
             requirement_status=RequirementStatus.DRAFT,
+            product_type_code="CUMIN_SEEDS",
             required_evidence=NO_ASSURANCE_LEVEL,
         )
 
@@ -123,6 +124,7 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
         """EV-13 control: stating the assurance level is what lets the requirement reach Ready."""
         requirement = self.make_requirement(
             requirement_status=RequirementStatus.DRAFT,
+            product_type_code="CUMIN_SEEDS",
             required_evidence=[
                 {
                     "document_name": EVIDENCE_TYPE,
