@@ -166,6 +166,9 @@ export type CapacityUnit = "MT" | "KG" | "PIECES" | "BOXES" | "CONTAINERS" | str
 export type CapacityPeriod = "MONTH" | "YEAR" | "QUARTER" | string;
 export type LeadTimeUnit = "DAYS" | "WEEKS" | "MONTHS" | string;
 
+export type ProductTypeCode = "CUMIN_SEEDS" | "BLACK_PEPPER";
+export type EvidenceSubjectType = "supplier" | "product";
+
 export interface Product {
   id: string;
   product_id: string; // Backwards compatibility alias for id
@@ -174,6 +177,7 @@ export interface Product {
   supplier_name?: string;
   product_name: string;
   product_category: string;
+  product_type_code?: ProductTypeCode | "";
   description?: string;
   product_name_zh?: string;
   short_description_zh?: string;
@@ -206,6 +210,7 @@ export interface ProductRequest {
   supplier: string;
   product_name: string;
   product_category: string;
+  product_type_code: ProductTypeCode;
   description?: string;
   product_name_zh?: string;
   short_description_zh?: string;
@@ -239,6 +244,8 @@ export type EvidenceReviewStatus = "Pending Review" | "Verified" | "Rejected" | 
 export interface EvidenceItem {
   id: string;
   evidence_id: string; // Backwards compatibility alias for id
+  subject_type?: EvidenceSubjectType;
+  subject_id?: string;
   supplier?: string | null;
   product?: string | null;
   entity_type?: "supplier" | "product"; // Backwards compatibility alias
@@ -255,6 +262,8 @@ export interface EvidenceItem {
 }
 
 export interface EvidenceItemRequest {
+  subject_type?: EvidenceSubjectType;
+  subject_id?: string;
   supplier?: string | null;
   product?: string | null;
   document_type: string;
@@ -440,6 +449,7 @@ export interface BuyerRequirement {
   owner_user_id: string; // BUY-004
   target_market: string; // BUY-005 (Target market != delivery destination)
   product_category_id: ProductCategory; // BUY-006 (One of the 7 working categories)
+  product_type_code?: ProductTypeCode | "";
   requirement_title: string; // BUY-007
   product_specifications?: string; // BUY-008
   quantity_value?: number; // BUY-009
@@ -493,9 +503,12 @@ export interface CriterionEvaluation {
   detail: string;
 }
 
+export type PreferenceOutcomeValue = "MET" | "NOT_MET" | "UNKNOWN";
+
 export interface PreferenceEvaluation {
   preference_key: string;
   preference_name: string;
+  outcome: PreferenceOutcomeValue;
   is_met: boolean;
   preferred_condition: string;
   supplier_capability: string;
@@ -515,8 +528,34 @@ export interface DispositionHistoryEntry {
   timestamp: string;
 }
 
+export interface ApiDispositionRecord {
+  id: string;
+  match_result?: string;
+  outcome: DispositionCode;
+  reason: string;
+  version?: number;
+  supersedes?: string | null;
+  actor_email?: string;
+  created_at?: string;
+}
+
+export interface ConfirmedEvidenceFailure {
+  id: string;
+  evidence_item?: string;
+  criterion_id: string;
+  reason: string;
+  reviewer_email?: string;
+  confirmed_at?: string;
+}
+
+export interface ConfirmEvidenceFailureRequest {
+  criterion_id: string;
+  reason: string;
+}
+
 export interface RankedCandidate {
   candidate_id: string;
+  match_result_id?: string;
   supplier_id: string;
   supplier_name: string;
   product_id?: string;
@@ -538,6 +577,8 @@ export interface RankedCandidate {
   disposition_rationale?: string;
   disposition_actor?: string;
   disposition_timestamp?: string;
+  disposition_version?: number;
+  disposition_count?: number;
   history?: DispositionHistoryEntry[];
 }
 
@@ -550,7 +591,7 @@ export interface ApiMandatoryFinding {
 
 export interface ApiPreferenceFinding {
   preference_key: string;
-  outcome: "PASS" | "FAIL" | "UNKNOWN" | string;
+  outcome: "MET" | "NOT_MET" | "UNKNOWN" | string;
   detail: string;
 }
 
@@ -571,7 +612,7 @@ export interface ApiMatchRunResult {
   product_version?: number;
   assessment_id?: string;
   assessment_version?: number;
-  readiness_outcome: string;
+  readiness_outcome: string | null;
   eligibility_result: "ELIGIBLE" | "INFORMATION_REQUIRED" | "NOT_ELIGIBLE";
   mandatory_findings: ApiMandatoryFinding[];
   preferences_evaluated?: boolean;
@@ -580,6 +621,8 @@ export interface ApiMatchRunResult {
   preferences_total: number;
   explanation: string[];
   warnings: Array<{ flag: string; field: string; message: string }>;
+  current_disposition?: ApiDispositionRecord | null;
+  disposition_count?: number;
 }
 
 export interface ApiMatchRun {
@@ -603,7 +646,7 @@ export interface ApiMatchRun {
   candidates_not_eligible: number;
   candidates_not_included: number;
   excluded_candidates: ApiExcludedCandidate[];
-  run_warnings: Array<Record<string, unknown>>;
+  run_warnings: string[];
   error_code: string;
   error_message: string;
   error_reference: string;
@@ -627,18 +670,16 @@ export interface MatchRun {
   excluded_count: number;
   candidates_not_included?: number;
   excluded_candidates?: ApiExcludedCandidate[];
-  run_warnings?: Array<Record<string, unknown>>;
+  run_warnings?: string[];
   ranked: RankedCandidate[];
   insufficient_data: RankedCandidate[];
   excluded: RankedCandidate[];
 }
 
 export interface DispositionRequest {
-  match_run_id: string;
-  candidate_id: string;
+  match_result: string;
   outcome: DispositionCode;
-  rationale: string;
-  actor?: string;
+  reason: string;
 }
 
 /**

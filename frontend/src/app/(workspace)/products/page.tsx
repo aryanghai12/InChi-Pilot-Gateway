@@ -9,6 +9,7 @@ import {
   Product,
   ProductRequest,
   ProductCategory,
+  ProductTypeCode,
   TranslationStatus,
   MoqUnit,
   Supplier,
@@ -16,8 +17,10 @@ import {
 } from "@/lib/api/types";
 import {
   ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORIES,
   PRODUCT_CATEGORY_OPTIONS,
+  formatProductTypeLabel,
 } from "@/lib/requirements/completeness";
 import { Button } from "@/components/forms/Button";
 import { FormField } from "@/components/forms/FormField";
@@ -77,6 +80,7 @@ export default function ProductsPage() {
     supplier_id: "",
     product_name: "",
     product_category: PRODUCT_CATEGORIES[0],
+    product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     description: "",
     specifications: "",
     origin: "India",
@@ -243,6 +247,7 @@ export default function ProductsPage() {
       supplier: supplierId!,
       product_name: formData.product_name.trim(),
       product_category: formData.product_category,
+      product_type_code: formData.product_type_code,
       description: formData.description.trim() || undefined,
       specifications: formData.specifications.trim() || undefined,
       origin: formData.origin.trim() || undefined,
@@ -458,7 +463,10 @@ export default function ProductsPage() {
                       <span style={{ fontWeight: 500 }}>{supplierName}</span>
                     </td>
                     <td>
-                      <span style={{ fontSize: "0.8125rem" }}>{p.product_category}</span>
+                      <div style={{ fontSize: "0.8125rem" }}>{p.product_category}</div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                        {formatProductTypeLabel(p.product_type_code)}
+                      </div>
                     </td>
                     <td>
                       {p.minimum_order_quantity ? (
@@ -573,6 +581,10 @@ export default function ProductsPage() {
                   <span style={{ fontSize: "0.875rem" }}>{selectedProduct.product_category}</span>
                 </div>
                 <div>
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Product Type:</span>{" "}
+                  <span style={{ fontSize: "0.875rem" }}>{formatProductTypeLabel(selectedProduct.product_type_code)}</span>
+                </div>
+                <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Origin:</span>{" "}
                   <span style={{ fontSize: "0.875rem" }}>{selectedProduct.origin || "India"}</span>
                 </div>
@@ -681,6 +693,21 @@ export default function ProductsPage() {
                     </Select>
                   </FormField>
 
+                  <FormField label="Product Type" required errors={formErrors.product_type_code}>
+                    <Select
+                      value={formData.product_type_code}
+                      onChange={(e) => setFormData({ ...formData, product_type_code: e.target.value as ProductTypeCode })}
+                    >
+                      {MVP_PRODUCT_TYPES.map((pt) => (
+                        <option key={pt.code} value={pt.code}>
+                          {pt.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                </div>
+
+                <div className={styles.formGrid}>
                   <FormField label="Country of Origin" errors={formErrors.origin}>
                     <Input
                       value={formData.origin}

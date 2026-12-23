@@ -15,6 +15,11 @@ export const MVP_PRODUCT_TYPES = [
   { code: "BLACK_PEPPER", label: "Black pepper" },
 ] as const;
 
+export function formatProductTypeLabel(code: string | null | undefined): string {
+  const match = MVP_PRODUCT_TYPES.find((item) => item.code === code);
+  return match ? match.label : code ? code : "Not set";
+}
+
 export interface ProductCategoryOption {
   value: ProductCategory;
   label: string;
