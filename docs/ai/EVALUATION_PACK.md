@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 1 | Rename to "Deterministic Matching Engine Evaluation Pack"; not an AI evaluation pack | Done | Title and the "What is evaluated" row |
 | 2 | EV-13: an evidence criterion without an approved assurance level keeps the requirement out of READY_FOR_MATCHING, so no run is created; UNKNOWN only as the defence for legacy data | Done | EV-13 (§3.2), application level |
-| 3 | Product type a mandatory structured registry field; black pepper against a cumin requirement gives Product Type FAIL and NOT_ELIGIBLE; update EV-18 | **Done in the engine and the Django integration (PR from branch `fix/alok-product-type-gate`, 23 Dec 2026).** `product_type_code` on product and requirement (Vishal, PR #159) and the API and Ready gate (Abhishek, PR #160) are on `main`; this PR adds the engine gate (contract `0.5.0`, rules `v2.2-rules-r3`) and sends both values. EV-18 is back in the tests at engine and application level. Still open: the product type input on the forms (Priyanka) and Aryan's record of the decision. | EV-18 (§3.1), §6 P-03 |
+| 3 | Product type a mandatory structured registry field; black pepper against a cumin requirement gives Product Type FAIL and NOT_ELIGIBLE; update EV-18 | **Done in the engine and the Django integration (PR from branch `fix/alok-product-type-gate`, 23 Dec 2026).** `product_type_code` on product and requirement (Vishal, PR #159) and the API and Ready gate (Abhishek, PR #160) are on `main`; this PR adds the engine gate (contract `0.5.0`, rules `v2.2-rules-r3`) and sends both values. EV-18 is back in the tests at engine and application level. The product and buyer requirement forms ask for the product type (Priyanka, PR #155). Still open: Aryan's record of the decision. | EV-18 (§3.1), §6 P-03 |
 | 4 | Actual cumin and black pepper ELIGIBLE, INFORMATION_REQUIRED and NOT_ELIGIBLE cases; ELIGIBLE with preference evaluation | INFORMATION_REQUIRED and NOT_ELIGIBLE: done (EV-01 to EV-17, both products). **ELIGIBLE: pending** the attribute dictionary approval, because until then the specification is always UNKNOWN (§2). | §3.1, §6 P-01 |
 | 5 | PASS, FAIL and UNKNOWN cases for each approved attribute | **Pending** the dictionary approval (CFG-06/CFG-11, v1.3-C6) | §6 P-02 |
 | 6 | One immutable run = one requirement version against one supplier-product snapshot; batch runs, separately traceable candidates | **Proposed reading for BNCS to confirm yes or no** (§4) | §4 |
@@ -124,7 +124,7 @@ If BNCS answers **yes**, nothing changes. If **no** (a separate stored run per c
 |---|---|---|---|
 | P-01 | ELIGIBLE cases for cumin seeds and black pepper, with preference evaluation | BNCS approval of the attribute dictionary (D-29, v1.3-C6) | Cases with approved attributes that PASS; preferences are evaluated |
 | P-02 | PASS, FAIL and UNKNOWN cases for each approved attribute | Same as P-01 | One case per outcome per approved attribute |
-| P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | **Engine and integration done** (this PR; fields #159, API and Ready gate #160). Open: product type input on the forms (Priyanka); Aryan records the BNCS decision (Q5) in the decision register | EV-18 in the tests (done); the form lets users record it |
+| P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | **Engine and integration done** (this PR; fields #159, API and Ready gate #160; form inputs #155). Open: Aryan records the BNCS decision (Q5) in the decision register | EV-18 in the tests (done); the forms let users record it (done) |
 | P-04 | AC-25 through the integrated application, including the UI | Owners: Priyanka (matching screen against the live API) and Harish (end-to-end UI run); `seed_demo` (Vishal, done). Target date to be agreed with Aryan. | The same journey shown through the UI |
 | P-05 | Run granularity | BNCS yes or no on the proposed reading (§4) | Nothing if yes; models, API and UI if no |
 | P-06 | Final acceptance run | This PR's CI run on PostgreSQL, then BNCS review | §7 updated with the accepted CI evidence |
@@ -154,6 +154,6 @@ python -m pytest --ds=config.settings apps/matching/tests/test_evaluation_pack_a
 ## 8. Limitations
 
 - No cumin or black pepper candidate can be ELIGIBLE until the dictionary is approved (§2).
-- Product type is compared from contract `0.5.0`; the forms do not yet ask for it (P-03).
+- Product type is compared from contract `0.5.0`, and the product and requirement forms ask for it (PR #155).
 - The evidence covers the engine, its API and the Django endpoint with storage; not the UI.
 - These are behaviour checks on small synthetic cases, not an accuracy evaluation; the engine has nothing probabilistic to measure.
