@@ -6,7 +6,8 @@
 #
 # The engine runs as its own Compose service. That runtime arrangement is
 # reversible and still pending confirmation (D-15 / ARCHITECTURE.md §6.3).
-# No embedding library or model is installed: D-11 is still TBD.
+# No embedding library or model is installed: semantic similarity is not approved
+# (BNCS, 8 Dec 2026; D-11 closed, NEW-29).
 
 ARG PYTHON_IMAGE=python:3.12.16-slim-bookworm
 
