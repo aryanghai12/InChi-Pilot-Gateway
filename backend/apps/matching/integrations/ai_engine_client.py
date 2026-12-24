@@ -7,11 +7,15 @@ AI Matching Engine and receiving validated results.
 * Standard library only (urllib), so the Django process needs no new dependency.
 * Every failure becomes a typed exception from apps.matching.exceptions; nothing
   is retried silently and no partial result is ever returned (M6-AC5).
-* Request and response bodies are never logged.
+* Request and response bodies, headers and the service token are never logged.
 
 Configuration (environment variables):
     FASTAPI_MATCHING_URL             engine base URL, e.g. http://matching:8001 (.env.example)
     MATCHING_ENGINE_TIMEOUT_SECONDS  per-request timeout in seconds (default 30)
+    MATCHING_INTERNAL_TOKEN          shared secret sent as the X-Engine-Token header (TD-13,
+                                     ISSUE-048). No default. When it is unset no header is
+                                     sent; an engine that enforces TD-13 then answers 401,
+                                     which fails the run under D-26. Compose requires it.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
@@ -19,8 +23,9 @@ Status: Contract 0.5.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # TD-11: the engine runs as its own `matching` Compose service; mentor confirmation pending.
-# OPEN (ISSUE-048): service-to-service authentication (THREAT_MODEL Boundary 3);
-# Ajendra and Abhishek decide (docs/ai/MATCHING_CONTRACT.md §9, O-3).
+# TD-13 (ISSUE-048, decided 21 Dec 2026 by Ajendra and Abhishek): every request carries the
+# shared secret MATCHING_INTERNAL_TOKEN in the X-Engine-Token header; the engine verifies it
+# (docs/ai/MATCHING_CONTRACT.md O-3). Contract version unchanged (0.5.0).
 # Settings are read from the environment here; Abhishek (C5) may move them into
 # config/settings.py, which he owns.
 """
@@ -57,7 +62,12 @@ MAX_RESPONSE_BYTES = 10 * 1024 * 1024  # bound memory use on a misbehaving engin
 class AIEngineClient:
     """Thin, synchronous client for the engine's /health and /match endpoints."""
 
-    def __init__(self, base_url: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS):
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        internal_token: str = "",
+    ):
         parsed = urllib.parse.urlparse(base_url or "")
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise MatchingEngineConnectionError(
@@ -73,6 +83,8 @@ class AIEngineClient:
             )
         self.base_url = base_url.rstrip("/")
         self.timeout_seconds = timeout_seconds
+        # TD-13 shared secret; never logged, never part of an exception message.
+        self.internal_token = (internal_token or "").strip()
 
     @classmethod
     def from_environment(cls, environ: dict[str, str] | None = None) -> AIEngineClient:
@@ -84,7 +96,11 @@ class AIEngineClient:
             raise MatchingEngineConnectionError(
                 "MATCHING_ENGINE_TIMEOUT_SECONDS must be a number."
             ) from exc
-        return cls(env.get("FASTAPI_MATCHING_URL", "").strip(), timeout)
+        return cls(
+            env.get("FASTAPI_MATCHING_URL", "").strip(),
+            timeout,
+            internal_token=env.get("MATCHING_INTERNAL_TOKEN", "").strip(),
+        )
 
     # ------------------------------------------------------------------ public
 
@@ -124,6 +140,8 @@ class AIEngineClient:
             headers["Content-Type"] = "application/json"
         if correlation_id:
             headers["X-Correlation-ID"] = correlation_id
+        if self.internal_token:
+            headers["X-Engine-Token"] = self.internal_token  # TD-13
 
         request = urllib.request.Request(
             f"{self.base_url}{path}", data=data, headers=headers, method=method

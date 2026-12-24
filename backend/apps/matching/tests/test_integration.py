@@ -13,6 +13,7 @@ Architecture: Component A (Django Integration Layer)
 from __future__ import annotations
 
 import json
+import logging
 import socket
 import threading
 import time
@@ -47,6 +48,7 @@ class _StubEngine(BaseHTTPRequestHandler):
             json.loads(self.rfile.read(length)) if length else None
         )
         self.server.received_correlation_id = self.headers.get("X-Correlation-ID")
+        self.server.received_engine_token = self.headers.get("X-Engine-Token")
         if self.server.delay:
             time.sleep(self.server.delay)
         status, raw = self.server.reply
@@ -190,3 +192,94 @@ class AIEngineClientConfigurationTests(SimpleTestCase):
                     "MATCHING_ENGINE_TIMEOUT_SECONDS": "x",
                 }
             )
+
+
+SYNTHETIC_TOKEN = "synthetic-td13-placeholder-for-tests-only"
+
+
+class EngineTokenTests(SimpleTestCase):
+    """TD-13 / ISSUE-048: the shared secret travels as X-Engine-Token and is never leaked."""
+
+    def setUp(self):
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), _StubEngine)
+        self.server.delay = 0
+        self.server.reply = (200, json.dumps(engine_success_response()).encode())
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        self.payload = build_matching_request(
+            requirement(), [candidate(1)], EVALUATION_DATE, "corr-td13"
+        )
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def test_from_environment_reads_and_trims_the_token(self):
+        client = AIEngineClient.from_environment(
+            {
+                "FASTAPI_MATCHING_URL": self.url,
+                "MATCHING_INTERNAL_TOKEN": f"  {SYNTHETIC_TOKEN}\t ",
+            }
+        )
+        self.assertEqual(client.internal_token, SYNTHETIC_TOKEN)
+
+    def test_token_is_empty_when_not_configured(self):
+        for env in (
+            {"FASTAPI_MATCHING_URL": self.url},
+            {"FASTAPI_MATCHING_URL": self.url, "MATCHING_INTERNAL_TOKEN": "   "},
+        ):
+            with self.subTest(env=env):
+                self.assertEqual(
+                    AIEngineClient.from_environment(env).internal_token, ""
+                )
+        self.assertEqual(AIEngineClient(self.url).internal_token, "")
+
+    def test_configured_token_is_sent_as_x_engine_token(self):
+        client = AIEngineClient(
+            self.url, timeout_seconds=2, internal_token=SYNTHETIC_TOKEN
+        )
+        client.match(self.payload)
+        self.assertEqual(self.server.received_engine_token, SYNTHETIC_TOKEN)
+        self.server.reply = (200, b'{"status": "ok"}')
+        client.health()
+        self.assertEqual(self.server.received_engine_token, SYNTHETIC_TOKEN)
+
+    def test_no_header_is_sent_without_a_token(self):
+        AIEngineClient(self.url, timeout_seconds=2).match(self.payload)
+        self.assertIsNone(self.server.received_engine_token)
+
+    def test_rejected_token_is_a_typed_error_that_never_contains_the_token(self):
+        for body in (
+            json.dumps(
+                {
+                    "code": "unauthorised",
+                    "message": "Missing or invalid X-Engine-Token.",
+                    "field_errors": {},
+                    "correlation_id": "corr-td13",
+                    "error_reference": "MER-TD13",
+                }
+            ).encode(),
+            b'{"detail": "Not authenticated"}',
+        ):
+            with self.subTest(body=body):
+                self.server.reply = (401, body)
+                client = AIEngineClient(
+                    self.url, timeout_seconds=2, internal_token=SYNTHETIC_TOKEN
+                )
+                with (
+                    self.assertLogs(
+                        "apps.matching.integrations.ai_engine_client", level="DEBUG"
+                    ) as logs,
+                    self.assertRaises(MatchingEngineResponseError) as ctx,
+                ):
+                    # assertLogs needs at least one record; emit a marker first.
+                    logging.getLogger(
+                        "apps.matching.integrations.ai_engine_client"
+                    ).debug("td13-marker")
+                    client.match(self.payload)
+                self.assertEqual(ctx.exception.status_code, 401)
+                exposed = " ".join(
+                    [str(ctx.exception), repr(ctx.exception), *logs.output]
+                )
+                self.assertNotIn(SYNTHETIC_TOKEN, exposed)

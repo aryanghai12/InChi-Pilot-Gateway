@@ -15,6 +15,8 @@ Status: Contract 0.5.0.
 
 Environment variables:
     MATCHING_ENGINE_HOST / MATCHING_ENGINE_PORT  bind address (default 127.0.0.1:8001)
+    MATCHING_INTERNAL_TOKEN                      shared secret Django must send in X-Engine-Token
+                                                 (TD-13); no default, never logged
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import os
 from dataclasses import dataclass
 from functools import lru_cache
 
+from ai_matching.core.constants import ENGINE_TOKEN_ENV
 from ai_matching.core.exceptions import ConfigurationError
 
 
@@ -58,3 +61,16 @@ def load_settings(environ: dict[str, str] | None = None) -> EngineSettings:
 def get_settings() -> EngineSettings:
     """Process-wide cached settings (FastAPI dependency)."""
     return load_settings()
+
+
+def configured_engine_token(environ: dict[str, str] | None = None) -> str:
+    """
+    The engine token (TD-13) from MATCHING_INTERNAL_TOKEN, or "" when it is not set.
+
+    Read on every call rather than cached, so the value in force is always the current
+    environment's. There is deliberately no default: an unset token makes every /match
+    call fail with 401 instead of silently accepting any caller. The value is a secret and
+    is never logged or returned.
+    """
+    env = os.environ if environ is None else environ
+    return env.get(ENGINE_TOKEN_ENV, "").strip()

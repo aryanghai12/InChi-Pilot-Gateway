@@ -48,6 +48,8 @@ services:
     environment:
       MATCHING_ENGINE_HOST: 0.0.0.0
       MATCHING_ENGINE_PORT: "8001"
+      # TD-13: shared secret the engine expects in X-Engine-Token (no default).
+      MATCHING_INTERNAL_TOKEN: ${MATCHING_INTERNAL_TOKEN:?Set MATCHING_INTERNAL_TOKEN in .env (cp .env.example .env)}
     expose:
       - "8001"
 
@@ -77,6 +79,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-inchi_user}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-inchi_pilot}
       FASTAPI_MATCHING_URL: http://matching:8001
       MATCHING_ENGINE_TIMEOUT_SECONDS: ${MATCHING_ENGINE_TIMEOUT_SECONDS:-30}
+      # TD-13: sent to the engine as X-Engine-Token (no default).
+      MATCHING_INTERNAL_TOKEN: ${MATCHING_INTERNAL_TOKEN:?Set MATCHING_INTERNAL_TOKEN in .env (cp .env.example .env)}
       # Optional first platform administrator (TD-08). Skipped when either is empty.
       INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}

@@ -33,6 +33,19 @@ class SupplierSerializer(serializers.ModelSerializer):
     """
 
     supplier_id = serializers.UUIDField(source="id", read_only=True)
+    # CFG-12 / NEW-04: an ISO 3166-1 alpha-2 code only. Lower case is upper-cased; country
+    # names and three-letter codes ("India", "IND", "China") are refused, never converted.
+    country_of_registration = serializers.RegexField(
+        regex=r"^[A-Za-z]{2}$",
+        required=False,
+        error_messages={
+            "invalid": (
+                "Enter a two-letter ISO 3166-1 alpha-2 country code, for example IN or CN. "
+                "Country names and three-letter codes are not converted (CFG-12)."
+            )
+        },
+        help_text="ISO 3166-1 alpha-2 code, e.g. IN or CN (CFG-12). Lower case is accepted.",
+    )
 
     class Meta:
         model = Supplier
@@ -97,19 +110,11 @@ class SupplierSerializer(serializers.ModelSerializer):
             if rs in [choice.value for choice in SupplierStatus]:
                 data_copy["record_status"] = rs
 
-        # Map country names to 2-letter ISO
-        if "country_of_registration" in data_copy and isinstance(
-            data_copy["country_of_registration"], str
-        ):
-            c = data_copy["country_of_registration"].strip().upper()
-            if c in ("INDIA", "IND"):
-                data_copy["country_of_registration"] = "IN"
-            elif c in ("CHINA", "CHN"):
-                data_copy["country_of_registration"] = "CN"
-            elif len(c) == 2:
-                data_copy["country_of_registration"] = c
-
         return super().to_internal_value(data_copy)
+
+    def validate_country_of_registration(self, value):
+        # CFG-12: the code is stored as given (upper case); nothing is mapped.
+        return value.upper()
 
     def to_representation(self, instance):
         ret = super().to_representation(instance)
@@ -602,26 +607,38 @@ class EvidenceVerifySerializer(serializers.Serializer):
     """
     Input for POST /api/v1/evidence/{id}/verify/ (v2.2 §7.1, AC-06).
 
-    UNAPPROVED: provisional condition choices aligned with the v2.2 EvidenceCondition
-    codes, pending formal EVD matrix confirmation (AGENTS.md §B rule 9, D-09). The default
-    of OFFICIAL_SOURCE_CHECKED replaces the old free-text "verified" placeholder.
+    The condition must always be stated (APR-19, BNCS 23 Dec 2026; NEW-37): there is no
+    default. Send one of the v2.2 EvidenceCondition codes in ``condition`` (or its alias
+    ``evidence_condition``); when both are sent, ``condition`` wins.
     """
 
     reason = StrictCharField(required=True, allow_blank=False, trim_whitespace=True)
     condition = serializers.ChoiceField(
-        choices=EvidenceCondition.choices, required=False
+        choices=EvidenceCondition.choices,
+        required=False,
+        help_text="Required (or evidence_condition): the v2.2 evidence condition. No default.",
     )
     evidence_condition = serializers.ChoiceField(
-        choices=EvidenceCondition.choices, required=False
+        choices=EvidenceCondition.choices,
+        required=False,
+        help_text="Alias of condition; used only when condition is not sent.",
     )
 
     def validate(self, attrs):
-        # Precedence kept from the original action: condition -> evidence_condition -> default.
-        attrs["resolved_condition"] = (
-            attrs.get("condition")
-            or attrs.get("evidence_condition")
-            or EvidenceCondition.OFFICIAL_SOURCE_CHECKED
-        )
+        # APR-19 / NEW-37: no default condition. Precedence: condition -> evidence_condition.
+        resolved = attrs.get("condition") or attrs.get("evidence_condition")
+        if not resolved:
+            raise serializers.ValidationError(
+                {
+                    "condition": [
+                        (
+                            "State the evidence condition (condition or evidence_condition); "
+                            "there is no default (APR-19)."
+                        )
+                    ]
+                }
+            )
+        attrs["resolved_condition"] = resolved
         return attrs
 
 
