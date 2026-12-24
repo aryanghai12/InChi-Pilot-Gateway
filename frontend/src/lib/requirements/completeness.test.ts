@@ -89,44 +89,40 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
     expect(isRequirementEligibleForMatchRun(null)).toBe(false);
   });
 
-  it("builds required_evidence items with DEP-13 assurance levels and flags missing mandatory levels", () => {
-    const presenceItem = buildRequiredEvidenceItem("ev-1", "Phytosanitary Cert", true, "presence");
-    const sourceItem = buildRequiredEvidenceItem("ev-2", "FSSAI License", true, "source_check");
-    const declItem = buildRequiredEvidenceItem("ev-3", "Export Packing Spec", true, "declaration_permitted");
-    const unsetMandatory = buildRequiredEvidenceItem("ev-4", "Lab Report", true, "");
-    const unsetOptional = buildRequiredEvidenceItem("ev-5", "Optional Brochure", false, "");
+  it("NEW-34 (APR-15): requires both verification level and explicit declaration_permitted boolean", () => {
+    const presenceNoDecl = buildRequiredEvidenceItem("ev-1", "Phytosanitary Cert", true, "presence", "false");
+    const presenceYesDecl = buildRequiredEvidenceItem("ev-2", "Export Packing Spec", true, "presence", "true");
+    const sourceNoDecl = buildRequiredEvidenceItem("ev-3", "FSSAI License", true, "source_check", "false");
+    const sourceYesDecl = buildRequiredEvidenceItem("ev-4", "Contradictory", true, "source_check", "true");
+    const missingLevel = buildRequiredEvidenceItem("ev-5", "Lab Report", true, "", "true");
+    const missingDecl = buildRequiredEvidenceItem("ev-6", "Origin Cert", true, "presence", "");
+    const unsetOptional = buildRequiredEvidenceItem("ev-7", "Optional Brochure", false, "", "");
 
-    expect(presenceItem).toEqual({
+    expect(presenceNoDecl).toEqual({
       id: "ev-1",
       document_name: "Phytosanitary Cert",
       is_mandatory: true,
       verification: "presence",
+      declaration_permitted: false,
     });
-    expect(sourceItem).toEqual({
+    expect(presenceYesDecl).toEqual({
       id: "ev-2",
+      document_name: "Export Packing Spec",
+      is_mandatory: true,
+      verification: "presence",
+      declaration_permitted: true,
+    });
+    expect(sourceNoDecl).toEqual({
+      id: "ev-3",
       document_name: "FSSAI License",
       is_mandatory: true,
       verification: "source_check",
+      declaration_permitted: false,
     });
-    expect(declItem).toEqual({
-      id: "ev-3",
-      document_name: "Export Packing Spec",
-      is_mandatory: true,
-      declaration_permitted: true,
-    });
-    expect(hasMissingMandatoryEvidenceAssurance([presenceItem, sourceItem, declItem, unsetOptional])).toBe(false);
-    expect(hasMissingMandatoryEvidenceAssurance([unsetMandatory])).toBe(true);
-    expect(
-      hasMissingMandatoryEvidenceAssurance([
-        {
-          id: "ev-bad",
-          document_name: "Contradictory",
-          is_mandatory: true,
-          verification: "source_check",
-          declaration_permitted: true,
-        },
-      ])
-    ).toBe(true);
+    expect(hasMissingMandatoryEvidenceAssurance([presenceNoDecl, presenceYesDecl, sourceNoDecl, unsetOptional])).toBe(false);
+    expect(hasMissingMandatoryEvidenceAssurance([sourceYesDecl])).toBe(true);
+    expect(hasMissingMandatoryEvidenceAssurance([missingLevel])).toBe(true);
+    expect(hasMissingMandatoryEvidenceAssurance([missingDecl])).toBe(true);
   });
 
   it("marks requirement as Matching Ready and Complete when all mandatory gates are met", () => {

@@ -72,29 +72,29 @@ export const ACTIVE_PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] =
   PRODUCT_CATEGORY_OPTIONS.filter((opt) => opt.isActiveMvp);
 
 /**
- * UNAPPROVED – DEP-13 (v1.3-C3 / CFG-01):
- * Explicit assurance choice for a requirement's `required_evidence` entry.
- * `""` means unset (no default assumed; blocked at Ready gate if `is_mandatory` is true).
+ * UNAPPROVED – DEP-13 / NEW-34 (APR-15, v1.3-C3, CFG-01):
+ * Separate explicit choices for a requirement's `required_evidence` entry:
+ * - `verification`: `"presence"` or `"source_check"` (no default; never includes declaration)
+ * - `declaration_permitted`: explicit `"true"` or `"false"` (no default)
  */
-export type EvidenceAssuranceChoice =
-  | ""
-  | "presence"
-  | "source_check"
-  | "declaration_permitted";
+export type EvidenceVerificationChoice = "" | "presence" | "source_check";
+export type EvidenceDeclarationChoice = "" | "true" | "false";
 
 export function buildRequiredEvidenceItem(
   id: string,
   document_name: string,
   is_mandatory: boolean,
-  assurance: EvidenceAssuranceChoice
+  verification: EvidenceVerificationChoice,
+  declarationPermitted: EvidenceDeclarationChoice
 ): RequiredEvidenceItem {
-  if (assurance === "presence" || assurance === "source_check") {
-    return { id, document_name, is_mandatory, verification: assurance };
+  const item: RequiredEvidenceItem = { id, document_name, is_mandatory };
+  if (verification === "presence" || verification === "source_check") {
+    item.verification = verification;
   }
-  if (assurance === "declaration_permitted") {
-    return { id, document_name, is_mandatory, declaration_permitted: true };
+  if (declarationPermitted === "true" || declarationPermitted === "false") {
+    item.declaration_permitted = declarationPermitted === "true";
   }
-  return { id, document_name, is_mandatory };
+  return item;
 }
 
 export function hasMissingMandatoryEvidenceAssurance(
@@ -104,10 +104,12 @@ export function hasMissingMandatoryEvidenceAssurance(
     if (!item.is_mandatory) return false;
     const hasVerification =
       item.verification === "presence" || item.verification === "source_check";
-    const hasDeclaration = item.declaration_permitted === true;
+    const hasExplicitDeclaration = typeof item.declaration_permitted === "boolean";
+    // NEW-34 (APR-15): both verification and explicit declaration_permitted boolean are required
+    if (!hasVerification || !hasExplicitDeclaration) return true;
     // CFG-01: source_check + declaration_permitted=true is contradictory and rejected
-    if (item.verification === "source_check" && hasDeclaration) return true;
-    return !hasVerification && !hasDeclaration;
+    if (item.verification === "source_check" && item.declaration_permitted === true) return true;
+    return false;
   });
 }
 

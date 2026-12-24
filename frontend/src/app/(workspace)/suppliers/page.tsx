@@ -1976,6 +1976,9 @@ export default function SuppliersPage() {
 
               {canConfirmFailure && (
                 <form onSubmit={handleConfirmFailureSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.75rem", borderTop: "1px solid var(--color-border)", paddingTop: "0.75rem" }}>
+                  <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                    A renewed document is added as a new record.
+                  </p>
                   <FormField label="Buyer Requirement (NEW-39 Scope)" htmlFor="cf_requirement_id" required>
                     <Select
                       id="cf_requirement_id"

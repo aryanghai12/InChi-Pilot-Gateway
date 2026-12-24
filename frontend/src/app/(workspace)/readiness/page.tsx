@@ -11,7 +11,6 @@ import {
   CompletenessStatus,
   ReadinessQuestion,
   AssessmentAnswer,
-  AssessmentHistoryEntry,
   Supplier,
   EvidenceMetadata,
   PaginatedSupplierList,
@@ -195,6 +194,94 @@ const BASELINE_WORKED_EXAMPLES: SupplierAssessment[] = [
   },
 ];
 
+const API_STATUS_TO_UI: Record<string, AssessmentStatus> = {
+  draft: "Draft",
+  submitted: "Submitted",
+  under_review: "Under Review",
+  information_required: "Information Required",
+  review_complete: "Review Complete",
+  archived: "Archived",
+};
+
+const API_OUTCOME_TO_UI: Record<string, AssessmentOutcome> = {
+  ready_for_matching: "Ready for Matching",
+  information_required: "Information Required",
+  not_currently_eligible: "Not Currently Eligible",
+  pending_review: "Pending review",
+};
+
+function toApiReadinessOutcome(outcome: AssessmentOutcome): string {
+  if (outcome === "Ready for Matching") return "ready_for_matching";
+  if (outcome === "Information Required") return "information_required";
+  if (outcome === "Not Currently Eligible") return "not_currently_eligible";
+  return "pending_review";
+}
+
+function answersArrayToMap(answers: AssessmentAnswer[]): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const ans of answers) {
+    if (!ans.question_id) continue;
+    const entry: Record<string, unknown> = { response: ans.response || "" };
+    if (ans.evidence_id) entry.evidence_id = ans.evidence_id;
+    if (ans.evidence_reference) entry.evidence_reference = ans.evidence_reference;
+    if (ans.evidence_condition) entry.evidence_condition = ans.evidence_condition;
+    if (ans.notes) entry.notes = ans.notes;
+    if (ans.is_limitation_declared !== undefined) {
+      entry.is_limitation_declared = ans.is_limitation_declared;
+    }
+    out[ans.question_id] = entry;
+  }
+  return out;
+}
+
+function normalizeApiAssessment(rawInput: SupplierAssessment | Record<string, unknown>): SupplierAssessment {
+  const raw = rawInput as Record<string, unknown>;
+  const id = String(raw.id || raw.assessment_id || "");
+  const supplierId = String(raw.supplier || raw.supplier_id || "");
+  const rawProducts = raw.linked_products ?? raw.product_ids;
+  const productIds = Array.isArray(rawProducts)
+    ? rawProducts.map((p) => String(p)).filter(Boolean)
+    : [];
+
+  let answers: AssessmentAnswer[] = [];
+  if (Array.isArray(raw.answers)) {
+    answers = raw.answers as AssessmentAnswer[];
+  } else if (raw.answers && typeof raw.answers === "object") {
+    answers = Object.entries(raw.answers as Record<string, Record<string, unknown>>).map(
+      ([question_id, val]) => ({
+        question_id,
+        response: typeof val?.response === "string" ? val.response : "",
+        evidence_id: typeof val?.evidence_id === "string" ? val.evidence_id : undefined,
+        evidence_reference: typeof val?.evidence_reference === "string" ? val.evidence_reference : undefined,
+        evidence_condition: typeof val?.evidence_condition === "string" ? (val.evidence_condition as EvidenceCondition) : undefined,
+        notes: typeof val?.notes === "string" ? val.notes : undefined,
+        is_limitation_declared:
+          typeof val?.is_limitation_declared === "boolean" ? val.is_limitation_declared : undefined,
+      })
+    );
+  }
+
+  const rawStatus = String(raw.workflow_state || raw.status || "Draft");
+  const status = (API_STATUS_TO_UI[rawStatus.toLowerCase()] || rawStatus) as AssessmentStatus;
+  const rawOutcome = String(raw.readiness_outcome || raw.outcome || "Pending review");
+  const outcome = (API_OUTCOME_TO_UI[rawOutcome.toLowerCase()] || rawOutcome) as AssessmentOutcome;
+  const comp = calculateReadinessCompleteness(answers);
+
+  return {
+    ...(raw as unknown as SupplierAssessment),
+    assessment_id: id,
+    supplier_id: supplierId,
+    supplier_name: String(raw.supplier_name || `Supplier ${supplierId.slice(0, 8)}`),
+    product_ids: productIds,
+    questionnaire_version: String(raw.questionnaire_version || QUESTION_SET_VERSION),
+    status,
+    outcome,
+    completeness: (raw.completeness as CompletenessStatus) || comp.completeness,
+    missing_items: Array.isArray(raw.missing_items) ? (raw.missing_items as string[]) : comp.missingItems,
+    answers,
+  };
+}
+
 export default function ReadinessPage() {
   const queryClient = useQueryClient();
 
@@ -254,8 +341,10 @@ export default function ReadinessPage() {
     queryKey: ["assessments"],
     queryFn: async () => {
       try {
-        const res = await apiFetch<SupplierAssessment[] | PaginatedResponse<SupplierAssessment>>("/api/v1/assessments/");
-        return unwrapPaginated(res);
+        const res = await apiFetch<Array<SupplierAssessment | Record<string, unknown>> | PaginatedResponse<Record<string, unknown>>>(
+          "/api/v1/assessments/"
+        );
+        return unwrapPaginated(res).map(normalizeApiAssessment);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) return [];
         throw err;
@@ -345,46 +434,94 @@ export default function ReadinessPage() {
   // Backend Mutations
   // ==========================================================================
   const createAssessmentMutation = useMutation({
-    mutationFn: (payload: SupplierAssessment) =>
-      apiFetch<SupplierAssessment>("/api/v1/assessments/", {
+    mutationFn: (payload: {
+      supplier: string;
+      linked_products: string[];
+      answers: Record<string, Record<string, unknown>>;
+    }) =>
+      apiFetch<Record<string, unknown>>("/api/v1/assessments/", {
         method: "POST",
         body: JSON.stringify(payload),
       }),
-    onSuccess: (newAssessment) => {
+    onSuccess: (rawCreated) => {
+      const created = normalizeApiAssessment(rawCreated);
       queryClient.invalidateQueries({ queryKey: ["assessments"] });
-      setActiveAssessmentId(newAssessment.assessment_id || null);
+      setActiveAssessmentId(created.assessment_id || null);
       setIsNewModalOpen(false);
       setNotification({
         type: "success",
-        title: "Assessment Synchronized",
-        message: `Assessment ${newAssessment.assessment_id} recorded in backend.`,
+        title: "Assessment Created",
+        message: `Assessment ${created.assessment_id} created in backend.`,
       });
     },
-    onError: (err, variables: SupplierAssessment) => {
-      setLocalAssessments((prev) => [variables, ...prev]);
-      setActiveAssessmentId(variables.assessment_id);
-      setIsNewModalOpen(false);
+    onError: (err) => {
+      const fieldMsg =
+        err instanceof ApiError && err.fieldErrors
+          ? Object.entries(err.fieldErrors)
+              .map(([k, v]) => `${k}: ${v.join(" ")}`)
+              .join("; ")
+          : "";
       setNotification({
-        type: "warning",
-        title: "Session Saved",
-        message: "Assessment saved successfully in your active workspace session.",
+        type: "error",
+        title: "Assessment Creation Failed",
+        message: fieldMsg || (err instanceof ApiError ? err.message : "Could not create assessment."),
       });
     },
   });
 
   const updateAssessmentMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Partial<SupplierAssessment> | Record<string, unknown> }) =>
-      apiFetch<SupplierAssessment>(`/api/v1/assessments/${encodeURIComponent(id)}/`, {
+    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
+      apiFetch<Record<string, unknown>>(`/api/v1/assessments/${encodeURIComponent(id)}/`, {
         method: "PATCH",
         body: JSON.stringify(payload),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["assessments"] });
     },
-    onError: (err, { id, payload }) => {
-      setLocalAssessments((prev) =>
-        prev.map((a) => (a.assessment_id === id ? { ...a, ...payload, updated_at: new Date().toISOString() } : a))
-      );
+    onError: (err) => {
+      setNotification({
+        type: "error",
+        title: "Failed to Save Assessment",
+        message: err instanceof ApiError ? err.message : "Could not save changes to backend.",
+      });
+    },
+  });
+
+  const assessmentActionMutation = useMutation({
+    mutationFn: ({
+      id,
+      action,
+      body,
+    }: {
+      id: string;
+      action: "submit" | "start-review" | "request-information" | "complete-review";
+      body?: Record<string, unknown>;
+    }) =>
+      apiFetch<Record<string, unknown>>(`/api/v1/assessments/${encodeURIComponent(id)}/${action}/`, {
+        method: "POST",
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["assessments"] });
+      if (vars.action === "start-review") setDrawerTab("decision");
+      const titles: Record<typeof vars.action, string> = {
+        submit: "Assessment Submitted",
+        "start-review": "Assignment Accepted",
+        "request-information": "Returned for Information",
+        "complete-review": "Review Complete",
+      };
+      setNotification({
+        type: vars.action === "request-information" ? "warning" : "success",
+        title: titles[vars.action],
+        message: `Assessment ${vars.id} updated via /${vars.action}/.`,
+      });
+    },
+    onError: (err) => {
+      setNotification({
+        type: "error",
+        title: "Assessment Action Failed",
+        message: err instanceof ApiError ? err.message : "Server rejected this workflow transition.",
+      });
     },
   });
 
@@ -450,11 +587,23 @@ export default function ReadinessPage() {
         }),
       });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
+      const errText =
+        err instanceof ApiError
+          ? [
+              err.message,
+              ...(err.fieldErrors ? Object.values(err.fieldErrors).flat() : []),
+            ].join(" ")
+          : String(err);
+      const isAlreadyLinked =
+        err instanceof ApiError && err.status === 400 && /already|unique/i.test(errText);
+      if (!isAlreadyLinked) {
         setNotification({
           type: "error",
-          title: "Evidence Link Rejected",
-          message: err.fieldErrors?.evidence_item?.join(" ") || err.message,
+          title: "Evidence Link Failed",
+          message:
+            err instanceof ApiError
+              ? err.fieldErrors?.evidence_item?.join(" ") || err.message
+              : "Could not link evidence record to this assessment.",
         });
         return;
       }
@@ -478,21 +627,16 @@ export default function ReadinessPage() {
     }
 
     const compResult = calculateReadinessCompleteness(existingAnswers);
-    const updatedFields: Partial<SupplierAssessment> = {
-      answers: existingAnswers,
-      completeness: compResult.completeness,
-      missing_items: compResult.missingItems,
-    };
     setLocalAssessments((prev) =>
       prev.map((a) =>
         a.assessment_id === activeAssessment.assessment_id
-          ? { ...a, ...updatedFields, updated_at: new Date().toISOString() }
+          ? { ...a, answers: existingAnswers, completeness: compResult.completeness, missing_items: compResult.missingItems, updated_at: new Date().toISOString() }
           : a
       )
     );
     updateAssessmentMutation.mutate({
       id: activeAssessment.assessment_id,
-      payload: updatedFields,
+      payload: { answers: answersArrayToMap(existingAnswers) },
     });
   };
 
@@ -519,6 +663,7 @@ export default function ReadinessPage() {
         question_id: questionId,
         response: field === "response" ? String(value) : "",
         notes: field === "notes" ? String(value) : "",
+        evidence_id: field === "evidence_id" ? (value ? String(value) : undefined) : undefined,
         evidence_reference: field === "evidence_reference" ? String(value) : "",
         evidence_condition: field === "evidence_condition" ? (value as EvidenceCondition) : undefined,
         is_limitation_declared: field === "is_limitation_declared" ? Boolean(value) : undefined,
@@ -545,7 +690,7 @@ export default function ReadinessPage() {
 
     updateAssessmentMutation.mutate({
       id: activeAssessment.assessment_id,
-      payload: updatedFields,
+      payload: { answers: answersArrayToMap(existingAnswers) },
     });
   };
 
@@ -567,42 +712,10 @@ export default function ReadinessPage() {
       return;
     }
 
-    const newHistoryEntry: AssessmentHistoryEntry = {
-      id: `h-${Date.now()}`,
-      action: "Submitted",
-      actor: "priyanka.singh (Contributor)",
-      timestamp: new Date().toISOString(),
-      notes: "Submitted for formal Reviewer China-Readiness assessment review.",
-    };
-
-    const payload: Partial<SupplierAssessment> = {
-      status: "Submitted",
-      outcome: "Pending review",
-      submitted_by: "priyanka.singh",
-      submitted_at: new Date().toISOString(),
-      history: [...(activeAssessment.history || []), newHistoryEntry],
-    };
-
-    setLocalAssessments((prev) =>
-      prev.map((a) => {
-        if (a.assessment_id !== activeAssessment.assessment_id) return a;
-        return {
-          ...a,
-          ...payload,
-          updated_at: new Date().toISOString(),
-        };
-      })
-    );
-
-    updateAssessmentMutation.mutate({
+    assessmentActionMutation.mutate({
       id: activeAssessment.assessment_id,
-      payload,
-    });
-
-    setNotification({
-      type: "success",
-      title: "Assessment Submitted",
-      message: `${activeAssessment.assessment_id} submitted to Reviewer queue under Baseline ${QUESTION_SET_VERSION}.`,
+      action: "submit",
+      body: { answers: answersArrayToMap(activeAssessment.answers) },
     });
   };
 
@@ -611,34 +724,9 @@ export default function ReadinessPage() {
   // ==========================================================================
   const handleAcceptAssignment = () => {
     if (!activeAssessment) return;
-
-    const newHistoryEntry: AssessmentHistoryEntry = {
-      id: `h-${Date.now()}`,
-      action: "Assignment accepted",
-      actor: "aryan.ghai (Reviewer)",
-      timestamp: new Date().toISOString(),
-      notes: "Reviewer assigned and assessment moved to Under Review.",
-    };
-
-    const payload: Partial<SupplierAssessment> = {
-      status: "Under Review",
-      history: [...(activeAssessment.history || []), newHistoryEntry],
-    };
-
-    setLocalAssessments((prev) =>
-      prev.map((a) => (a.assessment_id === activeAssessment.assessment_id ? { ...a, ...payload } : a))
-    );
-
-    updateAssessmentMutation.mutate({
+    assessmentActionMutation.mutate({
       id: activeAssessment.assessment_id,
-      payload,
-    });
-
-    setDrawerTab("decision");
-    setNotification({
-      type: "success",
-      title: "Assignment Accepted",
-      message: `${activeAssessment.assessment_id} is now Under Review.`,
+      action: "start-review",
     });
   };
 
@@ -659,67 +747,25 @@ export default function ReadinessPage() {
     }
 
     if (decisionActionType === "request_info") {
-      const newHistoryEntry: AssessmentHistoryEntry = {
-        id: `h-${Date.now()}`,
-        action: "Returned for info",
-        actor: "aryan.ghai (Reviewer)",
-        timestamp: new Date().toISOString(),
-        notes: decisionReason,
-      };
-
-      const payload: Partial<SupplierAssessment> = {
-        status: "Information Required",
-        outcome: "Information Required",
-        outcome_reason: decisionReason,
-        history: [...(activeAssessment.history || []), newHistoryEntry],
-      };
-
-      setLocalAssessments((prev) =>
-        prev.map((a) => (a.assessment_id === activeAssessment.assessment_id ? { ...a, ...payload } : a))
-      );
-
-      updateAssessmentMutation.mutate({
+      assessmentActionMutation.mutate({
         id: activeAssessment.assessment_id,
-        payload,
-      });
-
-      setNotification({
-        type: "warning",
-        title: "Returned for Information",
-        message: `Assessment ${activeAssessment.assessment_id} returned to Contributor for clarification.`,
+        action: "request-information",
+        body: {
+          outcome_reason: decisionReason,
+          reason: decisionReason,
+        },
       });
     } else {
-      const newHistoryEntry: AssessmentHistoryEntry = {
-        id: `h-${Date.now()}`,
-        action: "Outcome recorded",
-        actor: "aryan.ghai (Reviewer)",
-        timestamp: new Date().toISOString(),
-        outcome: decisionOutcome,
-        notes: decisionReason,
-      };
-
-      const payload: Partial<SupplierAssessment> = {
-        status: "Review Complete",
-        outcome: decisionOutcome,
-        outcome_reason: decisionReason,
-        reviewed_by: "aryan.ghai (Reviewer)",
-        reviewed_at: new Date().toISOString(),
-        history: [...(activeAssessment.history || []), newHistoryEntry],
-      };
-
-      setLocalAssessments((prev) =>
-        prev.map((a) => (a.assessment_id === activeAssessment.assessment_id ? { ...a, ...payload } : a))
-      );
-
-      updateAssessmentMutation.mutate({
+      const apiOutcome = toApiReadinessOutcome(decisionOutcome);
+      assessmentActionMutation.mutate({
         id: activeAssessment.assessment_id,
-        payload,
-      });
-
-      setNotification({
-        type: "success",
-        title: "Review Complete",
-        message: `Readiness outcome "${decisionOutcome}" officially recorded. Assessment locked.`,
+        action: "complete-review",
+        body: {
+          readiness_outcome: apiOutcome,
+          outcome: apiOutcome,
+          outcome_reason: decisionReason,
+          reason: decisionReason,
+        },
       });
     }
   };
@@ -729,10 +775,17 @@ export default function ReadinessPage() {
   // ==========================================================================
   const handleCreateAssessment = () => {
     const selectedSupplier = remoteSuppliers.find((s) => s.supplier_id === newSupplierId);
-    const supplierId = selectedSupplier?.supplier_id || newSupplierId || `SUP-${Date.now()}`;
+    const supplierId = selectedSupplier?.supplier_id || newSupplierId;
+    if (!supplierId) {
+      setNotification({
+        type: "error",
+        title: "Supplier Required",
+        message: "Please select a supplier before creating a readiness assessment.",
+      });
+      return;
+    }
     const supplierName = selectedSupplier?.legal_name || "Registered Supplier Enterprise";
 
-    const newId = `ASM-2026-${String(assessments.length + 1).padStart(3, "0")}`;
     const initialAnswers: AssessmentAnswer[] = READINESS_QUESTIONS.map((q) => ({
       question_id: q.id,
       response: q.id === "CR-01" ? supplierName : q.id === "CR-06" ? newProductName || "" : "",
@@ -740,35 +793,12 @@ export default function ReadinessPage() {
       evidence_condition: undefined,
     }));
 
-    const initialComp = calculateReadinessCompleteness(initialAnswers);
-
-    const newAssessment: SupplierAssessment = {
-      assessment_id: newId,
-      supplier_id: supplierId,
-      supplier_name: supplierName,
-      product_ids: newProductName ? ["PRD-NEW"] : [],
-      product_name: newProductName || undefined,
-      questionnaire_version: QUESTION_SET_VERSION,
-      status: "Draft",
-      completeness: initialComp.completeness,
-      outcome: "Pending review",
-      missing_items: initialComp.missingItems,
-      answers: initialAnswers,
-      history: [
-        {
-          id: `h-${Date.now()}`,
-          action: "Created",
-          actor: "priyanka.singh",
-          timestamp: new Date().toISOString(),
-          notes: `Initial readiness assessment created under Baseline ${QUESTION_SET_VERSION}.`,
-        },
-      ],
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
     setDrawerTab("questionnaire");
-    createAssessmentMutation.mutate(newAssessment);
+    createAssessmentMutation.mutate({
+      supplier: supplierId,
+      linked_products: [],
+      answers: answersArrayToMap(initialAnswers),
+    });
   };
 
   const handleOpenNewModal = () => {
@@ -1012,15 +1042,14 @@ export default function ReadinessPage() {
                     </td>
                     <td>
                       <span
-                        className={`${styles.pillBadge} ${
-                          isReady
-                            ? styles.pillReady
-                            : isInfoReq
+                        className={`${styles.pillBadge} ${isReady
+                          ? styles.pillReady
+                          : isInfoReq
                             ? styles.pillBlocked
                             : isNotEligible
-                            ? styles.pillBlocked
-                            : styles.pillNeutral
-                        }`}
+                              ? styles.pillBlocked
+                              : styles.pillNeutral
+                          }`}
                       >
                         {a.outcome}
                       </span>

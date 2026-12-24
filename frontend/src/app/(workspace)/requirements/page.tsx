@@ -27,7 +27,8 @@ import {
   ACTIVE_MVP_CATEGORY,
   ACTIVE_PRODUCT_CATEGORY_OPTIONS,
   APPROVED_UNIT_OPTIONS,
-  EvidenceAssuranceChoice,
+  EvidenceDeclarationChoice,
+  EvidenceVerificationChoice,
   MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORY_OPTIONS,
   buildRequiredEvidenceItem,
@@ -136,13 +137,19 @@ export default function RequirementsPage() {
   ]);
   const [newPreferredInput, setNewPreferredInput] = useState("");
 
-  // Required Evidence with UNAPPROVED DEP-13 assurance level (no default assumed)
+  // Required Evidence with NEW-34 / APR-15 separate verification level + self-declaration (no defaults)
   const [evidenceDrafts, setEvidenceDrafts] = useState<
-    Array<{ document_name: string; is_mandatory: boolean; assurance: EvidenceAssuranceChoice }>
+    Array<{
+      document_name: string;
+      is_mandatory: boolean;
+      verification: EvidenceVerificationChoice;
+      declaration_permitted: EvidenceDeclarationChoice;
+    }>
   >([]);
   const [newEvidenceName, setNewEvidenceName] = useState("");
   const [newEvidenceMandatory, setNewEvidenceMandatory] = useState(true);
-  const [newEvidenceAssurance, setNewEvidenceAssurance] = useState<EvidenceAssuranceChoice>("");
+  const [newEvidenceVerification, setNewEvidenceVerification] = useState<EvidenceVerificationChoice>("");
+  const [newEvidenceDeclaration, setNewEvidenceDeclaration] = useState<EvidenceDeclarationChoice>("");
 
   const [formErrors, setFormErrors] = useState<Record<string, string[]>>({});
 
@@ -174,7 +181,8 @@ export default function RequirementsPage() {
     setEvidenceDrafts([]);
     setNewEvidenceName("");
     setNewEvidenceMandatory(true);
-    setNewEvidenceAssurance("");
+    setNewEvidenceVerification("");
+    setNewEvidenceDeclaration("");
     setFormErrors({});
   };
 
@@ -185,12 +193,14 @@ export default function RequirementsPage() {
         {
           document_name: newEvidenceName.trim(),
           is_mandatory: newEvidenceMandatory,
-          assurance: newEvidenceAssurance,
+          verification: newEvidenceVerification,
+          declaration_permitted: newEvidenceDeclaration,
         },
       ]);
       setNewEvidenceName("");
       setNewEvidenceMandatory(true);
-      setNewEvidenceAssurance("");
+      setNewEvidenceVerification("");
+      setNewEvidenceDeclaration("");
     }
   };
 
@@ -312,7 +322,13 @@ export default function RequirementsPage() {
     }
 
     const requiredEvidencePayload = evidenceDrafts.map((ev, i) =>
-      buildRequiredEvidenceItem(`ev-${i + 1}`, ev.document_name, ev.is_mandatory, ev.assurance)
+      buildRequiredEvidenceItem(
+        `ev-${i + 1}`,
+        ev.document_name,
+        ev.is_mandatory,
+        ev.verification,
+        ev.declaration_permitted
+      )
     );
 
     if (
@@ -320,7 +336,7 @@ export default function RequirementsPage() {
       hasMissingMandatoryEvidenceAssurance(requiredEvidencePayload)
     ) {
       errors.required_evidence = [
-        "Each mandatory evidence item must select an assurance level (presence, source check, or declaration permitted — UNAPPROVED DEP-13).",
+        "Each mandatory evidence item requires both a verification level (presence or source check) and an explicit self-declaration setting (Yes or No); source check cannot permit self-declaration (NEW-34, APR-15).",
       ];
     }
 
@@ -1070,7 +1086,13 @@ export default function RequirementsPage() {
                     <div key={idx} className={styles.criteriaItemRow}>
                       <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
                         {ev.document_name} ({ev.is_mandatory ? "Mandatory" : "Optional"} ·{" "}
-                        {ev.assurance || "No assurance selected"})
+                        {ev.verification || "No level"} · Self-declaration:{" "}
+                        {ev.declaration_permitted === "true"
+                          ? "Yes"
+                          : ev.declaration_permitted === "false"
+                            ? "No"
+                            : "Unset"}
+                        )
                       </span>
                       <button
                         type="button"
@@ -1083,7 +1105,7 @@ export default function RequirementsPage() {
                   ))}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr auto", gap: "0.5rem", marginTop: "0.5rem", alignItems: "center" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr 1fr auto", gap: "0.5rem", marginTop: "0.5rem", alignItems: "center" }}>
                   <Input
                     placeholder="Document name (e.g. Phytosanitary Certificate)..."
                     value={newEvidenceName}
@@ -1099,14 +1121,22 @@ export default function RequirementsPage() {
                     Mandatory
                   </label>
                   <Select
-                    aria-label="Evidence assurance level (UNAPPROVED DEP-13)"
-                    value={newEvidenceAssurance}
-                    onChange={(e) => setNewEvidenceAssurance(e.target.value as EvidenceAssuranceChoice)}
+                    aria-label="Evidence verification level (NEW-34)"
+                    value={newEvidenceVerification}
+                    onChange={(e) => setNewEvidenceVerification(e.target.value as EvidenceVerificationChoice)}
                   >
-                    <option value="">Select assurance level...</option>
-                    <option value="presence">Presence check (presence)</option>
-                    <option value="source_check">Source check (source_check)</option>
-                    <option value="declaration_permitted">Declaration permitted</option>
+                    <option value="">Select level...</option>
+                    <option value="presence">Presence</option>
+                    <option value="source_check">Source check</option>
+                  </Select>
+                  <Select
+                    aria-label="Self-declaration permitted (NEW-34)"
+                    value={newEvidenceDeclaration}
+                    onChange={(e) => setNewEvidenceDeclaration(e.target.value as EvidenceDeclarationChoice)}
+                  >
+                    <option value="">Self-declaration?</option>
+                    <option value="false">No</option>
+                    <option value="true">Yes</option>
                   </Select>
                   <Button variant="secondary" type="button" onClick={handleAddEvidence}>
                     Add
