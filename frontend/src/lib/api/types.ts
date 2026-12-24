@@ -365,6 +365,7 @@ export interface AssessmentAnswer {
   question_id: string;
   response: string;
   evidence_condition?: EvidenceCondition;
+  evidence_id?: string;
   evidence_reference?: string;
   notes?: string;
   is_limitation_declared?: boolean;
@@ -566,6 +567,11 @@ export interface ApiDispositionRecord {
 export interface ConfirmedEvidenceFailure {
   id: string;
   evidence_item?: string;
+  requirement?: string | null;
+  subject_type?: EvidenceSubjectType | "";
+  subject_id?: string | null;
+  issue_date?: string | null;
+  expiry_date?: string | null;
   criterion_id: string;
   reason: string;
   reviewer_email?: string;
@@ -574,6 +580,7 @@ export interface ConfirmedEvidenceFailure {
 
 export interface ConfirmEvidenceFailureRequest {
   criterion_id: string;
+  requirement_id: string;
   reason: string;
 }
 

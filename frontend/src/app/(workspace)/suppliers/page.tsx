@@ -15,6 +15,7 @@ import {
   EvidenceItemRequest,
   EvidenceVerifyCondition,
   EvidenceVerifyRequest,
+  BuyerRequirement,
   ConfirmedEvidenceFailure,
   ConfirmEvidenceFailureRequest,
   CurrentUser,
@@ -59,12 +60,14 @@ export default function SuppliersPage() {
   const [isAddEvidenceOpen, setIsAddEvidenceOpen] = useState(false);
   const [selectedEvidenceForFailure, setSelectedEvidenceForFailure] = useState<EvidenceMetadata | null>(null);
   const [failureCriterionId, setFailureCriterionId] = useState("");
+  const [failureRequirementId, setFailureRequirementId] = useState("");
   const [failureReason, setFailureReason] = useState("");
   const [failureError, setFailureError] = useState<string | null>(null);
   const [pendingFailureConfirm, setPendingFailureConfirm] = useState(false);
 
   const closeFailureModal = () => {
     setSelectedEvidenceForFailure(null);
+    setFailureRequirementId("");
     setPendingFailureConfirm(false);
     setFailureError(null);
   };
@@ -626,6 +629,20 @@ export default function SuppliersPage() {
     retry: false,
   });
 
+  const { data: requirementsForFailure = [] } = useQuery<BuyerRequirement[]>({
+    queryKey: ["requirementsForFailure"],
+    enabled: Boolean(selectedEvidenceForFailure) && canConfirmFailure,
+    queryFn: async () => {
+      try {
+        return await fetchAllPages<BuyerRequirement>("/api/v1/requirements/");
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 30 * 1000,
+    retry: false,
+  });
+
   const confirmFailureMutation = useMutation({
     mutationFn: ({ evidenceId, payload }: { evidenceId: string; payload: ConfirmEvidenceFailureRequest }) =>
       apiFetch<ConfirmedEvidenceFailure>(
@@ -638,6 +655,7 @@ export default function SuppliersPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["confirmedFailures", selectedEvidenceId] });
       setFailureCriterionId("");
+      setFailureRequirementId("");
       setFailureReason("");
       setFailureError(null);
       setPendingFailureConfirm(false);
@@ -652,6 +670,7 @@ export default function SuppliersPage() {
         err instanceof ApiError && err.fieldErrors
           ? [
               ...(err.fieldErrors.criterion_id || []),
+              ...(err.fieldErrors.requirement_id || []),
               ...(err.fieldErrors.reason || []),
             ].join(" ")
           : "";
@@ -720,6 +739,10 @@ export default function SuppliersPage() {
       setFailureError("criterion_id must use letters, digits, _ . : - (no spaces, max 100 chars).");
       return;
     }
+    if (!failureRequirementId) {
+      setFailureError("Please select the buyer requirement this failure applies to.");
+      return;
+    }
     if (!trimmedReason || trimmedReason.length > 255) {
       setFailureError("Reason is required (max 255 characters).");
       return;
@@ -731,7 +754,11 @@ export default function SuppliersPage() {
     }
     confirmFailureMutation.mutate({
       evidenceId: selectedEvidenceId,
-      payload: { criterion_id: trimmedCrit, reason: trimmedReason },
+      payload: {
+        criterion_id: trimmedCrit,
+        requirement_id: failureRequirementId,
+        reason: trimmedReason,
+      },
     });
   };
 
@@ -1406,6 +1433,7 @@ export default function SuppliersPage() {
                                 onClick={() => {
                                   setSelectedEvidenceForFailure(evd);
                                   setFailureCriterionId("");
+                                  setFailureRequirementId("");
                                   setFailureReason("");
                                   setFailureError(null);
                                 }}
@@ -1923,6 +1951,17 @@ export default function SuppliersPage() {
                         <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
                           {cf.reason}
                         </span>
+                        <span className={styles.evidenceRef}>
+                          {cf.requirement
+                            ? `Requirement: ${cf.requirement}`
+                            : "Legacy confirmation (pre-NEW-39; no longer applies)"}
+                          {cf.subject_type && cf.subject_id
+                            ? ` · ${cf.subject_type}: ${cf.subject_id}`
+                            : ""}
+                          {cf.issue_date || cf.expiry_date
+                            ? ` · Dates: ${cf.issue_date || "—"} to ${cf.expiry_date || "—"}`
+                            : ""}
+                        </span>
                         {(cf.reviewer_email || cf.confirmed_at) && (
                           <span className={styles.evidenceRef}>
                             Confirmed by {cf.reviewer_email || "Reviewer"}{" "}
@@ -1937,6 +1976,26 @@ export default function SuppliersPage() {
 
               {canConfirmFailure && (
                 <form onSubmit={handleConfirmFailureSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.75rem", borderTop: "1px solid var(--color-border)", paddingTop: "0.75rem" }}>
+                  <FormField label="Buyer Requirement (NEW-39 Scope)" htmlFor="cf_requirement_id" required>
+                    <Select
+                      id="cf_requirement_id"
+                      value={failureRequirementId}
+                      onChange={(e) => {
+                        setFailureRequirementId(e.target.value);
+                        if (pendingFailureConfirm) setPendingFailureConfirm(false);
+                      }}
+                      required
+                    >
+                      <option value="" disabled>
+                        Select a buyer requirement
+                      </option>
+                      {requirementsForFailure.map((req) => (
+                        <option key={req.requirement_id} value={req.requirement_id}>
+                          {req.requirement_title} ({req.requirement_id})
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
                   <FormField label="Criterion ID" htmlFor="cf_criterion_id" required>
                     <Input
                       id="cf_criterion_id"
@@ -1970,7 +2029,7 @@ export default function SuppliersPage() {
                     <AlertBanner
                       type="warning"
                       title="Confirm Permanent Evidence Failure"
-                      message={`Record confirmed failure for "${selectedEvidenceForFailure.document_type} — ${selectedEvidenceForFailure.document_name}" on criterion ${failureCriterionId.trim()} ("${failureReason.trim()}")? This record is append-only and cannot be withdrawn.`}
+                      message={`Record confirmed failure for "${selectedEvidenceForFailure.document_type} — ${selectedEvidenceForFailure.document_name}" (${selectedEvidenceForFailure.subject_type || "subject"}: ${selectedEvidenceForFailure.subject_id || "—"}; dates: ${selectedEvidenceForFailure.issue_date || "—"} to ${selectedEvidenceForFailure.expiry_date || "—"}) on requirement ${failureRequirementId} and criterion ${failureCriterionId.trim()} ("${failureReason.trim()}")? This record is append-only and cannot be withdrawn.`}
                     />
                   )}
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>

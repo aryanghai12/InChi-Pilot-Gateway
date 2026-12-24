@@ -13,6 +13,7 @@ import {
   AssessmentAnswer,
   AssessmentHistoryEntry,
   Supplier,
+  EvidenceMetadata,
   PaginatedSupplierList,
   PaginatedResponse,
   unwrapPaginated,
@@ -387,12 +388,120 @@ export default function ReadinessPage() {
     },
   });
 
+  const activeSupplierIdForEvidence = activeAssessment?.supplier_id || "";
+  const activeProductIdsForEvidence: string[] = useMemo(
+    () => (activeAssessment?.product_ids || []).filter(Boolean),
+    [activeAssessment]
+  );
+
+  const { data: selectableEvidence = [] } = useQuery<EvidenceMetadata[]>({
+    queryKey: ["readinessEvidenceOptions", activeSupplierIdForEvidence, activeProductIdsForEvidence],
+    enabled: Boolean(activeSupplierIdForEvidence),
+    queryFn: async () => {
+      const fetchList = async (url: string): Promise<EvidenceMetadata[]> => {
+        try {
+          const res = await apiFetch<EvidenceMetadata[] | PaginatedResponse<EvidenceMetadata>>(url);
+          return unwrapPaginated(res).map((e) => ({
+            ...e,
+            evidence_id: e.id || e.evidence_id || "",
+          }));
+        } catch {
+          return [];
+        }
+      };
+
+      const [supplierEvd, ...productEvdLists] = await Promise.all([
+        fetchList(
+          `/api/v1/evidence/?subject_type=supplier&subject_id=${encodeURIComponent(activeSupplierIdForEvidence)}`
+        ),
+        ...activeProductIdsForEvidence.map((pid) =>
+          fetchList(`/api/v1/evidence/?subject_type=product&subject_id=${encodeURIComponent(pid)}`)
+        ),
+      ]);
+
+      const merged = new Map<string, EvidenceMetadata>();
+      for (const item of [...supplierEvd, ...productEvdLists.flat()]) {
+        const key = item.id || item.evidence_id;
+        if (key && !merged.has(key)) merged.set(key, item);
+      }
+      return Array.from(merged.values());
+    },
+    staleTime: 30 * 1000,
+    retry: false,
+  });
+
+  const handleSelectEvidenceRecord = async (questionId: string, evidenceId: string) => {
+    if (!activeAssessment) return;
+    if (!evidenceId) {
+      handleUpdateAnswer(questionId, "evidence_id", undefined);
+      return;
+    }
+    const chosen = selectableEvidence.find((e) => (e.id || e.evidence_id) === evidenceId);
+    const label = chosen ? chosen.document_name || chosen.evidence_reference : evidenceId;
+
+    try {
+      await apiFetch("/api/v1/assessment-evidence/", {
+        method: "POST",
+        body: JSON.stringify({
+          assessment: activeAssessment.assessment_id,
+          criterion_id: questionId,
+          evidence_item: evidenceId,
+          document_name: label,
+        }),
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 400) {
+        setNotification({
+          type: "error",
+          title: "Evidence Link Rejected",
+          message: err.fieldErrors?.evidence_item?.join(" ") || err.message,
+        });
+        return;
+      }
+    }
+
+    const existingAnswers = [...activeAssessment.answers];
+    const idx = existingAnswers.findIndex((ans) => ans.question_id === questionId);
+    if (idx >= 0) {
+      existingAnswers[idx] = {
+        ...existingAnswers[idx],
+        evidence_id: evidenceId,
+        evidence_reference: label,
+      };
+    } else {
+      existingAnswers.push({
+        question_id: questionId,
+        response: "",
+        evidence_id: evidenceId,
+        evidence_reference: label,
+      });
+    }
+
+    const compResult = calculateReadinessCompleteness(existingAnswers);
+    const updatedFields: Partial<SupplierAssessment> = {
+      answers: existingAnswers,
+      completeness: compResult.completeness,
+      missing_items: compResult.missingItems,
+    };
+    setLocalAssessments((prev) =>
+      prev.map((a) =>
+        a.assessment_id === activeAssessment.assessment_id
+          ? { ...a, ...updatedFields, updated_at: new Date().toISOString() }
+          : a
+      )
+    );
+    updateAssessmentMutation.mutate({
+      id: activeAssessment.assessment_id,
+      payload: updatedFields,
+    });
+  };
+
   // ==========================================================================
   // Answer Update Handler (Baseline v2.2 Section 6)
   // ==========================================================================
   const handleUpdateAnswer = (
     questionId: string,
-    field: "response" | "notes" | "evidence_reference" | "evidence_condition" | "is_limitation_declared",
+    field: "response" | "notes" | "evidence_id" | "evidence_reference" | "evidence_condition" | "is_limitation_declared",
     value: unknown
   ) => {
     if (!activeAssessment) return;
@@ -1199,6 +1308,22 @@ export default function ReadinessPage() {
                                           {cond.label} ({cond.code})
                                         </option>
                                       ))}
+                                    </select>
+                                    <select
+                                      className={styles.evidenceConditionSelect}
+                                      aria-label={`Select evidence record for ${q.id}`}
+                                      value={answer.evidence_id || ""}
+                                      onChange={(e) => handleSelectEvidenceRecord(q.id, e.target.value)}
+                                    >
+                                      <option value="">Select Evidence Record (NEW-36)...</option>
+                                      {selectableEvidence.map((evd) => {
+                                        const eid = evd.id || evd.evidence_id;
+                                        return (
+                                          <option key={eid} value={eid}>
+                                            {evd.document_type} — {evd.document_name || evd.evidence_reference}
+                                          </option>
+                                        );
+                                      })}
                                     </select>
                                     <Input
                                       placeholder="Supporting evidence reference / file name..."
