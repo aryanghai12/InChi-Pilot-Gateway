@@ -8,6 +8,7 @@ API tests check persisted runs and dispositions. All fixtures are synthetic.
 from __future__ import annotations
 
 import json
+import os
 import re
 import socket
 import subprocess
@@ -33,6 +34,7 @@ from ai_matching.services import matching_pipeline
 from ai_matching.services.explainability import DECISION_SUPPORT_NOTE
 from ai_matching.tests.factories import (
     candidate_payload,
+    engine_auth_headers,
     match_request_payload,
     requirement_payload,
 )
@@ -60,7 +62,10 @@ EVALUATION_DATE = date(2026, 12, 3)
 
 @pytest.fixture
 def engine_api():
-    with TestClient(engine_app, raise_server_exceptions=False) as client:
+    # TD-13: every POST /match carries the engine token (synthetic in tests).
+    with TestClient(
+        engine_app, raise_server_exceptions=False, headers=engine_auth_headers()
+    ) as client:
         yield client
 
 
@@ -466,6 +471,7 @@ class InProcessEngineClient(AIEngineClient):
     def _request(self, method, path, body, correlation_id):
         self.bodies.append(body)
         headers = {"X-Correlation-ID": correlation_id} if correlation_id else {}
+        headers.update(engine_auth_headers())  # TD-13
         response = self.test_client.request(method, path, json=body, headers=headers)
         try:
             return response.status_code, response.json()
@@ -864,6 +870,7 @@ def test_w5_d21_matching_completes_without_loading_semantic_provider():
     # pytest collection has already imported the app in this interpreter.
     script = """
 import json
+import os
 import sys
 
 attempts = []
@@ -883,7 +890,11 @@ from fastapi.testclient import TestClient
 from ai_matching.main import app
 
 with TestClient(app) as client:
-    response = client.post("/match", json=json.load(sys.stdin))
+    response = client.post(
+        "/match",
+        json=json.load(sys.stdin),
+        headers={"X-Engine-Token": os.environ["MATCHING_INTERNAL_TOKEN"]},
+    )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["engine"] == "deterministic_rules"
@@ -892,9 +903,11 @@ with TestClient(app) as client:
 
 assert not attempts, f"D-21: attempted semantic imports: {attempts}"
 """
+    token = engine_auth_headers()["X-Engine-Token"]  # TD-13; synthetic in tests
     run = subprocess.run(
         [sys.executable, "-E", "-c", script],
         cwd=Path(__file__).resolve().parents[2] / "backend",
+        env={**os.environ, "MATCHING_INTERNAL_TOKEN": token},
         input=json.dumps(match_request_payload()),
         capture_output=True,
         text=True,
@@ -902,6 +915,25 @@ assert not attempts, f"D-21: attempted semantic imports: {attempts}"
         check=False,
     )
     assert run.returncode == 0, run.stdout + run.stderr
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"X-Engine-Token": "dummy-wrong-test-token"}],
+    ids=["missing", "invalid"],
+)
+def test_w5_td13_match_refuses_a_missing_or_invalid_engine_token(headers):
+    engine_auth_headers()  # the engine has a (synthetic) token configured
+    with TestClient(engine_app, raise_server_exceptions=False) as client:
+        response = client.post("/match", json=match_request_payload(), headers=headers)
+        health = client.get("/health")
+    assert response.status_code == 401
+    body = response.json()
+    assert set(body) == ENVELOPE_KEYS
+    assert body["code"] == "engine_token_rejected"
+    assert re.fullmatch(r"MER-[0-9A-F]{20}", body["error_reference"])
+    assert "dummy-wrong-test-token" not in response.text
+    assert health.status_code == 200  # TD-13: /health stays open
 
 
 @pytest.fixture

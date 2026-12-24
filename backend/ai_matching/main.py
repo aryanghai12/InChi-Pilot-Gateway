@@ -20,7 +20,8 @@ Status: Contract 0.5.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # TD-11: runs as its own `matching` Compose service; mentor confirmation pending.
-# OPEN (ISSUE-048): Django -> engine authentication (see api/dependencies.py).
+# TD-13 (ISSUE-048): POST /match requires the X-Engine-Token header (see api/dependencies.py);
+# GET /health stays open.
 """
 
 from __future__ import annotations

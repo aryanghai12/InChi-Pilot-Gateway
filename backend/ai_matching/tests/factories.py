@@ -20,10 +20,35 @@ Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 from __future__ import annotations
 
 import copy
+import os
 
-from ai_matching.core.constants import CONTRACT_VERSION, RULES_VERSION
+from ai_matching.core.constants import (
+    CONTRACT_VERSION,
+    ENGINE_TOKEN_ENV,
+    ENGINE_TOKEN_HEADER,
+    RULES_VERSION,
+)
 
 EVALUATION_DATE = "2026-12-01"
+
+# TD-13: a synthetic engine token for tests only. It is not a secret and never configures a
+# real environment.
+TEST_ENGINE_TOKEN = "dummy-test-token-not-a-secret"
+
+
+def engine_auth_headers() -> dict[str, str]:
+    """
+    The X-Engine-Token header for an in-process call to POST /match (TD-13).
+
+    Uses MATCHING_INTERNAL_TOKEN when the environment (for example CI) already sets a
+    non-blank one; otherwise sets the synthetic TEST_ENGINE_TOKEN, so the engine and the
+    caller always agree.
+    """
+    token = os.environ.get(ENGINE_TOKEN_ENV, "").strip()
+    if not token:
+        token = os.environ[ENGINE_TOKEN_ENV] = TEST_ENGINE_TOKEN
+    return {ENGINE_TOKEN_HEADER: token}
+
 
 # Categories of the v2.2 §11 worked examples (Phase 2 for the MVP).
 WORKED_EXAMPLE_CATEGORIES = frozenset(

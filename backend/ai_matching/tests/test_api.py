@@ -21,6 +21,7 @@ from ai_matching.main import app
 from ai_matching.services import matching_pipeline
 from ai_matching.tests.factories import (
     candidate_payload,
+    engine_auth_headers,
     match_request_payload,
     requirement_payload,
 )
@@ -99,7 +100,8 @@ class NoSemanticModuleTests(unittest.TestCase):
 
 class MatchEndpointTests(unittest.TestCase):
     def setUp(self):
-        self.client = TestClient(app)
+        # TD-13: Django sends the engine token on every POST /match.
+        self.client = TestClient(app, headers=engine_auth_headers())
 
     def test_valid_request_completes_with_the_rules_engine(self):
         response = self.client.post(
