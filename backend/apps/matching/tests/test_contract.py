@@ -45,6 +45,7 @@ try:
     from ai_matching.schemas.matching import MatchRequest
     from ai_matching.schemas.result import MatchResponse
     from ai_matching.services import matching_pipeline
+    from ai_matching.tests.factories import engine_auth_headers
 
     ENGINE_AVAILABLE = True
 except ImportError:  # pragma: no cover - depends on the environment
@@ -124,7 +125,9 @@ class DjangoEngineContractTests(SimpleTestCase):
                 candidate(4, product_category="SHELF_STABLE_FOOD"),
             ]
         )
-        response = TestClient(engine_app).post("/match", json=body)
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
         self.assertEqual(response.status_code, 200, response.text)
         parsed = MatchingResponsePayload.from_dict(response.json())
         by_id = {r.candidate_id: r.eligibility_result for r in parsed.results}
@@ -154,7 +157,9 @@ class DjangoEngineContractTests(SimpleTestCase):
             EVALUATION_DATE,
             "corr-1",
         ).to_dict()
-        response = TestClient(engine_app).post("/match", json=body)
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["code"], "category_not_active")
 
@@ -166,7 +171,9 @@ class DjangoEngineContractTests(SimpleTestCase):
             )
         )
         request = build_matching_request(req, [candidate(1)], EVALUATION_DATE, "corr-1")
-        response = TestClient(engine_app).post("/match", json=request.to_dict())
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=request.to_dict()
+        )
         self.assertEqual(response.status_code, 200, response.text)
         findings = {
             f.rule: f.outcome
@@ -199,7 +206,9 @@ class DjangoEngineContractTests(SimpleTestCase):
             price_unit="PIECES",
         )
         request = build_matching_request(req, [cand], EVALUATION_DATE, "corr-1")
-        response = TestClient(engine_app).post("/match", json=request.to_dict())
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=request.to_dict()
+        )
         self.assertEqual(response.status_code, 200, response.text)
         parsed = MatchingResponsePayload.from_dict(response.json())
         parsed.check_matches_request(request)
@@ -219,7 +228,9 @@ class DjangoEngineContractTests(SimpleTestCase):
             EVALUATION_DATE,
             "corr-1",
         ).to_dict()
-        response = TestClient(engine_app).post("/match", json=body)
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
         self.assertEqual(response.status_code, 422)
         self.assertEqual(response.json()["code"], "validation_error")
 
@@ -228,7 +239,9 @@ class DjangoEngineContractTests(SimpleTestCase):
         request = build_matching_request(
             requirement(), [candidate(1), candidate(2)], EVALUATION_DATE, "corr-1"
         )
-        response = TestClient(engine_app).post("/match", json=request.to_dict())
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=request.to_dict()
+        )
         self.assertEqual(response.status_code, 200, response.text)
         MatchingResponsePayload.from_dict(response.json()).check_matches_request(
             request
@@ -240,7 +253,7 @@ class DjangoEngineContractTests(SimpleTestCase):
             "evaluate_candidate",
             side_effect=RuntimeError("synthetic"),
         ):
-            response = TestClient(engine_app).post(
+            response = TestClient(engine_app, headers=engine_auth_headers()).post(
                 "/match",
                 json=self._request_body(),
                 headers={"X-Correlation-ID": "corr-1"},

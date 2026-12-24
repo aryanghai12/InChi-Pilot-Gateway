@@ -326,20 +326,20 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [Medium] NEW-37: The verify action has a default evidence condition
 
-**Status:** Partly resolved (24 Dec 2026). The matching side is on `main` (PR #165), and the Record Condition screen always sends a condition (PR #166). Remaining: the verify API default (Abhishek).
+**Status:** Resolved in PR #179 (2026-12-24). `EvidenceVerifySerializer` has no default: `verify/` without `condition` (or `evidence_condition`), or with a blank one, returns 400 and stores nothing (no status change, no audit event); `condition` still wins over the alias. OpenAPI regenerated on PostgreSQL. Evidence: `pytest apps/registry` → 82 passed (incl. `test_condition_is_required_with_no_default`, `test_explicit_condition_and_alias_precedence`). The matching side is on `main` (PR #165), and the Record Condition screen always sends a condition (PR #166).
 **Labels:** `api` `M2` `severity:medium` `owner:abhishek` · **Co-owner:** Alok (selector, PR #165) · **Tester:** Harish · **Refs:** APR-19, v2.2 §7
 
 **Description.** `EvidenceVerifySerializer` falls back to `OFFICIAL_SOURCE_CHECKED` when no condition is sent. BNCS confirmed that the condition must always be stated.
 
 **Acceptance**
-- [ ] `verify/` without a condition returns 400, and nothing is stored; test added; OpenAPI regenerated.
+- [x] `verify/` without a condition returns 400, and nothing is stored; test added; OpenAPI regenerated. `test_condition_is_required_with_no_default` (PR #179, 24 Dec).
 - [x] Evidence with no recorded condition is Unknown in matching. `test_apr19_unreviewed_evidence_has_no_default_condition`, in the 24 Dec run.
 
 ---
 
 ### [Medium] NEW-05: Remove the `UNAPPROVED` marker from the role policy
 
-**Status:** Open. Unblocked on 23 Dec 2026: BNCS approved APR-01 (three roles) and APR-02 (permission matrix).
+**Status:** Partly resolved in PR #179 (2026-12-24). `policy.py` no longer carries `UNAPPROVED` (the `UNAPPROVED = True` flag and every per-entry note are removed; the header records APR-01, APR-02 and APR-03); the role lists are unchanged, and the `opportunity` entries are marked `INACTIVE: Phase 2 (D-24), no routes`. No test referenced `policy.UNAPPROVED`; `pytest apps` passes (see the PR). Remaining for others: Ajendra aligns the access matrix, and Harish re-scopes AC-22 and SEC-01/02 to three roles.
 **Labels:** `security` `M1` `severity:medium` `owner:abhishek` · **Co-owner:** Ajendra (access matrix) · **Tester:** Harish · **Refs:** D-22, D-09, CRQ-002, v2.2 §4, AC-22, SEC-01, SEC-02
 
 **Description.** The code has three roles and v2.2 has five. Keeping three is approved as CRQ-002. The per-role allowed and denied tests already exist.
@@ -349,7 +349,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 **Acceptance**
 - [x] Per-role allowed and denied tests exist.
 - [x] APR-01 and APR-02 approved (23 Dec 2026).
-- [ ] `policy.py` carries no `UNAPPROVED` marker on approved entries; the `opportunity` entries are marked inactive.
+- [x] `policy.py` carries no `UNAPPROVED` marker on approved entries; the `opportunity` entries are marked inactive (PR #179, 24 Dec).
 
 ---
 
@@ -367,7 +367,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-**Also co-owner of:** NEW-36 (readiness gate), ISSUE-048 (send the engine token), ISSUE-046 (criteria validation), ISSUE-042 and ISSUE-008 (schema and versions), NEW-04 (serializers). **Follow-up:** `backend/BACKEND_HANDOVER.md` still describes CORS and ISSUE-048 as they were before PRs #118 and #154.
+**Also co-owner of:** NEW-36 (readiness gate), ISSUE-048 (send the engine token), ISSUE-046 (criteria validation), ISSUE-042 and ISSUE-008 (schema and versions), NEW-04 (serializers; **CFG-12 part done in PR #179, 24 Dec:** `SupplierSerializer` no longer converts `India`/`IND` to `IN` or `China`/`CHN` to `CN`; it accepts only a two-letter code, upper-cased, and refuses names with 400. Refusing older unit and category values on products and requirements waits for the frontend pickers, PR #178). **Follow-up:** `backend/BACKEND_HANDOVER.md` still describes CORS and ISSUE-048 as they were before PRs #118 and #154.
 
 ---
 
@@ -516,7 +516,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [Medium] ISSUE-048: Unrecorded embedding model in committed defaults; no engine service auth
 
-**Status:** Partly resolved in PR #116 (2026-12-08). The service-authentication decision was made by Ajendra and Abhishek on 21 Dec and is recorded as **TD-13** in ARCHITECTURE §9 (23 Dec). Remaining: build it on both sides (Alok, Abhishek) and Ajendra's review. This replaces the "blocked" notes below.
+**Status:** Resolved in PR #181 (2026-12-25). Both sides of TD-13 are merged on `main`: Abhishek's Django client, Compose and `.env.example` (PR #180) and the engine (PR #181), so Django sends the token and the engine refuses calls without it, with tests on both sides. Ajendra reviewed it (25 Dec); his registers (R6, F3) are his to update. Earlier: model defaults fixed in PR #116 (2026-12-08); decision recorded as TD-13 in ARCHITECTURE §9 (23 Dec). This replaces the "blocked" notes below.
 **Labels:** `ai-matching` `config` `security` `severity:medium` `owner:alok` · **Co-owners:** Ajendra, Abhishek · **Refs:** AUD-07, D-11, D-21
 
 **Description.** Root `.env.example` still sets `EMBEDDING_PROVIDER=sentence_transformers` and `EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2` (lines 80–81), with the comment "semantic matching is mandatory". The `matching` image does not install the library. The engine accepts any caller on the Docker network.
@@ -526,12 +526,18 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 **Acceptance**
 - [x] No model name in committed defaults; `/health` reflects reality (8 Dec).
 - [x] Service-auth decision recorded (TD-13, 23 Dec 2026).
-- [ ] Django sends the token and the engine refuses calls without it; tests added; Ajendra reviews.
+- [x] Django sends the token and the engine refuses calls without it; tests added; Ajendra reviews. **Code and tests merged (PRs #180, #181, 25 Dec); reviewed by Ajendra (25 Dec).**
 
 **Re-checked 2026-12-11:** `.env.example` lines 80–85 and `docker-compose.yml` lines 52–53 default to `EMBEDDING_PROVIDER=none` with an empty model name; `GET /health` reports `semantic_required: false` and `semantic_library_available` (`test_api.py` passes). The box stays unticked only because the service-auth decision (Ajendra, Abhishek; recorded by Aryan) is still not recorded. Alok's part is done; nothing more can be implemented until that decision exists.
 **Re-checked 2026-12-16:** with NEW-29 the engine no longer reads any `EMBEDDING_*` variable and `/health` has no semantic fields, so the first box stays met. Abhishek proposed the variable name `MATCHING_INTERNAL_TOKEN` for the shared secret (O-3 proposes the header `X-Engine-Token`). Code waits for Ajendra's and Abhishek's decision and Aryan's §9 record.
 **Re-checked 2026-12-22** on `main` at `6f81990`: `.env.example` and `docker-compose.yml` have no `EMBEDDING_*` lines, and `.env.example` states that semantic similarity is not approved, so the first box stays met. ARCHITECTURE §9 still has no service-authentication entry and neither side reads a token, so the second box stays open. Status unchanged: **Blocked — service-auth decision (Ajendra, Abhishek; recorded by Aryan).**
 **Re-checked 2026-12-23** on `main` at `5284154`: no change; ARCHITECTURE §9 has no service-authentication entry. **Blocked — service-auth decision (Ajendra, Abhishek; recorded by Aryan).**
+**2026-12-24, engine side (PR #181 from branch `fix/alok-engine-token`, from `main` at `adc8a1b`; merged 25 Dec after PR #180):** `require_engine_token()` (`ai_matching/api/dependencies.py`) guards `POST /match`: `X-Engine-Token` must equal `MATCHING_INTERNAL_TOKEN` (`hmac.compare_digest`; no default, read on every call); otherwise 401 `engine_token_rejected` with the error envelope and an `MER-` reference, one message for missing, wrong or not configured, checked before the body. Only the reason category is logged, never a token. `GET /health` stays open. Contract `0.5.0` unchanged (header only; `MATCHING_CONTRACT.md` §2, §8, O-3). Test-only changes in other members' files, with their approval: Abhishek's `apps/matching/tests/test_confirmed_failure_flow.py` (header on the in-process call) and Harish's `e2e/backend/test_week5_matching.py` (header in the `engine_api` fixture, `InProcessEngineClient._request()` and the subprocess script; a new missing/invalid token test). Existing assertions unchanged. Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`, synthetic tokens only):
+- `pytest ai_matching/tests` → 193 passed (13 new in `test_engine_token.py`: configured token 200; missing, wrong, blank, case-different, unset and blank-configured tokens 401; token checked before the body; authenticated invalid body still 422; `/health` open; `hmac.compare_digest` used; logs carry the reason only; token read on every call; test helper).
+- New `apps/matching/tests/test_engine_token_flow.py` (through `POST /api/v1/matching/runs/` and the real `AIEngineClient.match`): configured token completes the run; missing or wrong token gives a Failed run with no results, the engine's `MER-` reference, the safe message and a failure audit event (D-26).
+- `pytest --ds=config.settings apps` → 457 passed, 3 skipped, 1 failed: Vishal's `apps/demand/test_versions.py::BackfillTests`, which SQLite refuses (`schema_editor()` inside a `TestCase` transaction) on `main` as well; unrelated to the token. CI runs it on PostgreSQL.
+- Engine-calling Django suites (`test_engine_token_flow`, `test_contract`, `test_evaluation_pack_api`, `test_confirmed_failure_flow`) → 46 passed; CI QA suites → 277 passed, 12 skipped, 0 failed (2 new TD-13 cases); negative check: with the router dependency removed, 11 of the new engine tests fail; restored, all pass.
+- `ruff check` and `ruff format --check` on every changed file → passed. Not run: PostgreSQL, Docker Compose (Compose needs Abhishek's PR).
 
 ---
 
@@ -566,7 +572,12 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 **Also co-owner of:** NEW-34 (engine input for the assurance level), NEW-39 (selector and contract), NEW-40 (90-day rule), NEW-32 (dictionary).
 
-**ISSUE-008 / ISSUE-042, Alok's part (runs linked to their requirement version):** done in the PR from branch `fix/alok-run-requirement-snapshot` (2026-12-24), as Aryan asked in his review of PR #174. `DjangoMatchRunPersister.save_run()` (`apps/matching/services/persister.py`, Vishal's file, changed with his approval) sets `MatchRun.requirement_snapshot` to the `BuyerRequirementVersion` row with the run's own `requirement_version`, inside the same transaction as the run, its results and its audit event. Completed and failed runs are both linked; with no recorded row (data from before version history) the link stays empty and the run is still stored. No model, migration or contract change. Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`):
+**NEW-39 / APR-43, Alok's engine part (clarification 1, approved by BNCS on 25 Dec 2026; Aryan records it):** done in the PR from branch `fix/alok-apr43-evidence-outcome` (2026-12-25, from `main` at `feb4c57`). `eligibility.assess_evidence()`: a document with a Reviewer-confirmed failure never satisfies an evidence criterion, whatever its condition; another satisfying document still gives PASS; FAIL only when every document of that type has a confirmed failure; otherwise UNKNOWN, with the confirmed failures' audit events in the detail. Preferred evidence uses the same function, so it follows the same rule (MET, NOT_MET, UNKNOWN). Rules `v2.2-rules-r4` on both sides; contract `0.5.0` unchanged. One assertion in Abhishek's `apps/matching/tests/test_confirmed_failure_flow.py` changed with his approval: the source-checked document with a confirmed failure now expects FAIL with the reason and audit event (test renamed); nothing else in the file changed. Clarifications 2 and 3 (the failure stays with its record past expiry; each confirmation applies to the one requirement the Reviewer names) are the stored scope and API in NEW-39 (Abhishek, PR #182; Vishal for storage). Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`):
+- `pytest ai_matching/tests` → 201 passed (8 new: a confirmed document never satisfies, for source-checked and presence criteria; another satisfying document passes; one failed plus one unverified, expired, discrepant or missing document gives UNKNOWN; order does not matter; FAIL only when every document has a failure; documents of another type are not counted; a missing assurance level stays UNKNOWN; preferred evidence follows the same rule). The existing cases EV-07 and "a satisfying item outweighs a confirmed failure" are unchanged and pass.
+- `pytest --ds=config.settings apps/matching apps/accounts/tests/test_security_posture.py` → 257 passed; `pytest --ds=config.settings apps` → 474 passed, 13 skipped, 0 failed; CI QA suites → 277 passed, 12 skipped, 0 failed.
+- `ruff check` and `ruff format --check` on every changed file → passed; `makemigrations --check` → no changes; `manage.py check` → no issues. Not run: PostgreSQL, Docker Compose, a negative check with the old rule restored.
+
+**ISSUE-008 / ISSUE-042, Alok's part (runs linked to their requirement version):** done in PR #177 from branch `fix/alok-run-requirement-snapshot` (2026-12-24, merged), as Aryan asked in his review of PR #174. `DjangoMatchRunPersister.save_run()` (`apps/matching/services/persister.py`, Vishal's file, changed with his approval) sets `MatchRun.requirement_snapshot` to the `BuyerRequirementVersion` row with the run's own `requirement_version`, inside the same transaction as the run, its results and its audit event. Completed and failed runs are both linked; with no recorded row (data from before version history) the link stays empty and the run is still stored. No model, migration or contract change. Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`):
 - `apps/matching/tests/test_requirement_snapshot.py` → 7 passed: completed run linked; failed run linked (D-26); no recorded row gives an empty link; a newer unrecorded version is never linked to an older row; after an edit each run keeps its own version and content; a retry links the new run and leaves the failed run unchanged; an audit failure stores neither the run nor its link.
 - Negative check: with the link line set to `None`, 4 of the 7 fail (the four that expect a link); restored, 7 passed.
 - `pytest --ds=config.settings apps` → 462 passed, 3 skipped, 1 failed: `apps/demand/test_versions.py::BackfillTests` (Vishal's), which calls `connection.schema_editor()` inside a `TestCase` transaction; SQLite refuses that ("SQLite schema editor cannot be used while foreign key constraint checks are enabled"), before any persister code runs. The test does not use the persister; CI runs it on PostgreSQL.

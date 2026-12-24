@@ -452,6 +452,116 @@ class RequiredEvidenceTests(unittest.TestCase):
                 )
 
 
+def _evidence_finding(items: list[dict], verification: str = "source_check"):
+    requirement = requirement_payload(
+        evidence_criteria=[
+            {
+                "evidence_type": "TEST_REPORT",
+                "classification": "mandatory",
+                "verification": verification,
+            }
+        ]
+    )
+    [finding] = [
+        f
+        for f in _findings(requirement, evidence=items).findings
+        if f.rule == MatchingRule.REQUIRED_EVIDENCE
+    ]
+    return finding
+
+
+def _report(condition: str, audit_event_id: str | None = None) -> dict:
+    item = {"evidence_type": "TEST_REPORT", "condition": condition}
+    if audit_event_id is not None:
+        item["reviewer_confirmed_failure"] = {
+            "reason": f"Synthetic reason {audit_event_id}",
+            "audit_event_id": audit_event_id,
+        }
+    return item
+
+
+class ConfirmedFailureAmongSeveralDocumentsTests(unittest.TestCase):
+    """APR-43 clarification 1 (BNCS, 25 Dec 2026), rules v2.2-rules-r4."""
+
+    def test_a_document_with_a_confirmed_failure_never_satisfies_the_criterion(self):
+        """Even a source-checked document cannot satisfy it once a Reviewer confirmed a failure."""
+        for verification, condition in (
+            ("source_check", "OFFICIAL_SOURCE_CHECKED"),
+            ("source_check", "THIRD_PARTY_REPORT_SOURCE_CHECKED"),
+            ("presence", "DOCUMENT_RECEIVED_UNVERIFIED"),
+        ):
+            with self.subTest(condition=condition):
+                finding = _evidence_finding([_report(condition, "evt-1")], verification)
+                self.assertEqual(finding.outcome, CriterionOutcome.FAIL)
+                self.assertIn("evt-1", finding.detail)
+                self.assertIn("Synthetic reason evt-1", finding.detail)
+
+    def test_another_satisfying_document_still_passes(self):
+        finding = _evidence_finding(
+            [
+                _report("OFFICIAL_SOURCE_CHECKED", "evt-1"),
+                _report("THIRD_PARTY_REPORT_SOURCE_CHECKED"),
+            ]
+        )
+        self.assertEqual(finding.outcome, CriterionOutcome.PASS)
+        self.assertIn("THIRD_PARTY_REPORT_SOURCE_CHECKED", finding.detail)
+
+    def test_an_open_document_without_a_confirmed_failure_keeps_it_unknown(self):
+        """One failed and one unverified, expired, discrepant or missing document: UNKNOWN, not FAIL."""
+        for open_condition in (
+            "DOCUMENT_RECEIVED_UNVERIFIED",
+            "THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED",
+            "EXPIRED",
+            "DISCREPANCY",
+            "NOT_PROVIDED",
+        ):
+            with self.subTest(open_condition=open_condition):
+                finding = _evidence_finding(
+                    [_report("EXPIRED", "evt-1"), _report(open_condition)]
+                )
+                self.assertEqual(finding.outcome, CriterionOutcome.UNKNOWN)
+                self.assertIn("1 of 2 documents", finding.detail)
+                self.assertIn("evt-1", finding.detail)
+
+    def test_the_order_of_the_documents_does_not_change_the_result(self):
+        failed = _report("OFFICIAL_SOURCE_CHECKED", "evt-1")
+        unverified = _report("DOCUMENT_RECEIVED_UNVERIFIED")
+        for items in ([failed, unverified], [unverified, failed]):
+            with self.subTest(first=items[0]["condition"]):
+                self.assertEqual(
+                    _evidence_finding(items).outcome, CriterionOutcome.UNKNOWN
+                )
+
+    def test_fail_only_when_every_document_of_the_type_has_a_confirmed_failure(self):
+        finding = _evidence_finding(
+            [
+                _report("EXPIRED", "evt-1"),
+                _report("OFFICIAL_SOURCE_CHECKED", "evt-2"),
+            ]
+        )
+        self.assertEqual(finding.outcome, CriterionOutcome.FAIL)
+        self.assertIn("every document", finding.detail)
+        self.assertIn("evt-1", finding.detail)
+        self.assertIn("evt-2", finding.detail)
+
+    def test_documents_of_another_type_are_not_counted(self):
+        """Only documents of the criterion's own evidence type decide its result."""
+        other_type = {
+            "evidence_type": "PHYTOSANITARY_CERTIFICATE",
+            "condition": "DOCUMENT_RECEIVED_UNVERIFIED",
+        }
+        finding = _evidence_finding([_report("EXPIRED", "evt-1"), other_type])
+        self.assertEqual(finding.outcome, CriterionOutcome.FAIL)
+
+    def test_a_missing_assurance_level_stays_unknown_even_with_a_confirmed_failure(
+        self,
+    ):
+        """Configuration v1.3: an incomplete criterion is Unknown whatever evidence is recorded."""
+        item = _values(evidence=[_report("EXPIRED", "evt-1")])["evidence"]
+        assessment = assess_evidence(EvidenceRequirement("TEST_REPORT"), item, TODAY)
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+
+
 class AttributeCriterionTests(unittest.TestCase):
     def _eval(self, key, operator, value, declared):
         criterion = parse_criterion(key, operator, value, "p")
@@ -692,6 +802,28 @@ class PreferenceTests(unittest.TestCase):
             [r.outcome for r in results],
             [PreferenceOutcome.UNKNOWN, PreferenceOutcome.UNKNOWN],
         )
+
+    def test_preferred_evidence_follows_the_apr43_rule_for_confirmed_failures(self):
+        """Preferred evidence is judged like required evidence (rules v2.2-rules-r4)."""
+        requirement = (
+            EvidenceRequirement("TEST_REPORT", EvidenceVerification.SOURCE_CHECK),
+        )
+        parsed = parse_preferences([], requirement)
+        cases = (
+            ([_report("OFFICIAL_SOURCE_CHECKED", "evt-1")], PreferenceOutcome.NOT_MET),
+            (
+                [_report("EXPIRED", "evt-1"), _report("DOCUMENT_RECEIVED_UNVERIFIED")],
+                PreferenceOutcome.UNKNOWN,
+            ),
+            (
+                [_report("EXPIRED", "evt-1"), _report("OFFICIAL_SOURCE_CHECKED")],
+                PreferenceOutcome.MET,
+            ),
+        )
+        for items, expected in cases:
+            with self.subTest(items=[i["condition"] for i in items]):
+                [result] = evaluate_preferences(parsed, _values(evidence=items), TODAY)
+                self.assertEqual(result.outcome, expected)
 
     def test_duplicate_preference_keys_rejected(self):
         with self.assertRaises(InvalidRequestError):

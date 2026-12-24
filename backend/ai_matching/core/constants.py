@@ -39,10 +39,19 @@ CONTRACT_VERSION = "0.5.0"
 # behaviour changes. Django sends it with every request and stores it on every
 # run, including failed runs (AC-18, D-26). r2 implements the BNCS CFG
 # directions and the v1.3 conditions; finalised as v1.3-C8 requires. r3 adds the
-# product type exact-match eligibility gate (BNCS Q5).
-RULES_VERSION = "v2.2-rules-r3"
+# product type exact-match eligibility gate (BNCS Q5). r4: a document with a
+# Reviewer-confirmed failure never satisfies an evidence criterion, and the criterion
+# FAILs only when every document of that type has one; otherwise Unknown (APR-43
+# clarification 1, BNCS, 25 Dec 2026). The contract is unchanged (0.5.0).
+RULES_VERSION = "v2.2-rules-r4"
 
 SERVICE_NAME = "inchi-ai-matching"
+
+# TD-13 (ARCHITECTURE.md §9; ISSUE-048, O-3): Django authenticates to the engine with a
+# shared secret sent in this request header. The value comes from this environment
+# variable on both sides; there is no default. GET /health stays open.
+ENGINE_TOKEN_HEADER = "X-Engine-Token"
+ENGINE_TOKEN_ENV = "MATCHING_INTERNAL_TOKEN"
 
 # Requirement status that allows matching (v2.2 §9.2 rule 1, apps.demand RequirementStatus).
 READY_FOR_MATCHING = "READY_FOR_MATCHING"

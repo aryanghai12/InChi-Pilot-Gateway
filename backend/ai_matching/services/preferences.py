@@ -12,7 +12,8 @@ Preferences come from two places in the requirement:
   vocabulary as mandatory criteria) or free text (always UNKNOWN);
 * evidence_criteria classified as preferred, judged exactly like required
   evidence under CFG-01 (PASS -> MET with its limitation shown, a
-  Reviewer-confirmed failure -> NOT_MET, otherwise UNKNOWN).
+  Reviewer-confirmed failure on every document of that type -> NOT_MET, otherwise
+  UNKNOWN; APR-43 clarification 1, rules v2.2-rules-r4).
 
 Export-market and language criteria (CFG-10) may only appear here, never as
 mandatory criteria. product_type_code may never appear here (BNCS Q5: it is an
