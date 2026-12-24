@@ -4670,8 +4670,9 @@ components:
       - supplier
     ReadinessOutcomeCounts:
       type: object
-      description: Assessments per reviewer-recorded readiness_outcome, excluding
-        archived suppliers. Categorical counts only; no percentage or score.
+      description: 'Products per current readiness outcome: each product counts once,
+        by its latest Review Complete assessment. Products of archived suppliers are
+        excluded. Categorical counts only; no percentage or score.'
       properties:
         ready_for_matching:
           type: integer

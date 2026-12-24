@@ -4,6 +4,7 @@ M9 Dashboard summary API tests (IF-07, Baseline v2.2 SCR-01; M9-AC1 to M9-AC4).
 All users and records are synthetic.
 """
 
+from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
 
@@ -16,6 +17,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
 from apps.demand.models import BuyerRequirement, ProductCategory, RequirementStatus
+from apps.matching.services.supplier_selector import latest_review_complete_assessment
 from apps.readiness.models import ReadinessAssessment, ReadinessOutcome, WorkflowState
 from apps.registry.models import Product, Supplier, SupplierStatus
 
@@ -169,11 +171,13 @@ class DashboardSummaryTests(DashboardTestBase):
         archived = self.make_supplier("Archived Supplier", SupplierStatus.ARCHIVED)
         for supplier, count in ((draft, 2), (complete, 1), (archived, 3)):
             for i in range(count):
-                Product.objects.create(
+                product = Product.objects.create(
                     supplier=supplier,
                     product_name=f"P{i}",
                     product_category="Engineering Goods",
                 )
+            if supplier is complete:
+                reviewed_product = product
 
         for state in (
             WorkflowState.DRAFT,
@@ -184,14 +188,14 @@ class DashboardSummaryTests(DashboardTestBase):
             WorkflowState.ARCHIVED,
         ):
             self.make_assessment(draft, state)
-        self.make_assessment(
-            complete, WorkflowState.REVIEW_COMPLETE, ReadinessOutcome.READY_FOR_MATCHING
-        )
-        self.make_assessment(
-            complete,
-            WorkflowState.REVIEW_COMPLETE,
+        # The same product reviewed twice: only the later outcome counts (APR-17).
+        for outcome in (
+            ReadinessOutcome.READY_FOR_MATCHING,
             ReadinessOutcome.NOT_CURRENTLY_ELIGIBLE,
-        )
+        ):
+            self.make_assessment(
+                complete, WorkflowState.REVIEW_COMPLETE, outcome
+            ).linked_products.add(reviewed_product)
 
         self.make_requirement("Draft req", RequirementStatus.DRAFT)
         self.make_requirement("Ready req", RequirementStatus.READY_FOR_MATCHING)
@@ -222,7 +226,7 @@ class DashboardSummaryTests(DashboardTestBase):
         self.assertEqual(
             data["readiness_outcomes"],
             {
-                "ready_for_matching": 1,
+                "ready_for_matching": 0,
                 "information_required": 0,
                 "not_currently_eligible": 1,
             },
@@ -392,6 +396,15 @@ class DashboardArchivedSupplierTests(DashboardTestBase):
             ),
         ]
 
+        for supplier, reviewed in ((active, list(kept.values())), (archived, hidden)):
+            product = Product.objects.create(
+                supplier=supplier,
+                product_name="Synthetic product",
+                product_category="AGRICULTURE_FOOD",
+            )
+            for assessment in reviewed:
+                assessment.linked_products.add(product)
+
         data = self.get_summary()
         self.assertEqual(data["assessments_needing_review"], 1)
         self.assertEqual(
@@ -416,3 +429,62 @@ class DashboardArchivedSupplierTests(DashboardTestBase):
         # Supplier figures stay consistent: archived is reported only in suppliers_by_status.
         self.assertEqual(data["total_suppliers"], 1)
         self.assertEqual(data["suppliers_by_status"]["archived"], 1)
+
+
+class CurrentReadinessPerProductTests(DashboardTestBase):
+    """APR-17 / NEW-35: each product counts once, by its latest Review Complete assessment."""
+
+    def setUp(self):
+        super().setUp()
+        self.supplier = self.make_supplier("Reviewed Supplier", SupplierStatus.COMPLETE)
+        self.a, self.b = (
+            Product.objects.create(
+                supplier=self.supplier,
+                product_name=name,
+                product_category="AGRICULTURE_FOOD",
+            )
+            for name in ("Product A", "Product B")
+        )
+
+    def review(self, outcome, *products, state=WorkflowState.REVIEW_COMPLETE):
+        assessment = self.make_assessment(self.supplier, state, outcome)
+        assessment.linked_products.set(products)
+        return assessment
+
+    def assert_outcomes(self, **expected):
+        outcomes = self.get_summary()["readiness_outcomes"]
+        self.assertEqual(
+            outcomes, {**dict.fromkeys(ReadinessOutcome.values, 0), **expected}
+        )
+        # Matching must read the same current outcome for each product.
+        used = Counter()
+        for product in Product.objects.all():
+            latest = latest_review_complete_assessment(
+                product.readiness_assessments.all(), product.pk
+            )
+            if latest:
+                used[latest.readiness_outcome] += 1
+        self.assertEqual(used, Counter({k: v for k, v in expected.items() if v}))
+
+    def test_each_product_counts_once_by_its_latest_completed_review(self):
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a, self.b)
+        self.assert_outcomes(ready_for_matching=2)
+
+        self.review(ReadinessOutcome.NOT_CURRENTLY_ELIGIBLE, self.a)
+        self.assert_outcomes(ready_for_matching=1, not_currently_eligible=1)
+
+        # Newer work that is not a completed review changes nothing.
+        self.review(None, self.a, state=WorkflowState.DRAFT)
+        self.review(None, self.b, state=WorkflowState.UNDER_REVIEW)
+        self.assert_outcomes(ready_for_matching=1, not_currently_eligible=1)
+
+    def test_the_newest_created_review_wins_even_if_an_older_one_was_edited_later(self):
+        older = self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
+        older.reviewer_notes = "Edited later"
+        older.save()
+        self.assert_outcomes(ready_for_matching=1)
+
+    def test_a_review_without_products_is_not_counted(self):
+        self.review(ReadinessOutcome.READY_FOR_MATCHING)
+        self.assert_outcomes()
