@@ -106,6 +106,7 @@ class MatchRunApiBase(TestCase):
             supplier=supplier,
             product_name=product_name,
             product_category="Agriculture and Food",
+            product_type_code="CUMIN_SEEDS",
             origin="IN",
         )
         assessment = ReadinessAssessment.objects.create(
@@ -126,6 +127,7 @@ class MatchRunApiBase(TestCase):
             "requirement_title": "Synthetic cumin seeds",
             "target_market": "CN",
             "product_category": "Agriculture and Food",
+            "product_type_code": "CUMIN_SEEDS",
             "product_specifications": "Cumin seeds; whole; machine cleaned",
             "quantity_value": Decimal(20),
             "quantity_unit": "MT",

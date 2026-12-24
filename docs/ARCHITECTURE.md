@@ -336,7 +336,7 @@ The matching system has two components in `backend/`, both owned by Alok (C7). D
 
 ---
 
-### 6.2 Matching sequence (Baseline v2.2 §9.2–§9.4 with the BNCS CFG directions, rules `v2.2-rules-r2`)
+### 6.2 Matching sequence (Baseline v2.2 §9.2–§9.4 with the BNCS CFG directions and the product type gate, rules `v2.2-rules-r3`)
 
 ```mermaid
 flowchart TD
@@ -361,6 +361,7 @@ flowchart TD
 |---|---|---|---|
 | 1 | Requirement gate | Always | Not Ready for Matching: no run (AC-12) |
 | 2 | Category fit | **Always** | Same code: Pass. Different code: Fail. Unknown, or a code from another reference list: Unknown (no mapping, D-23). |
+| 2a | Product type (BNCS Q5) | **Always**, for a category with approved product types (`AGRICULTURE_FOOD`: `CUMIN_SEEDS`, `BLACK_PEPPER`) | Same `product_type_code`: Pass. Missing, unrecognised or different: **Fail** (`NOT_ELIGIBLE`; BNCS's exception to "missing = Unknown"). Never a criterion or preference. A requirement without a valid product type is refused. |
 | 3 | Technical specification | Configured `spec.*` attributes | Compared with declared attributes. Free text only: Unknown. |
 | 4 | Quantity and capacity | Always | **Monthly** capacity ≥ the one-month quantity in the same unit (CFG-08). A different unit, a period other than `MONTH`, or a delivery window shorter than a month is Unknown (AC-16). |
 | 5 | MOQ | Always | Requested quantity ≥ MOQ in the same unit (CFG-03 canonical units) |
@@ -398,7 +399,7 @@ The full contract and rule table are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATC
   - Complete = Active through a versioned mapping cited in each run record (C5).
 
   The CFG-06/CFG-11 dictionary for cumin seeds and black pepper is a proposal, submitted separately (C6). See [`docs/ai/BNCS_CFG_DIRECTIONS.md`](ai/BNCS_CFG_DIRECTIONS.md).
-- **Contract:** `0.4.0`, rules `v2.2-rules-r2` (NEW-30, NEW-31, the engine side of NEW-28), finalised on 16 Dec 2026 after PR #130 merged, as v1.3-C8 requires. The post-merge regression on `main` shows PASS, FAIL, UNKNOWN and D-26 handling ([`docs/ai/TEST_REPORT_v1.3.md`](ai/TEST_REPORT_v1.3.md) §4). Remaining: BNCS's final acceptance.
+- **Contract:** `0.5.0`, rules `v2.2-rules-r3` (PR from branch `fix/alok-product-type-gate`, 23 Dec 2026): the BNCS Q5 product type gate, using the `product_type_code` fields on `main` (Vishal #159, Abhishek #160), and no default evidence condition (APR-19). Before it, `0.4.0`, rules `v2.2-rules-r2` (NEW-30, NEW-31, the engine side of NEW-28), finalised on 16 Dec 2026 after PR #130 merged, as v1.3-C8 requires; the post-merge regression on `main` shows PASS, FAIL, UNKNOWN and D-26 handling ([`docs/ai/TEST_REPORT_v1.3.md`](ai/TEST_REPORT_v1.3.md) §4). Remaining: BNCS's final acceptance. APR-18 (evidence matched by stable IDs) is not implemented: it needs controlled evidence types and criterion IDs at the source first ([`docs/ai/MATCHING_CONTRACT.md`](ai/MATCHING_CONTRACT.md) O-11).
 - **Integrated on `main` (22 Dec 2026, [`docs/ai/TEST_REPORT_v1.3.md`](ai/TEST_REPORT_v1.3.md) §5):** `MatchRun`, `MatchResult`, `MatchDisposition` and `ConfirmedEvidenceFailure` storage and `DjangoMatchRunPersister` (Vishal, DEP-04); `POST /api/v1/matching/runs/`, the authorised retry, the disposition API and the Reviewer confirmed-failure action (Abhishek); `price_unit` and the product archive state; the demand Ready gate for evidence assurance levels (v1.3-C3, NEW-33) and its form inputs (Priyanka).
 - **Still open:**
   - structured criteria and declared attributes at the source, plus v2.2 controlled values (D-23: Adrika, Vishal, Priyanka); registry units still offer `BOXES`, `CONTAINERS`, `WEEKS` and `MONTHS`, and country fields default to "India" and "China" (Vishal, NEW-04);

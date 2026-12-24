@@ -19,7 +19,7 @@ docs/ai/PREPROCESSING.md.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0.
+Status: Contract 0.5.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # BNCS CFG-03 (approved): the canonical quantity units are PIECE, KILOGRAM,
@@ -44,6 +44,7 @@ from datetime import date
 from decimal import Decimal
 
 from ai_matching.core.constants import (
+    PRODUCT_TYPE_CODES_BY_CATEGORY,
     EvidenceCondition,
     EvidenceVerification,
     QualityFlag,
@@ -179,6 +180,11 @@ CATEGORY_ALIASES: dict[str, str] = {
     "PETROLEUM_PRODUCT": "PETROLEUM_PRODUCTS",
     "PETROLEUM": "PETROLEUM_PRODUCTS",
 }
+
+# BNCS Q5 product type codes (every category's list). Exact code equality only: no case
+# folding, alias, fuzzy or cross-code mapping, so "cumin_seeds" and "cumin" are both
+# unrecognised. Only surrounding whitespace is ignored.
+PRODUCT_TYPE_CODES = frozenset().union(*PRODUCT_TYPE_CODES_BY_CATEGORY.values())
 
 # v2.2 §7 evidence conditions, accepted in any case or separator style
 # (apps.readiness stores them lower-case, e.g. "document_received_unverified").
@@ -336,6 +342,14 @@ def normalise_currency(value: str | None) -> NormalisedCode:
     )
 
 
+def normalise_product_type(value: str | None) -> NormalisedCode:
+    """A BNCS Q5 product type code, matched exactly; code None when missing or unrecognised."""
+    raw = normalise_text(value)
+    if not raw:
+        return NormalisedCode(code=None, raw="")
+    return NormalisedCode(code=raw if raw in PRODUCT_TYPE_CODES else None, raw=raw)
+
+
 def category_list(code: str | None) -> str | None:
     """Which reference list a canonical category code comes from ("v2.2" or "v1.4"); None if unknown."""
     if code in V22_CATEGORY_CODES:
@@ -460,6 +474,8 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
             normalise_category(candidate.product_category),
             QualityFlag.UNRECOGNISED_CATEGORY,
         ),
+        # BNCS Q5: judged by the product type gate (eligibility._product_type), not flagged here.
+        "product_type": normalise_product_type(candidate.product_type_code),
         "origin_country": _country_field(collector, "origin", candidate.origin),
         "supplier_country": _country_field(
             collector, "supplier_country", candidate.supplier_country
@@ -608,6 +624,8 @@ def prepare_requirement(requirement: BuyerRequirementInput) -> PreparedRequireme
             normalise_category(requirement.product_category),
             QualityFlag.UNRECOGNISED_CATEGORY,
         ),
+        # BNCS Q5: validated against the requirement's category in eligibility.build_rule_plan.
+        "product_type": normalise_product_type(requirement.product_type_code),
         "target_market": _country_field(
             collector, "target_market", requirement.target_market
         ),

@@ -164,7 +164,7 @@ class EvidencePayloadConfirmedFailureTests(SimpleTestCase):
         return SimpleNamespace(
             document_type=EVIDENCE_TYPE,
             presence_status="provided",
-            review_status="unreviewed",
+            review_status="document_received_unverified",
             expiry_date=None,
             **extra,
         )

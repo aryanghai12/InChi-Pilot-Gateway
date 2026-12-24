@@ -11,7 +11,7 @@ AC-18; MCH-003).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # declared_attributes holds supplier-declared technical attributes compared by
@@ -90,6 +90,10 @@ class SupplierCandidateInput(ContractModel):
 
     product_name: ShortText
     product_category: Code = ""
+    product_type_code: Code = Field(
+        default="",
+        description="BNCS Q5 product type of the registry product (CUMIN_SEEDS or BLACK_PEPPER).",
+    )
     description: LongText = ""
     specifications: LongText = ""
     origin: Code = ""

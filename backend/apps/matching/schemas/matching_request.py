@@ -12,7 +12,7 @@ exactly; apps/matching/tests/test_contract.py checks that the two sides agree.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.4.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # D-21: the engine is the Baseline v2.2 deterministic rules engine. D-05: no
@@ -21,6 +21,8 @@ NOTE ON ARCHITECTURE & DECISIONS:
 # 0.4.0 adds the BNCS CFG direction fields: evidence verification level and
 # declaration permission (CFG-01), price unit (CFG-07), delivery window (CFG-08)
 # and a Reviewer-confirmed evidence failure (CFG-01).
+# 0.5.0 adds product_type_code on the requirement and the candidate: the BNCS Q5
+# exact-match eligibility gate (rules v2.2-rules-r3).
 """
 
 from __future__ import annotations
@@ -30,9 +32,10 @@ from decimal import Decimal
 from typing import Any
 
 # Must equal ai_matching.core.constants (checked by test_contract.py).
-# Finalised after PR #130 merged (v1.3-C8).
-CONTRACT_VERSION = "0.4.0"
-RULES_VERSION = "v2.2-rules-r2"
+# 0.4.0 / r2 were finalised after PR #130 merged (v1.3-C8); 0.5.0 / r3 add the BNCS Q5
+# product type gate.
+CONTRACT_VERSION = "0.5.0"
+RULES_VERSION = "v2.2-rules-r3"
 
 EVIDENCE_PRESENCE = "presence"
 EVIDENCE_SOURCE_CHECK = "source_check"
@@ -89,6 +92,7 @@ class BuyerRequirementPayload:
     requirement_status: str
     title: str = ""
     product_category: str = ""
+    product_type_code: str = ""  # BNCS Q5 exact-match gate
     specification_text: str = ""
     target_market: str = ""
     quantity_value: Decimal | None = None
@@ -117,7 +121,11 @@ class ConfirmedEvidenceFailurePayload:
 
 @dataclass(frozen=True)
 class EvidencePayload:
-    """One evidence record: type, v2.2 §7 condition code, ISO expiry date (or None)."""
+    """
+    One evidence record: type, v2.2 §7 condition code, ISO expiry date (or None).
+    condition is "" when no condition was explicitly recorded (APR-19: no default); the
+    engine then treats it as unrecognised, so it cannot satisfy a criterion.
+    """
 
     evidence_type: str
     condition: str
@@ -139,6 +147,7 @@ class SupplierCandidatePayload:
     supplier_country: str = ""
     supplier_industry_description: str = ""
     product_category: str = ""
+    product_type_code: str = ""  # BNCS Q5 exact-match gate
     description: str = ""
     specifications: str = ""
     origin: str = ""

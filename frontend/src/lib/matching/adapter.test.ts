@@ -41,6 +41,7 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
           eligibility_result: "ELIGIBLE",
           mandatory_findings: [
             { rule: "CATEGORY_FIT", criterion_key: "category_code", outcome: "PASS", detail: "Matched" },
+            { rule: "PRODUCT_TYPE", criterion_key: "product_type_code", outcome: "PASS", detail: "Matched CUMIN_SEEDS" },
           ],
           preference_findings: [
             { preference_key: "lead_time_days", outcome: "MET", detail: "Meets preferred 14-day lead time" },
@@ -100,6 +101,7 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
     expect(normalized.candidates_not_included).toBe(1);
     expect(normalized.excluded_candidates).toHaveLength(1);
     expect(normalized.ranked[0].eligibility).toBe("eligible");
+    expect(normalized.ranked[0].criteria[1].criterion_name).toBe("Product type");
     expect(normalized.ranked[0].rank).toBeNull();
     expect(normalized.ranked[0].match_result_id).toBe("res-1");
     expect(normalized.ranked[0].disposition).toBe("Accept for Follow-up");

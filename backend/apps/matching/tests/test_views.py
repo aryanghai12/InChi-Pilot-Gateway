@@ -243,6 +243,18 @@ class RequirementAdapterTests(TestCase):
         )
         self.assertEqual(payload.price_unit, "METRIC_TONNE")
 
+    def test_product_type_code_is_carried(self):
+        """BNCS Q5: the requirement's product type travels as recorded; the engine enforces the gate."""
+        self.assertEqual(
+            requirement_payload_from_model(
+                _ready_requirement(product_type_code="BLACK_PEPPER")
+            ).product_type_code,
+            "BLACK_PEPPER",
+        )
+        self.assertEqual(
+            requirement_payload_from_model(_ready_requirement()).product_type_code, ""
+        )
+
 
 def _ready_assessment(**overrides) -> CandidateAssessment:
     fields = {

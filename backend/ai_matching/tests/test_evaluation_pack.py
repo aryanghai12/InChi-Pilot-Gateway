@@ -15,12 +15,14 @@ Scope (configuration v1.3): the only active category is Agriculture & Food
 (AGRICULTURE_FOOD), product types cumin seeds and black pepper. The CFG-06/CFG-11
 attribute dictionary is not approved yet (D-29), so these cases configure no `spec.*`
 attribute: the specification is free text and always UNKNOWN, and no cumin or black
-pepper candidate can be ELIGIBLE yet. Pending in the pack, not tested here:
-  * the ELIGIBLE cases with preferences and the per-attribute PASS/FAIL/UNKNOWN cases
-    (after the dictionary is approved);
-  * EV-18, product type: BNCS directed that a product-type mismatch is Product Type
-    FAIL and NOT_ELIGIBLE; it needs `product_type_code` on product and requirement and
-    an engine rule (contract 0.5.0), which are not built yet.
+pepper candidate can be ELIGIBLE yet. Pending in the pack, not tested here: the
+ELIGIBLE cases with preferences and the per-attribute PASS/FAIL/UNKNOWN cases (after the
+dictionary is approved).
+
+EV-18, product type (BNCS Q5), is tested here from contract 0.5.0 / rules v2.2-rules-r3:
+a missing, unrecognised or different product type is Product Type FAIL and NOT_ELIGIBLE,
+and product type can never be configured as a criterion or a preference. Each buyer and
+supplier below carries the product type of its product.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
@@ -44,6 +46,7 @@ from ai_matching.core.constants import (
 from ai_matching.core.exceptions import (
     CategoryNotActiveError,
     InvalidRequestError,
+    RequirementIncompleteError,
     RequirementNotReadyError,
     RuleEvaluationError,
 )
@@ -80,6 +83,7 @@ def buyer(product: str = "CUMIN_SEEDS", **overrides) -> dict:
     payload = {
         "title": f"{name}, trial order",
         "product_category": "AGRICULTURE_FOOD",
+        "product_type_code": product,
         "specification_text": f"{name}; grade and purity per buyer specification (attributes pending D-29).",
         "target_market": "CN",
         "quantity_value": "10",
@@ -109,6 +113,7 @@ def supplier(index: int = 1, product: str = "CUMIN_SEEDS", **overrides) -> dict:
         "supplier_industry_description": "Synthetic spice processing and export.",
         "product_name": name,
         "product_category": "Agriculture & Food",
+        "product_type_code": product,
         "description": f"{name}, synthetic record.",
         "specifications": "Synthetic: grade to be confirmed.",
         "origin": "IN",
@@ -344,17 +349,114 @@ class EvaluationOutcomeCases(unittest.TestCase):
         self,
     ):
         """EV-02: the specification stays UNKNOWN until D-29, so the best result is INFORMATION_REQUIRED."""
-        response = run([supplier(1, "CUMIN_SEEDS"), supplier(2, "BLACK_PEPPER")])
-        self.assertEqual(
-            {r.eligibility_result for r in response.results}, {INFORMATION_REQUIRED}
+        for index, product in enumerate(_PRODUCTS, start=1):
+            with self.subTest(product=product):
+                result = only([supplier(index, product)], buyer(product))
+                self.assertEqual(result.eligibility_result, INFORMATION_REQUIRED)
+                finding = next(
+                    f
+                    for f in result.mandatory_findings
+                    if f.rule == R.TECHNICAL_SPECIFICATION
+                )
+                self.assertIn("free text", finding.detail)
+                self.assertEqual(outcomes(result)[R.PRODUCT_TYPE], [PASS])
+
+
+class ProductTypeCases(unittest.TestCase):
+    """EV-18 (BNCS Q5): product type is an exact-match eligibility gate, never Preferred."""
+
+    def product_type_finding(self, result):
+        [finding] = [f for f in result.mandatory_findings if f.rule == R.PRODUCT_TYPE]
+        return finding
+
+    def test_ev18_mismatched_product_type_is_fail_and_not_eligible(self):
+        """EV-18: a black pepper product against a cumin seeds requirement, and the reverse."""
+        for wanted, offered in (
+            ("CUMIN_SEEDS", "BLACK_PEPPER"),
+            ("BLACK_PEPPER", "CUMIN_SEEDS"),
+        ):
+            with self.subTest(wanted=wanted, offered=offered):
+                result = only([supplier(1, offered)], buyer(wanted))
+                self.assertEqual(result.eligibility_result, NOT_ELIGIBLE)
+                finding = self.product_type_finding(result)
+                self.assertEqual(finding.outcome, FAIL)
+                self.assertEqual(finding.criterion_key, "product_type_code")
+                self.assertIn(offered, finding.detail)
+                self.assertIn(wanted, finding.detail)
+                self.assertFalse(result.preferences_evaluated)
+                self.assertTrue(
+                    any("Product type" in line for line in result.explanation),
+                    result.explanation,
+                )
+
+    def test_ev18_missing_or_unrecognised_product_type_is_fail_never_unknown(self):
+        """BNCS exception to "missing = Unknown": missing or unrecognised is FAIL, so NOT_ELIGIBLE."""
+        for value in ("", "   ", "CUMIN", "cumin_seeds", "Black Pepper"):
+            with self.subTest(value=value):
+                result = only([supplier(1, product_type_code=value)])
+                self.assertEqual(result.eligibility_result, NOT_ELIGIBLE)
+                self.assertEqual(self.product_type_finding(result).outcome, FAIL)
+
+    def test_ev18_same_product_type_passes_the_gate(self):
+        for product in _PRODUCTS:
+            with self.subTest(product=product):
+                result = only([supplier(1, product)], buyer(product))
+                self.assertEqual(self.product_type_finding(result).outcome, PASS)
+
+    def test_ev18_a_mismatch_is_not_eligible_even_when_every_preference_is_met(self):
+        """AC-13: no preference can override the gate; preferences are not even evaluated."""
+        preference = {
+            "preference_key": "origin_country",
+            "value": {"operator": "equals", "value": "IN"},
+        }
+        result = only(
+            [supplier(1, "BLACK_PEPPER")],
+            buyer("CUMIN_SEEDS", preference_criteria=[preference]),
         )
-        for result in response.results:
-            finding = next(
-                f
-                for f in result.mandatory_findings
-                if f.rule == R.TECHNICAL_SPECIFICATION
-            )
-            self.assertIn("free text", finding.detail)
+        self.assertEqual(result.eligibility_result, NOT_ELIGIBLE)
+        self.assertEqual(result.preference_findings, [])
+
+    def test_ev18_requirement_must_name_a_valid_product_type(self):
+        """The requirement side: missing or invalid in AGRICULTURE_FOOD is an incomplete requirement (422)."""
+        for value in ("", "CUMIN", "cumin_seeds"):
+            with self.subTest(value=value):
+                with self.assertRaises(RequirementIncompleteError) as raised:
+                    run([supplier(1)], buyer(product_type_code=value))
+                self.assertIn(
+                    "requirement.product_type_code", raised.exception.field_errors
+                )
+                response = TestClient(app).post(
+                    "/match",
+                    json=match_request_payload(
+                        [supplier(1)], buyer(product_type_code=value)
+                    ),
+                )
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(response.json()["code"], "requirement_incomplete")
+                self.assertNotIn("eligibility_result", response.text)
+
+    def test_ev18_product_type_can_never_be_a_criterion_or_a_preference(self):
+        """BNCS: never Preferred. Mandatory, structured preference and free-text preference are all refused."""
+        criterion = {
+            "criterion_key": "product_type_code",
+            "operator": "equals",
+            "value": {"value": "CUMIN_SEEDS"},
+        }
+        structured = {
+            "preference_key": "product_type_code",
+            "value": {"operator": "equals", "value": "CUMIN_SEEDS"},
+        }
+        free_text = {"preference_key": "PRODUCT_TYPE_CODE", "value": {"text": "cumin"}}
+        for overrides in (
+            {"mandatory_criteria": [criterion]},
+            {"preference_criteria": [structured]},
+            {"preference_criteria": [free_text]},
+        ):
+            with (
+                self.subTest(overrides=list(overrides)),
+                self.assertRaises(InvalidRequestError),
+            ):
+                run([supplier(1)], buyer(**overrides))
 
 
 class EvaluationScopeAndInputCases(unittest.TestCase):
@@ -461,9 +563,9 @@ class EvaluationRunCases(unittest.TestCase):
         """
         candidates = [
             supplier(1),
-            supplier(2, "BLACK_PEPPER"),
+            supplier(2, supplier_name="Synthetic Spice Exporter Two"),
             supplier(3, moq_value="15"),
-            supplier(4, "BLACK_PEPPER", lead_time_value=45),
+            supplier(4, lead_time_value=45),
         ]
         expected_ids = [c["candidate_id"] for c in candidates]
         baseline = run(candidates).model_dump()
