@@ -102,7 +102,7 @@ Any future AI experiment needs a new BNCS approval; the only one proposed is dra
 | **Adrika (C3)** | Structured criteria in the field dictionary. Issues configuration v1.3 for BNCS. With Alok, the CFG-06/CFG-11 attribute dictionary ([proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md)). Explanation wording. |
 | **Priyanka (C4)** | Shows results, findings, "Met X of Y" and explanations, with no scores or percentages, and failures with their reference |
 | **Harish (C8)** | Evaluation set and AC-25 demo dataset; runs `ai_matching` and `apps/matching` tests in CI with `REQUIRE_ENGINE_TESTS=1` |
-| **Ajendra (C2)** | Service-authentication decision (MATCHING_CONTRACT.md O-3); reviews NEW-29 (`test_sec_19` no longer imports a provider, so the package was removed) |
+| **Ajendra (C2)** | Service authentication: decided 21 Dec 2026 (TD-13), reviews the build (MATCHING_CONTRACT.md O-3); reviews NEW-29 (`test_sec_19` no longer imports a provider, so the package was removed) |
 | **Aryan (C1)** | Records the contract, the rule interpretations and the service-authentication decision |
 
 ## 6. Decision status
