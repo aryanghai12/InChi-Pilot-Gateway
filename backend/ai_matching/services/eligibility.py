@@ -29,9 +29,10 @@ bad value) fails the run with a validation error instead of being guessed.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Rules v2.2-rules-r3: D-21 (30 Nov 2026), the BNCS CFG directions
-(docs/ai/BNCS_CFG_DIRECTIONS.md) confirmed in configuration v1.3, and the BNCS Q5
-product type gate (December 2026).
+Status: Rules v2.2-rules-r4: D-21 (30 Nov 2026), the BNCS CFG directions
+(docs/ai/BNCS_CFG_DIRECTIONS.md) confirmed in configuration v1.3, the BNCS Q5
+product type gate (December 2026) and the APR-43 clarification 1 on several documents
+of one evidence type (BNCS, 25 Dec 2026).
 """
 
 from __future__ import annotations
@@ -747,13 +748,20 @@ def assess_evidence(
     evaluation_date: date,
 ) -> EvidenceAssessment:
     """
-    CFG-01 for one evidence criterion:
+    CFG-01 for one evidence criterion, with the APR-43 clarification 1 (BNCS, 25 Dec 2026):
     * UNKNOWN when the criterion does not define its accepted assurance level: the
       requirement is incomplete (configuration v1.3), whatever evidence is recorded;
-    * PASS when an item satisfies it (the condition is always shown: receipt is not verification);
-    * otherwise FAIL only when an authorised Reviewer recorded an objective confirmed failure,
-      with a reason and an audit event;
-    * otherwise UNKNOWN (missing, expired, discrepant or not acceptable for this criterion).
+    * an item with a Reviewer-confirmed failure can never satisfy the criterion, whatever
+      its recorded condition;
+    * PASS when another item satisfies it (the condition is always shown: receipt is not
+      verification);
+    * otherwise FAIL only when every item of that evidence type has a Reviewer-confirmed
+      failure, each with a reason and an audit event;
+    * otherwise UNKNOWN: at least one item has no confirmed failure (missing, expired,
+      discrepant or not acceptable for this criterion), so a person can still verify it
+      or a Reviewer can confirm a failure on it (APR-43: other evidence is assessed on its
+      own; CFG-01: unresolved evidence stays Unknown).
+    Django sends a confirmed failure only where it applies to this requirement and candidate.
     """
     evidence_type = requirement.evidence_type
     matching = [item for item in items if item.evidence_type == evidence_type]
@@ -773,7 +781,11 @@ def assess_evidence(
             notes,
         )
 
-    accepted = [(item, c) for item, c in conditions if satisfies(c, requirement)]
+    accepted = [
+        (item, c)
+        for item, c in conditions
+        if item.confirmed_failure is None and satisfies(c, requirement)
+    ]
     if accepted:
         item, condition = min(
             accepted, key=lambda pair: _CONDITION_PREFERENCE.index(pair[1])
@@ -785,31 +797,39 @@ def assess_evidence(
             detail += f", valid until {item.expiry_date.isoformat()}"
         return EvidenceAssessment(CriterionOutcome.PASS, detail + ".", notes)
 
-    confirmed = next(
-        (item.confirmed_failure for item in matching if item.confirmed_failure), None
-    )
-    if confirmed is not None:
-        reason, audit_event_id = confirmed
-        return EvidenceAssessment(
-            CriterionOutcome.FAIL,
-            f"{evidence_type}: a Reviewer confirmed a failure ({reason}; audit event {audit_event_id}).",
-            notes,
-        )
-
     if not matching:
         return EvidenceAssessment(
             CriterionOutcome.UNKNOWN,
             f"No {evidence_type} evidence is recorded (not proof of absence).",
             (),
         )
+
+    failures = [item.confirmed_failure for item in matching if item.confirmed_failure]
+    open_conditions = [c for item, c in conditions if item.confirmed_failure is None]
+    if not open_conditions:
+        if len(failures) == 1:
+            reason, audit_event_id = failures[0]
+            detail = f"{evidence_type}: a Reviewer confirmed a failure ({reason}; audit event {audit_event_id})."
+        else:
+            events = ", ".join(audit_event_id for _, audit_event_id in failures)
+            detail = (
+                f"{evidence_type}: a Reviewer confirmed a failure on every document "
+                f"({len(failures)}; audit events {events})."
+            )
+        return EvidenceAssessment(CriterionOutcome.FAIL, detail, notes)
+
     reasons = sorted(
-        {_UNUSABLE_REASON.get(c, "condition not recognised") for _, c in conditions}
+        {_UNUSABLE_REASON.get(c, "condition not recognised") for c in open_conditions}
     )
-    return EvidenceAssessment(
-        CriterionOutcome.UNKNOWN,
-        f"{evidence_type} cannot satisfy the requirement: {'; '.join(reasons)}.",
-        notes,
-    )
+    detail = f"{evidence_type} cannot satisfy the requirement: {'; '.join(reasons)}."
+    if failures:
+        events = ", ".join(audit_event_id for _, audit_event_id in failures)
+        detail = (
+            f"{evidence_type}: a Reviewer confirmed a failure on {len(failures)} of "
+            f"{len(matching)} documents (audit event {events}); the others cannot satisfy "
+            f"the requirement: {'; '.join(reasons)}."
+        )
+    return EvidenceAssessment(CriterionOutcome.UNKNOWN, detail, notes)
 
 
 # ---------------------------------------------------------------------------
@@ -1129,7 +1149,8 @@ def evaluate_candidate(
     if plan.max_lead_time is not None:
         findings.append(_lead_time(plan, values))
     configured(MatchingRule.LEAD_TIME_DELIVERY)
-    # Rule 7 — required evidence (CFG-01). FAIL only from a Reviewer-confirmed failure.
+    # Rule 7 — required evidence (CFG-01). FAIL only when every document of the type has a
+    # Reviewer-confirmed failure (APR-43 clarification 1).
     for requirement in plan.mandatory_evidence:
         assessment = assess_evidence(requirement, values["evidence"], evaluation_date)
         findings.append(
