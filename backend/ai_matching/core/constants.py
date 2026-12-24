@@ -44,6 +44,12 @@ RULES_VERSION = "v2.2-rules-r3"
 
 SERVICE_NAME = "inchi-ai-matching"
 
+# TD-13 (ARCHITECTURE.md §9; ISSUE-048, O-3): Django authenticates to the engine with a
+# shared secret sent in this request header. The value comes from this environment
+# variable on both sides; there is no default. GET /health stays open.
+ENGINE_TOKEN_HEADER = "X-Engine-Token"
+ENGINE_TOKEN_ENV = "MATCHING_INTERNAL_TOKEN"
+
 # Requirement status that allows matching (v2.2 §9.2 rule 1, apps.demand RequirementStatus).
 READY_FOR_MATCHING = "READY_FOR_MATCHING"
 

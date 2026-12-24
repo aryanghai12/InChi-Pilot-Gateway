@@ -30,6 +30,7 @@ try:
     from fastapi.testclient import TestClient
 
     from ai_matching.main import app as engine_app
+    from ai_matching.tests.factories import engine_auth_headers
 
     ENGINE_AVAILABLE = True
 except ImportError:  # pragma: no cover - depends on the environment
@@ -48,7 +49,9 @@ class _InProcessRulesEngine:
 
     def match(self, request):
         self.requests.append(request)
-        response = TestClient(engine_app).post("/match", json=request.to_dict())
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=request.to_dict()
+        )
         assert response.status_code == 200, response.text
         return MatchingResponsePayload.from_dict(response.json())
 

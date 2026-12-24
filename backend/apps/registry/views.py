@@ -382,14 +382,20 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     @extend_schema(
         summary="Verify Evidence Item",
         description=(
-            "Records an evidence condition (default Official Source Checked) with a mandatory reason. "
-            "Commercial Analyst and Platform Admin only (v2.2 §4.2, §7.1; UNAPPROVED, D-09); Reviewers are denied. "
+            "Records an evidence condition with a mandatory reason. The condition must always be "
+            "stated in condition (or evidence_condition); there is no default (APR-19, NEW-37). "
+            "Commercial Analyst and Platform Admin only (v2.2 §4.2, §7.1; APR-02); Reviewers are denied. "
             "The status change and its audit event commit together."
         ),
         request=EvidenceVerifySerializer,
         responses={
             200: EvidenceItemSerializer,
-            400: OpenApiResponse(description="Validation error."),
+            400: OpenApiResponse(
+                description=(
+                    "validation_error: missing or blank reason, missing condition, or an unknown "
+                    "condition. Nothing is stored."
+                )
+            ),
         },
     )
     @action(detail=True, methods=["post"], url_path="verify")

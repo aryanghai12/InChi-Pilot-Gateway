@@ -55,6 +55,7 @@ try:
 
     from ai_matching.main import app as engine_app
     from ai_matching.services import matching_pipeline
+    from ai_matching.tests.factories import engine_auth_headers
 
     ENGINE_AVAILABLE = True
 except ImportError:  # pragma: no cover - depends on the environment
@@ -75,7 +76,9 @@ class _InProcessEngine:
 
     def match(self, request):
         self.requests.append(request)
-        response = TestClient(engine_app).post("/match", json=request.to_dict())
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=request.to_dict()
+        )
         if response.status_code != 200:
             error = EngineErrorPayload.from_dict(response.json())
             raise MatchingEngineResponseError(

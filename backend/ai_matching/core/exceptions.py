@@ -78,6 +78,20 @@ class RuleEvaluationError(MatchingEngineException):
     default_message = "Deterministic rule evaluation could not be completed. No results were produced."
 
 
+class EngineTokenRejectedError(MatchingEngineException):
+    """
+    TD-13: the X-Engine-Token header is missing, wrong, or the engine has no token configured.
+    One message for all three, so a caller learns nothing about which check failed. Django
+    turns the 401 into a Failed run with this error reference (D-26).
+    """
+
+    code = "engine_token_rejected"
+    http_status = 401
+    default_message = (
+        "The matching engine refused the call: the service token is missing or invalid."
+    )
+
+
 class ConfigurationError(MatchingEngineException):
     """Engine configuration (environment variables) is invalid."""
 

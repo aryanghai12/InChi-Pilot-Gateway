@@ -493,7 +493,7 @@ class ProductCatalogueTests(TestCase):
 
         frontend_payload = {
             "legal_name": "Frontend Compatible Exporters",
-            "country_of_registration": "India",
+            "country_of_registration": "IN",
             "supplier_type": "Manufacturer",  # Title Case
             "address_registration_reference": "Plot 42, Export City",
             "contact_details": {
@@ -617,8 +617,32 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         self.evidence.refresh_from_db()
         self.assertEqual(self.evidence.review_status, "unreviewed")
 
-    def test_default_condition_and_alias_precedence(self):
-        response = self.verify({"reason": "  Checked GACC registry  "})
+    def test_condition_is_required_with_no_default(self):
+        # APR-19 / NEW-37: the condition must always be stated; nothing is stored without it.
+        for payload in (
+            {"reason": "Checked GACC registry"},
+            {"reason": "Checked GACC registry", "condition": ""},
+            {"reason": "Checked GACC registry", "evidence_condition": ""},
+        ):
+            with self.subTest(payload=payload):
+                response = self.verify(payload)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.json()["code"], "validation_error")
+                errors = response.json()["field_errors"]
+                self.assertTrue(
+                    "condition" in errors or "evidence_condition" in errors, errors
+                )
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.review_status, "unreviewed")
+        self.assertFalse(AuditEvent.objects.filter(action="verify").exists())
+
+    def test_explicit_condition_and_alias_precedence(self):
+        response = self.verify(
+            {
+                "reason": "  Checked GACC registry  ",
+                "condition": "official_source_checked",
+            }
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         self.assertEqual(response.json()["review_status"], "official_source_checked")
         event = AuditEvent.objects.get(action="verify", object_id=str(self.evidence.id))
@@ -656,7 +680,9 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         with patch.object(
             EvidenceItemViewSet, "get_object", get_object_then_concurrent_edit
         ):
-            response = self.verify({"reason": "Checked"})
+            response = self.verify(
+                {"reason": "Checked", "condition": "official_source_checked"}
+            )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         self.evidence.refresh_from_db()
         self.assertEqual(self.evidence.evidence_reference, "REF-EDITED")
@@ -668,7 +694,9 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
             "create",
             side_effect=DatabaseError("synthetic audit failure"),
         ):
-            response = self.verify({"reason": "Checked"})
+            response = self.verify(
+                {"reason": "Checked", "condition": "official_source_checked"}
+            )
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.evidence.refresh_from_db()
         self.assertEqual(self.evidence.review_status, "unreviewed")
@@ -677,7 +705,9 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         # NEW-27: Reviewers only review evidence; Analyst and Admin record the condition.
         self.client.force_login(self.reviewer)
         response = self.client.post(
-            self.url, {"reason": "Reviewer check"}, format="json"
+            self.url,
+            {"reason": "Reviewer check", "condition": "official_source_checked"},
+            format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.evidence.refresh_from_db()
@@ -691,7 +721,12 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         )
         self.client.force_login(admin)
         response = self.client.post(
-            self.url, {"reason": "Admin checked GACC registry"}, format="json"
+            self.url,
+            {
+                "reason": "Admin checked GACC registry",
+                "condition": "official_source_checked",
+            },
+            format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
         event = AuditEvent.objects.get(action="verify", object_id=str(self.evidence.id))
@@ -724,3 +759,76 @@ class EvidenceVerifyAndAuditDiffTests(TestCase):
         self.assertEqual(diff["before"], str(twin_a.id))
         self.assertEqual(diff["after"], str(twin_b.id))
         self.assertEqual(diff["before_display"], diff["after_display"])
+
+
+class SupplierCountryCodeTests(TestCase):
+    """CFG-12 / NEW-04: the supplier country is an ISO 3166-1 alpha-2 code, never converted."""
+
+    def setUp(self):
+        self.analyst = User.objects.create_user(
+            email="country-analyst@example.test",
+            password="Synthetic-Pass-3!",
+            role=Role.COMMERCIAL_ANALYST,
+            is_verified=True,
+        )
+        self.client = APIClient()
+        self.client.force_login(self.analyst)
+
+    def create(self, country):
+        return self.client.post(
+            "/api/v1/suppliers/",
+            {
+                "legal_name": "Synthetic Country Supplier",
+                "country_of_registration": country,
+            },
+            format="json",
+        )
+
+    def test_two_letter_codes_are_stored_upper_case(self):
+        for sent, stored in (("IN", "IN"), ("in", "IN"), (" cn ", "CN"), ("Sg", "SG")):
+            with self.subTest(sent=sent):
+                response = self.create(sent)
+                self.assertEqual(
+                    response.status_code, status.HTTP_201_CREATED, response.content
+                )
+                self.assertEqual(response.json()["country_of_registration"], stored)
+
+    def test_names_and_other_codes_are_refused_not_converted(self):
+        before = Supplier.objects.count()
+        for value in ("India", "China", "IND", "CHN", "I", "I1", "", "   "):
+            with self.subTest(value=value):
+                response = self.create(value)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.json()["code"], "validation_error")
+                self.assertIn(
+                    "country_of_registration", response.json()["field_errors"]
+                )
+        self.assertEqual(Supplier.objects.count(), before)
+
+    def test_patch_refuses_names_and_keeps_the_stored_code(self):
+        supplier = Supplier.objects.create(
+            legal_name="Synthetic Patch Supplier", country_of_registration="IN"
+        )
+        url = f"/api/v1/suppliers/{supplier.pk}/"
+        for value in ("China", "CHN", "India"):
+            with self.subTest(value=value):
+                response = self.client.patch(
+                    url,
+                    {"country_of_registration": value, "version": supplier.version},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn(
+                    "country_of_registration", response.json()["field_errors"]
+                )
+        supplier.refresh_from_db()
+        self.assertEqual(supplier.country_of_registration, "IN")
+
+        response = self.client.patch(
+            url,
+            {"country_of_registration": "cn", "version": supplier.version},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+        supplier.refresh_from_db()
+        self.assertEqual(supplier.country_of_registration, "CN")
