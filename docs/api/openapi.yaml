@@ -1121,13 +1121,15 @@ paths:
     post:
       operationId: v1_evidence_confirm_failure_create
       description: 'NEW-28 / CFG-01: a Reviewer records an objective confirmed failure
-        of this mandatory evidence for one structured evidence criterion, with a mandatory
-        reason. Reviewer only (UNAPPROVED, D-09). Free-text or non-evidence criteria
-        (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*)
-        are refused (CFG-02). The audit event and the record commit together; the
-        record is append-only. Later match runs send it to the engine, which then
-        gives Fail instead of Unknown for that evidence type unless the evidence satisfies
-        the criterion.'
+        of this mandatory evidence for one buyer requirement and one structured evidence
+        criterion, with a mandatory reason. It applies only to that requirement, while
+        the evidence keeps the same supplier or product and the same dates (APR-43;
+        the reading of the validity period is UNAPPROVED). Reviewer only (UNAPPROVED,
+        D-09). Free-text or non-evidence criteria (category, MOQ, capacity, lead time,
+        price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit
+        event and the record commit together; the record is append-only. Later match
+        runs of that requirement send it to the engine, which then gives Fail instead
+        of Unknown unless the evidence satisfies the criterion.'
       summary: Confirm an evidence failure
       parameters:
       - in: path
@@ -1162,8 +1164,8 @@ paths:
           description: ''
         '400':
           description: 'validation_error: blank or free-text criterion_id, a non-evidence
-            criterion, blank or over-long reason, or evidence without a usable document
-            type.'
+            criterion, blank or over-long reason, evidence without a usable document
+            type, or a requirement that is unknown or does not ask for this evidence.'
   /api/v1/evidence/{id}/confirmed-failures/:
     get:
       operationId: v1_evidence_confirmed_failures_list
@@ -2723,7 +2725,9 @@ components:
         * `CONTAINERS` - Containers
     ConfirmedEvidenceFailure:
       type: object
-      description: A stored Reviewer-confirmed evidence failure (append-only; NEW-28).
+      description: |-
+        A stored Reviewer-confirmed evidence failure (append-only; NEW-28) with its scope (NEW-39).
+        A null requirement means it was confirmed before NEW-39 and no longer applies.
       properties:
         id:
           type: string
@@ -2733,6 +2737,31 @@ components:
           type: string
           format: uuid
           readOnly: true
+        requirement:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        subject_type:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/SubjectTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        subject_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        issue_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
         criterion_id:
           type: string
           readOnly: true
@@ -2760,10 +2789,15 @@ components:
       - confirmed_at
       - criterion_id
       - evidence_item
+      - expiry_date
       - id
+      - issue_date
       - reason
+      - requirement
       - reviewer
       - reviewer_email
+      - subject_id
+      - subject_type
     CurrencyEnum:
       enum:
       - USD
@@ -2874,6 +2908,12 @@ components:
             REQUIRED_EVIDENCE:ISO_9001). Non-evidence criteria (category, MOQ, capacity,
             lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02).'
           maxLength: 100
+        requirement_id:
+          type: string
+          format: uuid
+          description: The buyer requirement this failure applies to (APR-43). It
+            must ask for this evidence type as mandatory. Other requirements are not
+            affected.
         reason:
           type: string
           minLength: 1
@@ -2882,6 +2922,7 @@ components:
       required:
       - criterion_id
       - reason
+      - requirement_id
     EvidenceItem:
       type: object
       description: |-

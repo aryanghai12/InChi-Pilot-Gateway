@@ -426,11 +426,14 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         summary="Confirm an evidence failure",
         description=(
             "NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory "
-            "evidence for one structured evidence criterion, with a mandatory reason. Reviewer only "
+            "evidence for one buyer requirement and one structured evidence criterion, with a "
+            "mandatory reason. It applies only to that requirement, while the evidence keeps the "
+            "same supplier or product and the same dates (APR-43; the reading of the validity "
+            "period is UNAPPROVED). Reviewer only "
             "(UNAPPROVED, D-09). Free-text or non-evidence criteria (category, MOQ, capacity, lead "
             "time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit "
-            "event and the record commit together; the record is append-only. Later match runs "
-            "send it to the engine, which then gives Fail instead of Unknown for that evidence type "
+            "event and the record commit together; the record is append-only. Later match runs of "
+            "that requirement send it to the engine, which then gives Fail instead of Unknown "
             "unless the evidence satisfies the criterion."
         ),
         request=EvidenceConfirmFailureSerializer,
@@ -439,7 +442,8 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             400: OpenApiResponse(
                 description=(
                     "validation_error: blank or free-text criterion_id, a non-evidence criterion, "
-                    "blank or over-long reason, or evidence without a usable document type."
+                    "blank or over-long reason, evidence without a usable document type, or a "
+                    "requirement that is unknown or does not ask for this evidence."
                 )
             ),
         },
@@ -452,10 +456,17 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         )
         data.is_valid(raise_exception=True)
         criterion_id = data.validated_data["criterion_id"]
+        requirement = data.validated_data["requirement"]
         reason = data.validated_data["reason"]
 
         with transaction.atomic():
             locked = EvidenceItem.objects.select_for_update().get(pk=evidence.pk)
+            scope = {
+                "subject_type": locked.subject_type,
+                "subject_id": locked.subject_id,
+                "issue_date": locked.issue_date,
+                "expiry_date": locked.expiry_date,
+            }
             # The audit event comes first: the record must point at it (NOT NULL), and both
             # roll back together if either write fails (ISSUE-006).
             audit_event = record_event(
@@ -467,12 +478,19 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
                 changes={
                     "criterion_id": {"before": None, "after": criterion_id},
                     "document_type": {"before": None, "after": locked.document_type},
+                    "requirement": {"before": None, "after": str(requirement.pk)},
+                    **{
+                        name: {"before": None, "after": str(value) if value else None}
+                        for name, value in scope.items()
+                    },
                 },
                 correlation_id=getattr(request, "correlation_id", ""),
                 raise_on_error=True,
             )
             failure = ConfirmedEvidenceFailure.objects.create(
                 evidence_item=locked,
+                requirement=requirement,
+                **scope,
                 criterion_id=criterion_id,
                 reviewer=request.user,
                 reason=reason,

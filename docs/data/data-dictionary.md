@@ -47,6 +47,7 @@ The other ten tables belong to Django and are listed under [Django tables](#djan
 Supplier ──< Product
 Supplier or Product ──< EvidenceItem ──< ConfirmedEvidenceFailure ── AuditEvent
                         EvidenceItem ──< AssessmentEvidence
+BuyerRequirement ──< ConfirmedEvidenceFailure
 Supplier ──< ReadinessAssessment >──< Product
              ReadinessAssessment ──< AssessmentEvidence
 BuyerRequirement ──< BuyerRequirementVersion
@@ -166,21 +167,26 @@ Details about a document. The document itself is never stored (D-10).
 
 ### `registry_confirmedevidencefailure`
 
-Records that a Reviewer confirmed that a piece of evidence fails a mandatory criterion (CFG-01).
+Records that a Reviewer confirmed that a piece of evidence fails a mandatory criterion of one buyer requirement (CFG-01, APR-43). It counts only for that requirement, and only while the evidence keeps the subject and dates stored here.
 
 | Field | Type | Empty? | Meaning and allowed values |
 |---|---|---|---|
 | `id` | uuid | No | Primary key |
 | `evidence_item_id` | uuid | No | The evidence that failed |
+| `requirement_id` | uuid | `NULL` | The buyer requirement it applies to. `NULL` on rows made before NEW-39, which no longer apply to any requirement |
+| `subject_type` | varchar(20) | `""` | `supplier` or `product`: what the evidence was about when the failure was confirmed |
+| `subject_id` | uuid | `NULL` | ID of that supplier or product |
+| `issue_date` | date | `NULL` | The document's issue date at that time |
+| `expiry_date` | date | `NULL` | The document's expiry date at that time |
 | `criterion_id` | varchar(100) | No | The criterion it fails |
 | `reviewer_id` | uuid | No | Reviewer who confirmed it |
 | `reason` | text | No | Why it fails |
 | `audit_event_id` | uuid | No | The audit event written with it. One event per failure |
 | `confirmed_at` | timestamptz | No | When it was confirmed |
 
-**Database rules:** `criterion_id` and `reason` cannot be blank, and `audit_event_id` is unique. The linked evidence, reviewer and audit event cannot be deleted. The application refuses changes and deletions; the database has no trigger for this table.
+**Database rules:** `criterion_id` and `reason` cannot be blank, and `audit_event_id` is unique. The requirement and subject are filled together or not at all. The application does not delete the linked evidence, requirement, reviewer or audit event. The application refuses changes and deletions; the database has no trigger for this table.
 
-**Open:** BNCS narrowed what a confirmed failure applies to (APR-43). That work is NEW-39.
+**UNAPPROVED:** using the document's dates as its validity period (NEW-39). **Open:** the tested lot waits for NEW-40.
 
 ---
 

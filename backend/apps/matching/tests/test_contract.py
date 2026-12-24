@@ -28,7 +28,10 @@ from apps.matching.schemas.matching_response import (
     MatchingResponsePayload,
 )
 from apps.matching.services import request_builder
-from apps.matching.services.request_builder import build_matching_request
+from apps.matching.services.request_builder import (
+    build_matching_request,
+    evidence_type_token,
+)
 from apps.matching.tests.helpers import (
     EVALUATION_DATE,
     candidate,
@@ -469,3 +472,34 @@ class ResponseMatchesRequestTests(SimpleTestCase):
         for name, body in cases.items():
             with self.subTest(name), self.assertRaises(InvalidMatchingPayloadError):
                 self._check(body)
+
+
+@unittest.skipUnless(ENGINE_AVAILABLE, "FastAPI engine dependencies are not installed.")
+class EvidenceTypeAgreesWithEngineTests(SimpleTestCase):
+    """NEW-39: Django and the engine must agree on whether two evidence types are the same."""
+
+    def test_every_spelling_gives_the_engine_token(self):
+        from ai_matching.services.preprocessing import normalise_evidence_type
+
+        for value in (
+            "",
+            "  ",
+            "ISO_9001",
+            "iso 9001",
+            " Phytosanitary  certificate ",
+            "Lab-report/COA",
+            "A & B",
+            "_x_",
+            "tab\there",
+            "\uff29\uff33\uff2f 9001",
+            "caf\u00e9",
+            "stra\u00dfe",
+            "a\u00a0b",
+            "zero\u200bwidth",
+            "\u200blead",
+            "\u8d28\u68c0\u62a5\u544a",
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    evidence_type_token(value), normalise_evidence_type(value)
+                )
