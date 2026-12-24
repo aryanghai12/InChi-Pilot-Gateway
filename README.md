@@ -2,10 +2,10 @@
 
 A private internal web application for authorised users at **BNCS Biz N Consumer Solutions Pte Ltd**. It helps them register Indian suppliers and products, assess their **China readiness**, capture defined **Chinese buyer requirements**, run **explainable, deterministic matching**, and record a **human decision** with a complete audit history.
 
-> **Supervised, non-production pilot (v0.1).** Built by eight interns over eight weeks (26 Oct – 18 Dec 2026, revised timeline approved by BNCS, D-19). Synthetic data only. AI only advises; a person makes every material decision. Not a marketplace, certification service, customs system or transaction platform.
+> **Supervised, non-production pilot (v0.1).** Built by eight interns; the approved programme ran from 26 Oct to 18 Dec 2026 (D-19). An extension is requested, not confirmed (D-30). Synthetic data only. AI only advises; a person makes every material decision. Not a marketplace, certification service, customs system or transaction platform.
 
 > [!WARNING]
-> **Local use only.** The Critical anonymous sign-up defect (AUD-01) and the plaintext-password defect (AUD-15) were fixed on 29 Nov 2026 (PRs #83 and #84) and re-verified on 30 Nov. Other open security items remain, including insecure settings defaults (`DEBUG` on, a fallback `SECRET_KEY`), credentialed CORS, a public API schema, no login throttling and published example passwords. Keep the stack bound to `127.0.0.1` (the default). Open issues by owner: [ISSUES.md](ISSUES.md).
+> **Local use only.** This is a non-production pilot with synthetic data. The matching engine does not yet authenticate its caller (ISSUE-048), and example passwords are published in the setup guide. Keep the stack bound to `127.0.0.1` (the default). Open issues by owner: [ISSUES.md](ISSUES.md).
 
 ---
 
@@ -38,22 +38,27 @@ Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
 ## Current status
 
-Position: **Week 8** (14–18 Dec 2026: demonstration, handover and Phase 2 backlog; Gate 5 on Fri 18 Dec). On **14 Dec** BNCS **confirmed Configuration Request v1.3 with comments** ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). The demonstration uses **Agriculture & Food only (`AGRICULTURE_FOOD`), with cumin seeds and black pepper**. The engine changes are in open PR #130, which still needs the 14 Dec conditions, and the attribute dictionary for the two products is still to be approved. Week 7 (7–11 Dec, Gate 4) ended with the frontend fixes merged (PR #126); match-run storage and APIs were still missing. Week 6's target (priority journey end to end; feature freeze) was **not met**: the engine re-base, the matching and dashboard screens and the backend fixes merged on Mon 8 Dec, but match-run storage and APIs do not exist yet, and the feature freeze waits on BNCS decisions. On 11 Dec BNCS issued the matching-configuration directions ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)); the engine still has to be changed to match them. Re-verified on 14 Dec 2026 at `339a6b4` against the backend, engine and frontend test suites and source; the Compose stack was not run. Open issues by owner: [ISSUES.md](ISSUES.md).
+Position on **24 December 2026**, `main` at `c54f264`: the matching journey is built end to end in code and covered by automated tests, but it has **not been demonstrated live, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
 
-| Module | What it covers | State on 14 Dec 2026 |
+- **BNCS response, 23 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): approval request v1.2 is approved, and the [final decision record](docs/source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) contains the six corrections. Still open: the attribute dictionary (APR-14), an extension with a new end date (APR-44) and the name of the Programme Sponsor.
+- **Demonstration scope:** Agriculture & Food only (`AGRICULTURE_FOOD`), with cumin seeds and black pepper.
+- **Main limitation:** the attribute dictionary is not approved, so every product specification comes out as Unknown and a live run cannot produce an *Eligible* result yet.
+- **What happens next:** the [closure sequence](docs/governance/INTEGRATION_PLAN.md#8-closure-sequence-after-18-december-2026) and [what each member does next](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next). Open issues by owner: [ISSUES.md](ISSUES.md).
+
+| Module | What it covers | State on 24 Dec 2026 |
 |---|---|---|
-| **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** CSRF failures return `csrf_failed`; users can be reactivated; secure settings defaults (PR #118). Failed-login throttling returns 429 (PR #108, TD-04), counted per worker. Role model pending D-22 (v2.2 defines five roles). |
-| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Evidence conditions recorded by Analyst or Administrator with a reason and audit event (PR #118, UNAPPROVED pending D-09/D-22). Open: evidence parent constraint, origin defaults to India. Units, lead time and countries to align with the BNCS directions (NEW-04). Categories to align with the five BNCS approved on 19 Nov 2026 (D-02), with **Agriculture & Food (`AGRICULTURE_FOOD`) the only active one** and product types `CUMIN_SEEDS` and `BLACK_PEPPER` (CFG-04, 14 Dec). |
-| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live API and UI.** The 18 v2.2 §6 questions served verbatim; assessments locked after submission; evidence-condition changes audited (PR #118). |
-| **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live API and UI.** Status changes only through `mark-ready/` and `close/` (PR #118). Local "saved" fallback removed (PR #126). Open: version history (ISSUE-008); the Ready gate must reject a mandatory evidence criterion with no assurance level and any requirement outside the active category (NEW-33, 14 Dec). |
-| **M6** Matching | Baseline v2.2 deterministic rules engine and Django matching service | **Engine re-based on v2.2 (PR #116, 164 tests); not wired into a Django API.** BNCS, 8 Dec: no AI influence, neutral ordering, semantic similarity not approved, and 11 Dec: automatic Fail approved for comparable contradictions, with changes to the evidence, price, capacity, unit, lead-time and country rules (NEW-30) and a candidate prefilter (NEW-31). **14 Dec:** v1.3 confirmed with comments: readiness per candidate product, inactive categories excluded with a reason, Complete→Active as a versioned mapping. Changes are in open PR #130 (rules r2, contract 0.4.0, `-proposed`), which needs these conditions before it merges. The cumin seeds and black pepper attribute dictionary is still to be proposed and approved (D-29). Failure handling: D-26. |
-| **M7** Disposition | ACCEPT_FOR_FOLLOW_UP / HOLD_FOR_INFORMATION / REJECT, with reason | **UI built (PR #113); API not started.** |
-| **M8** Opportunities | Opportunity pipeline | **UI built (PR #113); API not started.** Scope pending D-24. |
-| **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live API and UI** (PR #110, #113). |
-| **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Live API and UI** (PR #110, #113). |
-| **M11** Quality | CI, security scans, Playwright, Compose reference environment | `pytest apps` collects every backend suite (263 passed, 1 skipped on 14 Dec; engine 164 passed; Vitest 83 passed). CI still runs a fixed list; full CI, Ruff and OpenAPI drift proposed in open PR #121 (ISSUE-045). Dependabot removed on 23 Nov by coordinator decision (TD-12). |
+| **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** Five failed logins a minute, counted across all workers, then 429 (TD-04). Three roles and the permission matrix are approved (D-22, D-09); the `UNAPPROVED` marker in `policy.py` is to be removed (NEW-05). |
+| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Product type and price unit stored; evidence needs exactly one parent; a Reviewer can confirm an evidence failure. Open: legacy units and countries (NEW-04), origin defaults to India (ISSUE-030), the verify API still has a default evidence condition (NEW-37). |
+| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live.** Questions served verbatim; locked after submission. Open: evidence must be linked by IDs, not by document name (NEW-36); the screen blocks Submit on a blank CR-05 (NEW-43); how complete answers are ensured before Ready for Matching (NEW-44). |
+| **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live.** The Ready gate checks category, product type and evidence setting (PRs #138, #160). Open: assurance level separate from the declaration answer (NEW-34), version history (ISSUE-008). |
+| **M6** Matching | Baseline v2.2 deterministic rules engine, candidate prefilter, stored runs, authorised retry | **Live on `main`** (contract `0.5.0`, rules `v2.2-rules-r3`; PRs #130, #140, #148, #151, #165), with product type as an exact-match gate. No AI influence, weights or scores. Open: reach of a confirmed evidence failure (NEW-39), engine token (ISSUE-048), attribute dictionary (D-29). |
+| **M7** Disposition | ACCEPT_FOR_FOLLOW_UP / HOLD_FOR_INFORMATION / REJECT, with reason | **Live on `main`**, Reviewer only (PRs #151, #153, #155). Not yet demonstrated live. |
+| **M8** Opportunities | Opportunity pipeline | **Not built.** Phase 2 (D-24, approved 23 Dec). A screen exists, but it has no API behind it and must not be presented as working. |
+| **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live.** Open: readiness status must count only the latest assessment per product (NEW-35). |
+| **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Live** (PRs #110, #113). |
+| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check and Playwright smoke (PR #121). Open: backend Ruff is not clean or enforced (NEW-19), and `main` does not require passing CI or an approval (NEW-41). |
 
-**Gates.** Gate 1 (6 Nov) was demonstrated. The Gate 2 review was held on 20 Nov; its outcome is not yet recorded. **Gate 3 (4 Dec): feature freeze not declared;** the decisions it depends on (D-22, D-23, D-24, D-27) were sent to BNCS and are awaited. BNCS decided the matching questions on 8 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)) and the configuration on 11 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)). The v1.3 confirmation came on 14 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). Gate 4 was due **Fri 11 Dec 2026**; its outcome is not recorded yet. Gate 5 is **Fri 18 Dec 2026**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
+**Gates** (BNCS, 23 Dec). Gate 1: **Passed**. Gate 2: **Not Passed**. Gate 3: **Not Declared**. Gate 4: **Not Passed**. Gate 5: **Not accepted as a completed MVP**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
 
 **Decisions pending now:** see the [escalation list](docs/governance/REGISTERS.md#13-pending-decisions--escalation-list).
 
@@ -75,7 +80,7 @@ The journey the pilot must demonstrate ([Baseline v2.2 §2.1](docs/source-docume
 8. **Record a disposition**: *Accept for Follow-up*, *Hold for Information* or *Reject for this requirement*, with a reason.
 9. **Trace it**: every material action appears in the audit history; a basic dashboard shows current counts.
 
-The build manual also includes an opportunity pipeline after step 8; whether it stays in scope is decision D-24.
+The build manual also includes an opportunity pipeline after step 8. It is not built and is Phase 2 (D-24, approved by BNCS on 23 Dec 2026).
 
 ---
 
@@ -84,7 +89,7 @@ The build manual also includes an opportunity pipeline after step 8; whether it 
 - No public access, self-registration, or external supplier or buyer accounts.
 - No payments, orders, contracts, customs filing, live registry integrations or scraping.
 - No factory audits, automatic verification or certification, and no "Verified" badges.
-- No autonomous AI decisions, AI scoring or compliance conclusions. No LLM in v0.1 (D-20). Any embedding work runs locally; pilot data never leaves the environment.
+- No autonomous AI decisions, AI scoring or compliance conclusions. No LLM in v0.1 (D-20). No embeddings or semantic similarity (D-11, D-28). Pilot data never leaves the environment.
 - No real personal or commercial data, and no production deployment.
 
 ---
@@ -102,7 +107,7 @@ Browser ──► Next.js (frontend, :3000) ──/api/*, /admin/*, /static/*─
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, TanStack Query, CSS Modules | Renders and proxies only. No business logic, authorisation or secrets (TD-10). |
 | Backend | Python 3.12, Django 5.2 LTS, Django REST Framework, drf-spectacular | The single authority for auth, permissions, validation, workflow and audit. |
 | Database | PostgreSQL 17 with pgvector (`pgvector/pgvector:0.8.6-pg17-bookworm`) | Schema owned by Django migrations. |
-| Matching engine | FastAPI, Pydantic, uvicorn (`backend/ai_matching/`) | Separate Compose service (TD-11). Embedding library optional; model not decided (D-11). |
+| Matching engine | FastAPI, Pydantic, uvicorn (`backend/ai_matching/`) | Separate Compose service (TD-11). Deterministic rules only; no embedding library or model (D-11 closed). |
 | Tests | pytest + pytest-django, Vitest + React Testing Library, Playwright | |
 | Tooling | GitHub Actions, gitleaks, pip-audit, bandit, npm audit | Dependabot removed 23 Nov 2026 (TD-12). |
 | Environment | Docker Compose v2: `db`, `matching`, `backend`, `frontend` | The demo and UAT environment (D-16). |
@@ -123,9 +128,10 @@ The stack (D-01), including Django instead of the build manual's Spring Boot, is
 │   ├── apps/registry/                  M2–M3 suppliers, products, evidence metadata
 │   ├── apps/readiness/                 M4 China-readiness assessments (Baseline v2.2)
 │   ├── apps/demand/                    M5 buyer requirements
-│   ├── apps/matching/                  M6 Django integration client (no API yet)
+│   ├── apps/matching/                  M6–M7 runs, retry, dispositions; client for the engine
 │   ├── apps/audit/                     M10 append-only audit events
-│   ├── apps/dashboard/, opportunities/ M9, M8 (empty shells)
+│   ├── apps/dashboard/                 M9 dashboard summary
+│   ├── apps/opportunities/             M8 (empty shell; Phase 2)
 │   └── ai_matching/                    FastAPI matching engine
 ├── frontend/                           Next.js app (src/app, src/components, src/lib/api)
 ├── e2e/                                Playwright suite
@@ -140,14 +146,14 @@ Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository
 
 ## Tests
 
-| Suite | Command | Result on 2 Dec 2026 |
+| Suite | Command | Result on 23 Dec 2026 |
 |---|---|---|
-| Backend (Django) | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps` | 137 passed, 6 skipped (SQLite; includes the PR #110 dashboard and audit tests) |
-| Readiness and demand | `cd backend && SECRET_KEY=local DATABASE_URL= python -m pytest --ds=config.settings apps/readiness/tests.py apps/demand/tests.py` | 16 passed (not collected by the command above) |
-| Matching engine | `cd backend/ai_matching && python -m pytest tests` | 148 passed, 2 skipped |
-| Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 42 passed |
-| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **146 errors; 93 files need formatting** (Ruff 0.17.5) |
-| End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | not run (no Docker stack) |
+| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 425 passed (SQLite) |
+| Migrations | `cd backend && SECRET_KEY=local USE_SQLITE=True python manage.py makemigrations --check --dry-run` | no changes |
+| Matching engine | `cd backend && python -m pytest ai_matching/tests` | 180 passed |
+| Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 98 passed (run on the PR #155 head before its merge) |
+| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **67 errors; 24 files need formatting** (NEW-19) |
+| End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | not run locally (no Docker stack); CI runs the smoke set |
 
 Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEMENTATION.md#6-running-tests-and-quality-checks).
 
@@ -163,7 +169,7 @@ Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEM
 | Know how it is built, who owns what, technical decisions | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | See decisions, risks, issues, dependencies, gates | [docs/governance/REGISTERS.md](docs/governance/REGISTERS.md) |
 | See interface contracts and the integration plan | [docs/governance/INTEGRATION_PLAN.md](docs/governance/INTEGRATION_PLAN.md) |
-| Read the latest audit | [docs/governance/AUDIT_2026-11-21.md](docs/governance/AUDIT_2026-11-21.md) |
+| Read the latest BNCS response and check of `main` | [23 December record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) |
 | Read the API contract | [docs/api/](docs/api/README.md) and Swagger at `/api/docs/` |
 | Security pack | [docs/security/](docs/security/README.md) |
 | QA strategy, traceability, defects | [docs/qa/](docs/qa/README.md) |
@@ -172,13 +178,13 @@ Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEM
 | Weekly progress | [docs/daily-reports/](docs/daily-reports/README.md) |
 | Original source documents (PDFs and the BNCS-approved field dictionaries) and precedence | [docs/source-documents/](docs/source-documents/README.md) |
 
-**Which source wins.** Baseline v2.2 (BNCS, 16 Nov 2026) governs readiness, buyer requirements, matching and disposition. The revised ownership and timeline govern people and dates. The build manual governs everything else.
+**Which source wins.** Baseline v2.2 (BNCS, 16 Nov 2026) governs readiness, buyer requirements, matching and disposition. The revised ownership and timeline govern people and dates. The build manual governs everything else. Later dated BNCS decisions amend these ([decision records](docs/governance/README.md)); a proposal does not count until BNCS approves it on record.
 
 ---
 
 ## Team
 
-Roles effective 26 Oct 2026 ([revised ownership PDF](docs/source-documents/InChi_Pilot_User_Delivery%20Ownership%20(revised).pdf)). Approvers above the team: BNCS Programme Sponsor (final acceptance), BNCS Product and Venture Lead (scope and workflows), Senior Technical Mentor (architecture); Baseline v2.2 names the Venture Build Director and CPO as Product Authority.
+Roles effective 26 Oct 2026 ([revised ownership PDF](docs/source-documents/InChi_Pilot_User_Delivery%20Ownership%20(revised).pdf)). Approvers above the team: **Mohan Das**, Venture Build Director and Chief Product Officer, is the approver of record (D-25). The BNCS Programme Sponsor, still to be named, gives final acceptance. The Senior Technical Mentor advises.
 
 | Member | Role | Owns | Weekly report |
 |---|---|---|---|
