@@ -402,7 +402,7 @@ class ConfirmedEvidenceFailure(models.Model):
         default="",
     )
     subject_id = models.UUIDField(null=True, blank=True)
-    # The document's dates when the failure was confirmed.
+    # The document's dates when the failure was confirmed. History only: never compared.
     issue_date = models.DateField(null=True, blank=True)
     expiry_date = models.DateField(null=True, blank=True)
     criterion_id = models.CharField(max_length=100)
@@ -453,17 +453,14 @@ class ConfirmedEvidenceFailure(models.Model):
         """
         True if this failure counts for the requirement, given the evidence as it is now.
 
-        UNAPPROVED: APR-43 limits a failure to the document's validity period. That is read
-        here as "while the document keeps the dates it had when confirmed", so a renewed
-        document is judged afresh and a failure confirmed because of expiry still counts.
+        The failure stays with its evidence record: it does not end on expiry or when the
+        dates are corrected. A renewed document is a new record (APR-43, BNCS 25 Dec 2026).
         """
         return (
             self.requirement_id is not None
             and str(self.requirement_id) == str(requirement_id)
             and self.subject_type == evidence.subject_type
             and self.subject_id == evidence.subject_id
-            and self.issue_date == evidence.issue_date
-            and self.expiry_date == evidence.expiry_date
         )
 
     def save(self, *args, **kwargs):

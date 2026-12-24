@@ -173,20 +173,29 @@ class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
         self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
         self.requirement = chosen
 
-    def test_a_renewed_document_is_judged_afresh(self):
+    def test_correcting_the_dates_does_not_remove_the_failure(self):
+        """APR-43, BNCS 25 Dec 2026: the failure stays with its evidence record."""
         dates = {"issue_date": date(2019, 2, 1), "expiry_date": date(2020, 1, 31)}
         evidence = self.add_evidence(**dates)
         self.confirm(evidence)
         self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
-        for renewed in (
+        for corrected in (
             {"issue_date": date(2026, 2, 1)},
             {"expiry_date": date(2099, 1, 31)},
         ):
-            with self.subTest(renewed=renewed):
+            with self.subTest(corrected=corrected):
                 EvidenceItem.objects.filter(pk=evidence.pk).update(
-                    **{**dates, **renewed}
+                    **{**dates, **corrected}
                 )
-                self.assertEqual(self.evidence_finding()[1]["outcome"], "UNKNOWN")
+                self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
+
+    def test_a_renewed_document_is_a_new_record_judged_on_its_own(self):
+        self.confirm(self.add_evidence(expiry_date=date(2020, 1, 31)))
+        self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
+        self.add_evidence(
+            review_status="official_source_checked", expiry_date=date(2099, 1, 31)
+        )
+        self.assertEqual(self.evidence_finding()[1]["outcome"], "PASS")
 
     def test_evidence_moved_to_the_supplier_is_judged_afresh(self):
         evidence = self.add_evidence()

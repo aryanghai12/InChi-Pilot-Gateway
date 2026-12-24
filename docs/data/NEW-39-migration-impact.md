@@ -16,7 +16,7 @@ Before, a confirmed failure counted against **every** requirement that asked for
 | The specific evidence record | `evidence_item`, as before |
 | The requirements that rely on that evidence | The Reviewer names one requirement per confirmation (`requirement`). It must ask for that document type as mandatory evidence |
 | The relevant supplier or product | `subject_type` and `subject_id`, copied from the evidence. If the evidence is moved, the failure stops counting |
-| The validity period | `issue_date` and `expiry_date`, copied from the evidence. If the document is renewed with other dates, the failure stops counting. **UNAPPROVED reading, see below** |
+| The validity period | `issue_date` and `expiry_date`, copied from the evidence as history. They are not compared: the failure stays with its evidence record (BNCS, 25 Dec 2026) |
 | The tested lot | Not stored yet. It comes with NEW-40 |
 
 The whole scope is also written to the audit event. Permission and the mandatory reason have not changed: Reviewer only.
@@ -48,9 +48,11 @@ The whole scope is also written to the audit event. Permission and the mandatory
 | API | `openapi.yaml` updated. Frontend types need regenerating | Abhishek, Priyanka |
 | Risk register | RSK-16 can be reviewed once this is merged and the screen is updated | Aryan |
 
-## Questions to confirm
+## Questions answered by BNCS
 
-| Question | Built as | Who |
+Approved by Mohan Das on 25 Dec 2026 (APR-43 clarifications, recorded in PR #184).
+
+| Question | Answer | Status |
 |---|---|---|
-| What does "validity period" mean for a failure? | It counts while the document keeps the dates it had when confirmed. Ending it on the expiry date would stop a Reviewer confirming a failure *because* a document has expired, which CFG-01 allows | Adrika, or BNCS through Aryan |
-| Two documents of the same type, one failed and one only unverified: Fail or Unknown? | Not changed. The engine gives Fail unless one document satisfies the requirement | Alok |
+| What does "validity period" mean for a failure? | The failure stays with its evidence record. It does not end on expiry or when the dates are corrected. A renewed document is added as a new evidence record and judged on its own | Built here |
+| Two documents of the same type, one failed and one only unverified: Fail or Unknown? | Fail only when every document of that type has a confirmed failure in scope. A document with a confirmed failure cannot satisfy the requirement | Not built here: Alok, in the engine |

@@ -167,7 +167,7 @@ Details about a document. The document itself is never stored (D-10).
 
 ### `registry_confirmedevidencefailure`
 
-Records that a Reviewer confirmed that a piece of evidence fails a mandatory criterion of one buyer requirement (CFG-01, APR-43). It counts only for that requirement, and only while the evidence keeps the subject and dates stored here.
+Records that a Reviewer confirmed that a piece of evidence fails a mandatory criterion of one buyer requirement (CFG-01, APR-43). It counts only for that requirement, and only while the evidence keeps the subject stored here. It does not end on expiry or when the document's dates are corrected; a renewed document is a new evidence record (BNCS, 25 Dec 2026).
 
 | Field | Type | Empty? | Meaning and allowed values |
 |---|---|---|---|
@@ -176,8 +176,8 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 | `requirement_id` | uuid | `NULL` | The buyer requirement it applies to. `NULL` on rows made before NEW-39, which no longer apply to any requirement |
 | `subject_type` | varchar(20) | `""` | `supplier` or `product`: what the evidence was about when the failure was confirmed |
 | `subject_id` | uuid | `NULL` | ID of that supplier or product |
-| `issue_date` | date | `NULL` | The document's issue date at that time |
-| `expiry_date` | date | `NULL` | The document's expiry date at that time |
+| `issue_date` | date | `NULL` | The document's issue date at that time. History only |
+| `expiry_date` | date | `NULL` | The document's expiry date at that time. History only |
 | `criterion_id` | varchar(100) | No | The criterion it fails |
 | `reviewer_id` | uuid | No | Reviewer who confirmed it |
 | `reason` | text | No | Why it fails |
@@ -186,7 +186,7 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 
 **Database rules:** `criterion_id` and `reason` cannot be blank, and `audit_event_id` is unique. The requirement and subject are filled together or not at all. The application does not delete the linked evidence, requirement, reviewer or audit event. The application refuses changes and deletions; the database has no trigger for this table.
 
-**UNAPPROVED:** using the document's dates as its validity period (NEW-39). **Open:** the tested lot waits for NEW-40.
+**Open:** the tested lot waits for NEW-40.
 
 ---
 
