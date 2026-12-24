@@ -1914,12 +1914,13 @@ paths:
         the full gate passes: the BUY-032 completeness checks plus the BNCS configuration
         v1.3 conditions (NEW-33). v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD)
         is active; a requirement in any other category is blocked, and the block is
-        recorded as a denied audit event with its reason. v1.3-C3: every mandatory
-        required_evidence entry must state its accepted assurance level, ''verification''
-        (''presence'' or ''source_check'') or ''declaration_permitted'': true, and
-        a source check cannot also permit a declaration (CFG-01). No default level
-        is assumed. UNAPPROVED (DEP-13): assurance-level wording and the block reason
-        text.'
+        recorded as a denied audit event with its reason. A product type (CUMIN_SEEDS
+        or BLACK_PEPPER, CFG-04) is also required. v1.3-C3 / APR-15 (NEW-34): every
+        mandatory required_evidence entry states both ''verification'' (''presence''
+        or ''source_check''; no default) and ''declaration_permitted'' (true or false).
+        The declaration flag never replaces ''verification'', and ''source_check''
+        with true is refused (CFG-01). UNAPPROVED (DEP-13): assurance-level wording
+        and the block reason text.'
       summary: Mark Requirement Ready for Matching
       parameters:
       - in: path

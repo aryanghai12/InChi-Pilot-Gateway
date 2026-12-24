@@ -47,12 +47,13 @@ INACTIVE_CATEGORY_REASON = (
 )
 
 # ---------------------------------------------------------------------------------------
-# v1.3-C3 / CFG-01: a mandatory evidence criterion must state its accepted assurance level
-# (declaration permitted, presence only, or source check), or the requirement cannot reach
-# Ready for Matching. UNAPPROVED (NEW-33, DEP-13): the field names and values mirror the
-# engine contract 0.4.0 and apps/matching/services/request_builder.py ("verification" in
-# EVIDENCE_ASSURANCE_LEVELS, or "declaration_permitted": true), pending Adrika's wording.
-# No default level is ever assumed.
+# v1.3-C3 / CFG-01 / APR-15 (BNCS, 23 Dec 2026; NEW-34): every mandatory evidence criterion
+# states two separate things, or the requirement cannot reach Ready for Matching:
+#   * "verification": the assurance level, "presence" or "source_check" (no default);
+#   * "declaration_permitted": an explicit true or false. It never replaces "verification",
+#     and "source_check" with true is refused (CFG-01).
+# The keys mirror apps/matching/services/request_builder.py; a rename to "assurance_level"
+# waits for BNCS approval of dictionary v0.9.2. The message wording stays UNAPPROVED (DEP-13).
 EVIDENCE_PRESENCE = "presence"
 EVIDENCE_SOURCE_CHECK = "source_check"
 EVIDENCE_ASSURANCE_LEVELS = (EVIDENCE_PRESENCE, EVIDENCE_SOURCE_CHECK)
@@ -101,8 +102,8 @@ def _evidence_entry_errors(entry):
     if not isinstance(entry, dict):
         return [
             (
-                "must be an object with an evidence type and an assurance level "
-                "('verification' or 'declaration_permitted'), not a plain value."
+                "must be an object with an evidence type, 'verification' and "
+                "'declaration_permitted', not a plain value."
             )
         ]
 
@@ -142,8 +143,10 @@ def _evidence_entry_errors(entry):
             problems.append("verification must be 'presence' or 'source_check'.")
             level = None
 
+    # APR-15: when the key is sent it must be a real boolean (null, "yes" or 1 are refused).
+    declaration_sent = "declaration_permitted" in entry
     declaration = entry.get("declaration_permitted")
-    if declaration is not None and not isinstance(declaration, bool):
+    if declaration_sent and not isinstance(declaration, bool):
         problems.append("declaration_permitted must be true or false.")
     if declaration is True and level == EVIDENCE_SOURCE_CHECK:
         problems.append(
@@ -155,11 +158,18 @@ def _evidence_entry_errors(entry):
         entry.get("classification") != "preferred"
         and entry.get("is_mandatory") is not False
     )
-    if mandatory and level is None and declaration is not True and not problems:
-        problems.append(
-            "mandatory evidence must state its accepted assurance level: 'verification' "
-            "('presence' or 'source_check') or 'declaration_permitted': true (v1.3-C3)."
-        )
+    if mandatory:
+        if verification is None:
+            problems.append(
+                "mandatory evidence must state its assurance level in 'verification' "
+                "('presence' or 'source_check'); 'declaration_permitted' never replaces "
+                "it (APR-15)."
+            )
+        if not declaration_sent:
+            problems.append(
+                "mandatory evidence must state 'declaration_permitted' as true or false "
+                "(APR-15)."
+            )
     return problems
 
 
