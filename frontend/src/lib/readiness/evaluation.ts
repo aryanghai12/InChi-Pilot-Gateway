@@ -170,6 +170,7 @@ export const READINESS_QUESTIONS: ReadinessQuestion[] = [
     question_text: "What indicative price, currency and price basis apply?",
     guidance: "Indicative supplier pricing (e.g. 50 USD/kg FOB Nhava Sheva). Conditional: required only when buyer requirement makes price mandatory.",
     is_mandatory: false,
+    in_submission_gate: true,
     response_type: "amount_text_unknown",
     evidence_rule: "Required only when the buyer requirement includes price as mandatory.",
   },

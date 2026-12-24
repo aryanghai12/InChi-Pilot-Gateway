@@ -1065,7 +1065,7 @@ export default function ReadinessPage() {
                         ✓ Evaluation Criteria Complete
                       </div>
                       <p style={{ margin: 0, fontSize: "0.8125rem" }}>
-                        All 18 criteria verified and confirmed. Ready for formal commercial reviewer disposition.
+                        All questions required for submission are answered.
                       </p>
                     </div>
                   )}
