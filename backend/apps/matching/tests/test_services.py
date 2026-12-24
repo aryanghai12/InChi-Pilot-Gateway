@@ -98,7 +98,11 @@ class SupplierSelectorTests(TestCase):
 
         included, excluded = prefilter_candidates(
             [self.product],
-            {str(self.product.id): CandidateAssessment("assessment-1", 1, "ready_for_matching")},
+            {
+                str(self.product.id): CandidateAssessment(
+                    "assessment-1", 1, "ready_for_matching"
+                )
+            },
         )
 
         self.assertEqual(included, [])
