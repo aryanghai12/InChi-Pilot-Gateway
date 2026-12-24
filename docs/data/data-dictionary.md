@@ -46,6 +46,8 @@ The other ten tables belong to Django and are listed under [Django tables](#djan
 ```text
 Supplier ──< Product
 Supplier or Product ──< EvidenceItem ──< ConfirmedEvidenceFailure ── AuditEvent
+                        EvidenceItem ──< AssessmentEvidence
+BuyerRequirement ──< ConfirmedEvidenceFailure
 Supplier ──< ReadinessAssessment >──< Product
              ReadinessAssessment ──< AssessmentEvidence
 BuyerRequirement ──< BuyerRequirementVersion
@@ -165,21 +167,26 @@ Details about a document. The document itself is never stored (D-10).
 
 ### `registry_confirmedevidencefailure`
 
-Records that a Reviewer confirmed that a piece of evidence fails a mandatory criterion (CFG-01).
+Records that a Reviewer confirmed that a piece of evidence fails a mandatory criterion of one buyer requirement (CFG-01, APR-43). It counts only for that requirement, and only while the evidence keeps the subject stored here. It does not end on expiry or when the document's dates are corrected; a renewed document is a new evidence record (BNCS, 25 Dec 2026).
 
 | Field | Type | Empty? | Meaning and allowed values |
 |---|---|---|---|
 | `id` | uuid | No | Primary key |
 | `evidence_item_id` | uuid | No | The evidence that failed |
+| `requirement_id` | uuid | `NULL` | The buyer requirement it applies to. `NULL` on rows made before NEW-39, which no longer apply to any requirement |
+| `subject_type` | varchar(20) | `""` | `supplier` or `product`: what the evidence was about when the failure was confirmed |
+| `subject_id` | uuid | `NULL` | ID of that supplier or product |
+| `issue_date` | date | `NULL` | The document's issue date at that time. History only |
+| `expiry_date` | date | `NULL` | The document's expiry date at that time. History only |
 | `criterion_id` | varchar(100) | No | The criterion it fails |
 | `reviewer_id` | uuid | No | Reviewer who confirmed it |
 | `reason` | text | No | Why it fails |
 | `audit_event_id` | uuid | No | The audit event written with it. One event per failure |
 | `confirmed_at` | timestamptz | No | When it was confirmed |
 
-**Database rules:** `criterion_id` and `reason` cannot be blank, and `audit_event_id` is unique. The linked evidence, reviewer and audit event cannot be deleted. The application refuses changes and deletions; the database has no trigger for this table.
+**Database rules:** `criterion_id` and `reason` cannot be blank, and `audit_event_id` is unique. The requirement and subject are filled together or not at all. The application does not delete the linked evidence, requirement, reviewer or audit event. The application refuses changes and deletions; the database has no trigger for this table.
 
-**Open:** BNCS narrowed what a confirmed failure applies to (APR-43). That work is NEW-39.
+**Open:** the tested lot waits for NEW-40.
 
 ---
 
@@ -223,7 +230,10 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 | `id` | uuid | No | Primary key |
 | `assessment_id` | uuid | No | The assessment. Deleting it deletes these rows |
 | `criterion_id` | varchar(50) | No | The question it supports, for example `CR-06` |
-| `document_name` | varchar(255) | No | Name of the document |
+| `evidence_item_id` | uuid | `NULL` | The registry evidence it refers to. `NULL` on rows made before NEW-36 and on rows with no registry record |
+| `subject_type` | varchar(20) | `""` | `supplier` or `product`: what that evidence was about when it was linked |
+| `subject_id` | uuid | `NULL` | ID of that supplier or product |
+| `document_name` | varchar(255) | No | Name of the document. A label only, never used to find evidence |
 | `evidence_condition` | varchar(50) | No | One of the [evidence conditions](#evidence-conditions). Default `document_received_unverified` |
 | `issuer_source` | varchar(255) | `""` | Who issued it |
 | `reference_number` | varchar(150) | `""` | Document number |
@@ -233,7 +243,9 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 | `created_at` | timestamptz | No | Created |
 | `updated_at` | timestamptz | No | Last change |
 
-**Open:** this table has no link to `registry_evidenceitem`. An answer finds its evidence by document name and criterion (UNAPPROVED). NEW-36 replaces that with a link by ID.
+**Database rules:** `evidence_item_id`, `subject_type` and `subject_id` are all filled or all empty. The same evidence can be linked only once to one criterion of an assessment. The application does not delete registry evidence that is linked here, unless the whole supplier is deleted.
+
+An answer refers to evidence by ID. It is valid only when the evidence ID, criterion, subject type and subject ID all match (APR-18, NEW-36).
 
 ### Evidence conditions
 
@@ -309,7 +321,7 @@ One row for each version of a requirement (ISSUE-008, ISSUE-042).
 | `id` | uuid | No | Primary key |
 | `requirement_id` | uuid | No | The requirement that was matched |
 | `requirement_version` | integer | No | Its version at that time |
-| `requirement_snapshot_id` | uuid | `NULL` | The stored version row that the run used. `NULL` if that content was never recorded. **Open:** new runs made through the application do not fill this yet (Alok) |
+| `requirement_snapshot_id` | uuid | `NULL` | The stored version row that the run used. Filled when a run is saved (PR #177). `NULL` if that content was never recorded |
 | `status` | varchar(20) | No | `completed` or `failed`. A failed run has no results (D-26) |
 | `engine` | varchar(50) | No | Always `deterministic_rules` for runs made by the application |
 | `rules_version` | varchar(100) | No | Version of the matching rules |
@@ -411,7 +423,7 @@ PostgreSQL does not check what is inside these fields.
 
 | Field | Contents |
 |---|---|
-| Assessment `answers` | One entry per question, `CR-01` to `CR-18`, each with `response` (or `value`) and an optional `evidence_reference`. Either an object keyed by question or a list whose items have `question_id` |
+| Assessment `answers` | One entry per question, `CR-01` to `CR-18`, each with `response` (or `value`), an optional `evidence_id` (the ID of a `registry_evidenceitem` row) and an optional `evidence_reference` (a label). Either an object keyed by question or a list whose items have `question_id` |
 | Requirement `mandatory_criteria` | List of `{criterion_key, operator, value}`, where `value` is an object. Anything else needs manual review |
 | Requirement `preferred_criteria` | List of `{preference_key, value}`, or free text |
 | Requirement `required_evidence` | List of items that name the document (`evidence_type`, `document_type` or `document_name`), say whether it is mandatory (`classification` or `is_mandatory`), and optionally give `verification` (`presence` or `source_check`) and `declaration_permitted` |

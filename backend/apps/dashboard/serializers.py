@@ -41,7 +41,8 @@ AssessmentsByStateSerializer = _choice_count_serializer(
 ReadinessOutcomesSerializer = _choice_count_serializer(
     "ReadinessOutcomeCounts",
     ReadinessOutcome.choices,
-    "Assessments per reviewer-recorded readiness_outcome, excluding archived suppliers. "
+    "Products per current readiness outcome: each product counts once, by its latest Review "
+    "Complete assessment. Products of archived suppliers are excluded. "
     "Categorical counts only; no percentage or score.",
 )
 RequirementsByStatusSerializer = _choice_count_serializer(

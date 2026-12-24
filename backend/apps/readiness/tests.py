@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
-from apps.readiness.models import AssessmentEvidence, ReadinessAssessment, WorkflowState
+from apps.readiness.models import ReadinessAssessment, WorkflowState
 from apps.registry.models import Product, Supplier
 
 ASSESSMENTS = "/api/v1/assessments/"
@@ -283,52 +283,6 @@ class ReadOnlyWorkflowFieldTests(ReadinessWorkflowTestBase):
             event.changes["linked_products"]["after"],
             sorted([str(self.product.pk), str(second.pk)]),
         )
-
-
-class ReferencedEvidenceGateTests(ReadinessWorkflowTestBase):
-    """#103 / M4: a referenced document needs evidence on the same criterion with the same name."""
-
-    def submit(self, assessment):
-        return self.client_as(self.analyst).post(
-            f"{ASSESSMENTS}{assessment.pk}/submit/", {}, format="json"
-        )
-
-    def assessment_referencing(self, document_name):
-        answers = self.complete_answers()
-        answers["CR-13"] = {
-            "response": "Test report available",
-            "evidence_reference": document_name,
-        }
-        return self.make_assessment(answers=answers)
-
-    def test_evidence_with_different_name_on_same_criterion_does_not_satisfy_gate(self):
-        assessment = self.assessment_referencing("missing-report")
-        AssessmentEvidence.objects.create(
-            assessment=assessment, criterion_id="CR-13", document_name="other-report"
-        )
-        response = self.submit(assessment)
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("missing-report", str(response.json()["blocking_reasons"]))
-        assessment.refresh_from_db()
-        self.assertEqual(assessment.workflow_state, WorkflowState.DRAFT)
-
-    def test_same_name_on_different_criterion_does_not_satisfy_gate(self):
-        assessment = self.assessment_referencing("missing-report")
-        AssessmentEvidence.objects.create(
-            assessment=assessment, criterion_id="CR-10", document_name="missing-report"
-        )
-        self.assertEqual(
-            self.submit(assessment).status_code, status.HTTP_400_BAD_REQUEST
-        )
-
-    def test_matching_criterion_and_name_satisfies_gate(self):
-        assessment = self.assessment_referencing("lab-report-2026")
-        AssessmentEvidence.objects.create(
-            assessment=assessment, criterion_id="CR-13", document_name="lab-report-2026"
-        )
-        response = self.submit(assessment)
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
-        self.assertEqual(response.json()["workflow_state"], WorkflowState.SUBMITTED)
 
 
 class NoOpPatchTests(ReadinessWorkflowTestBase):

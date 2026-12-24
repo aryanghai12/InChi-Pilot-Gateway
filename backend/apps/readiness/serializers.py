@@ -5,12 +5,19 @@ from apps.readiness.models import (
     ReadinessAssessment,
     ReadinessOutcome,
 )
+from apps.registry.models import EvidenceSubjectType
 from config.exceptions import ensure_version_current
 
 
 class AssessmentEvidenceSerializer(serializers.ModelSerializer):
     condition_display = serializers.CharField(
         source="get_evidence_condition_display", read_only=True
+    )
+    subject_type = serializers.ChoiceField(
+        choices=EvidenceSubjectType.choices,
+        read_only=True,
+        allow_blank=True,
+        help_text="Copied from the linked evidence record. Blank when none is linked.",
     )
     # NEW-25 / v2.2 §7.1: "Changing an evidence condition creates a new audit event with actor,
     # timestamp and reason." Not stored on the record; it goes into the audit event.
@@ -28,6 +35,9 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
             "id",
             "assessment",
             "criterion_id",
+            "evidence_item",
+            "subject_type",
+            "subject_id",
             "document_name",
             "evidence_condition",
             "condition_display",
@@ -40,9 +50,42 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "created_at", "updated_at")
+        read_only_fields = (
+            "id",
+            "subject_type",
+            "subject_id",
+            "created_at",
+            "updated_at",
+        )
+
+    def _link_evidence(self, attrs):
+        """
+        Copy the subject from the linked registry record (APR-18, NEW-36). The record must be
+        about the assessment's supplier or one of its linked products.
+        """
+        if not {"evidence_item", "assessment"} & attrs.keys():
+            return
+        evidence = attrs.get(
+            "evidence_item", getattr(self.instance, "evidence_item", None)
+        )
+        if evidence is None:
+            attrs["subject_type"], attrs["subject_id"] = "", None
+            return
+        assessment = attrs.get("assessment") or self.instance.assessment
+        if not assessment.covers_subject(evidence.subject_type, evidence.subject_id):
+            raise serializers.ValidationError(
+                {
+                    "evidence_item": [
+                        "This evidence is not about the assessment's supplier or one of its "
+                        "linked products."
+                    ]
+                }
+            )
+        attrs["subject_type"] = evidence.subject_type
+        attrs["subject_id"] = evidence.subject_id
 
     def validate(self, attrs):
+        self._link_evidence(attrs)
         condition_changes = (
             self.instance is not None
             and "evidence_condition" in attrs

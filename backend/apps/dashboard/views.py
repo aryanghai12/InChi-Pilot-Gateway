@@ -12,8 +12,8 @@ on stored records; nothing is cached, estimated or hard-coded (M9-AC3).
 | total_products             | Product           | parent supplier record_status != archived                       |
 | assessments_needing_review | ReadinessAssessment | workflow_state in (submitted, under_review); supplier not archived |
 | assessments_by_state       | ReadinessAssessment | grouped by workflow_state; supplier not archived              |
-| readiness_outcomes         | ReadinessAssessment | readiness_outcome set by a reviewer, grouped; null excluded;  |
-|                            |                   | supplier not archived                                           |
+| readiness_outcomes         | Product           | outcome of the product's latest review_complete assessment,     |
+|                            |                   | grouped; never-reviewed products and archived suppliers excluded |
 | open_requirements          | BuyerRequirement  | requirement_status in (draft, ready_for_matching)               |
 | requirements_by_status     | BuyerRequirement  | all records, grouped by requirement_status                      |
 | work_queue                 | both              | open assessments (submitted, under_review, information_required)|
@@ -26,9 +26,9 @@ supplier is archived, so they agree with total_suppliers and total_products. Onl
 suppliers_by_status reports archived suppliers (as its own "archived" count). Requirements
 are not linked to suppliers and are unaffected.
 
-Counts are per record: a supplier with two assessments contributes two assessment counts.
-UNAPPROVED (D-08): whether readiness_outcomes should count only the latest assessment per
-supplier is an open question for Adrika. Excluded by SCR-01 scope (Adrika, 29 Nov 2026): numeric readiness
+readiness_outcomes counts products: each product once, by its latest completed review (APR-17,
+BNCS, 23 Dec 2026; NEW-35). Earlier reviews are history and are not counted. Every other
+assessment figure counts records: a supplier with two assessments adds two. Excluded by SCR-01 scope (Adrika, 29 Nov 2026): numeric readiness
 averages, match percentages or counts, and opportunity counts (D-24).
 
 Access (M9-AC4): every role allowed by policy "dashboard.view" may already list
@@ -43,6 +43,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import RolePermission
+from apps.dashboard.queries import products_with_current_outcome
 from apps.dashboard.serializers import DashboardSummarySerializer
 from apps.demand.models import BuyerRequirement, RequirementStatus
 from apps.readiness.models import ReadinessAssessment, ReadinessOutcome, WorkflowState
@@ -183,8 +184,8 @@ def build_dashboard_summary(now=None):
             assessments, "workflow_state", WorkflowState.choices
         ),
         "readiness_outcomes": counts_by(
-            assessments.exclude(readiness_outcome__isnull=True),
-            "readiness_outcome",
+            products_with_current_outcome(),
+            "current_outcome",
             ReadinessOutcome.choices,
         ),
         "open_requirements": requirements.filter(

@@ -234,12 +234,19 @@ def evidence_condition(item) -> str:
     return review if review in V22_EVIDENCE_CONDITIONS else NO_RECORDED_CONDITION
 
 
-def _confirmed_failure(item) -> ConfirmedEvidenceFailurePayload | None:
-    """The latest Reviewer-confirmed failure of this evidence (NEW-28, CFG-01), or None."""
+def _confirmed_failure(item, requirement_id) -> ConfirmedEvidenceFailurePayload | None:
+    """
+    The latest Reviewer-confirmed failure of this evidence whose stored scope covers this
+    requirement (NEW-28, CFG-01; APR-43, NEW-39), or None.
+    """
     failures = getattr(item, "confirmed_failures", None)
     if failures is None:
         return None
-    records = list(failures.all()) if hasattr(failures, "all") else list(failures)
+    records = [
+        failure
+        for failure in (failures.all() if hasattr(failures, "all") else failures)
+        if failure.applies_to(requirement_id, item)
+    ]
     if not records:
         return None
     latest = max(records, key=lambda f: (f.confirmed_at, str(f.id)))
@@ -248,19 +255,22 @@ def _confirmed_failure(item) -> ConfirmedEvidenceFailurePayload | None:
     )
 
 
-def _evidence_payload(item) -> EvidencePayload:
+def _evidence_payload(item, requirement_id=None) -> EvidencePayload:
     return EvidencePayload(
         evidence_type=item.document_type or "",
         condition=evidence_condition(item),
         expiry_date=item.expiry_date.isoformat() if item.expiry_date else None,
-        reviewer_confirmed_failure=_confirmed_failure(item),
+        reviewer_confirmed_failure=_confirmed_failure(item, requirement_id),
     )
 
 
 def candidate_from_product(
-    product, assessment: CandidateAssessment | None = None
+    product, assessment: CandidateAssessment | None = None, requirement_id=None
 ) -> SupplierCandidatePayload:
-    """Map a registry Product to the engine candidate payload. Unknown values stay None or empty."""
+    """
+    Map a registry Product to the engine candidate payload. Unknown values stay None or empty.
+    Confirmed evidence failures are sent only for the requirement they were confirmed for.
+    """
     supplier = product.supplier
     evidence = [
         item
@@ -298,16 +308,18 @@ def candidate_from_product(
         lead_time_value=product.lead_time_value,
         lead_time_unit=product.lead_time_unit or "",
         declared_attributes={},
-        evidence=tuple(_evidence_payload(item) for item in evidence),
+        evidence=tuple(_evidence_payload(item, requirement_id) for item in evidence),
     )
 
 
 def build_candidate_payloads(
     products: Iterable,
     assessments_by_product: Mapping[str, CandidateAssessment] | None = None,
+    requirement_id=None,
 ) -> tuple[SupplierCandidatePayload, ...]:
     """Map every product in order. assessments_by_product maps product ID -> the assessment to cite (v1.3)."""
     assessments = assessments_by_product or {}
     return tuple(
-        candidate_from_product(p, assessments.get(str(p.id))) for p in products
+        candidate_from_product(p, assessments.get(str(p.id)), requirement_id)
+        for p in products
     )

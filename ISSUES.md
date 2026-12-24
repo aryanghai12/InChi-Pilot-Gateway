@@ -377,7 +377,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [High] ISSUE-042: Two divergent buyer-requirement schemas; `database/` is still not integrated
 
-**Status:** Open (re-checked 23 Dec). `MatchRun`, `MatchResult`, disposition and seed are now in `backend/` (PRs #141, #148, #151). `database/` is still a separate project with its own requirement models, tested by CI, and the decision on its future is not recorded.
+**Status:** Partly resolved (2026-12-24). `backend/` now has the one demand schema in use, with requirement versions (PRs #172, #174), and CI tests it. `database/` is kept as a project record and marked as not used by the application. Remaining: Aryan records the decision.
 **Labels:** `database` `integration` `M5` `severity:high` `owner:vishal` · **Co-owners:** Abhishek, Alok; Aryan records the decision · **Refs:** v2.2 §2.2, §2.3
 
 **Description.** `database/` is a standalone Django project whose models (versioned requirements, criteria tables, new indexes) the running backend does not use. The backend uses a flat `BuyerRequirement` with JSON criteria and no versions. Work keeps landing in the unused project, and no `MatchRun`, `MatchResult` or disposition model exists in `backend/` for Week 6 (DEP-04).
@@ -391,14 +391,14 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-36: Readiness evidence is matched by document name
 
-**Status:** Open (raised 23 Dec 2026)
+**Status:** Partly resolved in PR #182 (2026-12-24). Assessment evidence links to the registry record by ID, and the gate checks all four IDs. Remaining: the evidence picker on the readiness screen (Priyanka).
 **Labels:** `database` `api` `M4` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (gate, serializer), Priyanka (picker) · **Tester:** Harish · **Refs:** APR-18, v2.2 §7
 
 **Description.** BNCS confirmed that a reference is valid only when `evidence_id`, `criterion_id`, `subject_type` and `subject_id` all match, and that the document name is only a label. Registry evidence has the subject fields. The readiness submission gate still matches on criterion and document name.
 
 **Acceptance**
-- [ ] Assessment evidence references the evidence record by ID; migration with an impact note.
-- [ ] The gate refuses a reference where any of the four IDs differs; renaming a document changes nothing.
+- [x] Assessment evidence references the evidence record by ID; migration with an impact note.
+- [x] The gate refuses a reference where any of the four IDs differs; renaming a document changes nothing.
 
 ---
 
@@ -417,7 +417,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] ISSUE-008: Editing a ready requirement overwrites it; no version history
 
-**Status:** Open (re-checked 23 Dec). A run stores the requirement version number and the versions of its inputs, but not their content, and editing a requirement still overwrites the row.
+**Status:** Resolved in PRs #172, #174 and #177 (2026-12-24). Every edit saves a version, old versions can be read, a material edit of a Ready requirement returns it to Draft, and each new match run links to its requirement version.
 **Labels:** `database` `M5` `severity:medium` `owner:vishal` · **Co-owner:** Abhishek · **Refs:** v2.2 REQ-003, AC-18, AC-21, D-17, D-26
 
 **Description.** `BuyerRequirement.version` is only an optimistic-concurrency counter; edits overwrite the row. Match runs cannot reference the exact input version (AC-18), and D-26 requires a failed run to preserve the input version.
@@ -425,13 +425,13 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 **Fix.** Add a version snapshot model (with ISSUE-042); a material edit to a ready requirement creates a new version or returns it to Draft; runs store the version ID.
 
 **Acceptance**
-- [ ] Old versions are retrievable after an edit; tests added.
+- [x] Old versions are retrievable after an edit; tests added.
 
 ---
 
 ### [Medium] ISSUE-030: Product origin defaults to "India"; no certifications field
 
-**Status:** Open (re-checked 23 Dec): `Product.origin` still defaults to `India`.
+**Status:** Partly resolved in PR #173 (2026-12-24). A blank origin is stored as blank. Remaining: the screens show it as "Not provided" (PR #178, Priyanka), and Adrika and Alok agree how certificates are stored.
 **Labels:** `database` `M3` `severity:medium` `owner:vishal` · **Co-owners:** Adrika, Alok · **Refs:** v2.2 PRD-016, §10.1
 
 **Description.** Re-verified 30 Nov: a product created without `origin` reads back as `India` (`registry/models.py` line 132); `currency` defaults to USD. A mandatory origin rule could see a false Pass. Certifications exist only in evidence text.
@@ -447,7 +447,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-04: Align category and other controlled values; add the Buyer Organisation entity
 
-**Status:** Partly resolved (re-checked 23 Dec). Done: `product_type_code` and `price_unit` on products and requirements (PRs #141, #159, #160). Remaining: `QuantityUnit` still has `MT`, `KG`, `PIECES`, `BOXES`, `CONTAINERS`; lead time still allows weeks and months; countries are free text; `demand.ProductCategory` still has seven categories. Supplier types and Buyer Organisation stay as built (APR-04, approved).
+**Status:** Partly resolved in PR #173 (2026-12-24). Approved unit, day, country and category codes are in the backend; other values are kept and flagged, never converted. Remaining: the screens (PR #178, Priyanka), and Alok confirms the codes of the four inactive categories.
 **Labels:** `database` `v2.2` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (serializers), Alok (engine category rule), Priyanka (pickers) · **Refs:** D-02, CRQ-001, v2.2 §5.1, BYR-001–003, D-23
 
 **Description**
@@ -462,7 +462,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Acceptance**
 - [ ] Registry, demand and engine share the approved unit, lead-time and country codes; migration plus impact note reviewed by Abhishek, Alok and Harish.
-- [ ] Legacy values are flagged, and a test proves none is converted or silently mapped.
+- [x] Legacy values are flagged, and a test proves none is converted or silently mapped.
 - [x] Price unit stored on products and requirements (checked 23 Dec).
 - [ ] The five approved categories (D-02) shared by all three; only `AGRICULTURE_FOOD` active and offered in the demonstration; `CUMIN_SEEDS` and `BLACK_PEPPER` stored as product types.
 - [x] Supplier types and Buyer Organisation as built: approved by BNCS (APR-04, APR-13, 23 Dec 2026).
@@ -471,19 +471,19 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Low] ISSUE-031: Seed criteria use `unknown_policy="exclude"` and inconsistent country codes
 
-**Status:** Open (re-checked 23 Dec): `database/` seed line 206 unchanged. The backend seed (PR #141) does not use it.
+**Status:** Resolved in PR #182 (2026-12-24). The backend seed replaces the old one (PR #141). A test runs the real rules engine on the seeded records.
 **Labels:** `database` `severity:low` `owner:vishal` · **Refs:** v2.2 §9.3
 
 **Description.** `database/apps/demand/management/commands/seed_demo.py` (lines 205–206) sets `unknown_policy="exclude"` and compares `"IN"`, while the registry stores "India". Under v2.2 an unknown mandatory value means INFORMATION_REQUIRED.
 
 **Acceptance**
-- [ ] Seeded requirements demonstrate v2.2 unknown handling (moot if ISSUE-029 replaces this seed).
+- [x] Seeded requirements demonstrate v2.2 unknown handling (moot if ISSUE-029 replaces this seed).
 
 ---
 
 ### [Low] ISSUE-032: Database integration and backup notes are stale
 
-**Status:** Partly resolved in PR #123 (merged 9 Dec 2026). Re-checked 23 Dec: `backend-integration-notes.md` still refers to `database_backup_temp/` (lines 5, 63) and `DB_PORT=5433` (line 34), and `test-evidence.md` line 116 to port 5433.
+**Status:** Partly resolved in PR #176 (2026-12-24). `docs/data/backup-and-restore.md` was followed command by command and works. The older notes in `database/docs/` are kept as a record. Remaining: Ajendra and Harish confirm this is enough.
 **Labels:** `docs` `severity:low` `owner:vishal`
 
 **Description.** `database/docs/backend-integration-notes.md` refers to `database_backup_temp/` and `DB_PORT=5433`; `backup-recovery.md` and `test-evidence.md` also cite port 5433. The package is `database/` and Compose uses 5432.

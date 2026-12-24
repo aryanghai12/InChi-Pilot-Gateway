@@ -375,12 +375,36 @@ class EvidenceItem(models.Model):
 
 
 class ConfirmedEvidenceFailure(models.Model):
+    """
+    A Reviewer's confirmation that one evidence record fails for one buyer requirement
+    (CFG-01). Append-only. It applies only within the scope stored here (APR-43, NEW-39).
+    """
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     evidence_item = models.ForeignKey(
         EvidenceItem,
         on_delete=models.PROTECT,
         related_name="confirmed_failures",
     )
+    # Scope. Empty on confirmations made before NEW-39: they apply to no requirement until a
+    # Reviewer confirms again. The tested lot is added with NEW-40.
+    requirement = models.ForeignKey(
+        "demand.BuyerRequirement",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="confirmed_evidence_failures",
+    )
+    subject_type = models.CharField(
+        max_length=20,
+        choices=EvidenceSubjectType.choices,
+        blank=True,
+        default="",
+    )
+    subject_id = models.UUIDField(null=True, blank=True)
+    # The document's dates when the failure was confirmed. History only: never compared.
+    issue_date = models.DateField(null=True, blank=True)
+    expiry_date = models.DateField(null=True, blank=True)
     criterion_id = models.CharField(max_length=100)
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -406,7 +430,38 @@ class ConfirmedEvidenceFailure(models.Model):
                 condition=models.Q(reason__regex=r"\S"),
                 name="registry_confirmed_failure_reason_nonempty",
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        requirement__isnull=True,
+                        subject_type="",
+                        subject_id__isnull=True,
+                        issue_date__isnull=True,
+                        expiry_date__isnull=True,
+                    )
+                    | models.Q(
+                        requirement__isnull=False,
+                        subject_type__in=EvidenceSubjectType.values,
+                        subject_id__isnull=False,
+                    )
+                ),
+                name="registry_confirmed_failure_scope_complete",
+            ),
         ]
+
+    def applies_to(self, requirement_id, evidence) -> bool:
+        """
+        True if this failure counts for the requirement, given the evidence as it is now.
+
+        The failure stays with its evidence record: it does not end on expiry or when the
+        dates are corrected. A renewed document is a new record (APR-43, BNCS 25 Dec 2026).
+        """
+        return (
+            self.requirement_id is not None
+            and str(self.requirement_id) == str(requirement_id)
+            and self.subject_type == evidence.subject_type
+            and self.subject_id == evidence.subject_id
+        )
 
     def save(self, *args, **kwargs):
         if self.pk and ConfirmedEvidenceFailure.objects.filter(pk=self.pk).exists():

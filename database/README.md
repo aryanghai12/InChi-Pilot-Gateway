@@ -1,3 +1,52 @@
+# InChi database: start here
+
+**Owner:** Vishal Chauhan, Data and Platform Services Engineer
+
+This page links to everything about the InChi database. The tables that the application uses are defined in `backend/`, because Django keeps them next to the code that uses them. **Make database changes there, not in this folder's `apps/`.**
+
+## Live database (used by the application)
+
+PostgreSQL 17 with pgvector, run as the `db` service in [`docker-compose.yml`](../docker-compose.yml).
+
+| Area | What it stores | Tables | Changes |
+|---|---|---|---|
+| Suppliers, products, evidence | Records, evidence documents, confirmed evidence failures | [models](../backend/apps/registry/models.py) | [migrations](../backend/apps/registry/migrations/) |
+| Readiness | Assessments and their linked evidence | [models](../backend/apps/readiness/models.py) | [migrations](../backend/apps/readiness/migrations/) |
+| Buyer requirements | Requirements and their version history | [models](../backend/apps/demand/models.py) | [migrations](../backend/apps/demand/migrations/) |
+| Matching | Match runs, results and reviewer decisions | [models](../backend/apps/matching/models.py) | [migrations](../backend/apps/matching/migrations/) |
+| Audit | Append-only history of actions | [models](../backend/apps/audit/models.py) | [migrations](../backend/apps/audit/migrations/) |
+| Users | Accounts and roles | [models](../backend/apps/accounts/models.py) | [migrations](../backend/apps/accounts/migrations/) |
+
+- **Demo data:** [`seed_demo`](../backend/apps/matching/management/commands/seed_demo.py) (synthetic only)
+- **Dashboard queries:** [`queries.py`](../backend/apps/dashboard/queries.py)
+- **Approved codes** (units, countries, categories): [`controlled_values.py`](../backend/apps/registry/controlled_values.py)
+
+## Guides and evidence
+
+| Document | Use it to |
+|---|---|
+| [Data dictionary](../docs/data/data-dictionary.md) | Look up any table or field |
+| [Backup and restore guide](../docs/data/backup-and-restore.md) | Back up the database and get it back |
+| [Restore evidence](../docs/data/application-restore-evidence.md) and [check script](../docs/data/check-backup-restore.sh) | See and repeat the restore test |
+| [Simultaneous-change tests](../backend/apps/registry/tests/test_simultaneous_changes.py) | See that two people editing at once do not overwrite each other |
+
+**Migration notes** (what each change does to existing data): [requirement versions](../docs/data/ISSUE-008-migration-impact.md), [approved codes and origin](../docs/data/NEW-04-ISSUE-030-migration-impact.md), [evidence linked by ID](../docs/data/NEW-36-migration-impact.md), [scope of a confirmed failure](../docs/data/NEW-39-migration-impact.md)
+
+## Early design and prototype (Weeks 1 to 6)
+
+Kept as a project record. The application does not use these files.
+
+| Files | Content |
+|---|---|
+| [`docs/`](docs/) | Field mappings, first data dictionary, index review, first backup and test notes |
+| [`apps/`](apps/) | Prototype models, migrations and tests. CI still runs the buyer-requirement tests |
+| [`seed/`](seed/) | Synthetic sample data |
+| [`config/`](config/), [`docker-compose.yml`](docker-compose.yml) | Prototype database connection. The setup guide is below |
+
+---
+
+> **The rest of this page is the original prototype setup guide.** To run the application, follow [`docs/IMPLEMENTATION.md`](../docs/IMPLEMENTATION.md) instead.
+
 # InChi Pilot Gateway — Centralized PostgreSQL Database Configuration
 
 This repository provides a centralized, reusable PostgreSQL database connection configuration using Docker Compose and Django. It is built for the **InChi Pilot Gateway** data platform to provide all backend engineers with a consistent, isolated, and persistent local database environment.
