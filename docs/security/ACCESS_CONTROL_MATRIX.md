@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Governing Authority** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §4, §4.2 (Target 5-Role Standard); [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §5 & [`../../backend/apps/accounts/policy.py`](../../backend/apps/accounts/policy.py) (Active 3-Role Interim Implementation) |
-| **Status** | Dual-Model Reference (Week 8 handover, re-verified 16 Dec 2026 against `policy.py` on `main` `379b814`): **Target Baseline v2.2 (5 Roles)** vs **Currently Implemented Code (3 Roles, Pending Decision D-22 / `NEW-05`)** |
+| **Status** | **Three roles approved as built** (D-22, D-09; APR-01, APR-02; difference from v2.2 approved as CRQ-002, APR-12), per the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recorded by Aryan in PR #143). Re-verified 24 Dec 2026 against `policy.py` on `main` `c54f264`. §4 is the approved model; §2 and §3 keep the v2.2 five-role standard for reference only. `policy.py` still carries its `UNAPPROVED` marker until Abhishek removes it (NEW-05). |
 | **Enforcement Point** | `backend/apps/accounts/policy.py` (Abhishek Kumar) |
 | **Reviewers** | Adrika T Kumar (Product UX), Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
 
@@ -26,7 +26,7 @@ The InChi Pilot Gateway enforces access control strictly according to these foun
 
 ---
 
-## 2. Target Model: Baseline v2.2 Five Roles (§4 — Pending `D-22`)
+## 2. Reference Only: Baseline v2.2 Five Roles (§4 — Not Adopted, CRQ-002)
 
 Baseline v2.2 §4 defines **five target internal roles** for the InChi Pilot:
 
@@ -40,9 +40,9 @@ Baseline v2.2 §4 defines **five target internal roles** for the InChi Pilot:
 
 ---
 
-## 3. Target Permissions Matrix (Baseline v2.2 §4.2 — Pending `D-22`)
+## 3. Reference Only: Baseline v2.2 §4.2 Matrix (Not Adopted, CRQ-002)
 
-This matrix reflects **Baseline v2.2 §4.2 verbatim**. Deviations (such as keeping `Administrator` read-only on commercial records per `MVP_FEATURES §5` open point 2) require a recorded `D-22` decision or `CRQ-###` (v2.2 §15.3).
+This matrix reflects **Baseline v2.2 §4.2 verbatim**. BNCS approved the three-role model as built instead (D-22, CRQ-002, 23 Dec 2026), including the read-only Administrator on commercial records, so this table is kept for reference only.
 
 | Action | Administrator | Data Contributor | Analyst | Reviewer | Viewer | Governed Test ID |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -60,37 +60,37 @@ This matrix reflects **Baseline v2.2 §4.2 verbatim**. Deviations (such as keepi
 
 ---
 
-## 4. Currently Implemented Model: Interim 3 Roles (`backend/apps/accounts/policy.py`)
+## 4. Approved Model: Three Roles as Built (`backend/apps/accounts/policy.py`)
 
-As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`, marked `UNAPPROVED = True` pending `D-09`/`D-22`), the running application enforces **three roles**:
+As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`), the running application enforces **three roles**. BNCS approved them and the matrix as built on 23 Dec 2026 (D-22, D-09). The `UNAPPROVED = True` marker in `policy.py` is removed by Abhishek under NEW-05, and the `opportunity` entries are to be marked `INACTIVE: Phase 2 (D-24), no routes`:
 * `Role.PLATFORM_ADMIN` (`platform_admin`)
 * `Role.COMMERCIAL_ANALYST` (`commercial_analyst`)
 * `Role.REVIEWER` (`reviewer`)
 
-### 4.1 Authoritative As-Built Permissions Table (Enforced Today in `policy.py`)
+### 4.1 Approved As-Built Permissions Table (Enforced in `policy.py`)
 
 | Resource (`policy_resource`) | Actions Implemented | `platform_admin` | `commercial_analyst` | `reviewer` | Verified Security Tests |
 |---|---|---|---|---|---|
 | **Users** (`user`) | `list`, `create`, `retrieve`, `update`, `deactivate`, `activate` *(reactivation, `ISSUE-010`)* | **Yes** *(blocks self-deactivate / self-role-change)* | **No (403)** | **No (403)** | `test_sec_05`, `07`, `16`, `25`, `PR109ReviewFollowUpTests` |
 | **Suppliers** (`supplier`) | `list`, `retrieve` / `create`, `update`, `complete`, `archive` | **Read only** *(403 on write/archive)* | **Full** (`create`, `update`, `complete`, `archive`) | **Read only** *(403 on write)* | `test_sec_06`, `test_sec_25` |
 | **Products** (`product`) | `list`, `retrieve` / `create`, `update` | **Read only** *(403 on write)* | **Full** (`create`, `update`) | **Read only** *(403 on write)* | `test_sec_25` |
-| **Evidence Metadata** (`evidence`) | `list`, `retrieve` / `create`, `update` / `verify` | **Read + `verify`** *(403 on create/update; `NEW-27`)* | `create`, `update`, `verify` | **Read only** *(403 on `verify` since `NEW-27`)* | `test_issue_86_*`, `test_sec_25` |
+| **Evidence Metadata** (`evidence`) | `list`, `retrieve` / `create`, `update` / `verify` / `confirm_failure`, `confirmed_failures` (`NEW-28`) | **Read + `verify`** *(403 on create/update and `confirm_failure`; `NEW-27`)* | `create`, `update`, `verify` *(403 on `confirm_failure`)* | **Read + `confirm_failure`** *(403 on `verify` since `NEW-27`)*; reason mandatory, audited | `test_issue_86_*`, `test_sec_25`, `test_confirm_failure_api.py` (PR #153); live retest 21 Dec |
 | **Readiness Assessment** (`assessment`) | `list`, `retrieve` / `create`, `update`, `submit` / `review` (`start-review`, `complete-review`), `request_info` | **Read only** *(403 on write/review)* | `create`, `update`, `submit` *(403 on `review` & `request_info`)* | **Read + `review` & `request_info`** *(blocks self-review)* | `test_sec_11`, `12`, `23`, `24`, `25`, `26` |
 | **Buyer Requirements** (`requirement`) | `list`, `retrieve` / `create`, `update`, `mark_ready`, `close` | **Read only** *(403 on write)* | **Full** (`create`, `update`, `mark_ready`, `close`) | **Read only** *(403 on write)* | `test_sec_13`, `test_sec_25` |
-| **Match Runs** (`match_run`) | `list`, `retrieve` / `create` *(M6 API pending integration)* | **Read only** | **Read + `create`** | **Read + `create`** | `policy.py` defined |
-| **Match Dispositions** (`disposition`) | `list`, `retrieve` / `create` *(M7 API pending integration)* | **Read only** *(403 on `create`)* | **Read only** *(403 on `create`)* | **Read + `create`** | `test_sec_18` |
-| **Opportunities** (`opportunity`) | `list`, `retrieve` / `create`, `update`, `transition`, `close` *(M8 pending `D-24`)* | **Read only** | `create`, `update`, `transition` | `transition`, `close` | `policy.py` defined |
+| **Match Runs** (`match_run`) | `list`, `retrieve` / `create`, `retry` (API live, PR #148) | **Read only** *(403 on `create`/`retry`)* | **Read + `create`, `retry`** | **Read + `create`, `retry`** | `apps/matching` tests (PR #148); live retest 21 Dec. No throttle (F4, R11 accepted) |
+| **Match Dispositions** (`disposition`) | `list`, `retrieve` / `create` (API live, PR #153; append-only, `PUT`/`PATCH`/`DELETE` 405) | **Read only** *(403 on `create`)* | **Read only** *(403 on `create`)* | **Read + `create`** *(reason mandatory; Accept only for `ELIGIBLE`)* | `test_sec_18`, `test_dispositions_api.py` (PR #153); live retest 21 Dec |
+| **Opportunities** (`opportunity`) | `list`, `retrieve` / `create`, `update`, `transition`, `close` — **inactive: Phase 2 (D-24), no routes** | **Read only** | `create`, `update`, `transition` | `transition`, `close` | `policy.py` defined only; no endpoint |
 | **Dashboard** (`dashboard`) | `view` | **Yes** | **Yes** | **Yes** | `policy.py` defined |
 | **Audit Events** (`audit_event`) | `list`, `retrieve` | **Yes (All)** | **Read only (Business records)** *(404 on `login`/`user`/`access_control`)* | **Read only (Business records)** *(404 on `login`/`user`/`access_control`)* | `test_audit_api` (PR #110), `test_sec_31`, `test_sec_37` |
 
-### 4.2 Interim-to-Target Transition Mapping (`D-22` / `NEW-05`)
+### 4.2 Mapping to the v2.2 Roles (Approved Difference, CRQ-002)
 
 | Baseline v2.2 Target Role | Current Interim Role in Code | Transition Gap & Reconciliation Note |
 |---|---|---|
-| **Administrator** | `platform_admin` | **Policy difference to decide under D-22:** `policy.py` restricts `platform_admin` to user administration and read-only commercial views (`MVP_FEATURES §5` least privilege), whereas v2.2 §4.2 grants operational `Yes` permissions. |
+| **Administrator** | `platform_admin` | **Approved difference (D-22, 23 Dec):** `policy.py` restricts `platform_admin` to user administration and read-only commercial views (`MVP_FEATURES §5` least privilege), whereas v2.2 §4.2 grants operational `Yes` permissions. |
 | **Data Contributor** & **Analyst** | `commercial_analyst` (Combined) | Currently combines contributor drafting with commercial analysis (`NEW-05`). Additionally, `1d0bbe8` gates `assessments/{id}/start-review/` to `Role.REVIEWER` (`UNAPPROVED` note in `policy.py`, whereas v2.2 §8.1 names `Analyst`). |
 | **Reviewer** | `reviewer` | Matches baseline for readiness outcomes and match dispositions (`test_sec_18`, `test_sec_26`). Since `NEW-27` the Reviewer no longer records registry evidence conditions (`verify` is Analyst + Administrator, v2.2 §4.2 / §7.1). |
-| **Viewer** | *Not yet implemented* | Unauthenticated callers return 401; read-only `Viewer` permissions (`AC-22`, `SEC-01`) cannot be tested until `D-22` adds the role. |
+| **Viewer** | *No MVP role (D-22)* | Not part of the approved model. Unauthenticated callers return 401; `AC-22` and `SEC-01` are re-scoped to the three roles (NEW-05, Harish). |
 
 ---
 
