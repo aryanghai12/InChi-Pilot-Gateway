@@ -60,6 +60,16 @@ PRODUCT_TYPE_CODE_PARAMETER = OpenApiParameter(
 )
 
 
+def lock_for_change(queryset, action):
+    """
+    Lock the record a request is about to change, so a simultaneous change waits and then sees
+    the first one. Only for actions that already run in a transaction.
+    """
+    if action in ("update", "partial_update", "complete", "archive"):
+        return queryset.select_for_update(of=("self",))
+    return queryset
+
+
 class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     M2: Supplier Registry ViewSet.
@@ -76,7 +86,7 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     search_fields = ("legal_name", "trade_name", "contact_name", "industry_description")
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = lock_for_change(super().get_queryset(), self.action)
         status_param = self.request.query_params.get("status")
         country_param = self.request.query_params.get("country")
         type_param = self.request.query_params.get("type")
@@ -234,7 +244,7 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     )
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = lock_for_change(super().get_queryset(), self.action)
         supplier_id = self.request.query_params.get("supplier_id")
         category = self.request.query_params.get("category")
         translation_status = self.request.query_params.get("translation_status")
@@ -310,7 +320,7 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     policy_resource = "evidence"
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = lock_for_change(super().get_queryset(), self.action)
         supplier_id = self.request.query_params.get("supplier_id")
         product_id = self.request.query_params.get("product_id")
 
