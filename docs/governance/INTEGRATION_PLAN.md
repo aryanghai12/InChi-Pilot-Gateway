@@ -4,7 +4,7 @@
 |---|---|
 | **Owner** | Aryan Ghai, Technical Project Coordinator |
 | **Contract owners** | Abhishek (Django API, IF-01–IF-04, IF-07, IF-08), Priyanka (frontend consumer), Vishal (models, audit storage), Alok (IF-05 engine), Harish (contract tests), Ajendra (security review) |
-| **Last updated** | 23 December 2026: IF-01 to IF-05 and IF-08 re-checked against `main` at `d3f38d5`; gate outcomes and §8 added from the BNCS response of 23 Dec ([record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Previously 14 December 2026: BNCS confirmation of v1.3 applied ([record](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)); §7 Week 8 sequence added; PRs #126 and #132 (frontend, merged 11 and 13 Dec) reflected. Previously 11 December 2026: BNCS matching-configuration directions applied to IF-04, IF-05 and IF-08 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), PR #108 reflected, §6 added. Previously 8 December 2026 (Week 7): IF-03, IF-04, IF-05, IF-06, IF-07 and IF-08 updated after PRs #113, #116 and #118 (merged 8 Dec), checked against source and the test suites; BNCS matching decisions of 8 Dec applied ([record](BNCS_DECISIONS_2026-12-08_MATCHING.md)); §5 Week 7 sequence added. Previously 2 December 2026: IF-06 read API and IF-07 updated after PR #110 (merged 1 Dec), checked against source and the backend test suites. Earlier wiring was verified against the running stack on 21 November 2026 ([audit §1](AUDIT_2026-11-21.md#1-checks-actually-run)); the Compose stack was not re-run. |
+| **Last updated** | 24 December 2026: PRs #165 and #166 (merged 23 Dec) reflected in IF-02, IF-05, §8 and §9, checked on `main` at `c54f264`; NEW-44 added. Previously 23 December 2026: IF-01 to IF-05 and IF-08 re-checked against `main` at `d3f38d5`; gate outcomes and §8 added from the BNCS response of 23 Dec ([record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Previously 14 December 2026: BNCS confirmation of v1.3 applied ([record](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)); §7 Week 8 sequence added; PRs #126 and #132 (frontend, merged 11 and 13 Dec) reflected. Previously 11 December 2026: BNCS matching-configuration directions applied to IF-04, IF-05 and IF-08 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), PR #108 reflected, §6 added. Previously 8 December 2026 (Week 7): IF-03, IF-04, IF-05, IF-06, IF-07 and IF-08 updated after PRs #113, #116 and #118 (merged 8 Dec), checked against source and the test suites; BNCS matching decisions of 8 Dec applied ([record](BNCS_DECISIONS_2026-12-08_MATCHING.md)); §5 Week 7 sequence added. Previously 2 December 2026: IF-06 read API and IF-07 updated after PR #110 (merged 1 Dec), checked against source and the backend test suites. Earlier wiring was verified against the running stack on 21 November 2026 ([audit §1](AUDIT_2026-11-21.md#1-checks-actually-run)); the Compose stack was not re-run. |
 | **Rule** | A contract changes only with its consumer's agreement, is versioned or backward-compatible, and the OpenAPI file is regenerated in the same PR (AGENTS.md §B rule 4). |
 
 ---
@@ -45,14 +45,14 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 - `/api/v1/products/` CRUD, linked to a supplier (AC-02).
 - `/api/v1/evidence/` evidence metadata only (D-10).
 - `product_type_code` (`CUMIN_SEEDS`, `BLACK_PEPPER`), price unit and the evidence subject fields are stored. `POST /api/v1/evidence/{id}/verify/`, `POST {id}/confirm-failure/` and `GET {id}/confirmed-failures/` are Reviewer actions (NEW-28).
-- **Open:** legacy code values (NEW-04); the verify API still has a default evidence condition (NEW-37); a confirmed failure reaches more requirements than BNCS wants (NEW-39). Supplier types stay as built (D-23, APR-04, approved).
+- **Open:** legacy code values (NEW-04); the verify API still has a default evidence condition (NEW-37; the screen always sends one since PR #166); a confirmed failure reaches more requirements than BNCS wants (NEW-39). Supplier types stay as built (D-23, APR-04, approved).
 
 ### IF-03 China-readiness assessment — Live
 
 - `GET /api/v1/assessments/criteria/` (CR-01–CR-18 definitions).
 - `/api/v1/assessments/` CRUD; `GET {id}/submission-gate/`; `POST {id}/submit/`; `POST {id}/request-information/`; `POST {id}/complete-review/` (outcome + reason; reviewer cannot review own submission).
 - `/api/v1/assessment-evidence/` evidence conditions per criterion (nine v2.2 codes).
-- **Since PR #118 (8 Dec):** `criteria/` serves the 18 v2.2 §6 questions verbatim (checked against Adrika's CR wording sheet); PATCH/PUT only in Draft and Information Required; a changed evidence condition needs `change_reason` and is audited; tests are collected by `pytest apps`. **Open:** evidence references must match on IDs, not on document name (NEW-36). Role checks follow the three roles as built (D-22, approved, APR-01). CR-05 is asked but does not block submission (D-03, APR-07, approved 23 Dec); the screen still has to follow this (NEW-43).
+- **Since PR #118 (8 Dec):** `criteria/` serves the 18 v2.2 §6 questions verbatim (checked against Adrika's CR wording sheet); PATCH/PUT only in Draft and Information Required; a changed evidence condition needs `change_reason` and is audited; tests are collected by `pytest apps`. **Open:** evidence references must match on IDs, not on document name (NEW-36). Role checks follow the three roles as built (D-22, approved, APR-01). CR-05 is asked but does not block submission (D-03, APR-07, approved 23 Dec); the screen still has to follow this (NEW-43, open PR #167). `complete-review/` accepts Ready for Matching with CR-05 blank; the review-stage rule is to be defined (NEW-44).
 
 ### IF-04 Buyer requirement — Live
 
@@ -61,7 +61,7 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 
 ### IF-05 Django ↔ matching engine — Live
 
-- **Provider:** `GET http://matching:8001/health`, `POST http://matching:8001/match`. Contract version **`0.4.0`**, rules version **`v2.2-rules-r2`** (PR #130, 14 Dec; PR #140, 17 Dec; [docs/ai/MATCHING_CONTRACT.md](../ai/MATCHING_CONTRACT.md)). Open PR #165 proposes contract `0.5.0` and rules `r3` for the product-type gate (NEW-38, CRQ-004). It is not on `main`.
+- **Provider:** `GET http://matching:8001/health`, `POST http://matching:8001/match`. Contract version **`0.5.0`**, rules version **`v2.2-rules-r3`** (PR #165, merged 23 Dec; [docs/ai/MATCHING_CONTRACT.md](../ai/MATCHING_CONTRACT.md)). It adds the product-type gate (CRQ-004) and sends no default evidence condition. Previously `0.4.0` / `v2.2-rules-r2` (PRs #130 and #140).
 - **Consumer:** `backend/apps/matching/integrations/ai_engine_client.py` with `services/request_builder.py`, `supplier_selector.py`, `result_handler.py` and `matching_service.run_matching()`, which cross-checks the response against the request (#119, #120) and fails the run on any mismatch.
 - **BNCS, 8 Dec 2026:** rules-only with no AI influence reconfirmed; semantic similarity not approved. The unapproved module and its settings are removed (NEW-29; PRs #140, #150, #157, #164).
 - **BNCS, 11 Dec 2026 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)):** comparable contradictions may Fail automatically (CFG-02), and only a mandatory-evidence failure needs Reviewer confirmation (NEW-28). The contract carries what each evidence criterion accepts, the price unit and the approved codes (NEW-30, done). Django filters candidates before the call and stores who was left out and why (CFG-05, NEW-31, done).
@@ -209,12 +209,13 @@ BNCS approved the **sequence only** on 23 Dec (APR-41). It does not extend the p
 | — | Done 23 Dec: request v1.2 corrected and finalised | Aryan | — |
 | 1 | Merge PR #143 after independent review | Aryan → Adrika | Review |
 | 1 | Require passing CI, an up-to-date branch and one independent approval on `main` (NEW-41) | Aryan → Ajendra | — |
-| 1 | Review and merge the product-type gate, PR #165 (NEW-38) | Alok; reviews by Abhishek, Harish | CRQ-004 |
+| — | Done 23 Dec: product-type gate merged (PR #165, NEW-38 closed) and Record Condition screen merged (PR #166) | Alok; Priyanka | — |
 | 2 | Assurance level, dashboard status per product, evidence references, no default condition (NEW-34 to NEW-37) | Abhishek, Vishal, Priyanka, Alok | — |
-| 2 | Remove the `UNAPPROVED` marker (NEW-05); make the readiness screen follow APR-07 (NEW-43) | Abhishek; Priyanka | — |
+| 2 | Remove the `UNAPPROVED` marker (NEW-05); make the readiness screen follow APR-07 (NEW-43, open PR #167) | Abhishek; Priyanka | — |
+| 2 | Define how complete answers are ensured before Ready for Matching: backend check or Reviewer procedure (NEW-44) | Adrika; then Abhishek if it is a backend check; Harish tests | — |
 | 2 | Limit what a confirmed evidence failure reaches (NEW-39) | Abhishek, Vishal, Alok, Priyanka | — |
 | 2 | Engine token (ISSUE-048, TD-13) | Alok, Abhishek → Ajendra | — |
-| 3 | Dictionary attributes and laboratory-report validity (NEW-32, NEW-40) | Vishal, Alok, Adrika | BNCS approves dictionary v0.9 (APR-14) |
+| 3 | Dictionary attributes and laboratory-report validity (NEW-32, NEW-40) | Vishal, Alok, Adrika | BNCS approves the dictionary (APR-14) |
 | 4 | Final commit, full regression on PostgreSQL and Compose, live demonstration, UAT | Harish, Adrika | Rows 1 to 3 |
 | 5 | Handover packs, attestations, build tag and Final Closure Confirmation | Pack owners, Aryan → BNCS | Row 4 |
 
@@ -222,15 +223,15 @@ BNCS approved the **sequence only** on 23 Dec (APR-41). It does not extend the p
 
 ## 9. What each member does next
 
-Written 23 December 2026 after BNCS approved request v1.2. Work in order from top to bottom; details and acceptance checks are in [ISSUES.md](../../ISSUES.md). No dates are given, because BNCS has not set the new end date (D-30).
+Written 23 December 2026 after BNCS approved request v1.2; updated 24 December. Work in order from top to bottom; details and acceptance checks are in [ISSUES.md](../../ISSUES.md). No dates are given, because BNCS has not set the new end date (D-30).
 
 | Member | Build or fix now | Then, for closure |
 |---|---|---|
 | **Aryan** | Merge PR #143 after an independent review. Set the `main` ruleset (NEW-41). Get from BNCS: extension and end date, Programme Sponsor, dictionary answer, original D-02 approval (NEW-03) | Handover index, runbook, limitations register, Phase 2 backlog and final report. Chase missing weekly reports (NEW-08). Tag `v0.1-pilot`. Obtain the Final Closure Confirmation |
-| **Alok** | Bring PR #165 up to date and merge it (NEW-38). Do the matching side of assurance level and confirmed failures (NEW-34, NEW-39). Build the engine token with Abhishek (ISSUE-048) | After APR-14: the six attributes and the 90-day rule (NEW-40). Rerun the evaluation pack on the final commit (NEW-42). Technical attestation |
-| **Abhishek** | Scope of a confirmed failure (NEW-39), first. Assurance level (NEW-34), dashboard per product (NEW-35), no default condition (NEW-37), `UNAPPROVED` marker (NEW-05). Review PR #165. Send the engine token (ISSUE-048) | Criteria validation (ISSUE-046). Ruff clean-up (NEW-19). Update `BACKEND_HANDOVER.md`. Technical attestation |
+| **Alok** | Finish the handover notes (open PR #168). Do the matching side of assurance level and confirmed failures (NEW-34, NEW-39). Build the engine token with Abhishek (ISSUE-048) | After APR-14: the six attributes and the 90-day rule (NEW-40). Rerun the evaluation pack on the final commit (NEW-42). Technical attestation |
+| **Abhishek** | Scope of a confirmed failure (NEW-39), first. Assurance level (NEW-34), dashboard per product (NEW-35), no default condition (NEW-37), `UNAPPROVED` marker (NEW-05). Send the engine token (ISSUE-048) | Criteria validation (ISSUE-046). Ruff clean-up (NEW-19). Update `BACKEND_HANDOVER.md`. Technical attestation |
 | **Vishal** | Settle the `database/` project and one requirement schema (ISSUE-042) with version history (ISSUE-008). Evidence linked by four IDs (NEW-36). Units, days, countries, categories (NEW-04). Origin default (ISSUE-030) | After APR-14: test date and lot number (NEW-40). PostgreSQL concurrency, restore and post-restore audit tests. Data dictionary and backup guide for the application database (ISSUE-032). Technical attestation |
-| **Priyanka** | Merge PR #166 after review. CR-05 no longer blocks Submit (NEW-43). Two separate assurance inputs (NEW-34), dashboard labels (NEW-35), evidence picker (NEW-36), confirmed-failure scope (NEW-39). Hide or label `/opportunities` | Live check of the disposition screen. The four npm findings. Structured criteria inputs after APR-14 (ISSUE-046). Week 8 report. Technical attestation |
-| **Adrika** | Follow the dictionary answer (APR-14) and correct its 90-day date to the matching evaluation date (NEW-32). Write the matching acceptance wording for BNCS (APR-20, NEW-15) | Create `docs/product/` with the UX pack and user guide (ISSUE-021). Run UAT with Harish. Reports for Weeks 5 to 8 |
-| **Harish** | Review PR #165 (EV-18) and tests for NEW-34 to NEW-39 and NEW-43. Replace the skipped matching and disposition tests | Ruff in CI after NEW-19 (ISSUE-045). Full regression on the final commit with PostgreSQL and Compose. Live journey and UAT record. Demo script, QA report and attestation |
+| **Priyanka** | CR-05 no longer blocks Submit (NEW-43, open PR #167). Two separate assurance inputs (NEW-34), dashboard labels (NEW-35), evidence picker (NEW-36), confirmed-failure scope (NEW-39). Hide or label `/opportunities` | Live check of the disposition screen. The four npm findings. Structured criteria inputs after APR-14 (ISSUE-046). Week 8 report. Technical attestation |
+| **Adrika** | Follow the dictionary answer (APR-14) and correct its 90-day date to the matching evaluation date (NEW-32). Write the matching acceptance wording for BNCS (APR-20, NEW-15). Define the review-stage rule for complete answers (NEW-44) | Create `docs/product/` with the UX pack and user guide (ISSUE-021). Run UAT with Harish. Reports for Weeks 5 to 8 |
+| **Harish** | Tests for NEW-34 to NEW-37, NEW-39, NEW-43 and NEW-44, with separate expectations for submission and for readiness approval. Replace the skipped matching and disposition tests | Ruff in CI after NEW-19 (ISSUE-045). Full regression on the final commit with PostgreSQL and Compose. Live journey and UAT record. Demo script, QA report and attestation |
 | **Ajendra** | Verify the removed embedding settings (PR #164), the npm findings and the `main` ruleset. Update the access matrix to the approved three roles | Review the engine token and NEW-39. Check the PostgreSQL restore results. Final scans, risk statement and security attestation |

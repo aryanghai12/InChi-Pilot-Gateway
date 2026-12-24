@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Re-verified on** | **23 December 2026**, `main` at `d3f38d5` (after PRs #155 and #164), every open issue checked against the code, together with the BNCS response to approval request v1.2 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Eleven issues closed; NEW-34 to NEW-43 added. Earlier audits: 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
+| **Re-verified on** | **23 December 2026**, `main` at `d3f38d5` (after PRs #155 and #164), every open issue checked against the code, together with the BNCS response to approval request v1.2 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Eleven issues closed; NEW-34 to NEW-43 added. **Updated 24 December 2026** for `main` at `c54f264` (PRs #165 and #166): NEW-38 closed, NEW-37 partly resolved, NEW-44 added. Other issues were not re-verified that day. Earlier audits: 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
-| **How verified** | Source reading of `main` at `d3f38d5`, merged pull requests, and test runs on 23 Dec (SQLite, Python 3.14, `REQUIRE_ENGINE_TESTS=1`): every backend app → **416 passed**; `ai_matching` → **171 passed**; `makemigrations --check --dry-run` → no changes; `ruff check .` → 67 errors; `ruff format --check .` → 24 files. Frontend on the PR #155 head: 98 Vitest tests passed, lint and typecheck clean. **Not run:** Docker Compose, PostgreSQL-only behaviour, Playwright. |
+| **How verified** | **24 Dec** (`c54f264`, SQLite, Python 3.14, `REQUIRE_ENGINE_TESTS=1`): every backend app → **425 passed**; `ai_matching` → **180 passed**; QA suites → 268 passed, 20 skipped, 1 failed (unreachable engine, Windows only); Vitest → 99 passed; `makemigrations --check --dry-run` → no changes; `ruff check .` → 67 errors; `ruff format --check .` → 24 files. **23 Dec:** source reading of `main` at `d3f38d5`, merged pull requests, and test runs (SQLite, Python 3.14, `REQUIRE_ENGINE_TESTS=1`): every backend app → **416 passed**; `ai_matching` → **171 passed**; `makemigrations --check --dry-run` → no changes; `ruff check .` → 67 errors; `ruff format --check .` → 24 files. Frontend on the PR #155 head: 98 Vitest tests passed, lint and typecheck clean. **Not run:** Docker Compose, PostgreSQL-only behaviour, Playwright. |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
 | **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) with the dated BNCS decisions of 30 Nov and 8, 11 and 14 Dec 2026, and the BNCS decisions of 23 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). BNCS approved request v1.2 on 23 Dec, so the APR items in it are decided, except APR-14, APR-21 and APR-44. See the [decision register](docs/governance/REGISTERS.md#11-business-decisions). |
-| **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs and confirmed in the code. Open PR #165 (Alok) is noted on its issues but not counted as a fix. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
+| **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs and confirmed in the code. Open PRs are noted on their issues but not counted as fixes. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
 
 ## How to use this file
 
@@ -24,16 +24,18 @@
 |---|---|
 | [Aryan Ghai](#aryan-ghai) | NEW-03, **NEW-41** (High), NEW-08 (Low) |
 | [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | None as primary owner; reviews and retests listed in the section |
-| [Adrika T Kumar](#adrika-t-kumar) | NEW-32 (High), ISSUE-021, ISSUE-046, NEW-15 (Medium) |
+| [Adrika T Kumar](#adrika-t-kumar) | NEW-32 (High), ISSUE-021, ISSUE-046, NEW-15, **NEW-44** (Medium) |
 | [Priyanka Singh](#priyanka-singh) | **NEW-43**, ISSUE-043 (Medium), ISSUE-028 (Low) |
 | [Abhishek Kumar](#abhishek-kumar) | **NEW-39** (High), **NEW-34**, **NEW-35**, **NEW-37**, NEW-05 (Medium), NEW-19 (Low) |
 | [Vishal Chauhan](#vishal-chauhan) | ISSUE-042 (High), **NEW-36**, **NEW-40**, ISSUE-008, ISSUE-030, NEW-04 (Medium), ISSUE-031, ISSUE-032 (Low) |
-| [Alok Tiwari](#alok-tiwari) | **NEW-38** (High), **NEW-42**, ISSUE-048 (Medium) |
+| [Alok Tiwari](#alok-tiwari) | **NEW-42**, ISSUE-048 (Medium) |
 | [Harish Pal](#harish-pal) | ISSUE-045 (Low) |
 
-**Bold** marks issues added on 23 December. No Critical issue is open.
+**Bold** marks issues added on 23 and 24 December. No Critical issue is open.
 
 **Changed on 23 Dec.** Closed: NEW-06, NEW-22, NEW-28, NEW-29, NEW-30, NEW-31, NEW-33, ISSUE-016, ISSUE-017, ISSUE-029 and ISSUE-038 (see the [closed log](#closed-log)). Added: NEW-34 to NEW-40 from the BNCS directions, NEW-41 for the merge rule, NEW-42 for the evaluation pack and NEW-43 for the CR-05 submit check. The decisions recorded on 17 Dec (D-22, D-09, D-23, D-27, D-14, D-16, D-20, D-24, D-07 and the CR-05 point) are **approved through request v1.2**, so NEW-05 and NEW-43 are no longer blocked. The order of work per member is in [INTEGRATION_PLAN §9](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next).
+
+**Changed on 24 Dec.** Closed: NEW-38 (PR #165). Partly resolved: NEW-37. Added: NEW-44, from the review of PR #143.
 
 ---
 
@@ -79,7 +81,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 **Acceptance**
 - [x] The rule is written in AGENTS.md §B (23 Dec 2026).
-- [ ] The ruleset enforces the three conditions; Ajendra confirms it.
+- [ ] The ruleset enforces the three conditions; Ajendra confirms it. Checked 24 Dec: not enforced (0 approvals required, no required checks).
 - [ ] PR #121 has an independent review on record.
 
 ---
@@ -99,7 +101,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 **Acceptance**
 - [ ] All Week 1 to 8 reports present in the template.
 
-**Also co-owner of:** ISSUE-042 (record the decision on the `database/` project), ISSUE-046 (record the criteria contract as IF-04/IF-05), NEW-38 (CRQ-004, approved).
+**Also co-owner of:** ISSUE-042 (record the decision on the `database/` project), ISSUE-046 (record the criteria contract as IF-04/IF-05).
 
 ---
 
@@ -109,7 +111,7 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 
 No open issue as primary owner (NEW-06 closed 23 Dec).
 
-**Also co-owner of:** ISSUE-048 (review the engine token when it is built, TD-13), NEW-05 (access matrix). **To review or retest:** ISSUE-028 (CSP); closure conditions 7 (embedding settings removed, PR #164) and 8 (four development-only npm findings: 2 high, 2 moderate) in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §5; the `main` ruleset (NEW-41); NEW-39 (permission and audit). Update `docs/security/` for the merged PRs #155 and #164.
+**Also co-owner of:** ISSUE-048 (review the engine token when it is built, TD-13), NEW-05 (access matrix). **Checked 24 Dec, register entries in open PR #170:** closure conditions 7 (embedding settings removed, verified) and 8 (four development-only npm findings, rated Low) in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §5. **To review or retest:** ISSUE-028 (CSP); the `main` ruleset (NEW-41); NEW-39 (permission and audit).
 
 ---
 
@@ -119,7 +121,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 ### [High] NEW-32: Issue v1.3 of the configuration document and propose the attribute dictionary
 
-**Status:** Partly resolved (23 Dec 2026). v1.3 confirmed with comments (14 Dec). **Dictionary v0.9 and its approval sheet are submitted and filed** in `docs/source-documents/`, with Alok's technical compatibility sign-off of 23 Dec. They are with BNCS for approval: **APR-14 is not approved yet**, and nothing in the dictionary may be built. Also remaining: the final controlled copy of v1.3 with the comments, approval date and reference `CFG-v1.3-CONF-01`.
+**Status:** Partly resolved (23 Dec 2026). v1.3 confirmed with comments (14 Dec). **Dictionary v0.9 and its approval sheet are submitted and filed** in `docs/source-documents/`, with Alok's technical compatibility sign-off of 23 Dec. They are with BNCS for approval: **APR-14 is not approved yet**, and nothing in the dictionary may be built. **24 Dec:** Alok reports in open PR #168 that BNCS returned v0.9 with changes and that a v0.9.2 is ready for BNCS. The BNCS message and the v0.9.2 files are not on file here yet; Adrika to supply them. Also remaining: the final controlled copy of v1.3 with the comments, approval date and reference `CFG-v1.3-CONF-01`.
 **Labels:** `product` `M6` `v2.2` `severity:high` `owner:adrika` · **Co-owners:** Alok (dictionary, technical content), Aryan (submission) · **Approver:** Mohan Das (D-25) · **Refs:** CFG-01 to CFG-12, D-29, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** BNCS reviewed v1.2 (4 Dec) and asked for a corrected v1.3 for final confirmation: "a correction and consolidation exercise, not another broad round of open questions". Matching configuration is not closed until BNCS confirms v1.3.
@@ -183,7 +185,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 ### [Medium] NEW-15: Re-base the matching acceptance criteria on D-21 and D-26
 
-**Status:** Open. **23 Dec:** the wording is APR-20 in request v1.2, listed there as not ready for approval. Write it with the 23 Dec directions included: product type gate (APR-42), assurance level (APR-15), reach of a confirmed failure (APR-43) and laboratory-report validity (APR-45). M8 is Phase 2 (D-24, approved).
+**Status:** Open. It stays open until the revised wording is written **and** approved by BNCS (confirmed in the review of PR #143, 24 Dec). **23 Dec:** the wording is APR-20 in request v1.2, listed there as not ready for approval. Write it with the 23 Dec directions included: product type gate (APR-42), assurance level (APR-15), reach of a confirmed failure (APR-43) and laboratory-report validity (APR-45). M8 is Phase 2 (D-24, approved).
 **Labels:** `product` `M6` `M11` `v2.2` `severity:medium` `owner:adrika` · **Approver:** BNCS · **Refs:** D-21, D-26, D-02
 
 **Description.** On 30 Nov Aryan corrected **M6-AC5** to the BNCS wording (D-26) and annotated the criteria that still assume weighted or semantic scoring. The requirement text itself is Adrika's:
@@ -195,12 +197,37 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 - **BNCS, 14 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)): Agriculture & Food is the only active category, with cumin seeds and black pepper. Readiness is checked per candidate product (C1). Any requirement that is not Ready for Matching is blocked before a run, with no "Not Ready" status (C2). A mandatory evidence criterion with no assurance level blocks Ready (C3). Inactive categories are excluded with a reason, never failed (C4).
 - **CR-05 gate question** (moved here from NEW-23, closed 8 Dec): v2.2 §6 marks CR-05 Required but §6.1 does not list it in the submission gate. The API follows §6.1; the readiness screen still blocks Submit (NEW-43). Decided (APR-07): CR-05 does not block submission.
 
-**Fix.** Rewrite M6-AC1, M6-AC3, M6-AC6, M7, M11-AC8 and §7 to v2.2 §9 as clarified on 8 and 11 Dec (Pass / Unknown / Fail, Reviewer-confirmed evidence failure, prefilter, Met X of Y, neutral order, rules version, `Failed` run per D-26).
+**Fix.** Rewrite M6-AC1, M6-AC3, M6-AC6, M6-AC7 ("expected positions or bands"), M7 ("each ranked candidate", older disposition labels), M11-AC8 and §7 to v2.2 §9 as clarified on 8 and 11 Dec (Pass / Unknown / Fail, Reviewer-confirmed evidence failure, prefilter, Met X of Y, neutral order, rules version, `Failed` run per D-26).
 
 **Acceptance**
-- [ ] No acceptance criterion requires weights, semantic scoring or a fallback engine.
+- [ ] No acceptance criterion requires ranking, weights, semantic scoring or a fallback engine.
+- [ ] BNCS approves the revised wording (APR-20), with approver and date.
 - [ ] Requirement examples use only Agriculture & Food, cumin seeds or black pepper (CFG-04, 14 Dec).
 - [ ] M6/M7 criteria state when Fail is automatic, when a Reviewer confirms an evidence failure, what the prefilter excludes, and that eligible results have a neutral order.
+
+### [Medium] NEW-44: No rule for complete answers before Ready for Matching
+
+**Status:** Open (raised 24 Dec 2026 in the review of PR #143)
+**Labels:** `product` `api` `M4` `severity:medium` `owner:adrika` · **Co-owner:** Abhishek (if it becomes a backend check) · **Tester:** Harish · **Refs:** APR-07, v2.2 §6, §6.1, §6.2, D-03, NEW-43
+
+**Description.** NEW-43 covers submission only. APR-07 also says that v2.2 §6.2 expects complete answers for Ready for Matching, that the system does not enforce this, and that the Reviewer should obtain a missing CR-05 answer during review. On `main`, `complete-review/` accepts `READY_FOR_MATCHING` with CR-05 blank (`complete_review` in `backend/apps/readiness/views.py`; read in the code, not run). No document tells the Reviewer what to do.
+
+**Fix.** Adrika chooses and records one of these. If the choice goes beyond APR-07, BNCS approves it first.
+- **(a) Backend check:** `complete-review/` refuses `READY_FOR_MATCHING` while a required answer is blank (Abhishek).
+- **(b) Reviewer procedure:** a written step in the user guide: check CR-05, and request information if it is blank. The API stays as it is.
+
+**Test expectations (Harish)**
+
+| Stage | CR-05 blank, everything else complete | CR-05 answered, including "None" |
+|---|---|---|
+| Submission (NEW-43) | Allowed by API and screen | Allowed |
+| Readiness approval, option (a) | `READY_FOR_MATCHING` is refused with a clear error and nothing is stored; `INFORMATION_REQUIRED` is allowed | `READY_FOR_MATCHING` is allowed |
+| Readiness approval, option (b) | The API accepts it; a manual test shows the Reviewer following the written step and requesting the answer | `READY_FOR_MATCHING` is allowed |
+
+**Acceptance**
+- [ ] Option (a) or (b) is recorded, with who decided and the date.
+- [ ] The backend check or the written procedure exists.
+- [ ] Submission and readiness approval have separate tests or manual checks with recorded results.
 
 ---
 
@@ -210,7 +237,7 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 ### [Medium] NEW-43: The readiness screen blocks Submit while CR-05 is blank, but the API does not
 
-**Status:** Open. BNCS approved APR-07 on 23 Dec 2026, so this can be fixed now. Found the same day; read in the code, not run in a browser.
+**Status:** Open; fix proposed in open PR #167. BNCS approved APR-07 on 23 Dec 2026. This issue covers submission only; the review stage is NEW-44. Found the same day; read in the code, not run in a browser.
 **Labels:** `frontend` `M4` `severity:medium` `owner:priyanka` · **Reviewer:** Adrika · **Tester:** Harish · **Refs:** v2.2 §6, §6.1, §6.2; D-03
 
 **Description.** `canSubmitAssessment()` in `frontend/src/lib/readiness/evaluation.ts` treats every question with `is_mandatory: true` as blocking, and CR-05 has that flag. The API follows the §6.1 list, which leaves CR-05 out (`in_submission_gate: false`). The comment above the function also leaves CR-05 out, so the screen does not do what it says.
@@ -299,14 +326,14 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [Medium] NEW-37: The verify action has a default evidence condition
 
-**Status:** Open (raised 23 Dec 2026). The matching side is proposed in open PR #165; the verify API is not covered there.
+**Status:** Partly resolved (24 Dec 2026). The matching side is on `main` (PR #165), and the Record Condition screen always sends a condition (PR #166). Remaining: the verify API default (Abhishek).
 **Labels:** `api` `M2` `severity:medium` `owner:abhishek` · **Co-owner:** Alok (selector, PR #165) · **Tester:** Harish · **Refs:** APR-19, v2.2 §7
 
 **Description.** `EvidenceVerifySerializer` falls back to `OFFICIAL_SOURCE_CHECKED` when no condition is sent. BNCS confirmed that the condition must always be stated.
 
 **Acceptance**
 - [ ] `verify/` without a condition returns 400, and nothing is stored; test added; OpenAPI regenerated.
-- [ ] Evidence with no recorded condition is Unknown in matching.
+- [x] Evidence with no recorded condition is Unknown in matching. `test_apr19_unreviewed_evidence_has_no_default_condition`, in the 24 Dec run.
 
 ---
 
@@ -340,7 +367,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-**Also co-owner of:** NEW-36 (readiness gate), NEW-38 (review contract `0.5.0`, PR #165), ISSUE-048 (send the engine token), ISSUE-046 (criteria validation), ISSUE-042 and ISSUE-008 (schema and versions), NEW-04 (serializers). **Follow-up:** `backend/BACKEND_HANDOVER.md` still describes CORS and ISSUE-048 as they were before PRs #118 and #154.
+**Also co-owner of:** NEW-36 (readiness gate), ISSUE-048 (send the engine token), ISSUE-046 (criteria validation), ISSUE-042 and ISSUE-008 (schema and versions), NEW-04 (serializers). **Follow-up:** `backend/BACKEND_HANDOVER.md` still describes CORS and ISSUE-048 as they were before PRs #118 and #154.
 
 ---
 
@@ -472,27 +499,14 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `backend/ai_matching/`, `docs/ai/`.
 
-### [High] NEW-38: Product type is not checked by the matching rules on `main`
-
-**Status:** Open — fix proposed in PR #165 (open on 23 Dec, not reviewed).
-**Labels:** `ai-matching` `M6` `severity:high` `owner:alok` · **Reviewers:** Abhishek (contract), Harish (EV-18) · **Refs:** APR-42, CRQ-004, CFG-04
-
-**Description.** BNCS decided that `product_type_code` is always mandatory and matched exactly. A different, invalid or missing product code gives Fail and `NOT_ELIGIBLE`, the one exception to "missing is Unknown". The fields, API, Ready gate and form inputs are on `main` (PRs #155, #159, #160). The engine does not compare them, so a black pepper product can be evaluated for a cumin requirement.
-
-**Fix.** Review and merge PR #165 (contract `0.5.0`, rules `v2.2-rules-r3`) after it is up to date with `main` and CI passes. Then update IF-05, ARCHITECTURE §6 and `docs/ai/` to the new versions.
-
-**Acceptance**
-- [ ] Same code: Pass. Different, invalid or missing product code: Fail and `NOT_ELIGIBLE`. A requirement without a code cannot become Ready.
-- [ ] Contract and rules versions raised on both sides; EV-18 restored in the evaluation pack.
-
----
+> **24 Dec (Aryan).** PRs #165 and #166 are merged, so the note "Work without an issue ID yet" below is out of date where it says the product-type gate and APR-19 are pending. Alok's open PR #168 updates it, together with the status lines in `docs/ai/` and the contract entry in ARCHITECTURE §6.3. BNCS Q5 (CRQ-004), APR-19 and contract `0.5.0` (IF-05) are recorded in the registers.
 
 ### [Medium] NEW-42: Evaluation pack must be corrected and resubmitted
 
 **Status:** Open (raised 23 Dec 2026)
 **Labels:** `ai-matching` `docs` `severity:medium` `owner:alok` · **Verifier:** Harish · **Refs:** v1.3-C8, [21 Dec record](docs/governance/BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md)
 
-**Description.** BNCS reviewed the evaluation pack on 21 Dec and asked for changes. PR #158 (22 Dec) renamed it and applied the corrections possible then. It must also cover the product-type gate, and the results must come from the fixed final commit.
+**Description.** BNCS reviewed the evaluation pack on 21 Dec and asked for changes. PR #158 (22 Dec) renamed it and applied the corrections possible then. The product-type gate (EV-18) is included since PR #165. The results must come from the fixed final commit.
 
 **Acceptance**
 - [ ] The items the pack still lists as pending (its §1 and §6) are closed, including live evidence for D-26 and AC-25.
@@ -548,7 +562,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
   - The rest of NEW-19 (the other backend apps and the `Django>=5.2,<5.3` pin) stays with Abhishek.
   - **Re-checked 2026-12-22** on `main` at `6f81990` (Ruff 0.17.8): `ruff check` on Alok's matching code (`ai_matching`, `apps/matching/services`, `schemas`, `integrations`) → All checks passed. `ruff format --check ai_matching apps/matching` → 6 files would be reformatted: one is Alok's (`apps/matching/tests/test_services.py`, one line added with the `price_unit` change), the other five are Vishal's (`models.py`, `migrations/0001_initial.py`, `migrations/0002_matchdisposition.py`, `management/commands/seed_demo.py`, `tests/test_persistence.py`, which also carry the 17 lint findings). Alok's line goes in a separate formatting-only PR (AGENTS §G).
 
-**Also co-owner of:** NEW-34 (engine input for the assurance level), NEW-37 (selector default, PR #165), NEW-39 (selector and contract), NEW-40 (90-day rule), NEW-32 (dictionary).
+**Also co-owner of:** NEW-34 (engine input for the assurance level), NEW-39 (selector and contract), NEW-40 (90-day rule), NEW-32 (dictionary).
 
 **GitHub issues #119 and #120 (raised by Harish, 2026-12-04):** both fixed on the PR #116 branch on 2026-12-04 (`run_matching()` checks the response against the request; malformed `warnings`/`run_warnings` raise `InvalidMatchingPayloadError`), and present in this branch's code. Tests: `test_views.py` (`test_response_*_fails_the_run`) and `test_contract.py` (`test_malformed_*`, `ResponseMatchesRequestTests`), passing on 2026-12-11 and again on 2026-12-16 (post-merge, 14 named tests passed). PR #116 merged on 8 Dec, so both can be closed on GitHub.
 
@@ -567,7 +581,7 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 - [x] All suites run on every PR; a drifted schema fails CI (`ci.yml`, checked 23 Dec).
 - [ ] `ruff check` and `ruff format --check` run on `backend/`.
 
-**Also tester of:** NEW-34 to NEW-40, NEW-05 (re-scope AC-22 and SEC-01/02 to three roles), ISSUE-043 (no hidden records). **For closure conditions 10 and 11:** full regression on the fixed final commit with PostgreSQL and Compose, skipped tests explained, then UAT with Adrika.
+**Also tester of:** NEW-34 to NEW-37, NEW-39, NEW-40, NEW-43, NEW-44, NEW-05 (re-scope AC-22 and SEC-01/02 to three roles), ISSUE-043 (no hidden records). **For closure conditions 10 and 11:** full regression on the fixed final commit with PostgreSQL and Compose, skipped tests explained, then UAT with Adrika.
 
 ---
 
@@ -577,6 +591,7 @@ Resolved issues, newest first. Each was re-verified on the date shown.
 
 | ID | Owner | Issue | Resolved in | Verified |
 |---|---|---|---|---|
+| NEW-38 | Alok | Product type not checked by the matching rules | PRs #159, #160, #155, #165 (23 Dec) | 24 Dec: contract `0.5.0`, rules `v2.2-rules-r3` on both sides; EV-18 tests pass at engine and API level; a requirement without a code cannot become Ready |
 | NEW-33 | Abhishek | Ready gate accepted evidence with no setting and inactive categories | PRs #138 (18 Dec), #145 (fixture), #160 (product type) | 23 Dec: `ready_gate_errors` in `apps/demand/services.py`; tests in the 416-test run. The stricter wording is NEW-34 |
 | NEW-31 | Alok | No candidate prefilter | PRs #130, #140, #148, #151 | 23 Dec: candidates left out are stored with reasons and returned by the run API |
 | NEW-30 | Alok | Engine rules differed from the BNCS configuration directions | PRs #130 (14 Dec), #140 (17 Dec) | 23 Dec: rules `v2.2-rules-r2`; 171 engine tests passed |

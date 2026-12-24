@@ -148,6 +148,8 @@ The revised pack is [`docs/ai/EVALUATION_PACK.md`](../ai/EVALUATION_PACK.md) (PR
 | Repository PR with commit SHA, command and CI output | PR #158. A fresh run on the final commit is outstanding |
 | Inter 12-point, black, white and grey | PDF re-export outstanding (Alok) |
 
+**Update, 24 December.** The product-type matching rule and EV-18 are on `main` (PR #165, merged 23 December).
+
 ## 4. Attribute dictionary: what was sent back
 
 - [Attribute Dictionary v0.9](../source-documents/InChi_Attribute_Dictionary_v0.9_REVISED.pdf) and its [approval sheet](../source-documents/InChi_BNCS_Approval_Sheet_v0.9_REVISED.pdf). Status: **submitted, not approved**. It covers AGF-A-002 to AGF-A-007 (form, grade, moisture, extraneous matter, packaging, grade scheme). AGF-A-001 (product type) is withdrawn because it is now a registry field.

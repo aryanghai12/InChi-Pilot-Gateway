@@ -71,7 +71,7 @@ Owner: Aryan. All six are in the [corrected copy](../source-documents/InChi_BNCS
 | 5 | Cover | "Attribute Dictionary technical compatibility sign-off by Alok Tiwari" |
 | 6 | Cover, APR-33, APR-44 | Keep the requests to name the Programme Sponsor and to give the revised end date |
 
-**Found while correcting APR-07.** v2.2 §6 says "Required means required before submission", while the §6.1 list leaves CR-05 out. The two sections conflict. The reviewed copy said the build follows §6.1; that is true of the backend only. The readiness screen still blocks Submit while CR-05 is blank, and nothing stops a Reviewer from recording Ready for Matching without the answer. The corrected APR-07 states both (NEW-43).
+**Found while correcting APR-07.** v2.2 §6 says "Required means required before submission", while the §6.1 list leaves CR-05 out. The two sections conflict. The reviewed copy said the build follows §6.1; that is true of the backend only. The readiness screen still blocks Submit while CR-05 is blank, and nothing stops a Reviewer from recording Ready for Matching without the answer. The corrected APR-07 states both. Submission is tracked in NEW-43 and the review stage in NEW-44.
 
 **No dated written record of an extension is on file**, so the extension is recorded as **requested, not confirmed** (D-30).
 
@@ -95,6 +95,8 @@ BNCS answered these items one by one. With the corrections made, they are **deci
 | APR-33 | Gate 5: confirm the record | **Not accepted as a completed MVP.** Classified as a partial, supervised, non-production technical prototype. The Programme Sponsor confirms this record. | — | REGISTERS §7 |
 | APR-40 | Approve **with amendment** | Before merging: the PR is updated against current `main`; CI passes on the proposed merge result; someone other than the author approves. | **No.** `main` requires a pull request only | NEW-41 |
 | APR-41 | Approve **sequence only** | The order of work in §5. It does not close the project. | 15 conditions, none signed off | §5 |
+
+**Update, 24 December (`main` at `c54f264`).** PRs #165 and #166 merged on 23 December after this check. **APR-42 is built** (contract `0.5.0`, rules `v2.2-rules-r3`; NEW-38 closed). **APR-19 is partly built:** matching has no default condition and the Record Condition screen always sends one; the verify API still falls back to a default (NEW-37). The table above keeps the position of 23 December.
 
 ## 4. Approval status of every item
 
@@ -144,6 +146,14 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 | 13 | Technical, QA and security attestations signed | Named signatories → Harish | Outstanding |
 | 14 | Build tagged `v0.1-pilot`; handover index published | Aryan → BNCS | Outstanding |
 | 15 | Final Closure Confirmation signed | BNCS | Outstanding |
+
+**Update, 24 December.** The states above are those of 23 December. Since then:
+
+- **Condition 2:** Ajendra checked the ruleset; the conditions are not enforced yet (NEW-41).
+- **Condition 4:** the product-type gate is on `main` (PR #165). The approved attributes still wait for APR-14.
+- **Condition 5:** also needs the review-stage rule for complete answers (APR-07, NEW-44).
+- **Condition 7:** verified by Ajendra on `main` at `c54f264` ([PR #143 review](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/143)). The register entry is in open PR #170.
+- **Condition 8:** reassessed by Ajendra in the same review: no production findings, and 4 development-only findings rated Low. The register entry is in open PR #170.
 
 What each member does next is in [INTEGRATION_PLAN §9](INTEGRATION_PLAN.md#9-what-each-member-does-next).
 

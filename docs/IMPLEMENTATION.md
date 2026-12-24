@@ -4,7 +4,7 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 
 | | |
 |---|---|
-| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. |
+| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). |
 | **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run on 23 December. In November the full stack built and all four services became healthy. Test results are in §6. |
 | **Owner** | Aryan Ghai (integration and setup guide). Reviewers: Abhishek, Priyanka, Alok, Harish. |
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
@@ -320,7 +320,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | `apps/dashboard/` | SCR-01 summary: supplier, product, assessments-needing-review and open-requirement counts, plus the work queue | M9 | API live (PR #110); tests in `tests/` |
 | `apps/matching/` | Django side of matching: `supplier_selector.py`, `request_builder.py`, `integrations/ai_engine_client.py`, `result_handler.py`, `persister.py`, `weekly_summary.py`; models, views and URLs for runs, results and dispositions; `seed_demo` | M6, M7 | Live (PRs #141, #148, #151, #153); 170 tests |
 | `apps/opportunities/` | Empty app shell | M8 | Not started (Phase 2, D-24) |
-| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r2`, contract `0.4.0`; 171 tests |
+| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r3`, contract `0.5.0`; 180 tests |
 | `Dockerfile` | Two targets: `django` (gunicorn) and `matching` (uvicorn) | — | Live |
 | `docker-entrypoint.sh` | Waits for DB, migrates, collects static, bootstraps admin | — | Live |
 
@@ -363,7 +363,7 @@ Every page except `opportunities` calls a live endpoint. `opportunities` has no 
 
 ## 6. Running tests and quality checks
 
-Results recorded on 23 Dec 2026 (`main` at `d3f38d5`, SQLite) are shown so you can tell whether your run matches.
+Results recorded on 24 Dec 2026 (`main` at `c54f264`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
 
 ### 6.1 Backend (Django apps)
 
@@ -371,7 +371,7 @@ From `backend/` with the virtual environment active. To use SQLite, set `USE_SQL
 
 ```bash
 SECRET_KEY=local-test USE_SQLITE=True python -m pytest --ds=config.settings apps
-# 23 Dec: 416 passed, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
+# 24 Dec: 425 passed, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
 ```
 
 PowerShell: `$env:SECRET_KEY="local-test"; $env:USE_SQLITE="True"; python -m pytest --ds=config.settings apps`
@@ -381,14 +381,14 @@ Other checks:
 ```bash
 python manage.py check                                # no issues
 python manage.py makemigrations --check --dry-run     # "No changes detected"
-ruff check .                                          # 23 Dec: 67 errors (NEW-19); CI checks only ../e2e
+ruff check .                                          # 24 Dec: 67 errors (NEW-19); CI checks only ../e2e
 ```
 
 ### 6.2 Matching engine
 
 ```bash
 python -m pytest ai_matching/tests
-# 23 Dec: 171 passed
+# 24 Dec: 180 passed
 ```
 
 ### 6.3 Frontend
@@ -425,11 +425,11 @@ On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build;
 Be clear about what is and is not working, so nobody demos something that cannot run:
 
 - **Working on `main`:** a user starts a run for a requirement that is Ready for Matching. Django selects the candidates, stores the ones left out with a reason, calls the engine and stores the results. A Reviewer records a disposition with a reason. All of it is audited.
-- **Rules:** Baseline v2.2, deterministic (contract `0.4.0`, rules `v2.2-rules-r2`). No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
+- **Rules:** Baseline v2.2, deterministic (contract `0.5.0`, rules `v2.2-rules-r3`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
 - **Failure (D-26):** the run is stored as `Failed` with its versions and an error reference, an audit event is written, and an authorised user can retry. There is no fallback engine.
 - **Scope:** Agriculture & Food (`AGRICULTURE_FOOD`) only, with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`).
 - **Limitation:** no product attribute is approved yet (D-29, APR-14), so every specification comes out as Unknown, and live results are *Information Required* or *Not Eligible*. The *Eligible* example in `seed_demo` is a stored fixture, not a live result.
-- **Changes BNCS asked for on 23 Dec, not on `main` yet** ([record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): product type as a mandatory exact match (open PR #165, NEW-38), a narrower reach for a confirmed evidence failure (NEW-39), and the assurance-level and evidence-reference corrections (NEW-34 to NEW-37).
+- **Changes BNCS asked for on 23 Dec, not on `main` yet** ([record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): a narrower reach for a confirmed evidence failure (NEW-39), and the assurance-level and evidence-reference corrections (NEW-34 to NEW-37).
 - **Not shown yet:** a live demonstration of the full journey on the Compose stack.
 
 ---
