@@ -409,8 +409,8 @@ export default function OpportunitiesPage() {
 
       <AlertBanner
         type="warning"
-        title="UNAPPROVED – D-07/D-24"
-        message="M8 opportunity scope (D-24) and stage/transition labels (D-07) are unapproved placeholders pending BNCS confirmation. Client checks are usability hints only."
+        title="Phase 2 — Inactive in MVP (UNAPPROVED – D-07/D-24)"
+        message="M8 Opportunities is deferred to Phase 2 (D-24) and is not active in the MVP backend. Stage and transition labels (D-07) are unapproved placeholders."
       />
 
       {isDemoPreview && (
