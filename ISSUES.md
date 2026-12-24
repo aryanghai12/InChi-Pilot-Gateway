@@ -326,20 +326,20 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [Medium] NEW-37: The verify action has a default evidence condition
 
-**Status:** Partly resolved (24 Dec 2026). The matching side is on `main` (PR #165), and the Record Condition screen always sends a condition (PR #166). Remaining: the verify API default (Abhishek).
+**Status:** Resolved in PR #TBD (2026-12-24). `EvidenceVerifySerializer` has no default: `verify/` without `condition` (or `evidence_condition`), or with a blank one, returns 400 and stores nothing (no status change, no audit event); `condition` still wins over the alias. OpenAPI regenerated on PostgreSQL. Evidence: `pytest apps/registry` → 82 passed (incl. `test_condition_is_required_with_no_default`, `test_explicit_condition_and_alias_precedence`). The matching side is on `main` (PR #165), and the Record Condition screen always sends a condition (PR #166).
 **Labels:** `api` `M2` `severity:medium` `owner:abhishek` · **Co-owner:** Alok (selector, PR #165) · **Tester:** Harish · **Refs:** APR-19, v2.2 §7
 
 **Description.** `EvidenceVerifySerializer` falls back to `OFFICIAL_SOURCE_CHECKED` when no condition is sent. BNCS confirmed that the condition must always be stated.
 
 **Acceptance**
-- [ ] `verify/` without a condition returns 400, and nothing is stored; test added; OpenAPI regenerated.
+- [x] `verify/` without a condition returns 400, and nothing is stored; test added; OpenAPI regenerated. `test_condition_is_required_with_no_default` (PR #TBD, 24 Dec).
 - [x] Evidence with no recorded condition is Unknown in matching. `test_apr19_unreviewed_evidence_has_no_default_condition`, in the 24 Dec run.
 
 ---
 
 ### [Medium] NEW-05: Remove the `UNAPPROVED` marker from the role policy
 
-**Status:** Open. Unblocked on 23 Dec 2026: BNCS approved APR-01 (three roles) and APR-02 (permission matrix).
+**Status:** Partly resolved in PR #TBD (2026-12-24). `policy.py` no longer carries `UNAPPROVED` (the `UNAPPROVED = True` flag and every per-entry note are removed; the header records APR-01, APR-02 and APR-03); the role lists are unchanged, and the `opportunity` entries are marked `INACTIVE: Phase 2 (D-24), no routes`. No test referenced `policy.UNAPPROVED`; `pytest apps` passes (see the PR). Remaining for others: Ajendra aligns the access matrix, and Harish re-scopes AC-22 and SEC-01/02 to three roles.
 **Labels:** `security` `M1` `severity:medium` `owner:abhishek` · **Co-owner:** Ajendra (access matrix) · **Tester:** Harish · **Refs:** D-22, D-09, CRQ-002, v2.2 §4, AC-22, SEC-01, SEC-02
 
 **Description.** The code has three roles and v2.2 has five. Keeping three is approved as CRQ-002. The per-role allowed and denied tests already exist.
@@ -349,7 +349,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 **Acceptance**
 - [x] Per-role allowed and denied tests exist.
 - [x] APR-01 and APR-02 approved (23 Dec 2026).
-- [ ] `policy.py` carries no `UNAPPROVED` marker on approved entries; the `opportunity` entries are marked inactive.
+- [x] `policy.py` carries no `UNAPPROVED` marker on approved entries; the `opportunity` entries are marked inactive (PR #TBD, 24 Dec).
 
 ---
 
@@ -367,7 +367,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-**Also co-owner of:** NEW-36 (readiness gate), ISSUE-048 (send the engine token), ISSUE-046 (criteria validation), ISSUE-042 and ISSUE-008 (schema and versions), NEW-04 (serializers). **Follow-up:** `backend/BACKEND_HANDOVER.md` still describes CORS and ISSUE-048 as they were before PRs #118 and #154.
+**Also co-owner of:** NEW-36 (readiness gate), ISSUE-048 (send the engine token), ISSUE-046 (criteria validation), ISSUE-042 and ISSUE-008 (schema and versions), NEW-04 (serializers; **CFG-12 part done in PR #TBD, 24 Dec:** `SupplierSerializer` no longer converts `India`/`IND` to `IN` or `China`/`CHN` to `CN`; it accepts only a two-letter code, upper-cased, and refuses names with 400. Refusing older unit and category values on products and requirements waits for the frontend pickers, PR #178). **Follow-up:** `backend/BACKEND_HANDOVER.md` still describes CORS and ISSUE-048 as they were before PRs #118 and #154.
 
 ---
 
