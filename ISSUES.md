@@ -377,7 +377,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [High] ISSUE-042: Two divergent buyer-requirement schemas; `database/` is still not integrated
 
-**Status:** Partly resolved (2026-12-24). `backend/` now has the one demand schema in use, with requirement versions (PRs #172, #174), and CI tests it. Remaining: Aryan records the decision, and `database/` is removed.
+**Status:** Partly resolved (2026-12-24). `backend/` now has the one demand schema in use, with requirement versions (PRs #172, #174), and CI tests it. `database/` is kept as a project record and marked as not used by the application. Remaining: Aryan records the decision.
 **Labels:** `database` `integration` `M5` `severity:high` `owner:vishal` · **Co-owners:** Abhishek, Alok; Aryan records the decision · **Refs:** v2.2 §2.2, §2.3
 
 **Description.** `database/` is a standalone Django project whose models (versioned requirements, criteria tables, new indexes) the running backend does not use. The backend uses a flat `BuyerRequirement` with JSON criteria and no versions. Work keeps landing in the unused project, and no `MatchRun`, `MatchResult` or disposition model exists in `backend/` for Week 6 (DEP-04).
@@ -483,7 +483,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Low] ISSUE-032: Database integration and backup notes are stale
 
-**Status:** Partly resolved in PR #176 (2026-12-24). `docs/data/backup-and-restore.md` was followed command by command and works. Remaining: the old notes in `database/docs/` go when `database/` is removed.
+**Status:** Partly resolved in PR #176 (2026-12-24). `docs/data/backup-and-restore.md` was followed command by command and works. The older notes in `database/docs/` are kept as a record. Remaining: Ajendra and Harish confirm this is enough.
 **Labels:** `docs` `severity:low` `owner:vishal`
 
 **Description.** `database/docs/backend-integration-notes.md` refers to `database_backup_temp/` and `DB_PORT=5433`; `backup-recovery.md` and `test-evidence.md` also cite port 5433. The package is `database/` and Compose uses 5432.
