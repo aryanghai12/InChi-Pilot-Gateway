@@ -8,14 +8,25 @@ from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
 from apps.demand.models import (
     BuyerRequirement,
+    BuyerRequirementVersion,
     RequirementStatus,
 )
 from apps.demand.serializers import BuyerRequirementSerializer
 from apps.demand.services import mark_requirement_ready, transition_requirement
 from apps.registry.views import PRODUCT_TYPE_CODE_PARAMETER, product_type_code_param
 
+EDIT_DESCRIPTION = (
+    "Saves the edit as a new version. Changing any field of a Ready for Matching requirement, "
+    "except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. "
+    "The edit is still refused if the result would not pass the Ready gate (ISSUE-008)."
+)
 
-@extend_schema_view(list=extend_schema(parameters=[PRODUCT_TYPE_CODE_PARAMETER]))
+
+@extend_schema_view(
+    list=extend_schema(parameters=[PRODUCT_TYPE_CODE_PARAMETER]),
+    update=extend_schema(description=EDIT_DESCRIPTION),
+    partial_update=extend_schema(description=EDIT_DESCRIPTION),
+)
 class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     """
     M5: Buyer Demand ViewSet.
@@ -40,6 +51,9 @@ class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        if self.action in ("update", "partial_update"):
+            # Two edits at once: the second waits, then sees the first one's version.
+            qs = qs.select_for_update()
         status_param = self.request.query_params.get("status")
         category_param = self.request.query_params.get("category")
         market_param = self.request.query_params.get("market")
@@ -60,6 +74,7 @@ class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
         req = serializer.save(created_by=user, owner=user)
+        BuyerRequirementVersion.record(req)
         record_event(
             actor=user,
             action="create",
@@ -71,13 +86,24 @@ class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
-        before = capture_field_state(serializer.instance, serializer.validated_data)
+        before = capture_field_state(
+            serializer.instance, [*serializer.validated_data, "requirement_status"]
+        )
+        was_ready = (
+            serializer.instance.requirement_status
+            == RequirementStatus.READY_FOR_MATCHING
+        )
         req = serializer.save()
+        BuyerRequirementVersion.record(req)
+        returned = was_ready and req.requirement_status == RequirementStatus.DRAFT
         record_event(
             actor=user,
             action="update",
             obj=req,
-            reason=f"Buyer requirement {req.requirement_title or req.id} updated.",
+            reason=(
+                f"Buyer requirement {req.requirement_title or req.id} updated"
+                f"{' and returned to Draft' if returned else ''}."
+            ),
             changes=build_field_diff(before, req),
             correlation_id=correlation_id,
         )

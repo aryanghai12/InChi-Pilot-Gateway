@@ -7,7 +7,7 @@
 | **Depends on** | NEW-04 (`demand.0004`), which must merge first |
 | **Reviewers** | Abhishek (or the reviewer Aryan names), Alok, Harish, Ajendra |
 
-**This is the database part only.** The API does not write version rows yet, so ISSUE-008 stays open until the steps under "Still to do" are merged.
+**The database part and the API part are separate pull requests.** Merge the API part directly after the database part: an edit made in between has a version number but no stored copy. ISSUE-008 stays open until the step under "Still to do" is also merged.
 
 ## What changes
 
@@ -22,7 +22,15 @@
 
 One line is added to the audit-visibility list in `accounts/policy.py` (Abhishek, reviewed by Ajendra). An existing test requires every business model to be listed. No audit event uses the new name today.
 
-The API schema and the matching contract do not change.
+The matching contract does not change.
+
+## API behaviour (API part)
+
+- Each create, edit and status change stores a version row in the same transaction. If that fails, the change is rolled back.
+- Changing any field of a Ready requirement, except `owner` or `requirement_notes`, returns it to Draft. The audit event shows the status change. Saving the same values again does not.
+- An edit that would not pass the Ready gate is still refused, as before.
+- Two edits at the same time: the second waits for the first. If it sent the old version number, it gets a 409.
+- No fields or endpoints change. There is no endpoint for reading old versions; they are available in the database.
 
 ## What happens to existing data
 
@@ -36,11 +44,8 @@ The API schema and the matching contract do not change.
 
 | Step | Owner |
 |---|---|
-| Call `BuyerRequirementVersion.record(requirement)` after each create, update and status change, in the same transaction. PostgreSQL refuses the call outside a transaction | Abhishek |
-| Return a Ready requirement to Draft when any field except `owner` or `requirement_notes` changes | Abhishek |
 | Set `requirement_snapshot` when a run is saved | Alok |
-
-**Merge these directly after this change.** An edit made in between has a version number but no stored copy.
+| Confirm whether a Closed requirement may still be edited. The API allows it today, and this change does not alter that | Adrika |
 
 ## For the security review
 

@@ -1785,11 +1785,10 @@ paths:
           description: ''
     put:
       operationId: v1_requirements_update
-      description: |-
-        M5: Buyer Demand ViewSet.
-        Handles CRUD for procurement requirements, minimum draft saving,
-        hard readiness gate validation, and closed status transition.
-        Protected strictly by central RBAC policy (RolePermission).
+      description: Saves the edit as a new version. Changing any field of a Ready
+        for Matching requirement, except owner or requirement_notes, returns it to
+        Draft; use mark-ready/ to check it again. The edit is still refused if the
+        result would not pass the Ready gate (ISSUE-008).
       parameters:
       - in: path
         name: id
@@ -1823,11 +1822,10 @@ paths:
           description: ''
     patch:
       operationId: v1_requirements_partial_update
-      description: |-
-        M5: Buyer Demand ViewSet.
-        Handles CRUD for procurement requirements, minimum draft saving,
-        hard readiness gate validation, and closed status transition.
-        Protected strictly by central RBAC policy (RolePermission).
+      description: Saves the edit as a new version. Changing any field of a Ready
+        for Matching requirement, except owner or requirement_notes, returns it to
+        Draft; use mark-ready/ to check it again. The edit is still refused if the
+        result would not pass the Ready gate (ISSUE-008).
       parameters:
       - in: path
         name: id
