@@ -392,6 +392,7 @@ export interface SupplierAssessment {
   completeness: CompletenessStatus;
   outcome: AssessmentOutcome;
   outcome_reason?: string;
+  information_request_notes?: string;
   missing_items?: string[];
   blocking_items?: string[];
   submitted_by?: string;

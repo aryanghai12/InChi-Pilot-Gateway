@@ -137,4 +137,85 @@ describe("Readiness Reviewer decision request bodies", () => {
       });
     });
   });
+
+  it("displays information_request_notes in the clarification banner", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me/")) {
+        return jsonResponse({ id: "u1", email: "analyst@bncs.local", role: "commercial_analyst" });
+      }
+      if (url.includes("/api/v1/assessments/")) {
+        return jsonResponse({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [
+            {
+              ...UNDER_REVIEW_ASSESSMENT,
+              status: "information_required",
+              information_request_notes: "Upload signed phytosanitary certificate.",
+            },
+          ],
+        });
+      }
+      return jsonResponse({ count: 0, next: null, previous: null, results: [] });
+    });
+
+    renderWithQuery(<ReadinessPage />);
+
+    const openBtn = await screen.findByRole("button", { name: "Open Assessment" });
+    fireEvent.click(openBtn);
+
+    expect(await screen.findByText("Upload signed phytosanitary certificate.")).toBeDefined();
+  });
+
+  it("shows submission fieldError reasons when submit/ is refused", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me/")) {
+        return jsonResponse({ id: "u1", email: "analyst@bncs.local", role: "commercial_analyst" });
+      }
+      if (url.includes("/api/v1/assessments/asm-1/submit/")) {
+        return jsonResponse(
+          {
+            code: "submission_gate_failed",
+            message: "Assessment failed Section 6.1 submission gate criteria.",
+            field_errors: {
+              submission: ["CR-08 requires a linked evidence record ID."],
+            },
+          },
+          400
+        );
+      }
+      if (url.includes("/api/v1/assessments/")) {
+        const answers: Record<string, { response: string; is_limitation_declared?: boolean }> = {};
+        for (let i = 1; i <= 18; i++) {
+          const id = `CR-${String(i).padStart(2, "0")}`;
+          answers[id] =
+            id === "CR-18"
+              ? { response: "Confirmed", is_limitation_declared: true }
+              : { response: "Yes" };
+        }
+        return jsonResponse({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [{ ...UNDER_REVIEW_ASSESSMENT, status: "draft", answers }],
+        });
+      }
+      return jsonResponse({ count: 0, next: null, previous: null, results: [] });
+    });
+
+    renderWithQuery(<ReadinessPage />);
+
+    const openBtn = await screen.findByRole("button", { name: "Open Assessment" });
+    fireEvent.click(openBtn);
+
+    const submitBtn = await screen.findByRole("button", { name: /Submit for Review/i });
+    fireEvent.click(submitBtn);
+
+    expect(
+      await screen.findByText(/CR-08 requires a linked evidence record ID\./i)
+    ).toBeDefined();
+  });
 });
