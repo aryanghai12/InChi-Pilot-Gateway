@@ -55,4 +55,4 @@ Approved by Mohan Das on 25 Dec 2026 (APR-43 clarifications, recorded in PR #184
 | Question | Answer | Status |
 |---|---|---|
 | What does "validity period" mean for a failure? | The failure stays with its evidence record. It does not end on expiry or when the dates are corrected. A renewed document is added as a new evidence record and judged on its own | Built here |
-| Two documents of the same type, one failed and one only unverified: Fail or Unknown? | Fail only when every document of that type has a confirmed failure in scope. A document with a confirmed failure cannot satisfy the requirement | Not built here: Alok, in the engine |
+| Two documents of the same type, one failed and one only unverified: Fail or Unknown? | Fail only when every document of that type has a confirmed failure in scope. A document with a confirmed failure cannot satisfy the requirement | Built in PR #185 (rules `v2.2-rules-r4`) |
