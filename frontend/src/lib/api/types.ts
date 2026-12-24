@@ -125,7 +125,6 @@ export interface Supplier {
   capability_attributes?: string;
   record_status: SupplierStatus;
   evidence_refs?: string[];
-  legacy_fields?: string[];
   version: number;
   created_by?: string | null;
   created_at?: string;

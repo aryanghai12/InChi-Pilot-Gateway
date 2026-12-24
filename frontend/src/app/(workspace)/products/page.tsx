@@ -150,7 +150,7 @@ export default function ProductsPage() {
           product_id: p.id || p.product_id || "",
           supplier_id: p.supplier || p.supplier_id || "",
           minimum_order_quantity: p.moq_value ? Number(p.moq_value) : p.minimum_order_quantity,
-          minimum_order_unit: p.moq_unit || p.minimum_order_unit || "PIECES",
+          minimum_order_unit: p.moq_unit || p.minimum_order_unit || "",
           indicative_price_min: p.price_min ? Number(p.price_min) : p.indicative_price_min,
           indicative_price_max: p.price_max ? Number(p.price_max) : p.indicative_price_max,
         }));

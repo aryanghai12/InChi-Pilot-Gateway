@@ -38,6 +38,7 @@ import {
   ACTIVE_PRODUCT_CATEGORY_OPTIONS,
   APPROVED_UNIT_OPTIONS,
   MVP_PRODUCT_TYPES,
+  formatCategoryLabel,
 } from "@/lib/requirements/completeness";
 
 export default function SuppliersPage() {
@@ -148,7 +149,7 @@ export default function SuppliersPage() {
           product_id: p.id || p.product_id || "",
           supplier_id: p.supplier || p.supplier_id || "",
           minimum_order_quantity: p.moq_value ? Number(p.moq_value) : p.minimum_order_quantity,
-          minimum_order_unit: p.moq_unit || p.minimum_order_unit || "PIECES",
+          minimum_order_unit: p.moq_unit || p.minimum_order_unit || "",
           indicative_price_min: p.price_min ? Number(p.price_min) : p.indicative_price_min,
           indicative_price_max: p.price_max ? Number(p.price_max) : p.indicative_price_max,
         }));
@@ -1284,13 +1285,19 @@ export default function SuppliersPage() {
                                 <div className={styles.productMandarin}>{product.product_name_zh}</div>
                               )}
                               <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                                {product.product_category} · ID: {product.product_id}
+                                {formatCategoryLabel(product.product_category)} · ID: {product.product_id}
                               </span>
                             </div>
                             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                               <StatusBadge status={product.translation_status} />
                             </div>
                           </div>
+
+                          {product.legacy_fields && product.legacy_fields.length > 0 && (
+                            <div style={{ fontSize: "0.78rem", color: "var(--color-warning-text)" }}>
+                              Legacy values needing correction: <strong>{product.legacy_fields.join(", ")}</strong>
+                            </div>
+                          )}
 
                           {product.description && (
                             <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>

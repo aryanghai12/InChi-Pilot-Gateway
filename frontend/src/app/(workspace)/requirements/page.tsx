@@ -106,7 +106,7 @@ export default function RequirementsPage() {
     buyer_organisation_name: "",
     buyer_reference: "",
     requirement_title: "",
-    target_market: "China",
+    target_market: "CN",
     product_category_id: ACTIVE_MVP_CATEGORY as ProductCategory,
     product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     product_specifications: "",
@@ -151,7 +151,7 @@ export default function RequirementsPage() {
       buyer_organisation_name: "",
       buyer_reference: "",
       requirement_title: "",
-      target_market: "China",
+      target_market: "CN",
       product_category_id: ACTIVE_MVP_CATEGORY,
       product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
       product_specifications: "",
@@ -744,10 +744,8 @@ export default function RequirementsPage() {
                     value={formData.target_market}
                     onChange={(e) => setFormData({ ...formData, target_market: e.target.value })}
                   >
-                    <option value="China">China (Mainland)</option>
-                    <option value="India">India</option>
-                    <option value="Southeast Asia">Southeast Asia</option>
-                    <option value="Global">Global</option>
+                    <option value="CN">China (CN)</option>
+                    <option value="IN">India (IN)</option>
                   </Select>
                 </FormField>
               </div>
