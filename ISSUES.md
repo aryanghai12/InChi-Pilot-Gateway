@@ -391,7 +391,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-36: Readiness evidence is matched by document name
 
-**Status:** Partly resolved in PR #TBC (2026-12-24). Assessment evidence links to the registry record by ID, and the gate checks all four IDs. Remaining: the evidence picker on the readiness screen (Priyanka).
+**Status:** Partly resolved in PR #182 (2026-12-24). Assessment evidence links to the registry record by ID, and the gate checks all four IDs. Remaining: the evidence picker on the readiness screen (Priyanka).
 **Labels:** `database` `api` `M4` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (gate, serializer), Priyanka (picker) · **Tester:** Harish · **Refs:** APR-18, v2.2 §7
 
 **Description.** BNCS confirmed that a reference is valid only when `evidence_id`, `criterion_id`, `subject_type` and `subject_id` all match, and that the document name is only a label. Registry evidence has the subject fields. The readiness submission gate still matches on criterion and document name.
@@ -471,7 +471,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Low] ISSUE-031: Seed criteria use `unknown_policy="exclude"` and inconsistent country codes
 
-**Status:** Resolved in PR #TBC (2026-12-24). The backend seed replaces the old one (PR #141). A test runs the real rules engine on the seeded records.
+**Status:** Resolved in PR #182 (2026-12-24). The backend seed replaces the old one (PR #141). A test runs the real rules engine on the seeded records.
 **Labels:** `database` `severity:low` `owner:vishal` · **Refs:** v2.2 §9.3
 
 **Description.** `database/apps/demand/management/commands/seed_demo.py` (lines 205–206) sets `unknown_policy="exclude"` and compares `"IN"`, while the registry stores "India". Under v2.2 an unknown mandatory value means INFORMATION_REQUIRED.
