@@ -8,8 +8,10 @@ import {
   PRODUCT_CATEGORY_OPTIONS,
   buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  formatCategoryLabel,
   formatProductTypeLabel,
   hasMissingMandatoryEvidenceAssurance,
+  isActiveMvpCategory,
   isRequirementEligibleForMatchRun,
   validatePriceBounds,
   RequirementFormData,
@@ -19,41 +21,40 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
   const validData: RequirementFormData = {
     buyer_organisation_name: "Shanghai Food Trading Co.",
     requirement_title: "Cumin Seeds Export Lot (200 MT)",
-    product_category_id: "Agriculture and Food",
+    product_category_id: "AGRICULTURE_FOOD",
     quantity_value: 200,
-    quantity_unit: "tonnes",
+    quantity_unit: "METRIC_TONNE",
     delivery_location: "Shanghai Port, China",
     target_price_min: 1500,
     target_price_max: 1800,
   };
 
-  it("keeps wire category values compatible with the live OpenAPI enum while labelling Agriculture & Food active", () => {
-    const openapiEnum = [
-      "Agriculture and Food",
-      "Textiles",
-      "Engineering Goods",
-      "Electronic Goods",
-      "Chemicals",
-      "Minerals & Metals",
-      "Marine Products",
+  it("uses BNCS-approved D-02 category codes and matches both new and legacy active category spellings", () => {
+    const approvedCodes = [
+      "AGRICULTURE_FOOD",
+      "MINERALS_METALS",
+      "MARINE_PRODUCTS",
+      "CHEMICALS",
+      "PETROLEUM_PRODUCTS",
     ];
-    expect(PRODUCT_CATEGORIES).toEqual(openapiEnum);
-    expect(openapiEnum).toContain(ACTIVE_MVP_CATEGORY);
-    expect(ACTIVE_MVP_CATEGORY).toBe("Agriculture and Food");
+    expect(PRODUCT_CATEGORIES).toEqual(approvedCodes);
+    expect(ACTIVE_MVP_CATEGORY).toBe("AGRICULTURE_FOOD");
     expect(MVP_CATEGORY_CODE).toBe("AGRICULTURE_FOOD");
     expect(MVP_PRODUCT_TYPES).toEqual([
       { code: "CUMIN_SEEDS", label: "Cumin seeds" },
       { code: "BLACK_PEPPER", label: "Black pepper" },
     ]);
-    expect(PRODUCT_CATEGORIES).not.toContain("Petroleum Products");
-    expect(PRODUCT_CATEGORIES).not.toContain("Agriculture & Food");
+    expect(isActiveMvpCategory("AGRICULTURE_FOOD")).toBe(true);
+    expect(isActiveMvpCategory("Agriculture and Food")).toBe(true);
+    expect(isActiveMvpCategory("CHEMICALS")).toBe(false);
+    expect(formatCategoryLabel("AGRICULTURE_FOOD")).toBe("Agriculture & Food");
 
     const activeOpt = PRODUCT_CATEGORY_OPTIONS.find((opt) => opt.value === ACTIVE_MVP_CATEGORY);
     expect(activeOpt?.label).toBe("Agriculture & Food (Active MVP)");
     expect(activeOpt?.isActiveMvp).toBe(true);
     expect(ACTIVE_PRODUCT_CATEGORY_OPTIONS).toEqual([
       {
-        value: "Agriculture and Food",
+        value: "AGRICULTURE_FOOD",
         label: "Agriculture & Food (Active MVP)",
         isActiveMvp: true,
       },

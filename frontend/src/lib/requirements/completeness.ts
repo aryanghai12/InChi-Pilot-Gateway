@@ -4,15 +4,21 @@ import {
   RequiredEvidenceItem,
 } from "@/lib/api/types";
 
-// Keep wire values matching the live backend/OpenAPI enum (`apps/demand/models.py`).
-// Display labels show `Agriculture & Food (Active MVP)` (`AGRICULTURE_FOOD` under CR v1.3)
-// until the backend migration switches stored values to D-02 codes (NEW-04).
-export const ACTIVE_MVP_CATEGORY: ProductCategory = "Agriculture and Food";
+// BNCS-approved D-02 / CFG-04 category codes (PR #173)
+export const ACTIVE_MVP_CATEGORY: ProductCategory = "AGRICULTURE_FOOD";
 export const MVP_CATEGORY_CODE = "AGRICULTURE_FOOD" as const;
 
 export const MVP_PRODUCT_TYPES = [
   { code: "CUMIN_SEEDS", label: "Cumin seeds" },
   { code: "BLACK_PEPPER", label: "Black pepper" },
+] as const;
+
+export const APPROVED_UNIT_OPTIONS = [
+  { value: "METRIC_TONNE", label: "Metric tonnes (METRIC_TONNE)" },
+  { value: "KILOGRAM", label: "Kilograms (KILOGRAM)" },
+  { value: "PIECE", label: "Pieces (PIECE)" },
+  { value: "LITRE", label: "Litres (LITRE)" },
+  { value: "CARTON", label: "Cartons (CARTON)" },
 ] as const;
 
 export function formatProductTypeLabel(code: string | null | undefined): string {
@@ -27,19 +33,35 @@ export interface ProductCategoryOption {
 }
 
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
-  "Agriculture and Food",
-  "Textiles",
-  "Engineering Goods",
-  "Electronic Goods",
-  "Chemicals",
-  "Minerals & Metals",
-  "Marine Products",
+  "AGRICULTURE_FOOD",
+  "MINERALS_METALS",
+  "MARINE_PRODUCTS",
+  "CHEMICALS",
+  "PETROLEUM_PRODUCTS",
 ];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  AGRICULTURE_FOOD: "Agriculture & Food",
+  "Agriculture and Food": "Agriculture & Food",
+  MINERALS_METALS: "Minerals & Metals",
+  MARINE_PRODUCTS: "Marine Products",
+  CHEMICALS: "Chemicals",
+  PETROLEUM_PRODUCTS: "Petroleum Products",
+};
+
+export function formatCategoryLabel(category: string | null | undefined): string {
+  if (!category) return "Not set";
+  return CATEGORY_LABELS[category] || category;
+}
+
+export function isActiveMvpCategory(category: string | null | undefined): boolean {
+  return category === "AGRICULTURE_FOOD" || category === "Agriculture and Food";
+}
 
 export const PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] = PRODUCT_CATEGORIES.map((cat) =>
   cat === ACTIVE_MVP_CATEGORY
     ? { value: cat, label: "Agriculture & Food (Active MVP)", isActiveMvp: true }
-    : { value: cat, label: `${cat} (Phase 2 — inactive)`, isActiveMvp: false }
+    : { value: cat, label: `${formatCategoryLabel(cat)} (Phase 2 — inactive)`, isActiveMvp: false }
 );
 
 /**

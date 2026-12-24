@@ -31,8 +31,10 @@ import {
   PRODUCT_CATEGORY_OPTIONS,
   buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  formatCategoryLabel,
   formatProductTypeLabel,
   hasMissingMandatoryEvidenceAssurance,
+  isActiveMvpCategory,
   validatePriceBounds,
 } from "@/lib/requirements/completeness";
 
@@ -84,7 +86,11 @@ export default function RequirementsPage() {
       r.buyer_organisation_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       r.requirement_id.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === "All" || r.requirement_status === statusFilter;
-    const matchesCategory = categoryFilter === "All" || r.product_category_id === categoryFilter;
+    const matchesCategory =
+      categoryFilter === "All" ||
+      (categoryFilter === ACTIVE_MVP_CATEGORY
+        ? isActiveMvpCategory(r.product_category_id)
+        : r.product_category_id === categoryFilter);
     const matchesReadiness =
       readinessFilter === "All" ||
       (readinessFilter === "Ready" && r.matching_ready) ||
@@ -104,7 +110,7 @@ export default function RequirementsPage() {
     product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     product_specifications: "",
     quantity_value: "",
-    quantity_unit: "tonnes",
+    quantity_unit: "METRIC_TONNE",
     order_frequency: "One-off" as OrderFrequency,
     target_price_min: "",
     target_price_max: "",
@@ -114,7 +120,7 @@ export default function RequirementsPage() {
     delivery_window_start: "",
     delivery_window_end: "",
     required_lead_time_value: "",
-    required_lead_time_unit: "days",
+    required_lead_time_unit: "DAYS",
     requirement_notes: "",
   });
 
@@ -149,7 +155,7 @@ export default function RequirementsPage() {
       product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
       product_specifications: "",
       quantity_value: "",
-      quantity_unit: "tonnes",
+      quantity_unit: "METRIC_TONNE",
       order_frequency: "One-off",
       target_price_min: "",
       target_price_max: "",
@@ -159,7 +165,7 @@ export default function RequirementsPage() {
       delivery_window_start: "",
       delivery_window_end: "",
       required_lead_time_value: "",
-      required_lead_time_unit: "days",
+      required_lead_time_unit: "DAYS",
       requirement_notes: "",
     });
     setMandatoryList(["Valid Organic / Quality Accreditation Certificate"]);
@@ -594,7 +600,7 @@ export default function RequirementsPage() {
                       </div>
                     </td>
                     <td style={{ padding: "0.9rem 1rem", fontSize: "0.875rem", color: "var(--color-text-main)" }}>
-                      <div>{req.product_category_id}</div>
+                      <div>{formatCategoryLabel(req.product_category_id)}</div>
                       <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
                         {formatProductTypeLabel(req.product_type_code)}
                       </div>
@@ -1227,7 +1233,9 @@ export default function RequirementsPage() {
                       <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
                         Category
                       </span>
-                      <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>{selectedReq.product_category_id}</div>
+                      <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
+                        {formatCategoryLabel(selectedReq.product_category_id)}
+                      </div>
                     </div>
                     <div>
                       <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
@@ -1370,6 +1378,11 @@ export default function RequirementsPage() {
                             <li key={idx}><strong>Missing:</strong> {reason}</li>
                           ))}
                         </ul>
+                      )}
+                      {selectedReq.legacy_fields && selectedReq.legacy_fields.length > 0 && (
+                        <div style={{ marginTop: "0.5rem", fontSize: "0.78rem", color: "var(--color-warning-text)" }}>
+                          Legacy values needing correction: <strong>{selectedReq.legacy_fields.join(", ")}</strong>
+                        </div>
                       )}
                     </div>
 

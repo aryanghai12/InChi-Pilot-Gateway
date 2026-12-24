@@ -125,6 +125,7 @@ export interface Supplier {
   capability_attributes?: string;
   record_status: SupplierStatus;
   evidence_refs?: string[];
+  legacy_fields?: string[];
   version: number;
   created_by?: string | null;
   created_at?: string;
@@ -200,6 +201,7 @@ export interface Product {
   lead_time_value?: number | null;
   lead_time_unit?: LeadTimeUnit;
   evidence_refs?: string[];
+  legacy_fields?: string[];
   version: number;
   created_by?: string | null;
   created_at?: string;
@@ -426,6 +428,11 @@ export type OrderFrequency = "One-off" | "Monthly" | "Quarterly" | "Annual";
  * (`AGRICULTURE_FOOD` under CR v1.3) until the backend migration updates stored values.
  */
 export type ProductCategory =
+  | "AGRICULTURE_FOOD"
+  | "MINERALS_METALS"
+  | "MARINE_PRODUCTS"
+  | "CHEMICALS"
+  | "PETROLEUM_PRODUCTS"
   | "Agriculture and Food"
   | "Textiles"
   | "Engineering Goods"
@@ -491,6 +498,7 @@ export interface BuyerRequirement {
   version: number; // BUY-030
   matching_ready: boolean; // BUY-032
   blocking_reasons?: string[]; // BUY-032
+  legacy_fields?: string[];
   created_at?: string; // BUY-031
   updated_at?: string; // BUY-031
   created_by?: string; // BUY-031

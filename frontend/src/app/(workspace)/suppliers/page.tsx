@@ -33,7 +33,12 @@ import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
-import { ACTIVE_MVP_CATEGORY, ACTIVE_PRODUCT_CATEGORY_OPTIONS, MVP_PRODUCT_TYPES } from "@/lib/requirements/completeness";
+import {
+  ACTIVE_MVP_CATEGORY,
+  ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  APPROVED_UNIT_OPTIONS,
+  MVP_PRODUCT_TYPES,
+} from "@/lib/requirements/completeness";
 
 export default function SuppliersPage() {
   const queryClient = useQueryClient();
@@ -245,15 +250,15 @@ export default function SuppliersPage() {
     product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     description: "",
     specifications: "",
-    origin: "India",
+    origin: "",
     minimum_order_quantity: "",
-    minimum_order_unit: "PIECES",
+    minimum_order_unit: "METRIC_TONNE",
     indicative_price_min: "",
     indicative_price_max: "",
     currency: "USD",
     price_basis: "FOB",
     capacity_quantity: "",
-    capacity_unit: "pieces",
+    capacity_unit: "METRIC_TONNE",
     capacity_period: "per month",
     lead_time_value: "",
     lead_time_unit: "days",
@@ -369,15 +374,15 @@ export default function SuppliersPage() {
         product_type_code: "CUMIN_SEEDS",
         description: "",
         specifications: "",
-        origin: "India",
+        origin: "",
         minimum_order_quantity: "",
-        minimum_order_unit: "PIECES",
+        minimum_order_unit: "METRIC_TONNE",
         indicative_price_min: "",
         indicative_price_max: "",
         currency: "USD",
         price_basis: "FOB",
         capacity_quantity: "",
-        capacity_unit: "pieces",
+        capacity_unit: "METRIC_TONNE",
         capacity_period: "per month",
         lead_time_value: "",
         lead_time_unit: "days",
@@ -562,9 +567,9 @@ export default function SuppliersPage() {
       product_type_code: productFormData.product_type_code,
       description: productFormData.description.trim() || undefined,
       specifications: productFormData.specifications.trim() || undefined,
-      origin: productFormData.origin || "India",
+      origin: productFormData.origin.trim() || undefined,
       moq_value: productFormData.minimum_order_quantity ? String(productFormData.minimum_order_quantity) : null,
-      moq_unit: (productFormData.minimum_order_unit || "PIECES").toUpperCase(),
+      moq_unit: (productFormData.minimum_order_unit || "METRIC_TONNE").toUpperCase(),
       minimum_order_quantity: productFormData.minimum_order_quantity ? Number(productFormData.minimum_order_quantity) : undefined,
       minimum_order_unit: productFormData.minimum_order_unit || undefined,
       price_min: productFormData.indicative_price_min ? String(productFormData.indicative_price_min) : null,
@@ -574,7 +579,7 @@ export default function SuppliersPage() {
       currency: productFormData.currency || "USD",
       price_basis: productFormData.price_basis || "FOB",
       capacity_quantity: productFormData.capacity_quantity ? String(productFormData.capacity_quantity) : null,
-      capacity_unit: (productFormData.capacity_unit || "PIECES").toUpperCase(),
+      capacity_unit: (productFormData.capacity_unit || "METRIC_TONNE").toUpperCase(),
       capacity_period: "MONTH",
       lead_time_value: productFormData.lead_time_value ? Number(productFormData.lead_time_value) : null,
       lead_time_unit: "DAYS",
@@ -1296,7 +1301,7 @@ export default function SuppliersPage() {
                           <div className={styles.productGrid}>
                             <div className={styles.productMetaItem}>
                               <span className={styles.productMetaLabel}>Origin</span>
-                              <span className={styles.productMetaValue}>{product.origin || "India"}</span>
+                              <span className={styles.productMetaValue}>{product.origin || "Not provided"}</span>
                             </div>
                             <div className={styles.productMetaItem}>
                               <span className={styles.productMetaLabel}>MOQ</span>
@@ -1517,10 +1522,10 @@ export default function SuppliersPage() {
                   </FormField>
                 </div>
 
-                <FormField label="Country of Origin" htmlFor="p_origin" errors={productFormErrors.origin}>
+                <FormField label="Country of Origin" htmlFor="p_origin" hint="Optional (e.g. IN or CN; leave blank if unknown)" errors={productFormErrors.origin}>
                   <Input
                     id="p_origin"
-                    placeholder="e.g. India"
+                    placeholder="e.g. IN or CN (leave blank if unknown)"
                     value={productFormData.origin}
                     onChange={(e) => setProductFormData({ ...productFormData, origin: e.target.value })}
                   />
@@ -1565,11 +1570,11 @@ export default function SuppliersPage() {
                       value={productFormData.minimum_order_unit}
                       onChange={(e) => setProductFormData({ ...productFormData, minimum_order_unit: e.target.value })}
                     >
-                      <option value="PIECES">PIECES</option>
-                      <option value="KG">KG</option>
-                      <option value="MT">MT (Metric Tonnes)</option>
-                      <option value="BOXES">BOXES</option>
-                      <option value="CONTAINERS">CONTAINERS</option>
+                      {APPROVED_UNIT_OPTIONS.map((u) => (
+                        <option key={u.value} value={u.value}>
+                          {u.label}
+                        </option>
+                      ))}
                     </Select>
                   </FormField>
                 </div>
