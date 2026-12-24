@@ -464,12 +464,10 @@ class SecurityPostureTests(TestCase):
                 f"NEW-29: ai_matching/{removed} must be removed",
             )
 
-        # Nothing in the engine may import an embedding provider or model library. The leftover
-        # providers/ package (kept only because this test used to import it) is checked separately
-        # below until Alok deletes it under NEW-29; this test no longer imports it.
+        # Nothing in the engine may import an embedding provider or model library (NEW-29).
         for source_file in engine_root.rglob("*.py"):
             parts = source_file.relative_to(engine_root).parts
-            if "tests" in parts or parts[0] == "providers":
+            if "tests" in parts:
                 continue
             source = source_file.read_text(encoding="utf-8")
             for forbidden in (
@@ -484,19 +482,14 @@ class SecurityPostureTests(TestCase):
                     f"{forbidden} found in ai_matching/{source_file.relative_to(engine_root)}",
                 )
 
-        # Until providers/ is deleted (NEW-29, Alok): it must hold nothing new and never trust remote code.
-        providers_dir = engine_root / "providers"
-        if providers_dir.exists():
-            leftover = {path.name for path in providers_dir.glob("*.py")}
-            self.assertLessEqual(
-                leftover,
-                {"__init__.py", "embedding_provider.py"},
-                "NEW-29: no new provider code",
-            )
-            for path in providers_dir.glob("*.py"):
-                self.assertNotIn(
-                    "trust_remote_code=True", path.read_text(encoding="utf-8")
-                )
+        # NEW-29 closed (PR #157, 22 Dec 2026): the providers/ package was deleted and must not
+        # come back. A stale __pycache__ folder in an old checkout holds no source, so only .py
+        # files count.
+        self.assertEqual(
+            sorted((engine_root / "providers").glob("*.py")),
+            [],
+            "NEW-29: ai_matching/providers/ must stay deleted",
+        )
 
     def test_sec_20_login_rate_limit_blocks_repeated_failed_attempts(self):
         """TD-04 / NEW-06: 6th consecutive failed login in 1 minute returns 429 throttled and recovers after window."""

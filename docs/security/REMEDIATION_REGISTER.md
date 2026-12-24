@@ -158,3 +158,20 @@ Run by Ajendra on Windows with SQLite and synthetic `seed_demo` data. The fronte
 | PR #148, #153: match-run retry, evidence-failure and disposition permissions | Abhishek | Live requests through the proxy: anonymous and each role; missing CSRF token; blank reason; Accept on a non-eligible result; `PUT`/`PATCH`/`DELETE` | `401` / `403` / `403 csrf_failed` / `400` / `400` / `405` as specified. Only the Reviewer can confirm an evidence failure or record a disposition; the actor comes from the session. `policy.py` stays `UNAPPROVED` (`D-09`) |
 
 **Not run:** Docker Compose, Gunicorn and PostgreSQL.
+
+---
+
+## 6. Closure-Condition Verification (24 Dec 2026, `main` `c54f264`)
+
+Run by Ajendra for the closure sequence in the BNCS response of 23 Dec 2026 (§5 of that record, recorded by Aryan in PR #143). SQLite and read-only checks; Docker Compose and PostgreSQL were not run.
+
+| Item | Owner | Check | Result |
+|---|---|---|---|
+| Condition 7 / R7: unused embedding, Hugging Face and CORS settings (PR #164) | Abhishek | `git grep` for `EMBEDDING`, `HF_HUB`, `TRANSFORMERS`, `TOKENIZERS`, `CORS` in `docker-compose.yml`, both `.env.example` files, `settings.py` and the requirements files; `test_sec_19`, `test_sec_22`, `test_sec_33` | **Verified.** Only comments saying no CORS is used remain. `ai_matching/providers/` deleted (PR #157). `test_sec_19` is now strict: it fails if any `.py` file returns to `providers/` (checked with a planted file) |
+| `ISSUE-017` / `SEC-20`: unused `CORS_ALLOWED_ORIGINS` | Abhishek | As above | **Closed** (PR #164) |
+| Condition 8 / R8 / `SEC-09`: frontend packages | Priyanka | `npm audit --omit=dev --audit-level=high` and `npm audit` (`frontend/`); `npm audit` (`e2e/`); `frontend/Dockerfile` final stage | **Reassessed: Low.** Production: 0. Development only: `jsdom` and `parse5` (High, denial of service when parsing hostile HTML) and `vitest` and `@vitest/mocker` (Moderate, file read or code injection through the Vitest server). The fixes need major upgrades (`jsdom` 29, `vitest` 5). They run only in local and CI unit tests on the team's own code and fixtures; the runtime image copies only the Next.js standalone output. E2E: 0. Recommendation for Priyanka: upgrade when the tests pass on the new majors; until then this needs no further action for the pilot |
+| `NEW-41`: `main` ruleset | Aryan | GitHub API `rules/branches/main` and `branches/main` | **Not enforced yet.** Active rules: pull request required (`required_approving_review_count: 0`) and no force push. No required status checks and no up-to-date requirement. Retest after Aryan changes the ruleset |
+| `ISSUE-028` / `SEC-21`: CSP | Priyanka | `frontend/next.config.ts` on `main` after PR #155 | Header as checked in the browser on 21 Dec, plus `object-src 'none'`. No further action |
+| TD-13 / `ISSUE-048` / `O-3`: engine token | Abhishek, Alok | ARCHITECTURE §9 on PR #143 | Recorded as decided (21 Dec), matching the conditions in §5. **Not built**; required before any hosted environment (R6) |
+| D-22 / R9: roles | BNCS, Abhishek | `policy.py` on `main` | Three roles approved as built; `ACCESS_CONTROL_MATRIX.md` §4 updated with the retry, evidence-failure and disposition rows. `UNAPPROVED` marker still in `policy.py` (NEW-05, Abhishek) |
+| `NEW-39`: scope of a confirmed evidence failure | Abhishek, Alok | `policy.py`, `apps/matching/services/supplier_selector.py` | Permission unchanged and correct (Reviewer only, reason mandatory, audited). The scope fix is not built; until it is, a confirmed failure must not be used on evidence shared between requirements (RSK-16). Retest when built |

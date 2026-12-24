@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Week 8 Gate 5 handover version (re-verified 16 Dec 2026 on `main` `379b814`, after PRs #130 and #133; Week 7 baseline of 14 Dec on `339a6b4`; R3 and R5 retested 21 Dec on `a794399`). For acceptance at Gate 5 (18 Dec 2026). |
+| **Status** | Week 8 Gate 5 handover version (re-verified 16 Dec 2026 on `main` `379b814`, after PRs #130 and #133; Week 7 baseline of 14 Dec on `339a6b4`; R3 and R5 retested 21 Dec on `a794399`). BNCS decision of 23 Dec recorded in §3.1 and re-verified 24 Dec on `c54f264`. |
 | **Authority** | [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §4 (M11-AC9), §15; Build Manual §9, §10 |
 | **Sign-Off Authority** | BNCS Product Authority, Mohan Das (approver of record, D-25); Senior Technical Mentor advises; recorded via Aryan Ghai. Final pilot acceptance stays with the BNCS Programme Sponsor. |
 
@@ -66,13 +66,29 @@ The team does not accept any of these. Each needs a decision by the BNCS Product
 | R8 | Frontend `npm` advisories: 11 dev-only and 1 Moderate production (`semver` via `sharp`) (`SEC-09`) | Medium | Priyanka | Accept dev-only items for the pilot; the `npm audit fix` is recommended before handover |
 | R9 | Interim 3-role model instead of the v2.2 five roles; `policy.py` remains `UNAPPROVED` (`D-22`, `NEW-05`) | Medium | BNCS decision, then Abhishek | Decide `D-22`, or accept the interim model for the demonstration |
 | R10 | PostgreSQL proof of audit rollback (`F2`) and post-restore `audit_auditevent` trigger (`ISSUE-032`) not yet shown | Low | Vishal | Accept with the SQLite evidence, or require the PostgreSQL proof |
+| R11 | Match-run `create` and `retry` endpoints have no request throttle (`F4`); only signed-in Analysts and Reviewers can call them | Low | Abhishek | Accept for the supervised pilot |
+
+### 3.1 BNCS Decision Recorded (23 Dec 2026)
+
+From the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recorded by Aryan in PR #143). Security records these outcomes; it does not decide them.
+
+| # | Outcome | Security note (24 Dec 2026, `main` `c54f264`) |
+|---|---|---|
+| R1, R2, R3, R4, R6, R11 | **Accepted** for the supervised pilot | R6 remains a condition for any hosted environment: the engine token (TD-13) must be built first. R3: `object-src 'none'` is now set; `'unsafe-inline'` remains |
+| R5 | Closed before the decision | Shared `DatabaseCache` (PR #150), retested 21 Dec |
+| R7 | Not approved; to be removed | Verified removed: `providers/` deleted (PR #157), Hugging Face and CORS settings removed (PR #164); `test_sec_19` now requires `providers/` to stay deleted |
+| R8 | Not approved; to be fixed or reassessed | Reassessed: 0 production findings; 4 development-only (2 High `jsdom`/`parse5`, 2 Moderate `vitest`/`@vitest/mocker`), all needing major upgrades. Test tooling only, not in the runtime image (`REMEDIATION_REGISTER.md` §6) |
+| R9 | Closed with APR-01, APR-02, APR-12 | Three roles approved as built (`ACCESS_CONTROL_MATRIX.md` §4) |
+| R10 | Not approved; proof required | Outstanding (Vishal; Harish and Ajendra verify) |
+
+This is not final MVP acceptance. Gate 5 was not accepted as a completed MVP.
 
 ## 4. Formal Statement of Residual Risk Acceptance
 
 ```
 To be executed at Gate 5 (Week 8 Handover, 18 Dec 2026):
 
-[ ] The undersigned acknowledge the residual risks R1 to R10 and the limitations
+[ ] The undersigned acknowledge the residual risks R1 to R11 and the limitations
     documented above, with the decision recorded against each.
 [ ] It is agreed that InChi Pilot Gateway v0.1 is accepted strictly as an internal,
     supervised pilot and will not be operated as a production commercial marketplace
