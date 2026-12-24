@@ -46,6 +46,7 @@ The other ten tables belong to Django and are listed under [Django tables](#djan
 ```text
 Supplier ──< Product
 Supplier or Product ──< EvidenceItem ──< ConfirmedEvidenceFailure ── AuditEvent
+                        EvidenceItem ──< AssessmentEvidence
 Supplier ──< ReadinessAssessment >──< Product
              ReadinessAssessment ──< AssessmentEvidence
 BuyerRequirement ──< BuyerRequirementVersion
@@ -223,7 +224,10 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 | `id` | uuid | No | Primary key |
 | `assessment_id` | uuid | No | The assessment. Deleting it deletes these rows |
 | `criterion_id` | varchar(50) | No | The question it supports, for example `CR-06` |
-| `document_name` | varchar(255) | No | Name of the document |
+| `evidence_item_id` | uuid | `NULL` | The registry evidence it refers to. `NULL` on rows made before NEW-36 and on rows with no registry record |
+| `subject_type` | varchar(20) | `""` | `supplier` or `product`: what that evidence was about when it was linked |
+| `subject_id` | uuid | `NULL` | ID of that supplier or product |
+| `document_name` | varchar(255) | No | Name of the document. A label only, never used to find evidence |
 | `evidence_condition` | varchar(50) | No | One of the [evidence conditions](#evidence-conditions). Default `document_received_unverified` |
 | `issuer_source` | varchar(255) | `""` | Who issued it |
 | `reference_number` | varchar(150) | `""` | Document number |
@@ -233,7 +237,9 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 | `created_at` | timestamptz | No | Created |
 | `updated_at` | timestamptz | No | Last change |
 
-**Open:** this table has no link to `registry_evidenceitem`. An answer finds its evidence by document name and criterion (UNAPPROVED). NEW-36 replaces that with a link by ID.
+**Database rules:** `evidence_item_id`, `subject_type` and `subject_id` are all filled or all empty. The same evidence can be linked only once to one criterion of an assessment. The application does not delete registry evidence that is linked here, unless the whole supplier is deleted.
+
+An answer refers to evidence by ID. It is valid only when the evidence ID, criterion, subject type and subject ID all match (APR-18, NEW-36).
 
 ### Evidence conditions
 
@@ -411,7 +417,7 @@ PostgreSQL does not check what is inside these fields.
 
 | Field | Contents |
 |---|---|
-| Assessment `answers` | One entry per question, `CR-01` to `CR-18`, each with `response` (or `value`) and an optional `evidence_reference`. Either an object keyed by question or a list whose items have `question_id` |
+| Assessment `answers` | One entry per question, `CR-01` to `CR-18`, each with `response` (or `value`), an optional `evidence_id` (the ID of a `registry_evidenceitem` row) and an optional `evidence_reference` (a label). Either an object keyed by question or a list whose items have `question_id` |
 | Requirement `mandatory_criteria` | List of `{criterion_key, operator, value}`, where `value` is an object. Anything else needs manual review |
 | Requirement `preferred_criteria` | List of `{preference_key, value}`, or free text |
 | Requirement `required_evidence` | List of items that name the document (`evidence_type`, `document_type` or `document_name`), say whether it is mandatory (`classification` or `is_mandatory`), and optionally give `verification` (`presence` or `source_check`) and `declaration_permitted` |

@@ -2203,8 +2203,28 @@ components:
           type: string
           description: Criterion code, e.g. CR-06, CR-08, CR-10.
           maxLength: 50
+        evidence_item:
+          type: string
+          format: uuid
+          nullable: true
+        subject_type:
+          readOnly: true
+          description: |-
+            Copied from the linked evidence record. Blank when none is linked.
+
+            * `supplier` - Supplier
+            * `product` - Product
+          oneOf:
+          - $ref: '#/components/schemas/SubjectTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        subject_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         document_name:
           type: string
+          description: A label only. Never used to find evidence.
           maxLength: 255
         evidence_condition:
           $ref: '#/components/schemas/EvidenceConditionEnum'
@@ -2242,6 +2262,8 @@ components:
       - criterion_id
       - document_name
       - id
+      - subject_id
+      - subject_type
       - updated_at
     AssessmentEvidenceRequest:
       type: object
@@ -2254,9 +2276,14 @@ components:
           minLength: 1
           description: Criterion code, e.g. CR-06, CR-08, CR-10.
           maxLength: 50
+        evidence_item:
+          type: string
+          format: uuid
+          nullable: true
         document_name:
           type: string
           minLength: 1
+          description: A label only. Never used to find evidence.
           maxLength: 255
         evidence_condition:
           $ref: '#/components/schemas/EvidenceConditionEnum'
@@ -3772,9 +3799,14 @@ components:
           minLength: 1
           description: Criterion code, e.g. CR-06, CR-08, CR-10.
           maxLength: 50
+        evidence_item:
+          type: string
+          format: uuid
+          nullable: true
         document_name:
           type: string
           minLength: 1
+          description: A label only. Never used to find evidence.
           maxLength: 255
         evidence_condition:
           $ref: '#/components/schemas/EvidenceConditionEnum'
