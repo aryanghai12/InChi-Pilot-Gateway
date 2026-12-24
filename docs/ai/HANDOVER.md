@@ -100,7 +100,6 @@ The D-26 behaviour table is in [EVALUATION_AND_FALLBACK_DESIGN.md](EVALUATION_AN
 - Evidence is matched to a criterion by document type text, not by stable IDs (APR-18, §6).
 - The engine accepts any caller on the internal Compose network (ISSUE-048, §6).
 - Registry units still offer `BOXES`, `CONTAINERS`, `WEEKS` and `MONTHS`, and country fields default to "India" and "China" (Vishal, NEW-04). The engine gives Unknown or a quality flag for them; it never converts.
-- The Reviewer "confirm evidence failure" control is not in the UI yet (Priyanka, NEW-28); the backend action exists.
 - Vishal's `seed_demo` stores its demo mismatch rule as `PRODUCT_TYPE_MISMATCH`; the engine's rule code is `PRODUCT_TYPE`.
 - One QA test, `test_w5_failure_becomes_failed_run_with_no_results_and_audit[unreachable]`, fails on local Windows (the error code is `matching_engine_timeout` instead of `matching_engine_unavailable`) and passed in Linux CI for PR #165. It does not reach the engine ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §6.2).
 - Evidence so far is local SQLite plus CI on PostgreSQL. Docker Compose, Playwright and the UI journey (AC-25, P-04) were not run by C7.

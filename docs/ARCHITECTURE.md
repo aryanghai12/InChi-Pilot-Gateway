@@ -407,7 +407,6 @@ The full contract and rule table are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATC
 - **Integrated on `main` (22 Dec 2026, [`docs/ai/TEST_REPORT_v1.3.md`](ai/TEST_REPORT_v1.3.md) §5):** `MatchRun`, `MatchResult`, `MatchDisposition` and `ConfirmedEvidenceFailure` storage and `DjangoMatchRunPersister` (Vishal, DEP-04); `POST /api/v1/matching/runs/`, the authorised retry, the disposition API and the Reviewer confirmed-failure action (Abhishek); `price_unit` and the product archive state; the demand Ready gate for evidence assurance levels (v1.3-C3, NEW-33) and its form inputs (Priyanka).
 - **Still open:**
   - structured criteria and declared attributes at the source, plus v2.2 controlled values (D-23: Adrika, Vishal, Priyanka); registry units still offer `BOXES`, `CONTAINERS`, `WEEKS` and `MONTHS`, and country fields default to "India" and "China" (Vishal, NEW-04);
-  - the Reviewer confirmed-failure control in the UI (Priyanka, NEW-28);
   - service authentication (ISSUE-048, above).
 
 ---

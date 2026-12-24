@@ -67,7 +67,7 @@ _In-progress draft, started with an AI coding agent on 2026-12-14 from the worki
 - APR-18 (evidence matched by stable IDs): needs controlled evidence type codes and a `criterion_id` at the source (Vishal, Abhishek) before the contract can carry them.
 - Service authentication decision (ISSUE-048). Waiting on Ajendra and Abhishek, and Aryan's ARCHITECTURE §9 record, since 2026-12-03.
 - CFG-01 policy check on the scope of a Reviewer-confirmed failure: Aryan with Adrika and BNCS, since 2026-12-22. No change until decided.
-- Not blocking my code: the NEW-28 Reviewer control in the UI (Priyanka); controlled units and country defaults at the source (Vishal, NEW-04).
+- Not blocking my code: controlled units and country defaults at the source (Vishal, NEW-04). The NEW-28 Reviewer control and the Record Condition modal are now in the UI (Priyanka, on `main`, checked 2026-12-24).
 
 **Next week**
 - None. The programme ends on 18 December; remaining items go into the handover pack.
