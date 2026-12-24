@@ -250,6 +250,24 @@ class MatchRunCreateTests(MatchRunApiBase):
         event = self.run_events().get(object_id=body["id"])
         self.assertEqual(event.outcome, "success")
 
+    def test_edited_requirement_cannot_be_matched_until_ready_again(self):
+        # ISSUE-008: a material edit returns the requirement to Draft.
+        url = f"/api/v1/requirements/{self.requirement.pk}/"
+        client = self.client_as(self.analyst)
+        edited = client.patch(url, {"quantity_value": "25.00"}, format="json")
+        self.assertEqual(edited.json()["requirement_status"], "draft", edited.content)
+
+        blocked = self.start()
+        self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(MatchRun.objects.exists())
+        self.assertEqual(self.engine.requests, [])
+
+        ready = client.post(f"{url}mark-ready/")
+        self.assertEqual(ready.status_code, status.HTTP_200_OK, ready.content)
+        run = self.start()
+        self.assertEqual(run.status_code, status.HTTP_201_CREATED, run.content)
+        self.assertEqual(run.json()["requirement_version"], 3)
+
     def test_engine_failure_is_a_stored_failed_run_with_a_safe_message(self):
         self.engine = _RulesEngineStub(
             error=MatchingEngineConnectionError(ENGINE_SECRET_TEXT)

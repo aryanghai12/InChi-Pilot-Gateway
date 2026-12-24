@@ -463,12 +463,7 @@ docker compose exec db psql -U inchi_user -d inchi_pilot
 
 ### Back up and restore the database
 
-```bash
-docker compose exec db pg_dump -U inchi_user -Fc inchi_pilot > inchi_backup.dump
-docker compose exec -T db pg_restore -U inchi_user -d inchi_pilot --clean < inchi_backup.dump
-```
-
-Full procedure: [`database/docs/backup-recovery.md`](../database/docs/backup-recovery.md).
+Follow [`docs/data/backup-and-restore.md`](data/backup-and-restore.md). It restores into a new database, checks it, and then switches the application to it, so the original is kept if something goes wrong. Do not restore over the database in use.
 
 ### Change the admin URL
 
