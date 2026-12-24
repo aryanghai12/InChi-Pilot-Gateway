@@ -27,7 +27,7 @@ class SeedDemoCommandTests(TestCase):
             self.assertEqual(Product.objects.count(), 6)
             self.assertEqual(
                 set(Product.objects.values_list("product_category", flat=True)),
-                {"Agriculture & Food"},
+                {"AGRICULTURE_FOOD"},
             )
             self.assertEqual(
                 {

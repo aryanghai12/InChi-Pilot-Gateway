@@ -2509,6 +2509,13 @@ components:
         buyer_preferences: {}
         requirement_notes:
           type: string
+        legacy_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Fields whose stored value is not an approved code and needs
+            correcting.
         requirement_status:
           $ref: '#/components/schemas/RequirementStatusEnum'
         completeness_status:
@@ -2545,6 +2552,7 @@ components:
       - created_at
       - created_by
       - id
+      - legacy_fields
       - matching_ready
       - product_category
       - product_type_code
@@ -2672,16 +2680,20 @@ components:
         * `QUARTER` - Per Quarter
     CapacityUnitEnum:
       enum:
-      - MT
-      - KG
-      - PIECES
+      - PIECE
+      - KILOGRAM
+      - METRIC_TONNE
+      - LITRE
+      - CARTON
       - BOXES
       - CONTAINERS
       type: string
       description: |-
-        * `MT` - Metric Tonnes
-        * `KG` - Kilograms
-        * `PIECES` - Pieces
+        * `PIECE` - Pieces
+        * `KILOGRAM` - Kilograms
+        * `METRIC_TONNE` - Metric tonnes
+        * `LITRE` - Litres
+        * `CARTON` - Cartons
         * `BOXES` - Boxes
         * `CONTAINERS` - Containers
     ConfirmedEvidenceFailure:
@@ -3457,16 +3469,20 @@ components:
             current version gives 409.'
     MoqUnitEnum:
       enum:
-      - MT
-      - KG
-      - PIECES
+      - PIECE
+      - KILOGRAM
+      - METRIC_TONNE
+      - LITRE
+      - CARTON
       - BOXES
       - CONTAINERS
       type: string
       description: |-
-        * `MT` - Metric Tonnes
-        * `KG` - Kilograms
-        * `PIECES` - Pieces
+        * `PIECE` - Pieces
+        * `KILOGRAM` - Kilograms
+        * `METRIC_TONNE` - Metric tonnes
+        * `LITRE` - Litres
+        * `CARTON` - Cartons
         * `BOXES` - Boxes
         * `CONTAINERS` - Containers
     NullEnum:
@@ -4274,6 +4290,13 @@ components:
           oneOf:
           - $ref: '#/components/schemas/LeadTimeUnitEnum'
           - $ref: '#/components/schemas/BlankEnum'
+        legacy_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Fields whose stored value is not an approved code and needs
+            correcting.
         version:
           type: integer
           maximum: 2147483647
@@ -4296,6 +4319,7 @@ components:
       - created_at
       - created_by
       - id
+      - legacy_fields
       - product_category
       - product_id
       - product_name
@@ -4306,6 +4330,11 @@ components:
       - updated_at
     ProductCategoryEnum:
       enum:
+      - AGRICULTURE_FOOD
+      - MINERALS_METALS
+      - MARINE_PRODUCTS
+      - CHEMICALS
+      - PETROLEUM_PRODUCTS
       - Agriculture and Food
       - Textiles
       - Engineering Goods
@@ -4315,6 +4344,11 @@ components:
       - Marine Products
       type: string
       description: |-
+        * `AGRICULTURE_FOOD` - Agriculture & Food
+        * `MINERALS_METALS` - Minerals & Metals
+        * `MARINE_PRODUCTS` - Marine Products
+        * `CHEMICALS` - Chemicals
+        * `PETROLEUM_PRODUCTS` - Petroleum Products
         * `Agriculture and Food` - Agriculture and Food
         * `Textiles` - Textiles
         * `Engineering Goods` - Engineering Goods

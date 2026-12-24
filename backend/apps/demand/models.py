@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.db import models
 
+from apps.registry.controlled_values import ProductCategoryCode
 from apps.registry.models import ProductTypeCode
 
 
@@ -25,7 +26,12 @@ class OrderFrequency(models.TextChoices):
 
 
 class ProductCategory(models.TextChoices):
-    """7 Top-Level Working Categories defined in Buyer Requirement Field Dictionary v1.4."""
+    """
+    Older category values from the Buyer Requirement Field Dictionary v1.4. The five approved
+    codes in ProductCategoryCode replace them (D-02, CRQ-001). They stay storable, are flagged
+    for the user to correct, and are never mapped to a code (NEW-04).
+    """
+
     AGRICULTURE_AND_FOOD = "Agriculture and Food", "Agriculture and Food"
     TEXTILES = "Textiles", "Textiles"
     ENGINEERING_GOODS = "Engineering Goods", "Engineering Goods"
@@ -33,6 +39,9 @@ class ProductCategory(models.TextChoices):
     CHEMICALS = "Chemicals", "Chemicals"
     MINERALS_AND_METALS = "Minerals & Metals", "Minerals & Metals"
     MARINE_PRODUCTS = "Marine Products", "Marine Products"
+
+
+PRODUCT_CATEGORY_CHOICES = [*ProductCategoryCode.choices, *ProductCategory.choices]
 
 
 class BuyerRequirement(models.Model):
@@ -58,10 +67,12 @@ class BuyerRequirement(models.Model):
 
     # Product & Categorisation (BUY-005, BUY-006, BUY-007, BUY-008)
     requirement_title = models.CharField(max_length=255, blank=True, default="", db_index=True)
+    # CFG-12 stores ISO 3166-1 alpha-2 codes, so this older default is flagged by the API.
+    # Changing it would stop a requirement that omits it from reaching Ready: owners to decide.
     target_market = models.CharField(max_length=100, default="China")
     product_category = models.CharField(
         max_length=100,
-        choices=ProductCategory.choices,
+        choices=PRODUCT_CATEGORY_CHOICES,
         db_index=True,
     )
     product_type_code = models.CharField(
@@ -93,7 +104,7 @@ class BuyerRequirement(models.Model):
     delivery_window_start = models.DateField(null=True, blank=True)
     delivery_window_end = models.DateField(null=True, blank=True)
     required_lead_time_value = models.PositiveIntegerField(null=True, blank=True)
-    required_lead_time_unit = models.CharField(max_length=30, blank=True, default="days")
+    required_lead_time_unit = models.CharField(max_length=30, blank=True, default="DAYS")
 
     # Structured Eligibility & Preference Criteria (BUY-016, BUY-022, BUY-023, BUY-024, BUY-025)
     mandatory_criteria = models.JSONField(

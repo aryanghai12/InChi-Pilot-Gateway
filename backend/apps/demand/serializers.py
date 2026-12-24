@@ -3,14 +3,28 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.demand.models import (
+    PRODUCT_CATEGORY_CHOICES,
     BuyerRequirement,
     OrderFrequency,
-    ProductCategory,
     RequirementStatus,
 )
 from apps.demand.services import product_type_code_errors, ready_gate_errors
+from apps.registry.controlled_values import (
+    legacy_fields,
+    normalise_lead_time_unit,
+    normalise_unit,
+)
 from apps.registry.models import ProductTypeCode
 from config.exceptions import InvalidTransition, ensure_version_current
+
+
+REQUIREMENT_CONTROLLED_FIELDS = {
+    "product_category": "category",
+    "target_market": "country",
+    "quantity_unit": "unit",
+    "price_unit": "unit",
+    "required_lead_time_unit": "lead_time_unit",
+}
 
 
 class BuyerRequirementSerializer(serializers.ModelSerializer):
@@ -31,6 +45,9 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
         choices=ProductTypeCode.choices,
         allow_blank=False,
         help_text="CUMIN_SEEDS or BLACK_PEPPER (the active Agriculture & Food product types).",
+    )
+    legacy_fields = serializers.SerializerMethodField(
+        help_text="Fields whose stored value is not an approved code and needs correcting.",
     )
     completeness_status = serializers.SerializerMethodField()
     matching_ready = serializers.SerializerMethodField()
@@ -69,6 +86,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "priority_weights",
             "buyer_preferences",
             "requirement_notes",
+            "legacy_fields",
             "requirement_status",
             "completeness_status",
             "matching_ready",
@@ -104,6 +122,9 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             ]
             obj._ready_gate_reasons = cached
         return cached
+
+    def get_legacy_fields(self, obj) -> list[str]:
+        return legacy_fields(obj, REQUIREMENT_CONTROLLED_FIELDS)
 
     def get_completeness_status(self, obj):
         return "Incomplete" if self._all_blocking_reasons(obj) else "Complete"
@@ -162,19 +183,15 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             elif "draft" in st:
                 data_copy["requirement_status"] = RequirementStatus.DRAFT
 
-        # Normalize Quantity Unit
-        if "quantity_unit" in data_copy and isinstance(data_copy["quantity_unit"], str):
-            qu = data_copy["quantity_unit"].strip().upper()
-            if "TONNE" in qu or "MT" in qu:
-                data_copy["quantity_unit"] = "MT"
-            elif "KG" in qu or "KILO" in qu:
-                data_copy["quantity_unit"] = "KG"
-            elif "PIECE" in qu:
-                data_copy["quantity_unit"] = "PIECES"
-            elif "BOX" in qu:
-                data_copy["quantity_unit"] = "BOXES"
-            elif "CONTAINER" in qu:
-                data_copy["quantity_unit"] = "CONTAINERS"
+        # Normalise the spelling of approved units and days; other values are kept and
+        # flagged (NEW-04)
+        for unit_field in ("quantity_unit", "price_unit"):
+            if unit_field in data_copy:
+                data_copy[unit_field] = normalise_unit(data_copy[unit_field])
+        if "required_lead_time_unit" in data_copy:
+            data_copy["required_lead_time_unit"] = normalise_lead_time_unit(
+                data_copy["required_lead_time_unit"]
+            )
 
         return super().to_internal_value(data_copy)
 
@@ -195,7 +212,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
         )
         if not category:
             errors["product_category"] = ["Product category is required."]
-        elif category not in [c.value for c in ProductCategory]:
+        elif category not in dict(PRODUCT_CATEGORY_CHOICES):
             errors["product_category"] = [
                 f"'{category}' is not an approved product category."
             ]
