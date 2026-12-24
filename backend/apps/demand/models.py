@@ -1,7 +1,10 @@
+import json
 import uuid
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 
 from apps.registry.controlled_values import ProductCategoryCode
@@ -42,6 +45,10 @@ class ProductCategory(models.TextChoices):
 
 
 PRODUCT_CATEGORY_CHOICES = [*ProductCategoryCode.choices, *ProductCategory.choices]
+
+
+# Left out of a version's content: held in the version row itself, or changed by every save.
+VERSION_CONTENT_EXCLUDES = ("id", "version", "updated_at")
 
 
 class BuyerRequirement(models.Model):
@@ -166,6 +173,15 @@ class BuyerRequirement(models.Model):
         title = self.requirement_title or f"Requirement for {self.buyer_organisation_name}"
         return f"{title} [{self.get_requirement_status_display()}]"
 
+    def content(self):
+        """Every stored field except the version number and bookkeeping, as plain JSON values."""
+        values = {
+            field.attname: getattr(self, field.attname)
+            for field in self._meta.concrete_fields
+            if field.name not in VERSION_CONTENT_EXCLUDES
+        }
+        return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
+
     def evaluate_readiness(self):
         """
         Calculates BUY-032 completeness readiness and its blocking reasons.
@@ -211,3 +227,61 @@ class BuyerRequirement(models.Model):
 
         is_ready = len(reasons) == 0
         return is_ready, reasons
+
+
+class BuyerRequirementVersion(models.Model):
+    """
+    A full, append-only copy of a requirement at one version number (ISSUE-008, ISSUE-042).
+    Who made the change, and why, is in the audit event written with it.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    requirement = models.ForeignKey(
+        BuyerRequirement,
+        on_delete=models.PROTECT,
+        related_name="versions",
+    )
+    version = models.PositiveIntegerField(help_text="Same number as BuyerRequirement.version.")
+    content = models.JSONField(encoder=DjangoJSONEncoder)
+    backfilled = models.BooleanField(
+        default=False,
+        help_text="Copied by the migration, not recorded when the version was made.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["requirement_id", "version"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["requirement", "version"],
+                name="demand_requirement_version_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.requirement_id} v{self.version}"
+
+    @classmethod
+    def record(cls, requirement):
+        """
+        Store the saved requirement at its current version. Call it in the same transaction as
+        the change: the row lock makes PostgreSQL refuse a call made outside one.
+        """
+        saved = BuyerRequirement.objects.select_for_update().get(pk=requirement.pk)
+        return cls.objects.create(
+            requirement=saved, version=saved.version, content=saved.content()
+        )
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "Requirement versions are append-only.",
+                code="immutable_requirement_version",
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Requirement versions cannot be deleted.",
+            code="immutable_requirement_version",
+        )

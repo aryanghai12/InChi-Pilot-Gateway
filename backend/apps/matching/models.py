@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from apps.demand.models import BuyerRequirement
+from apps.demand.models import BuyerRequirement, BuyerRequirementVersion
 
 
 class MatchRun(models.Model):
@@ -19,6 +19,14 @@ class MatchRun(models.Model):
         related_name="match_runs",
     )
     requirement_version = models.PositiveIntegerField()
+    # The exact requirement content this run used. Empty when that content was never recorded.
+    requirement_snapshot = models.ForeignKey(
+        BuyerRequirementVersion,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="match_runs",
+    )
     status = models.CharField(max_length=20, choices=Status.choices, db_index=True)
     engine = models.CharField(max_length=50)
     rules_version = models.CharField(max_length=100)
@@ -50,6 +58,18 @@ class MatchRun(models.Model):
         indexes = [
             models.Index(fields=["requirement", "-started_at"], name="matching_run_req_date_idx"),
         ]
+
+    def save(self, *args, **kwargs):
+        snapshot = self.requirement_snapshot
+        if snapshot is not None and (
+            str(snapshot.requirement_id) != str(self.requirement_id)
+            or snapshot.version != self.requirement_version
+        ):
+            raise ValidationError(
+                "The requirement snapshot must match the run's requirement and version.",
+                code="requirement_snapshot_mismatch",
+            )
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.id} ({self.status})"
