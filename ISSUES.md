@@ -299,15 +299,15 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [Medium] NEW-34: Assurance level and self-declaration are one setting
 
-**Status:** Open (raised 23 Dec 2026)
+**Status:** Partly resolved in the NEW-34 PR (2026-12-25): the Ready gate is updated. Every mandatory `required_evidence` entry must state `verification` (`presence` or `source_check`, no default) **and** an explicit boolean `declaration_permitted`; the flag never replaces the level, and `source_check` with `true` is refused, on all three Ready paths (`mark-ready/`, create as Ready, `PATCH` of a Ready requirement). The keys stay `verification` / `declaration_permitted` (a rename to `assurance_level` waits for dictionary v0.9.2). Evidence: `pytest apps/demand` → 55 passed, 4 skipped (PostgreSQL-only). Remaining: Alok (engine rules r4), Priyanka (two separate form inputs), Harish (tests). Raised 23 Dec 2026.
 **Labels:** `api` `M5` `severity:medium` `owner:abhishek` · **Co-owners:** Alok (engine input), Priyanka (form) · **Tester:** Harish · **Refs:** APR-15, CFG-01, v1.3-C3
 
 **Description.** The Ready gate accepts `declaration_permitted: true` with no assurance level, and the requirement form offers it as a third level. BNCS wants `assurance_level` (`presence` or `source_check`) always stated, and `declaration_permitted` as a separate Yes or No.
 
 **Acceptance**
-- [ ] A mandatory evidence criterion without `assurance_level` is refused at the Ready gate, with no default.
-- [ ] `declaration_permitted` is an explicit Yes or No and never replaces the level.
-- [ ] `source_check` with Yes is refused; the form shows two separate inputs.
+- [x] A mandatory evidence criterion without `assurance_level` is refused at the Ready gate, with no default. `test_mandatory_evidence_without_valid_assurance_level_is_blocked` (cases "declaration true without verification", "missing assurance level").
+- [x] `declaration_permitted` is an explicit Yes or No and never replaces the level. Same test: omitted, `null`, `"yes"` and `1` are refused.
+- [ ] `source_check` with Yes is refused; the form shows two separate inputs. Backend part done (case "source check plus declaration"); the form is Priyanka's.
 
 ---
 
