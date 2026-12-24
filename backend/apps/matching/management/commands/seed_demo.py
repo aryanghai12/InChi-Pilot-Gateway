@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
-from apps.demand.models import BuyerRequirement, RequirementStatus
+from apps.demand.models import BuyerRequirement, BuyerRequirementVersion, RequirementStatus
 from apps.matching.models import MatchResult, MatchRun
 from apps.matching.services.persister import DjangoMatchRunPersister
 from apps.matching.services.result_handler import MatchResultRecord, MatchRunRecord
@@ -486,12 +486,23 @@ class Command(BaseCommand):
                     "required_lead_time_unit": "DAYS",
                     "required_evidence": [evidence],
                     "requirement_status": values["status"],
-                    "version": 1,
                     "created_by": analyst,
                 },
             )
+            self._record_version(requirement)
             requirements[str(requirement.id)] = requirement
         return requirements
+
+    def _record_version(self, requirement):
+        """Version history is append-only: restoring a changed demo requirement adds a version."""
+        requirement.refresh_from_db()
+        latest = requirement.versions.order_by("-version").first()
+        if latest is not None:
+            if (latest.version, latest.content) == (requirement.version, requirement.content()):
+                return
+            requirement.version = max(latest.version, requirement.version) + 1
+            requirement.save(update_fields=["version", "updated_at"])
+        BuyerRequirementVersion.record(requirement)
 
     def _seed_runs(self, requirements, products, assessments, actor):
         run_specs = (
@@ -602,7 +613,7 @@ class Command(BaseCommand):
                 rules_version=SYNTHETIC_RULES_VERSION,
                 evaluation_date=existing.evaluation_date if existing else timezone.localdate(),
                 requirement_id=str(requirement.id),
-                requirement_version=requirement.version,
+                requirement_version=existing.requirement_version if existing else requirement.version,
                 actor_id=str(actor.id),
                 correlation_id=f"DEMO-ISSUE-029-{index + 1:02d}",
                 started_at=now,

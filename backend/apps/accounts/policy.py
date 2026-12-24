@@ -142,7 +142,8 @@ BUSINESS_AUDIT_OBJECT_TYPES = (
     "confirmedevidencefailure",  # registry (M2, M3, NEW-28)
     "readinessassessment",
     "assessmentevidence",  # readiness (M4)
-    "buyerrequirement",  # demand (M5)
+    "buyerrequirement",
+    "buyerrequirementversion",  # demand (M5, ISSUE-008)
     # Matching (M6, M7)
     "matchrun",
     "matchresult",

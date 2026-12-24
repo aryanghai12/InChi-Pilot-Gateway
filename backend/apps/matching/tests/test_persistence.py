@@ -8,7 +8,7 @@ from django.test import TestCase
 
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
-from apps.demand.models import BuyerRequirement, RequirementStatus
+from apps.demand.models import BuyerRequirement, BuyerRequirementVersion, RequirementStatus
 from apps.matching.models import MatchResult, MatchRun
 from apps.readiness.models import (
     AssessmentEvidence,
@@ -253,6 +253,30 @@ class SeedDemoCommandTests(TestCase):
         self.assertEqual(mismatch_run.requirement.product_type_code, "CUMIN_SEEDS")
         self.assertEqual(mismatch_result.candidate_id, "20000000-0000-4000-8000-000000000006")
         self.assertEqual(mismatch_result.mandatory_findings[0]["rule"], "PRODUCT_TYPE_MISMATCH")
+
+    def test_seed_demo_keeps_version_history(self):
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            call_command("seed_demo", verbosity=0)
+            call_command("seed_demo", verbosity=0)
+            requirement = BuyerRequirement.objects.get(pk="30000000-0000-4000-8000-000000000001")
+            self.assertEqual(list(requirement.versions.values_list("version", flat=True)), [1])
+
+            # A user edits the demo requirement, then the demo data is restored.
+            requirement.requirement_title = "Edited"
+            requirement.version = 2
+            requirement.save()
+            BuyerRequirementVersion.record(requirement)
+            call_command("seed_demo", verbosity=0)
+
+        requirement.refresh_from_db()
+        self.assertEqual(requirement.version, 3)
+        self.assertEqual(
+            [row.content["requirement_title"] for row in requirement.versions.all()],
+            [requirement.requirement_title, "Edited", requirement.requirement_title],
+        )
+        self.assertEqual(
+            set(requirement.match_runs.values_list("requirement_version", flat=True)), {1}
+        )
 
     def test_seed_demo_rejects_mismatched_persisted_result(self):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
