@@ -1,8 +1,8 @@
-"""Week 5 matching QA against Baseline v2.2 and contract 0.4.0-proposed.
+"""Week 5 matching QA against Baseline v2.2 and contract 0.5.0.
 
 The engine cases exercise real rules and HTTP validation. Django cases validate
-versioned requests, failed-run handoffs and audit events. RecordingPersister
-stands in for the pending database models. All fixtures are synthetic.
+versioned requests, failed-run handoffs and audit events. Service tests use RecordingPersister.
+API tests check persisted runs and dispositions. All fixtures are synthetic.
 """
 
 from __future__ import annotations
@@ -20,10 +20,10 @@ from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
-from rest_framework.test import APIClient
 
 from ai_matching.core.constants import RULES_VERSION
 from ai_matching.core.exceptions import CategoryNotActiveError, InvalidRequestError
@@ -39,11 +39,17 @@ from ai_matching.tests.factories import (
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement, ProductCategory
-from apps.matching.exceptions.matching_exceptions import InvalidMatchingPayloadError
+from apps.matching.exceptions.matching_exceptions import (
+    InvalidMatchingPayloadError,
+    MatchingEngineConnectionError,
+)
 from apps.matching.integrations.ai_engine_client import AIEngineClient
+from apps.matching.models import MatchDisposition, MatchRun
 from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services.matching_service import run_matching
 from apps.matching.services.supplier_selector import CandidateAssessment
+from apps.matching.tests import test_api as runs
+from apps.matching.tests import test_dispositions_api as decisions
 from apps.matching.tests.helpers import engine_success_response
 from apps.registry.models import Product, Supplier
 
@@ -431,8 +437,8 @@ def test_w5_tampered_nonpassing_mandatory_rule_cannot_remain_eligible(outcome):
         MatchingResponsePayload.from_dict(body)
 
 
-class MatchRun:
-    """Stand-in persister object. The real MatchRun model does not exist yet."""
+class RecordedRun:
+    """Capture the service handoff without writing to the database."""
 
     def __init__(self, record):
         self.pk = self.id = uuid.uuid4()
@@ -444,7 +450,7 @@ class RecordingPersister:
         self.runs = []
 
     def save_run(self, record):
-        saved = MatchRun(record)
+        saved = RecordedRun(record)
         self.runs.append(saved)
         return saved
 
@@ -754,7 +760,7 @@ def test_w5_failure_becomes_failed_run_with_no_results_and_audit(
     market, stub_engine, failure
 ):
     FAILURES[failure](stub_engine)
-    timeout = 0.3 if failure in ("timeout", "unreachable") else 5
+    timeout = 0.3 if failure == "timeout" else 5
     persister = RecordingPersister()
     # Keep the port reserved without listening, so connections are refused.
     with socket.socket() as unreachable_socket:
@@ -949,27 +955,63 @@ def test_w5_human_engine_output_contains_no_decision_score_or_rank(mixed):
         assert not forbidden.intersection(item.model_dump())
 
 
-@pytest.mark.django_db
-def test_w5_human_no_match_run_or_disposition_api_is_exposed(market):
-    client = APIClient()
-    client.force_login(market.analyst)
-    for path in (
-        "/api/v1/match-runs/",
-        "/api/v1/dispositions/",
-        f"/api/v1/requirements/{market.requirement.pk}/match/",
-    ):
-        response = client.post(path, {}, format="json")
-        assert response.status_code in (404, 405), path
+class TestRunRecovery(runs.MatchRunApiBase):
+    def test_w5_legacy_write_paths_remain_unmounted(self):
+        client = self.client_as(self.analyst)
+        for path in (
+            "/api/v1/match-runs/",
+            "/api/v1/dispositions/",
+            f"/api/v1/requirements/{self.requirement.pk}/match/",
+        ):
+            assert client.post(path, {}, format="json").status_code in (404, 405), path
+
+    def test_w5_failed_run_is_preserved_across_denied_and_authorised_retry(self):
+        self.engine = Mock()
+        self.engine.match.side_effect = MatchingEngineConnectionError(
+            "Synthetic outage"
+        )
+        response = self.start()
+        assert response.status_code == 201
+        failed = MatchRun.objects.get(pk=response.json()["id"])
+        reference = failed.error_reference
+        assert reference and failed.status == "failed"
+        assert not failed.results.exists()
+        assert self.run_events().filter(object_id=str(failed.pk)).exists()
+
+        assert (
+            self.retry(failed.pk, user=self.users[Role.PLATFORM_ADMIN]).status_code
+            == 403
+        )
+        self.engine.match.assert_called_once()
+        assert MatchRun.objects.count() == 1
+
+        with TestClient(engine_app) as client:
+            self.engine = InProcessEngineClient(client)
+            retry = self.retry(failed.pk, user=self.users[Role.REVIEWER])
+        assert retry.status_code == 201
+        assert retry.json()["status"] == "completed"
+        assert retry.json()["id"] != str(failed.pk)
+        failed.refresh_from_db()
+        assert failed.status == "failed" and failed.error_reference == reference
+        assert not failed.results.exists()
+        assert self.run_events().count() == 2
 
 
-@pytest.mark.parametrize(
-    "reason",
-    [
-        "M6-AC5/D-26: persisted Failed status through the match-run API awaits that endpoint",
-        "D-26: authorised-retry permission cannot be tested without the match-run API (policy 'match_run' unused)",
-        "M7-AC1..AC5: disposition API and models absent - no human decision can be recorded or denied",
-        "M7-AC5: 'Accepted' for an ineligible candidate cannot be tested without the disposition API",
-    ],
-)
-def test_w5_blocked_contracts(reason):
-    pytest.skip("Blocked: " + reason)
+class TestReviewerDecision(decisions.DispositionApiBase):
+    def test_w5_reviewer_accepts_eligible_only_with_reason(self):
+        assert self.decide(user=self.analyst).status_code == 403
+        assert self.decide(reason=" ").status_code == 400
+        for outcome in (decisions.NOT_ELIGIBLE, decisions.INFORMATION_REQUIRED):
+            assert self.decide(self.add_result(outcome)).status_code == 400
+        assert not MatchDisposition.objects.exists()
+        response = self.decide(reason="Synthetic eligibility checked")
+        assert response.status_code == 201
+        saved = MatchDisposition.objects.get()
+        assert saved.actor == self.reviewer and saved.match_result == self.eligible
+        assert saved.outcome == decisions.ACCEPT
+        assert AuditEvent.objects.filter(
+            object_type="matchdisposition",
+            object_id=str(saved.pk),
+            actor=self.reviewer,
+            reason="Synthetic eligibility checked",
+        ).exists()

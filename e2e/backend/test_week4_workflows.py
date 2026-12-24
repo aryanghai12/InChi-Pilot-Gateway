@@ -18,7 +18,7 @@ from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement, ProductCategory
 from apps.readiness.models import AssessmentEvidence, ReadinessAssessment
-from apps.registry.models import Product, Supplier
+from apps.registry.models import EvidenceItem, Product, Supplier
 
 pytestmark = pytest.mark.django_db
 ASSESSMENTS = "/api/v1/assessments/"
@@ -798,11 +798,44 @@ def test_m4_request_information_resubmit_preserves_reviewer_notes(records):
 
 
 @pytest.mark.parametrize(
+    "role, expected", [("analyst", 200), ("admin", 200), ("reviewer", 403)]
+)
+def test_sec02_explicit_evidence_condition_by_pilot_role(records, role, expected):
+    evidence = EvidenceItem.objects.create(
+        supplier=records.supplier,
+        document_type="test_report",
+        document_name="Synthetic report",
+        evidence_reference="SYN-SEC02",
+        review_status="unreviewed",
+    )
+    payload = {
+        "reason": "Synthetic source checked",
+        "condition": "official_source_checked",
+    }
+    response = client_for(records, role).post(
+        f"/api/v1/evidence/{evidence.pk}/verify/", payload, format="json"
+    )
+    assert response.status_code == expected
+    evidence.refresh_from_db()
+    if expected == 403:
+        assert evidence.review_status == "unreviewed"
+        assert not AuditEvent.objects.filter(
+            object_id=str(evidence.pk), action="verify", outcome="success"
+        ).exists()
+    else:
+        assert evidence.review_status == payload["condition"]
+        event = event_for(evidence, "verify")
+        assert (
+            event.actor_id == records.users[role].pk
+            and event.reason == payload["reason"]
+        )
+
+
+@pytest.mark.parametrize(
     "reason",
     [
-        "AC-06/AC-22 SEC-01/02: Contributor and Viewer roles absent; D-22 migration/contract pending",
         "M4-AC4 AC-10: immutable submission/history API absent; counter increment is not snapshot evidence",
-        "M5-AC3 AC-18/21: immutable requirement versions and match-run API absent",
+        "M5-AC3 AC-18/21: immutable requirement history remains separate from the stored match-run version",
         "M4 v2.2 8.1: assignment/reassessment/archive action contracts absent",
         "M5-AC4 D-23: approved reference/criteria-version API absent",
         "SEC-03: record ownership/access boundary needs an agreed contract; no invented ownership policy",

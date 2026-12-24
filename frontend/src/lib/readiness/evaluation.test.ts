@@ -10,8 +10,25 @@ import {
 import { AssessmentAnswer } from "@/lib/api/types";
 
 describe("China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine", () => {
-  const mandatoryQuestions = READINESS_QUESTIONS.filter((q) => q.is_mandatory);
-  const mandatoryQuestionIds = mandatoryQuestions.map((q) => q.id);
+  // Explicit Baseline v2.2 §6.1 submission gate list (CR-01, CR-02, CR-04, CR-06..CR-18)
+  const mandatoryQuestionIds = [
+    "CR-01",
+    "CR-02",
+    "CR-04",
+    "CR-06",
+    "CR-07",
+    "CR-08",
+    "CR-09",
+    "CR-10",
+    "CR-11",
+    "CR-12",
+    "CR-13",
+    "CR-14",
+    "CR-15",
+    "CR-16",
+    "CR-17",
+    "CR-18",
+  ];
 
   it("verifies questionnaire version 2.2 and exactly 18 baseline questions", () => {
     expect(QUESTION_SET_VERSION).toBe("Version 2.2");
@@ -36,6 +53,34 @@ describe("China-Readiness Baseline v2.2 Evaluation & Reviewer Decision Engine", 
     const result = calculateReadinessCompleteness(completeAnswers);
     expect(result.completeness).toBe("Complete");
     expect(result.missingItems).toHaveLength(0);
+  });
+
+  it("NEW-43: allows submission when only CR-05 is blank (in_submission_gate: false)", () => {
+    const answersWithoutCR05: AssessmentAnswer[] = READINESS_QUESTIONS.filter((q) => q.id !== "CR-05").map(
+      (q) => ({
+        question_id: q.id,
+        response: q.id === "CR-06" ? "PRD-2026-001" : "Verified details",
+        is_limitation_declared: q.id === "CR-18" ? true : undefined,
+      })
+    );
+
+    const submissionCheck = canSubmitAssessment(answersWithoutCR05);
+    expect(submissionCheck.canSubmit).toBe(true);
+    expect(submissionCheck.blockingItems).toHaveLength(0);
+  });
+
+  it("NEW-43: blocks submission when CR-11 is blank (in_submission_gate: true)", () => {
+    const answersWithoutCR11: AssessmentAnswer[] = mandatoryQuestionIds
+      .filter((qid) => qid !== "CR-11")
+      .map((qid) => ({
+        question_id: qid,
+        response: qid === "CR-06" ? "PRD-2026-001" : "Verified details",
+        is_limitation_declared: qid === "CR-18" ? true : undefined,
+      }));
+
+    const submissionCheck = canSubmitAssessment(answersWithoutCR11);
+    expect(submissionCheck.canSubmit).toBe(false);
+    expect(submissionCheck.blockingItems.some((item) => item.includes("CR-11"))).toBe(true);
   });
 
   it("enforces Section 6.1 Submission Gate: blocks submission if CR-18 declaration is unconfirmed", () => {

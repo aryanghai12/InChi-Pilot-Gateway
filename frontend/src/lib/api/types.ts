@@ -341,6 +341,7 @@ export interface ReadinessQuestion {
   question_text: string;
   guidance: string;
   is_mandatory: boolean;
+  in_submission_gate?: boolean;
   response_type?:
   | "text"
   | "enum_text"

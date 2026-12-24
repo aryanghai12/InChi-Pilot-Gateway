@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Purpose** | The "referenced test report" for the Configuration Request v1.3 closure package ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) §1A), for the C7 matching code. |
-| **Runs** | §1–§3: 14 December 2026, PR #130 branch **before merge**. **§4: 16 December 2026, after PR #130 merged:** on `main` at `379b814`, then with the versions finalised (v1.3-C8). **§5: 22 December 2026, integration** on `main` at `6f81990`, after the storage and API merged, then with the last semantic files removed (NEW-29). |
-| **Versions under test** | Pre-merge and on `main`: rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Finalised: rules `v2.2-rules-r2`, contract `0.4.0`. |
+| **Runs** | §1–§3: 14 December 2026, PR #130 branch **before merge**. **§4: 16 December 2026, after PR #130 merged:** on `main` at `379b814`, then with the versions finalised (v1.3-C8). **§5: 22 December 2026, integration** on `main` at `6f81990`, after the storage and API merged, then with the last semantic files removed (NEW-29). **§6: 24 December 2026, post-merge regression of contract `0.5.0`** on `main` at `c54f264`, after PR #165 merged (contract O-10). |
+| **Versions under test** | Pre-merge and on `main`: rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Finalised: rules `v2.2-rules-r2`, contract `0.4.0`. §6: contract `0.5.0`, rules `v2.2-rules-r3`. |
 | **Environment** | Local Windows, Python 3.12 virtual environment with `backend/requirements-dev.txt` and `backend/ai_matching/requirements-dev.txt`; Django on SQLite (`USE_SQLITE=True`); `REQUIRE_ENGINE_TESTS=1`. |
 | **Not run** | PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright E2E. |
 
@@ -115,3 +115,36 @@ Since §4, `main` gained Vishal's storage (`MatchRun`, `MatchResult`, `MatchDisp
 | NEW-29: no provider, `sentence_transformers` or `trust_remote_code` in engine code | `NoSemanticModuleTests`; a temporary provider file made it fail (2 failed), and it passed once removed |
 
 These tests are Abhishek's and Vishal's (API and storage) and Alok's (contract); the integration needed no change to C7's code. Not run: PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright, the UI.
+
+## 6. Post-merge regression of contract `0.5.0`, 24 December 2026
+
+PR #165 (the BNCS Q5 product type gate and APR-19, no default evidence condition) merged into `main` as `50006af`; Priyanka's PR #166 followed as `c54f264`. This run is on `main` at `c54f264`, with no local change to any code. Contract `0.5.0`, rules `v2.2-rules-r3`. Python 3.12.8, Ruff 0.17.8, SQLite, `REQUIRE_ENGINE_TESTS=1`, from `backend/`. It answers contract O-10 ("0.5.0 needs a fresh regression on `main` after its PR merges").
+
+### 6.1 Commands and results
+
+| Command | Result |
+|---|---|
+| `python -m pytest ai_matching/tests -q` | 180 passed, 240 subtests passed |
+| `python -m pytest ai_matching/tests/test_evaluation_pack.py -q` | 19 passed, 73 subtests passed (includes `ProductTypeCases`, EV-18) |
+| `python -m pytest --ds=config.settings apps/matching/tests/test_evaluation_pack_api.py -q` | 10 passed (EV-13, EV-18, EV-25, EV-27 through the endpoint and the database) |
+| `python -m pytest --ds=config.settings apps/matching -q` | 179 passed, 100 subtests passed |
+| `python -m pytest --ds=config.settings apps -q` | 425 passed, 444 subtests passed |
+| QA suites run by CI: `python -m pytest --ds=config.settings -rs ../e2e/backend/test_controls.py ../e2e/backend/test_week4_workflows.py ../e2e/backend/test_week5_matching.py ../e2e/backend/test_week6_regression.py -q` | 268 passed, 20 skipped, 1 failed (see §6.2) |
+| `python manage.py check` | No issues |
+| `python manage.py makemigrations --check --dry-run` | No changes detected |
+| `python -m ruff check ai_matching apps/matching/services apps/matching/schemas apps/matching/integrations` | All checks passed |
+
+### 6.2 The one QA failure
+
+`test_week5_matching.py::test_w5_failure_becomes_failed_run_with_no_results_and_audit[unreachable]` (Harish's file) expects the error code for an unavailable engine; on this Windows machine the connection attempt times out first, so the outcome carries `matching_engine_timeout`. Re-run alone with `--tb=short`: the assertion that the outcome is `failed` with no response (line 768) passes, and the error-code assertion (line 771) fails; the checks after line 771 are not reached in this run. The engine is never reached, so the test does not exercise the product type change. It fails the same way on `main` locally (this run is on `main`), and CI on Linux passed for PR #165.
+
+### 6.3 What this run shows for `0.5.0`
+
+| Behaviour | Tests |
+|---|---|
+| Product type exact match: a different, missing or unrecognised candidate `product_type_code` is FAIL and `NOT_ELIGIBLE`; a matching one passes | `test_evaluation_pack.py` → `ProductTypeCases`; `test_evaluation_pack_api.py` → `test_ev18_*`; `test_pipeline.py` → `ProductTypeScopeTests` |
+| A requirement in `AGRICULTURE_FOOD` without a valid product type is refused; `product_type_code` can never be a criterion or a preference | `ProductTypeCases`, `ProductTypeScopeTests` |
+| APR-19: an evidence item with no recorded condition satisfies no criterion (UNKNOWN) | `test_evaluation_pack_api.py` → `test_apr19_unreviewed_evidence_has_no_default_condition`, `test_apr19_an_explicitly_recorded_condition_is_used` |
+| All earlier behaviour unchanged: PASS, FAIL, UNKNOWN, D-26 failed run and retry, prefilter, dispositions | the suites in §4 and §5, all passing in §6.1 |
+
+Not run: PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright, the UI.

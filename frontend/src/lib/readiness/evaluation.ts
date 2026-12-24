@@ -109,6 +109,7 @@ export const READINESS_QUESTIONS: ReadinessQuestion[] = [
     question_text: "Which countries or regions has the supplier exported to in the last three years?",
     guidance: "List of countries or regions, or 'None' if first-time exporter.",
     is_mandatory: true,
+    in_submission_gate: false,
     response_type: "text",
     evidence_rule: "Self-declaration is sufficient for MVP; optional document reference.",
   },
@@ -169,6 +170,7 @@ export const READINESS_QUESTIONS: ReadinessQuestion[] = [
     question_text: "What indicative price, currency and price basis apply?",
     guidance: "Indicative supplier pricing (e.g. 50 USD/kg FOB Nhava Sheva). Conditional: required only when buyer requirement makes price mandatory.",
     is_mandatory: false,
+    in_submission_gate: true,
     response_type: "amount_text_unknown",
     evidence_rule: "Required only when the buyer requirement includes price as mandatory.",
   },
@@ -263,8 +265,12 @@ export function calculateReadinessCompleteness(
   const missing: string[] = [];
 
   questions.forEach((q) => {
-    // Only mandatory questions block completeness
-    if (!q.is_mandatory) return;
+    // Only questions in the Section 6.1 submission gate block completeness (CR-05 is excluded, NEW-43)
+    const blocksSubmission =
+      q.in_submission_gate !== undefined
+        ? q.in_submission_gate
+        : q.is_mandatory && q.id !== "CR-05";
+    if (!blocksSubmission) return;
 
     const ans = answers.find((a) => a.question_id === q.id);
     if (!ans || !ans.response || ans.response.trim() === "") {
