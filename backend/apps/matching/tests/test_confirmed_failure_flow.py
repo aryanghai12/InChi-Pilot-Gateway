@@ -150,11 +150,16 @@ class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
     def test_discrepant_evidence_is_unknown_until_a_reviewer_confirms_a_failure(self):
         self.assert_unknown_then_fail(self.add_evidence(review_status="discrepancy"))
 
-    def test_source_checked_evidence_still_passes_despite_an_old_confirmation(self):
+    def test_source_checked_evidence_with_a_confirmed_failure_fails(self):
+        # APR-43 clarifications 1 and 2 (BNCS, 25 Dec 2026; rules v2.2-rules-r4): a document
+        # with a Reviewer-confirmed failure never satisfies the criterion, and the failure
+        # stays with that record.
         evidence = self.add_evidence(review_status="official_source_checked")
-        self.confirm(evidence)
+        confirmed = self.confirm(evidence)
         _, finding = self.evidence_finding()
-        self.assertEqual(finding["outcome"], "PASS", finding)
+        self.assertEqual(finding["outcome"], "FAIL", finding)
+        self.assertIn(REASON, finding["detail"])
+        self.assertIn(confirmed["audit_event_id"], finding["detail"])
 
     def test_another_requirement_for_the_same_evidence_type_is_not_affected(self):
         """APR-43 / NEW-39: only the requirement the Reviewer chose changes."""

@@ -7,7 +7,7 @@
 | **Requirements** | M6-AC7, M11-AC8 (as corrected by D-21 and D-26); Baseline v2.2 AC-12 to AC-18, AC-23, AC-25; BNCS CFG directions; Configuration Request v1.3 |
 | **Owner** | Alok Tiwari (C7). Reviewers: Harish (C8, cases and expected results; reviewed the 17 Dec 2026 draft; **review of the application-level cases EV-13, EV-25 and EV-27 and of the EV-18 product type cases pending before resubmission**) and Aryan (C1, route to BNCS) |
 | **What is evaluated** | The Baseline v2.2 **deterministic rules engine** and its Django integration. No AI capability is evaluated: there is no model, score, weight, ranking, confidence percentage, semantic similarity or fallback engine (D-05, D-21, D-26, D-28). |
-| **Versions** | Contract `0.5.0`, rules `v2.2-rules-r3` (product type gate, BNCS Q5; merged in PR #165, merge commit `50006af`). Earlier runs of this pack used `0.4.0` / `v2.2-rules-r2`. |
+| **Versions** | Contract `0.5.0`, rules `v2.2-rules-r4` (APR-43 clarification 1, 25 Dec 2026; no case result in this pack changes). Rules `v2.2-rules-r3` added the product type gate (BNCS Q5; merged in PR #165, merge commit `50006af`). Earlier runs of this pack used `0.4.0` / `v2.2-rules-r2`. |
 | **Data** | Synthetic only, labelled "Synthetic" |
 | **Tests** | Engine level: [`backend/ai_matching/tests/test_evaluation_pack.py`](../../backend/ai_matching/tests/test_evaluation_pack.py). Application level (Django endpoint, database, real engine in-process): [`backend/apps/matching/tests/test_evaluation_pack_api.py`](../../backend/apps/matching/tests/test_evaluation_pack_api.py). |
 
@@ -90,7 +90,7 @@ Preferences are not evaluated in any of these cases, because no result is ELIGIB
 | EV-18 application | Black pepper product against a cumin requirement, and a product with no product type, through `POST /api/v1/matching/runs/` | Both product types reach the engine; the stored result is NOT_ELIGIBLE with a Product Type FAIL finding. A matching product type gives PASS. | Application |
 | EV-25 | Rule evaluation fails during a run | Engine: error, no result for any candidate, no fallback. Application: a stored Failed run with no results; requirement and rules versions and input versions kept; the engine's `MER-` error reference; the safe message only; an audit event (`failure`) with the reference. An authorised retry creates a new completed run, and the failed run is unchanged (D-26). | Engine and application |
 | EV-26 | Four candidates, two in each of two result groups, in all 24 input orders | Identical output for every order: grouped by result, then supplier ID, then candidate ID, including within a group; no ranking (D-05) | Engine |
-| EV-27 | Versions and time | Engine: the response carries contract `0.5.0`, rules `v2.2-rules-r3` and the as-of evaluation date fixed by the request (fixture 2026-12-01). Application: the stored run's `started_at`/`finished_at` are the true execution time in UTC, separate from `evaluation_date` (§5). | Engine and application |
+| EV-27 | Versions and time | Engine: the response carries contract `0.5.0`, rules `v2.2-rules-r4` and the as-of evaluation date fixed by the request (fixture 2026-12-01). Application: the stored run's `started_at`/`finished_at` are the true execution time in UTC, separate from `evaluation_date` (§5). | Engine and application |
 
 ### 3.4 Already covered by the main suites (not duplicated)
 
