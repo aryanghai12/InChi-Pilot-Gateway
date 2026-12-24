@@ -197,7 +197,9 @@ class RequirementProductTypeReadyGateTests(RequirementProductTypeBase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
-        self.assertTrue(response.json()["matching_ready"])
+        # Changing the product type returns the requirement to Draft (ISSUE-008).
+        self.assertEqual(response.json()["requirement_status"], "draft")
+        self.assertEqual(response.json()["blocking_reasons"], [])
 
     def test_draft_without_code_from_before_the_cutover_can_still_be_edited(self):
         legacy = self.legacy_requirement()

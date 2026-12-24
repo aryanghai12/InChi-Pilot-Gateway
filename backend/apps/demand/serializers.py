@@ -8,7 +8,11 @@ from apps.demand.models import (
     OrderFrequency,
     RequirementStatus,
 )
-from apps.demand.services import product_type_code_errors, ready_gate_errors
+from apps.demand.services import (
+    edit_returns_to_draft,
+    product_type_code_errors,
+    ready_gate_errors,
+)
 from apps.registry.controlled_values import (
     legacy_fields,
     normalise_lead_time_unit,
@@ -345,5 +349,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             "This requirement record has been modified by another process. Please refresh.",
         )
 
+        if edit_returns_to_draft(instance, validated_data):
+            validated_data["requirement_status"] = RequirementStatus.DRAFT
         validated_data["version"] = instance.version + 1
         return super().update(instance, validated_data)

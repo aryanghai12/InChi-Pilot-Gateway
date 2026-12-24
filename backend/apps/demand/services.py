@@ -10,13 +10,18 @@ The v1.3 gate helpers below are shared by ``POST mark-ready/`` and by the serial
 (create as Ready, PATCH of a Ready requirement), so no path can bypass them.
 """
 
+import json
 import re
 
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record_event
-from apps.demand.models import BuyerRequirement, RequirementStatus
+from apps.demand.models import (
+    BuyerRequirement,
+    BuyerRequirementVersion,
+    RequirementStatus,
+)
 from apps.registry.models import ProductTypeCode
 from config.exceptions import InvalidTransition
 
@@ -225,14 +230,40 @@ def check_ready_gate(requirement):
         )
 
 
-# v2.2 §8.2. "Ready for Matching -> Draft" (material edit creates a new version) is not
-# offered yet: it needs requirement version history (ISSUE-008, Vishal). Closing a Draft
-# is not in v2.2 §8.2; open question for Adrika before it is allowed.
+# v2.2 §8.2. "Ready for Matching -> Draft" happens only through a material edit (see
+# edit_returns_to_draft, ISSUE-008); there is no endpoint for it. Closing a Draft is not in
+# v2.2 §8.2; open question for Adrika before it is allowed.
 ALLOWED_TRANSITIONS = {
     RequirementStatus.DRAFT: {RequirementStatus.READY_FOR_MATCHING},
-    RequirementStatus.READY_FOR_MATCHING: {RequirementStatus.CLOSED},
+    RequirementStatus.READY_FOR_MATCHING: {
+        RequirementStatus.DRAFT,
+        RequirementStatus.CLOSED,
+    },
     RequirementStatus.CLOSED: set(),
 }
+
+# ISSUE-042 (Adrika, 24 Dec 2026): only these can be edited without returning a Ready
+# requirement to Draft. Every other field counts, so a field added later cannot be missed.
+NON_MATERIAL_FIELDS = frozenset({"owner", "requirement_notes", "version"})
+
+
+def _differs(before, after):
+    if isinstance(before, (dict, list)) or isinstance(after, (dict, list)):
+        # Compared as JSON, because Python treats 1 and True as equal.
+        return json.dumps(before, sort_keys=True) != json.dumps(after, sort_keys=True)
+    return before != after
+
+
+def edit_returns_to_draft(requirement, values):
+    """Does saving ``values`` change a Ready requirement in a way that needs a new check?"""
+    return (
+        requirement.requirement_status == RequirementStatus.READY_FOR_MATCHING
+        and any(
+            _differs(getattr(requirement, name), value)
+            for name, value in values.items()
+            if name not in NON_MATERIAL_FIELDS
+        )
+    )
 
 
 def _label(status):
@@ -265,6 +296,7 @@ def transition_requirement(
         locked.requirement_status = target
         locked.version += 1
         locked.save(update_fields=["requirement_status", "version", "updated_at"])
+        BuyerRequirementVersion.record(locked)
         record_event(
             actor=actor,
             action=action,
