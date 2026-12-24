@@ -68,12 +68,15 @@ class EvidenceCriterionInput(ContractModel):
         description=(
             "CFG-01 accepted assurance level: 'presence' (an unverified document is enough) or "
             "'source_check'. Missing means undefined: the criterion is incomplete and its finding "
-            "is Unknown (configuration v1.3)."
+            "is Unknown (configuration v1.3), even when declaration_permitted is true (APR-15)."
         ),
     )
     declaration_permitted: bool = Field(
         default=False,
-        description="CFG-01: a SELF_DECLARED item may satisfy this criterion only when true.",
+        description=(
+            "CFG-01: a SELF_DECLARED item may satisfy this criterion only when true. A separate "
+            "Yes or No that never sets the assurance level (APR-15)."
+        ),
     )
 
     @model_validator(mode="after")

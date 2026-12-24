@@ -582,12 +582,11 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
     merged: dict[str, EvidenceRequirement] = {}
     for item in criteria:
         evidence_type = normalise_evidence_type(item.evidence_type)
-        # v1.3-C3 lists three accepted assurance levels: declaration permitted, presence only,
-        # or source check. A criterion that permits a declaration has therefore defined its
-        # level, and anything a declaration satisfies, a received document satisfies too.
+        # APR-15 (BNCS, 23 Dec 2026; NEW-34; rules v2.2-rules-r5): the assurance level is always
+        # stated in `verification`, and `declaration_permitted` is a separate Yes or No that never
+        # replaces it. A criterion that only permits a declaration has no level, so it stays
+        # undefined (Unknown). Before r5 it was read as "presence".
         verification = item.verification
-        if verification is None and item.declaration_permitted:
-            verification = EvidenceVerification.PRESENCE
         current = EvidenceRequirement(
             evidence_type, verification, item.declaration_permitted
         )

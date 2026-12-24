@@ -42,8 +42,11 @@ CONTRACT_VERSION = "0.5.0"
 # product type exact-match eligibility gate (BNCS Q5). r4: a document with a
 # Reviewer-confirmed failure never satisfies an evidence criterion, and the criterion
 # FAILs only when every document of that type has one; otherwise Unknown (APR-43
-# clarification 1, BNCS, 25 Dec 2026). The contract is unchanged (0.5.0).
-RULES_VERSION = "v2.2-rules-r4"
+# clarification 1, BNCS, 25 Dec 2026). The contract is unchanged (0.5.0). r5: an evidence
+# criterion that permits a declaration but states no `verification` has no assurance level,
+# so it is Unknown; before r5 it was read as "presence" (APR-15, BNCS, 23 Dec 2026; NEW-34).
+# The contract is unchanged (0.5.0).
+RULES_VERSION = "v2.2-rules-r5"
 
 SERVICE_NAME = "inchi-ai-matching"
 

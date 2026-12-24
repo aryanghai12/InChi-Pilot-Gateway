@@ -29,10 +29,11 @@ bad value) fails the run with a validation error instead of being guessed.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Rules v2.2-rules-r4: D-21 (30 Nov 2026), the BNCS CFG directions
+Status: Rules v2.2-rules-r5: D-21 (30 Nov 2026), the BNCS CFG directions
 (docs/ai/BNCS_CFG_DIRECTIONS.md) confirmed in configuration v1.3, the BNCS Q5
-product type gate (December 2026) and the APR-43 clarification 1 on several documents
-of one evidence type (BNCS, 25 Dec 2026).
+product type gate (December 2026), the APR-43 clarification 1 on several documents
+of one evidence type (BNCS, 25 Dec 2026) and APR-15 (BNCS, 23 Dec 2026): permitting a
+declaration never sets the assurance level.
 """
 
 from __future__ import annotations
@@ -774,12 +775,13 @@ def assess_evidence(
     )
 
     if requirement.verification is None:
-        return EvidenceAssessment(
-            CriterionOutcome.UNKNOWN,
+        detail = (
             f"The {evidence_type} criterion does not define its accepted assurance level (presence or source "
-            "check), so the requirement is incomplete and this cannot be evaluated.",
-            notes,
+            "check), so the requirement is incomplete and this cannot be evaluated."
         )
+        if requirement.declaration_permitted:
+            detail += " Permitting a declaration does not set the level (APR-15)."
+        return EvidenceAssessment(CriterionOutcome.UNKNOWN, detail, notes)
 
     accepted = [
         (item, c)

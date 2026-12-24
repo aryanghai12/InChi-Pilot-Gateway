@@ -23,7 +23,8 @@ lists; the adapter maps each entry without inventing rules:
   verification None: configuration v1.3 makes it incomplete, so its finding is
   Unknown. (Blocking such a requirement from becoming Ready for Matching is the
   demand app's readiness gate, owned by Abhishek/Vishal.) No self-declaration is
-  accepted unless the entry permits it explicitly.
+  accepted unless the entry permits it explicitly. The two are sent separately and
+  "declaration_permitted" never stands in for "verification" (APR-15, NEW-34).
 * price_unit (CFG-07) is read from BuyerRequirement and compared exactly by the engine.
 * delivery_window_start/end are the fulfilment window for CFG-08.
 * product_type_code (BNCS Q5) is read from BuyerRequirement and compared by the engine
