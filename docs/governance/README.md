@@ -7,14 +7,17 @@
 
 | Document | Purpose | Last updated |
 |---|---|---|
-| [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), risks, issues, dependencies, interface contracts, change-request log (`CRQ-###`, v2.2 §15.3), gate register and source discrepancies DS-17+. Includes the v1.3 confirmation conditions (§1.1b). | 14 Dec 2026 |
-| [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md) | Components, the eight interface contracts with their verified endpoints and wiring status, gate content, the Week 6 integration sequence (replanned after Week 5), the Week 7 sequence and the Week 8 sequence after the v1.3 confirmation. | 14 Dec 2026 |
+| [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), matching directions (§1.1a, §1.1b), approval request items `APR-xx` (§1.1c), risks, issues, dependencies, interface contracts, change-request log (`CRQ-001` approved 19 Nov; `CRQ-002` to `CRQ-004` approved 23 Dec), gate register and source discrepancies DS-17+. | 23 Dec 2026 |
+| [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md) | Components, the eight interface contracts with their verified endpoints and wiring status, gate content, the Week 6 integration sequence (replanned after Week 5), the Week 7 sequence and the Week 8 sequence after the v1.3 confirmation, and the closure sequence after 18 December (§8). | 23 Dec 2026 |
+| [`BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md`](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) | BNCS response to approval request v1.2, **approved with targeted mandatory corrections** (Mohan Das). Message text, the final record, status and basis of every APR item with build status, items still open, Gates 2 to 5, closure sequence, and the check of `main` at `d3f38d5`. Not final acceptance. | 23 Dec 2026 |
+| [`BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md`](BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md) | BNCS reviews received 21 Dec: evaluation pack (**changes required**; interim evidence only) and attribute dictionary (**not approved**; Q5 to Q7 decided). Message text and state of each correction. | 23 Dec 2026 |
+| [`BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md`](BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md) | Log of Adrika's 17 Dec closure draft, the source-document audit, and D-22, D-09, D-23, D-27, D-14, D-16, D-20, D-24, D-07 and the CR-05 point. **Approved 23 Dec through request v1.2.** Build status is as of `19e0e7b`. | 17 Dec 2026, corrected 23 Dec |
 | [`BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md`](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md) | BNCS confirmation of Configuration Request v1.3, **confirmed with comments** by Mohan Das (reference `CFG-v1.3-CONF-01`). Active category Agriculture & Food (`AGRICULTURE_FOOD`) with `CUMIN_SEEDS` and `BLACK_PEPPER`; v1.3 §5 readings confirmed with amendments; final conditions v1.3-C1 to C8; closure status, code check, actions and closure package. | 14 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md`](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md) | BNCS directions on the v1.2 matching configuration request: CFG-01 to CFG-12, D-25 (approver of record) and the corrections required in v1.3. Message text, changes against the earlier record, code check, team readings, actions and evidence for v1.3. **Followed by the 14 Dec confirmation.** | 11 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-08_MATCHING.md`](BNCS_DECISIONS_2026-12-08_MATCHING.md) | BNCS response on AI matching, recorded 8 Dec 2026: D-04 (Reviewer-confirmed failure), D-05 (neutral ordering), D-21/D-26 reconfirmed, AI boundary (D-28), attribute configuration (D-29). **Amended 11 Dec 2026.** Message text, changes against the earlier record, verification against the code and actions. | 8 Dec 2026 |
 | [`AUDIT_2026-11-21.md`](AUDIT_2026-11-21.md) | End-of-Week-4 repository and documentation audit: checks run, Baseline v2.2 gap analysis, findings AUD-01 to AUD-15, document-by-document status, weekly-report verification. **Historical:** its open findings were re-verified on 30 Nov 2026 and now live in the root [`ISSUES.md`](../../ISSUES.md). | 21 Nov 2026 |
 | [`../daily-reports/README.md`](../daily-reports/README.md) | Weekly-report process, template and missing-report rules. | 30 Nov 2026 |
-| [`../../ISSUES.md`](../../ISSUES.md) | Verified open issues, grouped by member, with the fix-and-mark workflow for agents (AGENTS.md §G). Re-audited 8 Dec 2026 after PRs #113, #116 and #118; updated 11 Dec for the BNCS directions; updated 14 Dec for the v1.3 confirmation and the merge of PRs #126, #131 and #132. | 14 Dec 2026 |
+| [`../../ISSUES.md`](../../ISSUES.md) | Verified open issues, grouped by member, with the fix-and-mark workflow for agents (AGENTS.md §G). Re-audited 23 Dec 2026; updated 24 Dec for PRs #165 and #166 (`main` at `c54f264`). | 24 Dec 2026 |
 
 ## How decisions are recorded
 
@@ -32,9 +35,10 @@
 
 ## Still to add
 
-- Gate 1 and Gate 2 review records (outcome, approver, conditions, evidence links).
-- Gate 3 feature-freeze decision record, once BNCS answers D-22, D-23, D-24 and D-27 (freeze not declared on 11 Dec 2026).
-- Gate 4 review record (11 Dec 2026) and Gate 5 record (18 Dec 2026).
-- The final controlled copy of the configuration request with the 14 Dec comments, approval date and reference (NEW-32), and the closure package (v1.3-C7): the original D-02/CRQ-001 approval source, a standalone test report and the fixed technical documents after PR #130 merges.
-- BNCS approval of the cumin seeds and black pepper attribute dictionary (D-29, v1.3-C6).
+- A one-line written confirmation from Mohan Das that the [final decision record](../source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) needs no signature.
+- A dated written BNCS record of the programme extension and its end date (D-30), and the name of the Programme Sponsor.
+- BNCS's decision on attribute dictionary v0.9 (APR-14).
+- The original approval of the product shortlist (19 Nov 2026) and the approval date of the field dictionaries (APR-21).
+- The final controlled copy of configuration request v1.3 with the 14 Dec comments (NEW-32).
+- Handover pack 6: handover index, demo runbook, limitations register, Phase 2 backlog and final report.
 - Weekly BNCS report copies or links.

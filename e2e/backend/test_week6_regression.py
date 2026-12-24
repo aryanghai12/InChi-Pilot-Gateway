@@ -1,4 +1,4 @@
-"""Week 6 QA: feature-set regression and defect retest at feature freeze.
+"""Week 6 QA: feature-set regression and defect retest.
 
 Owner: Harish Pal (QA). Runs through real Django URLs, middleware, session
 authentication and CSRF (DRF APIClient), against a disposable test database.
@@ -7,36 +7,35 @@ Coverage, derived from what exists on main (not from the full M1-M11 plan):
 * the implemented priority journey: sign-in -> supplier -> product -> readiness
   submit/review -> buyer requirement ready -> stored records through the real
   matching engine -> dashboard reconciliation -> audit trace -> sign-out;
-* role permissions (current three-role policy, UNAPPROVED D-09), denied paths with
+* role permissions (three-role policy, D-22 and D-09), denied paths with
   unchanged state and a preserved session;
 * validation, error envelopes, optimistic concurrency and data consistency;
 * retests of previously reported defects (QA-00x, ISSUES.md) as ordinary
   assertions of the documented expected behaviour.
 
-Absent features (match-run/disposition/opportunity APIs, M6-M8) are asserted
-absent and reported as Blocked; nothing is mocked to look implemented.
-Role checks characterise the current UNAPPROVED policy; they do not approve it.
+Matching and disposition use the persisted API with in-process engine transport.
+The three pilot roles follow APR-01 and APR-02. M8 is Phase 2 (D-24).
 """
 
 from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import date
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
 from rest_framework.test import APIClient
-from test_week5_matching import InProcessEngineClient, RecordingPersister
+from test_week5_matching import InProcessEngineClient
 
 from ai_matching.core.constants import RULES_VERSION
 from ai_matching.main import app as engine_app
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement
-from apps.matching.services.matching_service import run_matching
-from apps.matching.services.supplier_selector import CandidateAssessment
+from apps.matching.integrations.ai_engine_client import AIEngineClient
+from apps.matching.models import MatchDisposition, MatchRun
 from apps.readiness.models import ReadinessAssessment
 from apps.registry.models import EvidenceItem, Product, Supplier
 
@@ -247,40 +246,56 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
     )
     assert ready.status_code == 200, ready.content
 
-    # Stored records -> real engine (service level; no match-run API exists yet)
-    persister = RecordingPersister()
+    # M6/M7 via authenticated HTTP, with the real engine in process.
     assessment_record = ReadinessAssessment.objects.get(pk=assessment_id)
     requirement_record = BuyerRequirement.objects.get(pk=requirement_id)
-    outcome = run_matching(
-        requirement_record,
-        Product.objects.filter(pk=product_id),
-        actor=people["analyst"],
-        evaluation_date=date(2026, 12, 3),
-        assessments_by_product={
-            product_id: CandidateAssessment(
-                assessment_id,
-                assessment_record.version,
-                assessment_record.readiness_outcome,
-                assessment_record.workflow_state,
-            )
-        },
-        correlation_id="qa-w6-journey",
-        client=engine_client,
-        persister=persister,
-    )
-    assert outcome.status == "completed", outcome.error_message
-    assert [result.candidate_id for result in outcome.response.results] == [product_id]
-    result = outcome.response.results[0]
+    with patch.object(AIEngineClient, "from_environment", return_value=engine_client):
+        response = analyst.post(
+            f"{API}/matching/runs/", {"requirement_id": requirement_id}, format="json"
+        )
+    assert response.status_code == 201, response.content
+    run = MatchRun.objects.get(pk=response.json()["id"])
+    assert run.status == "completed"
+    result = run.results.get()
+    assert result.candidate_id == product_id
     assert result.eligibility_result == "INFORMATION_REQUIRED"
-    findings = {item.criterion_key: item.outcome for item in result.mandatory_findings}
+    findings = {
+        item["criterion_key"]: item["outcome"] for item in result.mandatory_findings
+    }
     assert findings["specification_text"] == "UNKNOWN"
     assert findings["requested_quantity_vs_capacity"] == "PASS"
     assert findings["moq"] == "PASS"
     assert result.assessment_id == assessment_id
     assert result.assessment_version == assessment_record.version
     assert result.readiness_outcome == "ready_for_matching"
-    assert persister.runs[0].record.rules_version == RULES_VERSION
-    assert persister.runs[0].record.requirement_version == requirement_record.version
+    assert run.rules_version == RULES_VERSION
+    assert run.requirement_version == requirement_record.version
+
+    # M7 requires a human decision and prevents acceptance with missing information.
+    assert not MatchDisposition.objects.exists()
+    url = f"{API}/matching/dispositions/"
+    payload = {
+        "match_result": str(result.pk),
+        "outcome": "ACCEPT_FOR_FOLLOW_UP",
+        "reason": "Synthetic specifications need clarification",
+    }
+    assert reviewer.post(url, payload, format="json").status_code == 400
+    payload["outcome"] = "HOLD_FOR_INFORMATION"
+    assert analyst.post(url, payload, format="json").status_code == 403
+    assert not MatchDisposition.objects.exists()
+    held = reviewer.post(url, payload, format="json")
+    assert held.status_code == 201, held.content
+    decision = MatchDisposition.objects.get()
+    assert decision.match_result == result and decision.actor == people["reviewer"]
+    assert (
+        decision.outcome == payload["outcome"] and decision.reason == payload["reason"]
+    )
+    assert AuditEvent.objects.filter(
+        object_type="matchdisposition",
+        object_id=str(decision.pk),
+        actor=decision.actor,
+        reason=decision.reason,
+    ).exists()
 
     # Dashboard reconciles with the database (M9-AC1/AC3)
     summary = analyst.get(f"{API}/dashboard/summary/")
@@ -318,7 +333,7 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
         (assessment_id, "start_review"),
         (assessment_id, "review"),
         (requirement_id, "mark_ready"),
-        (str(persister.runs[0].pk), "match_run"),
+        (str(run.pk), "match_run"),
     ):
         assert expected in trail, expected
     # The three real sign-ins are auditable by the Platform Admin only (M10-AC3/AC4).
@@ -341,6 +356,16 @@ def test_w6_r1_priority_journey_end_to_end(people, engine_client):
 # ---------------------------------------------------------------------------
 # R2. Role permissions: denied paths change nothing and keep the session
 # ---------------------------------------------------------------------------
+
+
+def test_w6_r2_pilot_roles(people):
+    assert set(Role.values) == {
+        Role.COMMERCIAL_ANALYST,
+        Role.REVIEWER,
+        Role.PLATFORM_ADMIN,
+    }
+    assert {user.role for user in people.values()} == set(Role.values)
+
 
 DENIED_WRITES = [
     (
@@ -838,7 +863,7 @@ def test_w6_retest_issue016_orphan_evidence_rejected(people):
 
 
 # ---------------------------------------------------------------------------
-# R7. Features not implemented at feature freeze (asserted absent, then Blocked)
+# R7. Unmounted routes and remaining coverage gaps
 # ---------------------------------------------------------------------------
 
 
@@ -846,7 +871,7 @@ def test_w6_retest_issue016_orphan_evidence_rejected(people):
     "path",
     ["/opportunities/", "/match-runs/", "/dispositions/"],
 )
-def test_w6_r7_unimplemented_apis_return_json_404(people, path):
+def test_w6_r7_unmounted_routes_return_json_404(people, path):
     response = as_user(people["analyst"]).get(f"{API}{path}")
     assert response.status_code == 404
     assert response["Content-Type"].startswith("application/json")
@@ -855,11 +880,8 @@ def test_w6_r7_unimplemented_apis_return_json_404(people, path):
 @pytest.mark.parametrize(
     "reason",
     [
-        "M8-AC1..AC5: opportunity API/models absent (no create-from-accepted-disposition, stages, history)",
-        "M6/M7 journey steps 5-8 via API: no disposition endpoint (match-run API added in #148)",
         "M9 UI reconciliation against the seeded API: live browser assertions pending",
         "M10 UI role-scoped history: live browser assertions pending",
-        "Five-role permission matrix (D-22): Contributor/Viewer roles absent",
         "Seeded-volume reconciliation (>=15 suppliers, >=30 products): requires a live seeded dashboard run, separate from ISSUE-029 command idempotency",
     ],
 )

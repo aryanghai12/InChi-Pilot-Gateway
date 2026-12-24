@@ -65,8 +65,8 @@ _In-progress draft, started with an AI coding agent on 2026-12-14 from the worki
 - BNCS decisions on the cumin seeds and black pepper dictionary (v1.3-C6): needed for ELIGIBLE results and the evaluation pack. v0.9.2 carries my technical sign-off; BNCS approval is awaited.
 - Aryan records BNCS Q5, APR-19 and contract `0.5.0` (decision register; interface register IF-05, IF-08).
 - APR-18 (evidence matched by stable IDs): needs controlled evidence type codes and a `criterion_id` at the source (Vishal, Abhishek) before the contract can carry them.
-- Service authentication decision (ISSUE-048). Waiting on Ajendra and Abhishek, and Aryan's ARCHITECTURE §9 record, since 2026-12-03.
-- CFG-01 policy check on the scope of a Reviewer-confirmed failure: Aryan with Adrika and BNCS, since 2026-12-22. No change until decided.
+- Service authentication (ISSUE-048): decided on 21 Dec and recorded as TD-13 (ARCHITECTURE §9); not built. The engine and Django sides ship together (Alok, Abhishek).
+- Scope of a Reviewer-confirmed failure: decided by BNCS on 23 Dec (APR-43, amended); not built (NEW-39, owner Abhishek, with Alok, Vishal and Priyanka). Assurance level and declaration as separate inputs: decided (APR-15); not built (NEW-34, owner Abhishek, with Alok and Priyanka).
 - Not blocking my code: controlled units and country defaults at the source (Vishal, NEW-04). The NEW-28 Reviewer control and the Record Condition modal are now in the UI (Priyanka, on `main`, checked 2026-12-24).
 
 **Next week**
