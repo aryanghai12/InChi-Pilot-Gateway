@@ -81,7 +81,7 @@ Nothing below is implemented. Each item starts only when its condition is met. T
 | **Decided by BNCS (APR-15, 23 Dec 2026), partly built.** Abhishek changes the Ready gate (NEW-34) | Every mandatory evidence criterion states `assurance_level` (`presence` or `source_check`) with no default; `declaration_permitted` is a separate explicit Yes or No and never replaces the level; `source_check` with Yes is refused. Alok: the engine and `request_builder` read the level and the Yes/No as two separate inputs, and an input with only `declaration_permitted` is no longer a defined level | Abhishek (NEW-34 owner, Ready gate), Alok (engine input), Priyanka (form) |
 | BNCS answers the run-granularity reading (evaluation pack §4, P-05) | If "no": changes to models, API and UI, not to the engine | Vishal, Abhishek, Priyanka |
 
-The conditions behind PRs A to C are the ones in Alok's technical sign-off on the v0.9.2 files (24 December 2026, conditions A1 to A7, B5, C6 and T1). A1, the product type gate, is already on `main`.
+The conditions behind PRs A to C are the ones in Alok's technical sign-off on the v0.9.2 files (24 December 2026, conditions A1 to A7, B5, C6 and T1): [TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md](TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md), §6. A1, the product type gate, is already on `main`.
 
 ## 7. Failure modes
 
