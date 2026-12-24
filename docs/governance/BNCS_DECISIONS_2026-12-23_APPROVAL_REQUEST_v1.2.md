@@ -98,6 +98,8 @@ BNCS answered these items one by one. With the corrections made, they are **deci
 
 **Update, 24 December (`main` at `c54f264`).** PRs #165 and #166 merged on 23 December after this check. **APR-42 is built** (contract `0.5.0`, rules `v2.2-rules-r3`; NEW-38 closed). **APR-19 is partly built:** matching has no default condition and the Record Condition screen always sends one; the verify API still falls back to a default (NEW-37). The table above keeps the position of 23 December.
 
+**Update, 25 December.** Mohan Das approved three clarifications of APR-43: see the [25 December record](BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md).
+
 ## 4. Approval status of every item
 
 BNCS answered "Approved with targeted mandatory corrections", and the corrections are made. The coordinator reports that no further signature or approval is needed. The items are therefore recorded as follows:

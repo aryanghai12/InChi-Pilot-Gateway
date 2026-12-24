@@ -101,7 +101,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 **Acceptance**
 - [ ] All Week 1 to 8 reports present in the template.
 
-**Also co-owner of:** ISSUE-042 (record the decision on the `database/` project), ISSUE-046 (record the criteria contract as IF-04/IF-05).
+**Also co-owner of:** ISSUE-042 (decision on the `database/` project recorded 25 Dec 2026 as TD-14, [ARCHITECTURE §9](docs/ARCHITECTURE.md#9-technical-decision-record)), ISSUE-046 (record the criteria contract as IF-04/IF-05).
 
 ---
 
@@ -289,6 +289,8 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 **Description.** On `main` the latest confirmed failure of an evidence item applies to every requirement that asks for that evidence type. A failure confirmed for one buyer's need can therefore make the supplier `NOT_ELIGIBLE` for another. BNCS amended the rule on 23 Dec: it applies to the specific evidence record, the relevant supplier or product, the tested lot where applicable, the validity period, and the requirements that rely on that evidence.
 
 **Fix.** Store the scope with the confirmation, apply it only where it matches, and show the scope to the Reviewer before confirming. The tested lot depends on NEW-40. Until this is built, do not confirm a failure on evidence shared between requirements.
+
+**BNCS clarification (Mohan Das, 25 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)).** (1) With several documents of one type, a document with a confirmed failure in scope cannot satisfy the criterion; the result is FAIL only when every one has such a failure, and otherwise UNKNOWN if none satisfies it. This needs an engine change (Alok). (2) The failure stays with the evidence record after expiry or a date correction; a renewed document is a new record. PR #182 currently ends the failure when the dates change (Vishal). (3) Each confirmation applies to the one requirement the Reviewer names.
 
 **Acceptance**
 - [ ] A confirmed failure changes only requirements that rely on that evidence record; a test proves a second requirement is unaffected.

@@ -4,13 +4,13 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 
 | | |
 |---|---|
-| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). |
+| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181). |
 | **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run on 23 December. In November the full stack built and all four services became healthy. Test results are in §6. |
 | **Owner** | Aryan Ghai (integration and setup guide). Reviewers: Abhishek, Priyanka, Alok, Harish. |
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
 
 > [!WARNING]
-> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Failed logins are throttled since PR #108 (9 Dec 2026): five a minute per email, then 429 `throttled`. The limit is shared by all workers through the database cache (TD-04, PR #150). The matching engine does not yet authenticate its caller (ISSUE-048); see [ISSUES.md](../ISSUES.md). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
+> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Failed logins are throttled since PR #108 (9 Dec 2026): five a minute per email, then 429 `throttled`. The limit is shared by all workers through the database cache (TD-04, PR #150). The matching engine accepts only calls that carry the shared token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181, 24 Dec 2026). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
 
 **Contents**
 
@@ -119,11 +119,13 @@ Open `.env` in any text editor and change these values:
 |---|---|---|
 | `POSTGRES_PASSWORD` | A new password using **only letters, digits, `-` and `_`** | It is inserted into a database URL; other characters break it. |
 | `DJANGO_SECRET_KEY` | A long random string. Generate one with `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` | Signs sessions and CSRF tokens. |
+| `MATCHING_INTERNAL_TOKEN` | A different long random string. Generate one with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` | Django sends it to the matching engine, which refuses calls without it. The value in `.env.example` is public, so do not keep it. |
 | `INITIAL_ADMIN_EMAIL` | A synthetic address, e.g. `admin@inchi.local` | If this and the next value are set, the first administrator is created automatically on first start. |
 | `INITIAL_ADMIN_PASSWORD` | At least 8 characters, not all digits, not a common password, not similar to the email | Must pass Django's password validators or the account is not created. |
 
 Leave everything else as it is. Notes:
 
+- **If your `.env` is from before 24 December 2026**, it has no `MATCHING_INTERNAL_TOKEN`, and Docker Compose stops with `Set MATCHING_INTERNAL_TOKEN in .env`. Add the line `MATCHING_INTERNAL_TOKEN=<your random value>`, then run `docker compose up --build -d`. Compose gives the same value to the backend and the engine.
 - The `DATABASE_URL` line in the root `.env` is **not used** by Docker Compose. Compose builds the database URL itself from `POSTGRES_*`.
 - Do not use real personal data or real passwords anywhere. This pilot runs on synthetic data only.
 
@@ -266,7 +268,11 @@ DEBUG=True                                     # defaults to False when unset
 DATABASE_URL=postgres://inchi_user:<POSTGRES_PASSWORD>@127.0.0.1:5432/inchi_pilot
 # Needed to run a match:
 FASTAPI_MATCHING_URL=http://127.0.0.1:8001
+# Shared with the engine: use exactly the same value in §4.3
+MATCHING_INTERNAL_TOKEN=<a long random value>
 ```
+
+Generate the token with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. `backend/.env.example` does not list `FASTAPI_MATCHING_URL` or `MATCHING_INTERNAL_TOKEN`, so add both lines yourself.
 
 Since PR #118 there is **no silent SQLite fallback**: with `DATABASE_URL` empty Django stops with `ImproperlyConfigured` unless you set `USE_SQLITE=True`, which uses a local file (`backend/db.sqlite3`). SQLite is fine for quick experiments and unit tests, but it is not the reference database and has no audit-immutability trigger (TD-03).
 
@@ -280,16 +286,28 @@ python manage.py runserver 8000
 
 ### 4.3 Terminal 2 — matching engine
 
-Run from the `backend/` directory (the engine is imported as the `ai_matching` package):
+Run from the `backend/` directory (the engine is imported as the `ai_matching` package). **The engine does not read `backend/.env`**, so set the token in this terminal before you start it, with the same value as in `backend/.env`:
 
 ```bash
+# macOS / Linux / WSL / Git Bash
 cd backend
-source .venv/bin/activate
+source .venv/bin/activate                # Git Bash on Windows: source .venv/Scripts/activate
 pip install -r ai_matching/requirements-dev.txt
+export MATCHING_INTERNAL_TOKEN='<the value from backend/.env>'
+uvicorn ai_matching.main:app --host 127.0.0.1 --port 8001 --reload
+```
+```powershell
+# Windows PowerShell
+cd backend
+.\.venv\Scripts\Activate.ps1
+pip install -r ai_matching/requirements-dev.txt
+$env:MATCHING_INTERNAL_TOKEN = '<the value from backend/.env>'
 uvicorn ai_matching.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
-Check http://127.0.0.1:8001/health. Running a match needs this terminal; without the engine a run is stored as `Failed` (D-26). The rest of the workspace works without it.
+The variable lasts only as long as the terminal, so set it again in each new one. If you change the token, restart both Django and the engine.
+
+Check http://127.0.0.1:8001/health. This page works without the token, so it does not show whether the token is right. Running a match needs this terminal; without the engine, or with a missing or different token, a run is stored as `Failed` (D-26). The rest of the workspace works without it.
 
 ### 4.4 Terminal 3 — Next.js frontend
 
@@ -443,6 +461,8 @@ git pull
 docker compose up --build -d     # migrations run automatically on backend start
 ```
 
+If Compose stops with `Set … in .env`, a new required variable was added: see [§3.2](#32-create-your-env-file).
+
 ### Regenerate the API schema and frontend types
 
 Do this in the same PR as any API change (owner: Abhishek; types: Priyanka). Run natively from `backend/`:
@@ -487,13 +507,16 @@ Root `.env` (used by Docker Compose). Compose passes each service only the varia
 | `DJANGO_SESSION_COOKIE_AGE` | `28800` (8 h) | backend | |
 | `ADMIN_URL_PATH`, `DJANGO_STATIC_PREFIX` | `admin`, `static` | backend, frontend build | Rebuild after changing. |
 | `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD` | empty | backend entrypoint | Both set and no admin exists → admin created on start. |
+| `MATCHING_INTERNAL_TOKEN` | public placeholder | backend, matching | **Required; replace the placeholder.** Shared secret that Django sends to the engine (TD-13). Generate it as in §3.2. After changing it, run `docker compose up -d`. |
 | `MATCHING_ENGINE_TIMEOUT_SECONDS` | `30` | backend | |
 | `DEMO_USER_PASSWORD` | empty | backend (`seed_demo`) | Password for the three demo accounts. If empty, they cannot sign in. |
 | `FRONTEND_HOST_PORT`, `FRONTEND_BIND` | `3000`, `127.0.0.1` | frontend | `FRONTEND_BIND=0.0.0.0` exposes it on your network. Do not do this while the security items in ISSUES.md are open. |
 | `DB_HOST_PORT` | `5432` | db | Always bound to `127.0.0.1`. |
 | `GUNICORN_WORKERS` | `3` | backend | |
 
-Native backend (`backend/.env`, read by `config/settings.py`): `SECRET_KEY` (required), `DEBUG` (default False), `ALLOWED_HOSTS`, `DATABASE_URL` (required unless `USE_SQLITE=True`), `USE_SQLITE`, `CSRF_TRUSTED_ORIGINS`, `SESSION_COOKIE_AGE`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `ADMIN_URL_PATH`, `FASTAPI_MATCHING_URL`, `MATCHING_ENGINE_TIMEOUT_SECONDS`.
+Native backend (`backend/.env`, read by `config/settings.py`): `SECRET_KEY` (required), `DEBUG` (default False), `ALLOWED_HOSTS`, `DATABASE_URL` (required unless `USE_SQLITE=True`), `USE_SQLITE`, `CSRF_TRUSTED_ORIGINS`, `SESSION_COOKIE_AGE`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `ADMIN_URL_PATH`, `FASTAPI_MATCHING_URL`, `MATCHING_INTERNAL_TOKEN` (needed to run a match), `MATCHING_ENGINE_TIMEOUT_SECONDS`.
+
+Native matching engine (set in its terminal; it reads no `.env` file): `MATCHING_INTERNAL_TOKEN`, the same value as in `backend/.env` (§4.3).
 
 Native frontend (`frontend/.env.local`, optional): `BACKEND_ORIGIN` (default `http://localhost:8000`), `ADMIN_URL_PATH`, `DJANGO_STATIC_PREFIX`.
 
@@ -503,7 +526,7 @@ Native frontend (`frontend/.env.local`, optional): `BACKEND_ORIGIN` (default `ht
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `Set POSTGRES_PASSWORD in .env` or `Set DJANGO_SECRET_KEY in .env` | No `.env`, or the value is empty | §3.2 |
+| `Set POSTGRES_PASSWORD in .env`, `Set DJANGO_SECRET_KEY in .env` or `Set MATCHING_INTERNAL_TOKEN in .env` | No `.env`, the value is empty, or your `.env` is older than the variable | §3.2 |
 | `docker: 'compose' is not a docker command` | Compose v1 or no plugin | Install Docker Desktop, or the `docker-compose-plugin` package on Linux. Use `docker compose` (space). |
 | `bind: address already in use` on 3000 or 5432 | Another app uses the port | Set `FRONTEND_HOST_PORT=3001` or `DB_HOST_PORT=5433` in `.env`, then `docker compose up -d`. Add the new origin (e.g. `http://localhost:3001`) to `DJANGO_CSRF_TRUSTED_ORIGINS`. |
 | Backend restarts with `exec /app/docker-entrypoint.sh: no such file or directory` | Windows line endings | `git config --global core.autocrlf input`, delete the clone, clone again, rebuild. |
@@ -514,7 +537,7 @@ Native frontend (`frontend/.env.local`, optional): `BACKEND_ORIGIN` (default `ht
 | Redirect loop to `/login` | Stale `sessionid` cookie | Clear cookies for `localhost` and sign in again. |
 | Admin page has no styling | Static prefix mismatch after changing `DJANGO_STATIC_PREFIX` | Rebuild both images. |
 | `/opportunities` is empty | It has no API (M8, Phase 2) | Expected (§5.2). |
-| A match run shows `Failed` | The engine is not running or not reachable | `docker compose ps matching`; natively, start §4.3. Then retry the run. |
+| A match run shows `Failed` | The engine is not running or not reachable, or `MATCHING_INTERNAL_TOKEN` is missing or different on the two sides | Docker: `docker compose ps matching`; if you changed the token, `docker compose up -d`. Natively: start §4.3 and set the same token in `backend/.env` and in the engine's terminal, then restart both. A token problem shows as `engine_token_rejected` in the engine log. Then retry the run. |
 | Swagger at `/api/schema/swagger-ui/` is 404 | Wrong path | Use `/api/docs/`. |
 | `npm ci` fails with an engine error | Node older than 20 | Install Node 20 or 22. |
 | Native backend: `ModuleNotFoundError: django` | Virtual environment not active | `source .venv/bin/activate` (Windows: `.\.venv\Scripts\Activate.ps1`). If PowerShell blocks scripts: `Set-ExecutionPolicy -Scope Process Bypass`. |

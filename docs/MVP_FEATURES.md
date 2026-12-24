@@ -309,7 +309,7 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 > - **Built since 14 Dec:** the v1.3 engine rules (PRs #130, #140), the Ready gate (#138), stored runs with candidates left out and authorised retry (#148), and Reviewer-confirmed evidence failure (#151, #153).
 > - **Product type (APR-42):** always mandatory and matched exactly; a different, invalid or missing product code gives Fail. Built: on `main` since PR #165 (23 Dec).
 > - **Assurance level (APR-15):** `presence` or `source_check` is always required on a mandatory evidence criterion; `declaration_permitted` is a separate Yes or No (NEW-34).
-> - **Confirmed evidence failure (APR-43, amended):** it applies only to that evidence record, its supplier or product, tested lot, validity period and the requirements that rely on it (NEW-39).
+> - **Confirmed evidence failure (APR-43, amended):** it applies only to that evidence record, its supplier or product, tested lot, validity period and the requirements that rely on it (NEW-39). **Clarified 25 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)):** with several documents of one type, FAIL only when every one has a confirmed failure in scope; a document with one cannot satisfy the criterion; the failure stays with the record after expiry or a date correction, and a renewed document is a new record; each confirmation applies to the one requirement the Reviewer names.
 > - **Laboratory reports (APR-45):** valid for 90 days from the test date, measured to the matching evaluation date. This waits for the dictionary (APR-14, NEW-40).
 
 > **Legacy wording below: open (NEW-15, APR-20).** The M6 and M7 text still mentions ranking, semantic scores, weights and older disposition labels. It has not been rewritten or approved. Until BNCS approves the new wording, the BNCS records of 8, 11, 14 and 23 December govern acceptance testing, so do not test against ranking or semantic scores.
@@ -759,7 +759,8 @@ Full reasoning and status are in [ARCHITECTURE.md §9](ARCHITECTURE.md#9-technic
 | D-18 | Tracking tool | GitHub Issues + Projects | Resolved |
 | D-20 | LLM provider and model | None in v0.1: no LLM SDK, configuration, prompts or keys. BNCS (8 Dec 2026, D-28): the only proposed AI experiment is draft Mandarin translation, kept separate, labelled a suggestion and human-confirmed; it would need a new decision, a §9 entry, Ajendra's review and BNCS approval. | **Decided: none in v0.1** (APR-09, BNCS, 23 Dec 2026) |
 | TD-11 | FastAPI engine runtime | Separate `matching` Compose service (previously mislabelled D-15) | Implemented; approved with D-01 (BNCS, 30 Nov 2026) |
-| TD-13 | Engine authentication | Django sends a shared token to the engine; the engine rejects calls without it | Recorded 23 Dec 2026 from the 21 Dec draft; not built (ISSUE-048) |
+| TD-13 | Engine authentication | Django sends a shared token to the engine; the engine rejects calls without it | Recorded 23 Dec 2026 from the 21 Dec draft; built 24 Dec (PRs #180, #181); Ajendra's review outstanding (ISSUE-048) |
+| TD-14 | Requirement schema and the `database/` project | Keep the live `demand` model with append-only version history; remove `database/` last (ISSUE-042) | Decided 24 Dec 2026, logged 25 Dec; `database/` not removed yet |
 
 ---
 
