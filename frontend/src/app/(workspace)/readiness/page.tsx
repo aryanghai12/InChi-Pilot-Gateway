@@ -12,7 +12,9 @@ import {
   ReadinessQuestion,
   AssessmentAnswer,
   Supplier,
+  Product,
   EvidenceMetadata,
+  PaginatedProductList,
   PaginatedSupplierList,
   PaginatedResponse,
   unwrapPaginated,
@@ -302,7 +304,12 @@ export default function ReadinessPage() {
   // New Assessment Modal
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [newSupplierId, setNewSupplierId] = useState("");
-  const [newProductName, setNewProductName] = useState("");
+  const [newProductId, setNewProductId] = useState("");
+
+  // Local draft answers state (prevents dropped keystrokes & PATCH-per-keystroke)
+  const [draftAnswers, setDraftAnswers] = useState<AssessmentAnswer[] | null>(null);
+  const [isDirtyAnswers, setIsDirtyAnswers] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
 
   // Reviewer Decision Form State (M4-AC2 / M4-AC3)
   const [decisionOutcome, setDecisionOutcome] = useState<AssessmentOutcome>("Ready for Matching");
@@ -337,6 +344,26 @@ export default function ReadinessPage() {
     retry: false,
   });
 
+  const { data: supplierProductsForCreate = [] } = useQuery<Product[]>({
+    queryKey: ["readinessSupplierProducts", newSupplierId],
+    enabled: isNewModalOpen && Boolean(newSupplierId),
+    queryFn: async () => {
+      try {
+        const res = await apiFetch<Product[] | PaginatedProductList>(
+          `/api/v1/products/?supplier_id=${encodeURIComponent(newSupplierId)}`
+        );
+        return unwrapPaginated(res).map((p) => ({
+          ...p,
+          product_id: p.id || p.product_id || "",
+        }));
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 30 * 1000,
+    retry: false,
+  });
+
   const { data: remoteAssessments, isLoading } = useQuery<SupplierAssessment[]>({
     queryKey: ["assessments"],
     queryFn: async () => {
@@ -359,6 +386,11 @@ export default function ReadinessPage() {
   const activeAssessment = useMemo(() => {
     return assessments.find((a) => a.assessment_id === activeAssessmentId) || null;
   }, [assessments, activeAssessmentId]);
+
+  const currentAnswers: AssessmentAnswer[] = useMemo(
+    () => draftAnswers ?? activeAssessment?.answers ?? [],
+    [draftAnswers, activeAssessment]
+  );
 
   // Grouped questions by Category per Baseline v2.2 Section 6
   const questionsByCategory = useMemo(() => {
@@ -458,8 +490,8 @@ export default function ReadinessPage() {
       const fieldMsg =
         err instanceof ApiError && err.fieldErrors
           ? Object.entries(err.fieldErrors)
-              .map(([k, v]) => `${k}: ${v.join(" ")}`)
-              .join("; ")
+            .map(([k, v]) => `${k}: ${v.join(" ")}`)
+            .join("; ")
           : "";
       setNotification({
         type: "error",
@@ -590,9 +622,9 @@ export default function ReadinessPage() {
       const errText =
         err instanceof ApiError
           ? [
-              err.message,
-              ...(err.fieldErrors ? Object.values(err.fieldErrors).flat() : []),
-            ].join(" ")
+            err.message,
+            ...(err.fieldErrors ? Object.values(err.fieldErrors).flat() : []),
+          ].join(" ")
           : String(err);
       const isAlreadyLinked =
         err instanceof ApiError && err.status === 400 && /already|unique/i.test(errText);
@@ -609,7 +641,7 @@ export default function ReadinessPage() {
       }
     }
 
-    const existingAnswers = [...activeAssessment.answers];
+    const existingAnswers = [...currentAnswers];
     const idx = existingAnswers.findIndex((ans) => ans.question_id === questionId);
     if (idx >= 0) {
       existingAnswers[idx] = {
@@ -626,6 +658,9 @@ export default function ReadinessPage() {
       });
     }
 
+    if (draftAnswers !== null) {
+      setDraftAnswers(existingAnswers);
+    }
     const compResult = calculateReadinessCompleteness(existingAnswers);
     setLocalAssessments((prev) =>
       prev.map((a) =>
@@ -641,57 +676,65 @@ export default function ReadinessPage() {
   };
 
   // ==========================================================================
-  // Answer Update Handler (Baseline v2.2 Section 6)
+  // Answer Update Handler (Local Draft State — Save on button / before submit)
   // ==========================================================================
   const handleUpdateAnswer = (
     questionId: string,
-    field: "response" | "notes" | "evidence_id" | "evidence_reference" | "evidence_condition" | "is_limitation_declared",
-    value: unknown
+    fieldOrPatch:
+      | "response"
+      | "notes"
+      | "evidence_id"
+      | "evidence_reference"
+      | "evidence_condition"
+      | "is_limitation_declared"
+      | Partial<AssessmentAnswer>,
+    value?: unknown
   ) => {
     if (!activeAssessment) return;
 
-    const existingAnswers = [...activeAssessment.answers];
-    const idx = existingAnswers.findIndex((ans) => ans.question_id === questionId);
+    const patch: Partial<AssessmentAnswer> =
+      typeof fieldOrPatch === "string"
+        ? { [fieldOrPatch]: value }
+        : fieldOrPatch;
+
+    const baseAnswers = [...currentAnswers];
+    const idx = baseAnswers.findIndex((ans) => ans.question_id === questionId);
 
     if (idx >= 0) {
-      existingAnswers[idx] = {
-        ...existingAnswers[idx],
-        [field]: value,
-      };
+      baseAnswers[idx] = { ...baseAnswers[idx], ...patch };
     } else {
-      existingAnswers.push({
+      baseAnswers.push({
         question_id: questionId,
-        response: field === "response" ? String(value) : "",
-        notes: field === "notes" ? String(value) : "",
-        evidence_id: field === "evidence_id" ? (value ? String(value) : undefined) : undefined,
-        evidence_reference: field === "evidence_reference" ? String(value) : "",
-        evidence_condition: field === "evidence_condition" ? (value as EvidenceCondition) : undefined,
-        is_limitation_declared: field === "is_limitation_declared" ? Boolean(value) : undefined,
+        response: "",
+        ...patch,
       });
     }
 
-    const compResult = calculateReadinessCompleteness(existingAnswers);
-    const updatedFields: Partial<SupplierAssessment> = {
-      answers: existingAnswers,
-      completeness: compResult.completeness,
-      missing_items: compResult.missingItems,
-    };
+    setDraftAnswers(baseAnswers);
+    setIsDirtyAnswers(true);
+  };
 
-    setLocalAssessments((prev) =>
-      prev.map((a) => {
-        if (a.assessment_id !== activeAssessment.assessment_id) return a;
-        return {
-          ...a,
-          ...updatedFields,
-          updated_at: new Date().toISOString(),
-        };
-      })
-    );
-
-    updateAssessmentMutation.mutate({
-      id: activeAssessment.assessment_id,
-      payload: { answers: answersArrayToMap(existingAnswers) },
-    });
+  const handleSaveDraftAnswers = async (): Promise<boolean> => {
+    if (!activeAssessment) return false;
+    setIsSavingDraft(true);
+    try {
+      await updateAssessmentMutation.mutateAsync({
+        id: activeAssessment.assessment_id,
+        payload: { answers: answersArrayToMap(currentAnswers) },
+      });
+      setDraftAnswers(null);
+      setIsDirtyAnswers(false);
+      setNotification({
+        type: "success",
+        title: "Draft Saved",
+        message: "Assessment answers saved to backend.",
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setIsSavingDraft(false);
+    }
   };
 
   // ==========================================================================
@@ -700,7 +743,7 @@ export default function ReadinessPage() {
   const handleSubmitAssessment = async () => {
     if (!activeAssessment) return;
 
-    const submissionCheck = canSubmitAssessment(activeAssessment.answers);
+    const submissionCheck = canSubmitAssessment(currentAnswers);
     if (!submissionCheck.canSubmit) {
       setNotification({
         type: "error",
@@ -712,10 +755,15 @@ export default function ReadinessPage() {
       return;
     }
 
+    if (isDirtyAnswers) {
+      const saved = await handleSaveDraftAnswers();
+      if (!saved) return;
+    }
+
     assessmentActionMutation.mutate({
       id: activeAssessment.assessment_id,
       action: "submit",
-      body: { answers: answersArrayToMap(activeAssessment.answers) },
+      body: { answers: answersArrayToMap(currentAnswers) },
     });
   };
 
@@ -751,8 +799,7 @@ export default function ReadinessPage() {
         id: activeAssessment.assessment_id,
         action: "request-information",
         body: {
-          outcome_reason: decisionReason,
-          reason: decisionReason,
+          request_notes: decisionReason,
         },
       });
     } else {
@@ -762,9 +809,7 @@ export default function ReadinessPage() {
         action: "complete-review",
         body: {
           readiness_outcome: apiOutcome,
-          outcome: apiOutcome,
-          outcome_reason: decisionReason,
-          reason: decisionReason,
+          reviewer_notes: decisionReason,
         },
       });
     }
@@ -784,19 +829,37 @@ export default function ReadinessPage() {
       });
       return;
     }
+    if (!newProductId) {
+      setNotification({
+        type: "error",
+        title: "Product Required",
+        message: "Please select at least one product to link to this assessment (CR-06).",
+      });
+      return;
+    }
+    const selectedProduct = supplierProductsForCreate.find(
+      (p) => (p.id || p.product_id) === newProductId
+    );
     const supplierName = selectedSupplier?.legal_name || "Registered Supplier Enterprise";
 
     const initialAnswers: AssessmentAnswer[] = READINESS_QUESTIONS.map((q) => ({
       question_id: q.id,
-      response: q.id === "CR-01" ? supplierName : q.id === "CR-06" ? newProductName || "" : "",
+      response:
+        q.id === "CR-01"
+          ? supplierName
+          : q.id === "CR-06"
+            ? selectedProduct?.product_name || newProductId
+            : "",
       notes: "",
       evidence_condition: undefined,
     }));
 
+    setDraftAnswers(null);
+    setIsDirtyAnswers(false);
     setDrawerTab("questionnaire");
     createAssessmentMutation.mutate({
       supplier: supplierId,
-      linked_products: [],
+      linked_products: [newProductId],
       answers: answersArrayToMap(initialAnswers),
     });
   };
@@ -805,14 +868,15 @@ export default function ReadinessPage() {
     if (!newSupplierId && remoteSuppliers.length > 0) {
       setNewSupplierId(remoteSuppliers[0].supplier_id);
     }
+    setNewProductId("");
     setIsNewModalOpen(true);
   };
 
   // Check submission gate status for active assessment
   const activeSubmissionCheck = useMemo(() => {
     if (!activeAssessment) return { canSubmit: false, missingCount: 0, blockingItems: [] };
-    return canSubmitAssessment(activeAssessment.answers);
-  }, [activeAssessment]);
+    return canSubmitAssessment(currentAnswers);
+  }, [activeAssessment, currentAnswers]);
 
   return (
     <div className={styles.container}>
@@ -1062,6 +1126,8 @@ export default function ReadinessPage() {
                         variant="secondary"
                         onClick={() => {
                           setActiveAssessmentId(a.assessment_id);
+                          setDraftAnswers(null);
+                          setIsDirtyAnswers(false);
                           setDrawerTab("questionnaire");
                         }}
                       >
@@ -1080,7 +1146,14 @@ export default function ReadinessPage() {
       {/* SCR-03 Readiness Assessment Drawer (Section 6 & 10)                  */}
       {/* ==================================================================== */}
       {activeAssessment && (
-        <div className={styles.drawerOverlay} onClick={() => setActiveAssessmentId(null)}>
+        <div
+          className={styles.drawerOverlay}
+          onClick={() => {
+            setActiveAssessmentId(null);
+            setDraftAnswers(null);
+            setIsDirtyAnswers(false);
+          }}
+        >
           <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
             {/* Drawer Header & SCR-03 Context Bar */}
             <div className={styles.drawerHeader}>
@@ -1098,7 +1171,11 @@ export default function ReadinessPage() {
               </div>
               <button
                 className={styles.closeButton}
-                onClick={() => setActiveAssessmentId(null)}
+                onClick={() => {
+                  setActiveAssessmentId(null);
+                  setDraftAnswers(null);
+                  setIsDirtyAnswers(false);
+                }}
                 aria-label="Close drawer"
               >
                 &times;
@@ -1245,7 +1322,7 @@ export default function ReadinessPage() {
 
                         <div className={styles.questionsList}>
                           {questions.map((q) => {
-                            const answer = activeAssessment.answers.find((ans) => ans.question_id === q.id) || {
+                            const answer = currentAnswers.find((ans) => ans.question_id === q.id) || {
                               question_id: q.id,
                               response: "",
                               notes: "",
@@ -1297,8 +1374,10 @@ export default function ReadinessPage() {
                                         className={styles.declarationCheckbox}
                                         checked={Boolean(answer.is_limitation_declared || answer.response === "Confirmed")}
                                         onChange={(e) => {
-                                          handleUpdateAnswer(q.id, "is_limitation_declared", e.target.checked);
-                                          handleUpdateAnswer(q.id, "response", e.target.checked ? "Confirmed" : "Unconfirmed");
+                                          handleUpdateAnswer(q.id, {
+                                            is_limitation_declared: e.target.checked,
+                                            response: e.target.checked ? "Confirmed" : "Unconfirmed",
+                                          });
                                         }}
                                       />
                                       <span>I confirm that all known limitations, discrepancies, and export constraints have been declared.</span>
@@ -1477,17 +1556,34 @@ export default function ReadinessPage() {
                 </span>
               </div>
               <div style={{ display: "flex", gap: "0.75rem" }}>
-                <Button variant="secondary" onClick={() => setActiveAssessmentId(null)}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setActiveAssessmentId(null);
+                    setDraftAnswers(null);
+                    setIsDirtyAnswers(false);
+                  }}
+                >
                   Close
                 </Button>
                 {activeAssessment.status !== "Review Complete" && activeAssessment.status !== "Reviewed" && (
-                  <Button
-                    variant="primary"
-                    disabled={!activeSubmissionCheck.canSubmit}
-                    onClick={handleSubmitAssessment}
-                  >
-                    {activeAssessment.status === "Submitted" ? "Update Submission" : "Submit for Review"}
-                  </Button>
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={!isDirtyAnswers || isSavingDraft}
+                      isLoading={isSavingDraft}
+                      onClick={() => handleSaveDraftAnswers()}
+                    >
+                      {isSavingDraft ? "Saving..." : "Save Draft Answers"}
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={!activeSubmissionCheck.canSubmit || isSavingDraft}
+                      onClick={handleSubmitAssessment}
+                    >
+                      {activeAssessment.status === "Submitted" ? "Update Submission" : "Submit for Review"}
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
@@ -1511,7 +1607,10 @@ export default function ReadinessPage() {
             <FormField label="Supplier Organisation" required>
               <Select
                 value={newSupplierId}
-                onChange={(e) => setNewSupplierId(e.target.value)}
+                onChange={(e) => {
+                  setNewSupplierId(e.target.value);
+                  setNewProductId("");
+                }}
               >
                 {remoteSuppliers.length === 0 ? (
                   <option value="">No registered suppliers found</option>
@@ -1525,12 +1624,24 @@ export default function ReadinessPage() {
               </Select>
             </FormField>
 
-            <FormField label="Product Name / Variant (CR-06)" hint="Must link to at least one product record.">
-              <Input
-                placeholder="e.g. Stainless steel valve body VB-40"
-                value={newProductName}
-                onChange={(e) => setNewProductName(e.target.value)}
-              />
+            <FormField label="Linked Product (CR-06)" required hint="At least one product must be linked to submit.">
+              <Select
+                value={newProductId}
+                onChange={(e) => setNewProductId(e.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  Select a product for this supplier
+                </option>
+                {supplierProductsForCreate.map((p) => {
+                  const pid = p.id || p.product_id;
+                  return (
+                    <option key={pid} value={pid}>
+                      {p.product_name} ({pid})
+                    </option>
+                  );
+                })}
+              </Select>
             </FormField>
 
             <div style={{ marginTop: "1rem", fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
