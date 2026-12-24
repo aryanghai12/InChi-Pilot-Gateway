@@ -463,6 +463,7 @@ class Command(BaseCommand):
             }
             if not is_incomplete:
                 evidence["verification"] = "presence"
+                evidence["declaration_permitted"] = False  # APR-15 (NEW-34)
             requirement, _ = BuyerRequirement.objects.update_or_create(
                 id=values["id"],
                 defaults={
