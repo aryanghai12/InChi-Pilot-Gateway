@@ -26,6 +26,7 @@ import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 import {
   ACTIVE_MVP_CATEGORY,
   ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  APPROVED_UNIT_OPTIONS,
   EvidenceAssuranceChoice,
   MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORY_OPTIONS,
@@ -839,11 +840,11 @@ export default function RequirementsPage() {
                     value={formData.quantity_unit}
                     onChange={(e) => setFormData({ ...formData, quantity_unit: e.target.value })}
                   >
-                    <option value="tonnes">tonnes</option>
-                    <option value="kg">kg</option>
-                    <option value="pieces">pieces</option>
-                    <option value="meters">meters</option>
-                    <option value="cartons">cartons</option>
+                    {APPROVED_UNIT_OPTIONS.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
                   </Select>
                 </FormField>
 
@@ -954,9 +955,7 @@ export default function RequirementsPage() {
                       value={formData.required_lead_time_unit}
                       onChange={(e) => setFormData({ ...formData, required_lead_time_unit: e.target.value })}
                     >
-                      <option value="days">days</option>
-                      <option value="weeks">weeks</option>
-                      <option value="months">months</option>
+                      <option value="DAYS">Calendar days (DAYS)</option>
                     </Select>
                   </FormField>
                 </div>
