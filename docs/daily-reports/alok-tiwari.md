@@ -14,10 +14,14 @@ Only Alok Tiwari writes in this file. Newest entry first.
 
 ## Week 8 - 14-18 December 2026
 
-_In-progress draft, started with an AI coding agent on 2026-12-14 from the working tree of branch `fix/alok-week-7-bncs-alignment` (PR #130); updated 2026-12-16 from the working tree of branch `fix/alok-week8-implementation` (merged as PR #140), 2026-12-17 from the working tree of branch `chore/new-19-ruff-format`, and 2026-12-22 from the working tree of branch `fix/alok-ai-matching-integration-updates` (after the programme week, once the co-owners' storage and API had merged; PR #157); to be completed after the final review._
+_In-progress draft, started with an AI coding agent on 2026-12-14 from the working tree of branch `fix/alok-week-7-bncs-alignment` (PR #130); updated 2026-12-16 from the working tree of branch `fix/alok-week8-implementation` (merged as PR #140), 2026-12-17 from the working tree of branch `chore/new-19-ruff-format`, 2026-12-22 from the working tree of branch `fix/alok-ai-matching-integration-updates` (after the programme week, once the co-owners' storage and API had merged; PR #157), and 2026-12-24 from the working tree of branch `docs/alok-final-handover-2026-12-24` (after PR #165 merged)._
 
 **Completed**
-- 2026-12-22, follow-up after the co-owners' work merged on `main` (`6f81990`). PR #157, in review.
+- 2026-12-23 to 2026-12-24, after the programme week:
+  - BNCS Q5 product type exact-match gate and APR-19 (no default evidence condition) in the engine and the Django integration: contract `0.5.0`, rules `v2.2-rules-r3`, EV-18 in the evaluation pack. Abhishek's and Harish's test fixtures were updated in the same PR with their approval (fixture lines only). PR #165, merged (merge commit `50006af`). See [ISSUES.md](../../ISSUES.md#alok-tiwari).
+  - Post-merge regression of contract `0.5.0` on `main` at `c54f264`. See [TEST_REPORT_v1.3.md](../ai/TEST_REPORT_v1.3.md) §6.
+  - Handover notes for the matching workstream, with the carry-forward list for after the dictionary approval, and the `docs/ai/` status lines updated for the merge of PR #165. Drafted, PR from branch `docs/alok-final-handover-2026-12-24`. See [HANDOVER.md](../ai/HANDOVER.md).
+- 2026-12-22, follow-up after the co-owners' work merged on `main` (`6f81990`). PR #157, merged.
   - NEW-29 closed: the last `ai_matching/providers/` package deleted after Ajendra's `test_sec_19` stopped importing it and Abhishek removed the `EMBEDDING_*` lines; a test now fails if a provider, `sentence_transformers` or `trust_remote_code` comes back. Both acceptance boxes ticked. See [ISSUES.md](../../ISSUES.md#alok-tiwari).
   - Integration checked: Abhishek's match-run API (with retry, dispositions and the NEW-28 Reviewer action) and Vishal's storage and persister work with my matching services and the engine with no change to my code. Evidence in [TEST_REPORT_v1.3.md](../ai/TEST_REPORT_v1.3.md) §5.
   - NEW-28: the two co-owner acceptance boxes ticked from their passing tests; only Priyanka's UI control remains. NEW-30 and NEW-31 notes, my dependency list, `docs/ai/` (README, MATCHING_CONTRACT, BNCS_CFG_DIRECTIONS, EVALUATION_AND_FALLBACK_DESIGN, EMBEDDING_MODEL_SELECTION) and ARCHITECTURE §6 updated to what is now on `main`.
@@ -35,14 +39,15 @@ _In-progress draft, started with an AI coding agent on 2026-12-14 from the worki
 - Pre-merge test report for the v1.3 closure package. Drafted. See [TEST_REPORT_v1.3.md](../ai/TEST_REPORT_v1.3.md).
 
 **Meetings, reviews and coordination**
+- Technical reviews of Adrika's attribute dictionary and BNCS approval sheet for cumin seeds and black pepper, 2026-12-23 to 2026-12-24. My v0.9 sign-off (23 Dec) was returned by BNCS (Mohan Das) with changes required and withdrawn; my v0.9.1 delta review gave changes required (four technical corrections); for the v0.9.2 FINAL files I issued a technical sign-off on 24 Dec and sent it to Aryan: APPROVED WITH CONDITIONS, technical compatibility only, identified by file name and SHA-256, against `main` at `c54f264`. BNCS has not approved the dictionary. See [ATTRIBUTE_DICTIONARY_PROPOSAL.md](../ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md).
 - Reviewed Adrika's attribute dictionary proposal v0.3 for cumin seeds and black pepper and the BNCS decision sheet against the engine contract (product codes confirmed in v1.3, built-in fields not dictionary attributes, reserved IDs AGF-C-002 to 006, built-in field citation), 2026-12-16 to 2026-12-17. Her final citation-corrected version of 17 Dec is ready for BNCS; not approved.
 - Matching Evaluation Pack draft (27 synthetic cases for cumin seeds and black pepper) reviewed by Harish and Aryan, 2026-12-17: cases and expected results consistent, four revisions requested (reference existing boundary and CFG-01 tests, shuffled-order EV-26, engine versus API level for EV-22/EV-23, reproducibility details). All four applied in a revised draft and re-run locally (14 tests, 56 subtests passed). BNCS then reviewed it and required changes; the revised pack and its tests are in the repository as interim engine-level evidence in PR #158 ([EVALUATION_PACK.md](../ai/EVALUATION_PACK.md)).
 - Reviewed Vishal's `DjangoMatchRunPersister` against my `MatchRunRecord` hand-off (every field stored) and Abhishek's match-run API against my services (linked assessments, persister, D-26 failed run and retry), 2026-12-18 to 2026-12-22. Abhishek raised a CFG-01 policy question (document-level versus per-criterion confirmed failure), recorded in ISSUES.md for Aryan.
 
 **In progress**
-- Attribute dictionary for cumin seeds and black pepper: awaiting BNCS decisions Q1 to Q7 (CFG-06/CFG-11, v1.3-C6); `docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md` is updated in a separate PR after BNCS answers
-- Matching Evaluation Pack: in the repository as interim engine-level evidence (PR #158, [EVALUATION_PACK.md](../ai/EVALUATION_PACK.md)); the ELIGIBLE and per-attribute cases are pending the dictionary approval (P-01, P-02)
-- PR #157 (2026-12-22 integration updates and NEW-29 closure) in review; the one-line formatting PR follows after it merges
+- Attribute dictionary for cumin seeds and black pepper: v0.9.2 with my technical sign-off, awaiting BNCS approval (D-29, v1.3-C6). The implementation after approval is listed in [HANDOVER.md](../ai/HANDOVER.md) §6.
+- Matching Evaluation Pack: in the repository as interim engine-level evidence (PR #158, merged; [EVALUATION_PACK.md](../ai/EVALUATION_PACK.md)); the ELIGIBLE and per-attribute cases are pending the dictionary approval (P-01, P-02)
+- The one-line formatting PR for `apps/matching/tests/test_services.py` (branch `chore/alok-test-services-format`), separate from the handover PR (AGENTS §G)
 
 **Tests and validation**
 - 2026-12-14, PR #130 branch before merge: `pytest ai_matching/tests` -> 195 passed, 2 skipped; `apps/matching` -> 114 passed; `apps` -> 289 passed
@@ -51,11 +56,15 @@ _In-progress draft, started with an AI coding agent on 2026-12-14 from the worki
 - 2026-12-17, `chore/new-19-ruff-format` after PR #140 merged: before formatting `pytest ai_matching/tests` -> 158 passed, `apps` -> 295 passed; `ruff format ai_matching apps/matching` -> 36 files reformatted; after it `ruff format --check` -> 54 files already formatted, `ruff check` -> All checks passed, `ai_matching/tests` -> 158 passed, `apps/matching` + `test_security_posture.py` -> 177 passed, `apps` -> 295 passed
 - 2026-12-22, `main` at `6f81990` before my changes: `pytest ai_matching/tests` -> 158 passed; `apps/matching` + `test_security_posture.py` -> 226 passed; `apps` -> 380 passed (Ruff 0.17.8, SQLite, `REQUIRE_ENGINE_TESTS=1`)
 - 2026-12-22, after removing `providers/` and updating the docs: `ruff check` on my matching code -> All checks passed; `ai_matching/tests` -> 158 passed; integration suites (`test_api`, `test_confirmed_failure_flow`, `test_persistence`, `test_dispositions_api`, `test_contract`) -> 73 passed, none skipped; `apps/registry/tests/test_confirm_failure_api.py` -> 14 passed; `apps/matching` + `test_security_posture.py` -> 226 passed; `apps` -> 380 passed; NEW-29 negative check failed as expected with a temporary provider file and passed once removed
+- 2026-12-23, PR #165 branch after merging `main` at `d3f38d5`: `pytest ai_matching/tests` -> 180 passed; `apps` -> 425 passed; QA suites -> 268 passed, 20 skipped, 1 failed (`[unreachable]`, Windows only); `manage.py check` -> no issues; `makemigrations --check` -> no changes; `ruff check` -> passed
+- 2026-12-24, `main` at `c54f264` after PR #165 merged: `pytest ai_matching/tests` -> 180 passed; evaluation pack 19 passed (engine) and 10 passed (application); `apps/matching` -> 179 passed; `apps` -> 425 passed; QA suites -> 268 passed, 20 skipped, 1 failed (same `[unreachable]` case); `manage.py check` -> no issues; `makemigrations --check` -> no changes; `ruff check` -> All checks passed. See [TEST_REPORT_v1.3.md](../ai/TEST_REPORT_v1.3.md) §6.
 - Not run: PostgreSQL, Docker Compose, Playwright, the UI
 
 **Blocked, dependencies and decisions needed**
 - BNCS final acceptance of the finalised contract `0.4.0` and rules `v2.2-rules-r2` (v1.3-C8); Aryan records the contract (IF-05, IF-08) and sends the evidence.
-- BNCS decisions on the cumin seeds and black pepper dictionary (v1.3-C6): needed for ELIGIBLE results and the evaluation pack.
+- BNCS decisions on the cumin seeds and black pepper dictionary (v1.3-C6): needed for ELIGIBLE results and the evaluation pack. v0.9.2 carries my technical sign-off; BNCS approval is awaited.
+- Aryan records BNCS Q5, APR-19 and contract `0.5.0` (decision register; interface register IF-05, IF-08).
+- APR-18 (evidence matched by stable IDs): needs controlled evidence type codes and a `criterion_id` at the source (Vishal, Abhishek) before the contract can carry them.
 - Service authentication decision (ISSUE-048). Waiting on Ajendra and Abhishek, and Aryan's ARCHITECTURE §9 record, since 2026-12-03.
 - CFG-01 policy check on the scope of a Reviewer-confirmed failure: Aryan with Adrika and BNCS, since 2026-12-22. No change until decided.
 - Not blocking my code: the NEW-28 Reviewer control in the UI (Priyanka); controlled units and country defaults at the source (Vishal, NEW-04).
