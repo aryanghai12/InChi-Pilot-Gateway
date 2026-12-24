@@ -1,6 +1,21 @@
 from django.db import transaction
 
+from apps.demand.models import BuyerRequirementVersion
 from apps.matching.models import MatchResult, MatchRun
+
+
+def requirement_snapshot_for(record):
+    """
+    The stored copy of the exact requirement version this run used (ISSUE-008, ISSUE-042), or
+    None when that version was never recorded (data from before version history, or a test
+    fixture). A version row is append-only and unique per requirement and version number, so
+    the row with the run's version number is the content the engine evaluated, even if the
+    requirement is edited while the run is in progress.
+    """
+    return BuyerRequirementVersion.objects.filter(
+        requirement_id=record.requirement_id,
+        version=record.requirement_version,
+    ).first()
 
 
 class DjangoMatchRunPersister:
@@ -14,6 +29,9 @@ class DjangoMatchRunPersister:
             run_values = {
                 "requirement_id": record.requirement_id,
                 "requirement_version": record.requirement_version,
+                # Linked in the same transaction as the run, its results and (through
+                # result_handler.persist_outcome) its audit event; completed and failed runs alike.
+                "requirement_snapshot": requirement_snapshot_for(record),
                 "status": record.status,
                 "engine": record.engine,
                 "rules_version": record.rules_version,

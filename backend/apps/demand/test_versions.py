@@ -176,6 +176,7 @@ class SameTransactionTests(TransactionTestCase):
             BuyerRequirementVersion.record(requirement)
 
 
+@skipUnless(ON_POSTGRESQL, "The application and CI use PostgreSQL.")
 class BackfillTests(TestCase):
     """The data steps of demand.0006 and matching.0004, run on existing records."""
 
