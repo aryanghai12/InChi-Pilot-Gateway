@@ -262,7 +262,7 @@ export default function SuppliersPage() {
     capacity_unit: "METRIC_TONNE",
     capacity_period: "per month",
     lead_time_value: "",
-    lead_time_unit: "days",
+    lead_time_unit: "DAYS",
     product_name_zh: "",
     short_description_zh: "",
   });
@@ -386,7 +386,7 @@ export default function SuppliersPage() {
         capacity_unit: "METRIC_TONNE",
         capacity_period: "per month",
         lead_time_value: "",
-        lead_time_unit: "days",
+        lead_time_unit: "DAYS",
         product_name_zh: "",
         short_description_zh: "",
       });
@@ -1651,9 +1651,7 @@ export default function SuppliersPage() {
                       value={productFormData.lead_time_unit}
                       onChange={(e) => setProductFormData({ ...productFormData, lead_time_unit: e.target.value })}
                     >
-                      <option value="days">days</option>
-                      <option value="weeks">weeks</option>
-                      <option value="months">months</option>
+                      <option value="DAYS">Calendar days (DAYS)</option>
                     </Select>
                   </FormField>
                 </div>

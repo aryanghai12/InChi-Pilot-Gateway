@@ -51,4 +51,12 @@ describe("Frontend Governance & Security Safeguards (NEW-02, ISSUE-022/023, NEW-
     expect(reqSource).not.toContain('value="Southeast Asia"');
     expect(reqSource).not.toContain('value="Global"');
   });
+
+  it("NEW-04 (CFG-09): suppliers Add Product form offers only DAYS for lead time (no weeks or months)", () => {
+    const suppliersSource = fs.readFileSync(path.join(workspaceDir, "suppliers", "page.tsx"), "utf8");
+    expect(suppliersSource).toContain('<option value="DAYS">Calendar days (DAYS)</option>');
+    expect(suppliersSource).not.toContain('value="weeks"');
+    expect(suppliersSource).not.toContain('value="months"');
+    expect(suppliersSource).not.toContain('lead_time_unit: "days"');
+  });
 });
