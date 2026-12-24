@@ -57,6 +57,7 @@ from ai_matching.services.matching_pipeline import run_pipeline
 from ai_matching.tests.factories import (
     EVALUATION_DATE,
     candidate_payload,
+    engine_auth_headers,
     match_request_payload,
     requirement_payload,
 )
@@ -425,7 +426,7 @@ class ProductTypeCases(unittest.TestCase):
                 self.assertIn(
                     "requirement.product_type_code", raised.exception.field_errors
                 )
-                response = TestClient(app).post(
+                response = TestClient(app, headers=engine_auth_headers()).post(
                     "/match",
                     json=match_request_payload(
                         [supplier(1)], buyer(product_type_code=value)
@@ -503,7 +504,7 @@ class EvaluationScopeAndInputCases(unittest.TestCase):
             "operator": "equals",
             "value": {"value": "IN"},
         }
-        response = TestClient(app).post(
+        response = TestClient(app, headers=engine_auth_headers()).post(
             "/match",
             json=match_request_payload(
                 [supplier(1)], buyer(mandatory_criteria=[criterion])
@@ -525,7 +526,7 @@ class EvaluationScopeAndInputCases(unittest.TestCase):
         """EV-23, engine HTTP API level: 422 with the error envelope; the injected value is never echoed."""
         candidate = supplier(1)
         candidate["synthetic_injected_field"] = "SYNTHETIC-INJECTED-VALUE"
-        response = TestClient(app).post(
+        response = TestClient(app, headers=engine_auth_headers()).post(
             "/match", json=match_request_payload([candidate], buyer())
         )
         self.assertEqual(response.status_code, 422)
