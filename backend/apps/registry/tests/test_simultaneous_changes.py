@@ -7,6 +7,7 @@ always the same. The second request must see the first change and never overwrit
 All data is synthetic.
 """
 
+import queue
 import threading
 import time
 from contextlib import contextmanager
@@ -64,10 +65,13 @@ class SimultaneousChangeTests(TransactionTestCase):
         """Commit the block's change only once the API request is waiting for it."""
         client = APIClient()
         client.force_login(user or self.analyst)
-        responses = []
+        responses, connection_ids = [], queue.Queue()
 
         def send():
             try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT pg_backend_pid()")
+                    connection_ids.put(cursor.fetchone()[0])
                 responses.append(
                     getattr(client, method)(
                         f"{API}/{path}", payload or {}, format="json"
@@ -80,19 +84,18 @@ class SimultaneousChangeTests(TransactionTestCase):
         with transaction.atomic():
             yield responses
             thread.start()
-            self.wait_until_blocked()
+            self.wait_until_blocked(connection_ids.get(timeout=15))
         thread.join(timeout=30)
         self.assertEqual(len(responses), 1, "The second request did not finish.")
 
-    def wait_until_blocked(self):
+    def wait_until_blocked(self, connection_id):
+        """Wait until this test blocks that connection. Other locks do not count."""
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             with connection.cursor() as cursor:
-                # Inside a transaction PostgreSQL keeps showing the first answer unless cleared.
-                cursor.execute("SELECT pg_stat_clear_snapshot()")
                 cursor.execute(
-                    "SELECT count(*) FROM pg_stat_activity "
-                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+                    "SELECT pg_backend_pid() = ANY(pg_blocking_pids(%s))",
+                    [connection_id],
                 )
                 if cursor.fetchone()[0]:
                     return
