@@ -417,7 +417,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] ISSUE-008: Editing a ready requirement overwrites it; no version history
 
-**Status:** Partly resolved in PRs #172 and #174 (2026-12-24). Every edit saves a version, old versions can be read, and a material edit of a Ready requirement returns it to Draft. Remaining: each new match run links to its requirement version (PR #177, Alok).
+**Status:** Resolved in PRs #172, #174 and #177 (2026-12-24). Every edit saves a version, old versions can be read, a material edit of a Ready requirement returns it to Draft, and each new match run links to its requirement version.
 **Labels:** `database` `M5` `severity:medium` `owner:vishal` · **Co-owner:** Abhishek · **Refs:** v2.2 REQ-003, AC-18, AC-21, D-17, D-26
 
 **Description.** `BuyerRequirement.version` is only an optimistic-concurrency counter; edits overwrite the row. Match runs cannot reference the exact input version (AC-18), and D-26 requires a failed run to preserve the input version.

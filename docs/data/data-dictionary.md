@@ -321,7 +321,7 @@ One row for each version of a requirement (ISSUE-008, ISSUE-042).
 | `id` | uuid | No | Primary key |
 | `requirement_id` | uuid | No | The requirement that was matched |
 | `requirement_version` | integer | No | Its version at that time |
-| `requirement_snapshot_id` | uuid | `NULL` | The stored version row that the run used. `NULL` if that content was never recorded. **Open:** new runs made through the application do not fill this yet (Alok) |
+| `requirement_snapshot_id` | uuid | `NULL` | The stored version row that the run used. Filled when a run is saved (PR #177). `NULL` if that content was never recorded |
 | `status` | varchar(20) | No | `completed` or `failed`. A failed run has no results (D-26) |
 | `engine` | varchar(50) | No | Always `deterministic_rules` for runs made by the application |
 | `rules_version` | varchar(100) | No | Version of the matching rules |
