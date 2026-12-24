@@ -784,12 +784,7 @@ export interface paths {
          *     Protected strictly by central RBAC policy (RolePermission).
          */
         get: operations["v1_requirements_retrieve"];
-        /**
-         * @description M5: Buyer Demand ViewSet.
-         *     Handles CRUD for procurement requirements, minimum draft saving,
-         *     hard readiness gate validation, and closed status transition.
-         *     Protected strictly by central RBAC policy (RolePermission).
-         */
+        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. The edit is still refused if the result would not pass the Ready gate (ISSUE-008). */
         put: operations["v1_requirements_update"];
         post?: never;
         /**
@@ -801,12 +796,7 @@ export interface paths {
         delete: operations["v1_requirements_destroy"];
         options?: never;
         head?: never;
-        /**
-         * @description M5: Buyer Demand ViewSet.
-         *     Handles CRUD for procurement requirements, minimum draft saving,
-         *     hard readiness gate validation, and closed status transition.
-         *     Protected strictly by central RBAC policy (RolePermission).
-         */
+        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. The edit is still refused if the result would not pass the Ready gate (ISSUE-008). */
         patch: operations["v1_requirements_partial_update"];
         trace?: never;
     };
@@ -1106,6 +1096,8 @@ export interface components {
             priority_weights?: unknown;
             buyer_preferences?: unknown;
             requirement_notes?: string;
+            /** @description Fields whose stored value is not an approved code and needs correcting. */
+            readonly legacy_fields: string[];
             requirement_status?: components["schemas"]["RequirementStatusEnum"];
             readonly completeness_status: string;
             readonly matching_ready: string;
@@ -1180,14 +1172,16 @@ export interface components {
          */
         CapacityPeriodEnum: "MONTH" | "YEAR" | "QUARTER";
         /**
-         * @description * `MT` - Metric Tonnes
-         *     * `KG` - Kilograms
-         *     * `PIECES` - Pieces
+         * @description * `PIECE` - Pieces
+         *     * `KILOGRAM` - Kilograms
+         *     * `METRIC_TONNE` - Metric tonnes
+         *     * `LITRE` - Litres
+         *     * `CARTON` - Cartons
          *     * `BOXES` - Boxes
          *     * `CONTAINERS` - Containers
          * @enum {string}
          */
-        CapacityUnitEnum: "MT" | "KG" | "PIECES" | "BOXES" | "CONTAINERS";
+        CapacityUnitEnum: "PIECE" | "KILOGRAM" | "METRIC_TONNE" | "LITRE" | "CARTON" | "BOXES" | "CONTAINERS";
         /** @description A stored Reviewer-confirmed evidence failure (append-only; NEW-28). */
         ConfirmedEvidenceFailure: {
             /** Format: uuid */
@@ -1524,14 +1518,16 @@ export interface components {
             version?: number;
         };
         /**
-         * @description * `MT` - Metric Tonnes
-         *     * `KG` - Kilograms
-         *     * `PIECES` - Pieces
+         * @description * `PIECE` - Pieces
+         *     * `KILOGRAM` - Kilograms
+         *     * `METRIC_TONNE` - Metric tonnes
+         *     * `LITRE` - Litres
+         *     * `CARTON` - Cartons
          *     * `BOXES` - Boxes
          *     * `CONTAINERS` - Containers
          * @enum {string}
          */
-        MoqUnitEnum: "MT" | "KG" | "PIECES" | "BOXES" | "CONTAINERS";
+        MoqUnitEnum: "PIECE" | "KILOGRAM" | "METRIC_TONNE" | "LITRE" | "CARTON" | "BOXES" | "CONTAINERS";
         /** @enum {unknown} */
         NullEnum: null;
         /**
@@ -1972,6 +1968,8 @@ export interface components {
             capacity_period?: components["schemas"]["CapacityPeriodEnum"] | components["schemas"]["BlankEnum"];
             lead_time_value?: number | null;
             lead_time_unit?: components["schemas"]["LeadTimeUnitEnum"] | components["schemas"]["BlankEnum"];
+            /** @description Fields whose stored value is not an approved code and needs correcting. */
+            readonly legacy_fields: string[];
             /** @description Optimistic concurrency tracking version. */
             version?: number;
             /** Format: uuid */
@@ -1982,7 +1980,12 @@ export interface components {
             readonly updated_at: string;
         };
         /**
-         * @description * `Agriculture and Food` - Agriculture and Food
+         * @description * `AGRICULTURE_FOOD` - Agriculture & Food
+         *     * `MINERALS_METALS` - Minerals & Metals
+         *     * `MARINE_PRODUCTS` - Marine Products
+         *     * `CHEMICALS` - Chemicals
+         *     * `PETROLEUM_PRODUCTS` - Petroleum Products
+         *     * `Agriculture and Food` - Agriculture and Food
          *     * `Textiles` - Textiles
          *     * `Engineering Goods` - Engineering Goods
          *     * `Electronic Goods` - Electronic Goods
@@ -1991,7 +1994,7 @@ export interface components {
          *     * `Marine Products` - Marine Products
          * @enum {string}
          */
-        ProductCategoryEnum: "Agriculture and Food" | "Textiles" | "Engineering Goods" | "Electronic Goods" | "Chemicals" | "Minerals & Metals" | "Marine Products";
+        ProductCategoryEnum: "AGRICULTURE_FOOD" | "MINERALS_METALS" | "MARINE_PRODUCTS" | "CHEMICALS" | "PETROLEUM_PRODUCTS" | "Agriculture and Food" | "Textiles" | "Engineering Goods" | "Electronic Goods" | "Chemicals" | "Minerals & Metals" | "Marine Products";
         /**
          * @description * `active` - Active
          *     * `archived` - Archived

@@ -26,13 +26,17 @@ import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 import {
   ACTIVE_MVP_CATEGORY,
   ACTIVE_PRODUCT_CATEGORY_OPTIONS,
-  EvidenceAssuranceChoice,
+  APPROVED_UNIT_OPTIONS,
+  EvidenceDeclarationChoice,
+  EvidenceVerificationChoice,
   MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORY_OPTIONS,
   buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  formatCategoryLabel,
   formatProductTypeLabel,
   hasMissingMandatoryEvidenceAssurance,
+  isActiveMvpCategory,
   validatePriceBounds,
 } from "@/lib/requirements/completeness";
 
@@ -84,7 +88,11 @@ export default function RequirementsPage() {
       r.buyer_organisation_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       r.requirement_id.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === "All" || r.requirement_status === statusFilter;
-    const matchesCategory = categoryFilter === "All" || r.product_category_id === categoryFilter;
+    const matchesCategory =
+      categoryFilter === "All" ||
+      (categoryFilter === ACTIVE_MVP_CATEGORY
+        ? isActiveMvpCategory(r.product_category_id)
+        : r.product_category_id === categoryFilter);
     const matchesReadiness =
       readinessFilter === "All" ||
       (readinessFilter === "Ready" && r.matching_ready) ||
@@ -99,12 +107,12 @@ export default function RequirementsPage() {
     buyer_organisation_name: "",
     buyer_reference: "",
     requirement_title: "",
-    target_market: "China",
+    target_market: "CN",
     product_category_id: ACTIVE_MVP_CATEGORY as ProductCategory,
     product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     product_specifications: "",
     quantity_value: "",
-    quantity_unit: "tonnes",
+    quantity_unit: "METRIC_TONNE",
     order_frequency: "One-off" as OrderFrequency,
     target_price_min: "",
     target_price_max: "",
@@ -114,7 +122,7 @@ export default function RequirementsPage() {
     delivery_window_start: "",
     delivery_window_end: "",
     required_lead_time_value: "",
-    required_lead_time_unit: "days",
+    required_lead_time_unit: "DAYS",
     requirement_notes: "",
   });
 
@@ -129,13 +137,19 @@ export default function RequirementsPage() {
   ]);
   const [newPreferredInput, setNewPreferredInput] = useState("");
 
-  // Required Evidence with UNAPPROVED DEP-13 assurance level (no default assumed)
+  // Required Evidence with NEW-34 / APR-15 separate verification level + self-declaration (no defaults)
   const [evidenceDrafts, setEvidenceDrafts] = useState<
-    Array<{ document_name: string; is_mandatory: boolean; assurance: EvidenceAssuranceChoice }>
+    Array<{
+      document_name: string;
+      is_mandatory: boolean;
+      verification: EvidenceVerificationChoice;
+      declaration_permitted: EvidenceDeclarationChoice;
+    }>
   >([]);
   const [newEvidenceName, setNewEvidenceName] = useState("");
   const [newEvidenceMandatory, setNewEvidenceMandatory] = useState(true);
-  const [newEvidenceAssurance, setNewEvidenceAssurance] = useState<EvidenceAssuranceChoice>("");
+  const [newEvidenceVerification, setNewEvidenceVerification] = useState<EvidenceVerificationChoice>("");
+  const [newEvidenceDeclaration, setNewEvidenceDeclaration] = useState<EvidenceDeclarationChoice>("");
 
   const [formErrors, setFormErrors] = useState<Record<string, string[]>>({});
 
@@ -144,12 +158,12 @@ export default function RequirementsPage() {
       buyer_organisation_name: "",
       buyer_reference: "",
       requirement_title: "",
-      target_market: "China",
+      target_market: "CN",
       product_category_id: ACTIVE_MVP_CATEGORY,
       product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
       product_specifications: "",
       quantity_value: "",
-      quantity_unit: "tonnes",
+      quantity_unit: "METRIC_TONNE",
       order_frequency: "One-off",
       target_price_min: "",
       target_price_max: "",
@@ -159,7 +173,7 @@ export default function RequirementsPage() {
       delivery_window_start: "",
       delivery_window_end: "",
       required_lead_time_value: "",
-      required_lead_time_unit: "days",
+      required_lead_time_unit: "DAYS",
       requirement_notes: "",
     });
     setMandatoryList(["Valid Organic / Quality Accreditation Certificate"]);
@@ -167,7 +181,8 @@ export default function RequirementsPage() {
     setEvidenceDrafts([]);
     setNewEvidenceName("");
     setNewEvidenceMandatory(true);
-    setNewEvidenceAssurance("");
+    setNewEvidenceVerification("");
+    setNewEvidenceDeclaration("");
     setFormErrors({});
   };
 
@@ -178,12 +193,14 @@ export default function RequirementsPage() {
         {
           document_name: newEvidenceName.trim(),
           is_mandatory: newEvidenceMandatory,
-          assurance: newEvidenceAssurance,
+          verification: newEvidenceVerification,
+          declaration_permitted: newEvidenceDeclaration,
         },
       ]);
       setNewEvidenceName("");
       setNewEvidenceMandatory(true);
-      setNewEvidenceAssurance("");
+      setNewEvidenceVerification("");
+      setNewEvidenceDeclaration("");
     }
   };
 
@@ -305,7 +322,13 @@ export default function RequirementsPage() {
     }
 
     const requiredEvidencePayload = evidenceDrafts.map((ev, i) =>
-      buildRequiredEvidenceItem(`ev-${i + 1}`, ev.document_name, ev.is_mandatory, ev.assurance)
+      buildRequiredEvidenceItem(
+        `ev-${i + 1}`,
+        ev.document_name,
+        ev.is_mandatory,
+        ev.verification,
+        ev.declaration_permitted
+      )
     );
 
     if (
@@ -313,7 +336,7 @@ export default function RequirementsPage() {
       hasMissingMandatoryEvidenceAssurance(requiredEvidencePayload)
     ) {
       errors.required_evidence = [
-        "Each mandatory evidence item must select an assurance level (presence, source check, or declaration permitted — UNAPPROVED DEP-13).",
+        "Each mandatory evidence item requires both a verification level (presence or source check) and an explicit self-declaration setting (Yes or No); source check cannot permit self-declaration (NEW-34, APR-15).",
       ];
     }
 
@@ -594,7 +617,7 @@ export default function RequirementsPage() {
                       </div>
                     </td>
                     <td style={{ padding: "0.9rem 1rem", fontSize: "0.875rem", color: "var(--color-text-main)" }}>
-                      <div>{req.product_category_id}</div>
+                      <div>{formatCategoryLabel(req.product_category_id)}</div>
                       <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
                         {formatProductTypeLabel(req.product_type_code)}
                       </div>
@@ -737,10 +760,8 @@ export default function RequirementsPage() {
                     value={formData.target_market}
                     onChange={(e) => setFormData({ ...formData, target_market: e.target.value })}
                   >
-                    <option value="China">China (Mainland)</option>
-                    <option value="India">India</option>
-                    <option value="Southeast Asia">Southeast Asia</option>
-                    <option value="Global">Global</option>
+                    <option value="CN">China (CN)</option>
+                    <option value="IN">India (IN)</option>
                   </Select>
                 </FormField>
               </div>
@@ -833,11 +854,11 @@ export default function RequirementsPage() {
                     value={formData.quantity_unit}
                     onChange={(e) => setFormData({ ...formData, quantity_unit: e.target.value })}
                   >
-                    <option value="tonnes">tonnes</option>
-                    <option value="kg">kg</option>
-                    <option value="pieces">pieces</option>
-                    <option value="meters">meters</option>
-                    <option value="cartons">cartons</option>
+                    {APPROVED_UNIT_OPTIONS.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
                   </Select>
                 </FormField>
 
@@ -948,9 +969,7 @@ export default function RequirementsPage() {
                       value={formData.required_lead_time_unit}
                       onChange={(e) => setFormData({ ...formData, required_lead_time_unit: e.target.value })}
                     >
-                      <option value="days">days</option>
-                      <option value="weeks">weeks</option>
-                      <option value="months">months</option>
+                      <option value="DAYS">Calendar days (DAYS)</option>
                     </Select>
                   </FormField>
                 </div>
@@ -1067,7 +1086,13 @@ export default function RequirementsPage() {
                     <div key={idx} className={styles.criteriaItemRow}>
                       <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
                         {ev.document_name} ({ev.is_mandatory ? "Mandatory" : "Optional"} ·{" "}
-                        {ev.assurance || "No assurance selected"})
+                        {ev.verification || "No level"} · Self-declaration:{" "}
+                        {ev.declaration_permitted === "true"
+                          ? "Yes"
+                          : ev.declaration_permitted === "false"
+                            ? "No"
+                            : "Unset"}
+                        )
                       </span>
                       <button
                         type="button"
@@ -1080,7 +1105,7 @@ export default function RequirementsPage() {
                   ))}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr auto", gap: "0.5rem", marginTop: "0.5rem", alignItems: "center" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr 1fr auto", gap: "0.5rem", marginTop: "0.5rem", alignItems: "center" }}>
                   <Input
                     placeholder="Document name (e.g. Phytosanitary Certificate)..."
                     value={newEvidenceName}
@@ -1096,14 +1121,22 @@ export default function RequirementsPage() {
                     Mandatory
                   </label>
                   <Select
-                    aria-label="Evidence assurance level (UNAPPROVED DEP-13)"
-                    value={newEvidenceAssurance}
-                    onChange={(e) => setNewEvidenceAssurance(e.target.value as EvidenceAssuranceChoice)}
+                    aria-label="Evidence verification level (NEW-34)"
+                    value={newEvidenceVerification}
+                    onChange={(e) => setNewEvidenceVerification(e.target.value as EvidenceVerificationChoice)}
                   >
-                    <option value="">Select assurance level...</option>
-                    <option value="presence">Presence check (presence)</option>
-                    <option value="source_check">Source check (source_check)</option>
-                    <option value="declaration_permitted">Declaration permitted</option>
+                    <option value="">Select level...</option>
+                    <option value="presence">Presence</option>
+                    <option value="source_check">Source check</option>
+                  </Select>
+                  <Select
+                    aria-label="Self-declaration permitted (NEW-34)"
+                    value={newEvidenceDeclaration}
+                    onChange={(e) => setNewEvidenceDeclaration(e.target.value as EvidenceDeclarationChoice)}
+                  >
+                    <option value="">Self-declaration?</option>
+                    <option value="false">No</option>
+                    <option value="true">Yes</option>
                   </Select>
                   <Button variant="secondary" type="button" onClick={handleAddEvidence}>
                     Add
@@ -1227,7 +1260,9 @@ export default function RequirementsPage() {
                       <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
                         Category
                       </span>
-                      <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>{selectedReq.product_category_id}</div>
+                      <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
+                        {formatCategoryLabel(selectedReq.product_category_id)}
+                      </div>
                     </div>
                     <div>
                       <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
@@ -1370,6 +1405,11 @@ export default function RequirementsPage() {
                             <li key={idx}><strong>Missing:</strong> {reason}</li>
                           ))}
                         </ul>
+                      )}
+                      {selectedReq.legacy_fields && selectedReq.legacy_fields.length > 0 && (
+                        <div style={{ marginTop: "0.5rem", fontSize: "0.78rem", color: "var(--color-warning-text)" }}>
+                          Legacy values needing correction: <strong>{selectedReq.legacy_fields.join(", ")}</strong>
+                        </div>
                       )}
                     </div>
 

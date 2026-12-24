@@ -15,6 +15,7 @@ import {
   EvidenceItemRequest,
   EvidenceVerifyCondition,
   EvidenceVerifyRequest,
+  BuyerRequirement,
   ConfirmedEvidenceFailure,
   ConfirmEvidenceFailureRequest,
   CurrentUser,
@@ -33,7 +34,13 @@ import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
-import { ACTIVE_MVP_CATEGORY, ACTIVE_PRODUCT_CATEGORY_OPTIONS, MVP_PRODUCT_TYPES } from "@/lib/requirements/completeness";
+import {
+  ACTIVE_MVP_CATEGORY,
+  ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  APPROVED_UNIT_OPTIONS,
+  MVP_PRODUCT_TYPES,
+  formatCategoryLabel,
+} from "@/lib/requirements/completeness";
 
 export default function SuppliersPage() {
   const queryClient = useQueryClient();
@@ -53,12 +60,14 @@ export default function SuppliersPage() {
   const [isAddEvidenceOpen, setIsAddEvidenceOpen] = useState(false);
   const [selectedEvidenceForFailure, setSelectedEvidenceForFailure] = useState<EvidenceMetadata | null>(null);
   const [failureCriterionId, setFailureCriterionId] = useState("");
+  const [failureRequirementId, setFailureRequirementId] = useState("");
   const [failureReason, setFailureReason] = useState("");
   const [failureError, setFailureError] = useState<string | null>(null);
   const [pendingFailureConfirm, setPendingFailureConfirm] = useState(false);
 
   const closeFailureModal = () => {
     setSelectedEvidenceForFailure(null);
+    setFailureRequirementId("");
     setPendingFailureConfirm(false);
     setFailureError(null);
   };
@@ -143,7 +152,7 @@ export default function SuppliersPage() {
           product_id: p.id || p.product_id || "",
           supplier_id: p.supplier || p.supplier_id || "",
           minimum_order_quantity: p.moq_value ? Number(p.moq_value) : p.minimum_order_quantity,
-          minimum_order_unit: p.moq_unit || p.minimum_order_unit || "PIECES",
+          minimum_order_unit: p.moq_unit || p.minimum_order_unit || "",
           indicative_price_min: p.price_min ? Number(p.price_min) : p.indicative_price_min,
           indicative_price_max: p.price_max ? Number(p.price_max) : p.indicative_price_max,
         }));
@@ -245,18 +254,18 @@ export default function SuppliersPage() {
     product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     description: "",
     specifications: "",
-    origin: "India",
+    origin: "",
     minimum_order_quantity: "",
-    minimum_order_unit: "PIECES",
+    minimum_order_unit: "METRIC_TONNE",
     indicative_price_min: "",
     indicative_price_max: "",
     currency: "USD",
     price_basis: "FOB",
     capacity_quantity: "",
-    capacity_unit: "pieces",
+    capacity_unit: "METRIC_TONNE",
     capacity_period: "per month",
     lead_time_value: "",
-    lead_time_unit: "days",
+    lead_time_unit: "DAYS",
     product_name_zh: "",
     short_description_zh: "",
   });
@@ -369,18 +378,18 @@ export default function SuppliersPage() {
         product_type_code: "CUMIN_SEEDS",
         description: "",
         specifications: "",
-        origin: "India",
+        origin: "",
         minimum_order_quantity: "",
-        minimum_order_unit: "PIECES",
+        minimum_order_unit: "METRIC_TONNE",
         indicative_price_min: "",
         indicative_price_max: "",
         currency: "USD",
         price_basis: "FOB",
         capacity_quantity: "",
-        capacity_unit: "pieces",
+        capacity_unit: "METRIC_TONNE",
         capacity_period: "per month",
         lead_time_value: "",
-        lead_time_unit: "days",
+        lead_time_unit: "DAYS",
         product_name_zh: "",
         short_description_zh: "",
       });
@@ -562,9 +571,9 @@ export default function SuppliersPage() {
       product_type_code: productFormData.product_type_code,
       description: productFormData.description.trim() || undefined,
       specifications: productFormData.specifications.trim() || undefined,
-      origin: productFormData.origin || "India",
+      origin: productFormData.origin.trim() || undefined,
       moq_value: productFormData.minimum_order_quantity ? String(productFormData.minimum_order_quantity) : null,
-      moq_unit: (productFormData.minimum_order_unit || "PIECES").toUpperCase(),
+      moq_unit: (productFormData.minimum_order_unit || "METRIC_TONNE").toUpperCase(),
       minimum_order_quantity: productFormData.minimum_order_quantity ? Number(productFormData.minimum_order_quantity) : undefined,
       minimum_order_unit: productFormData.minimum_order_unit || undefined,
       price_min: productFormData.indicative_price_min ? String(productFormData.indicative_price_min) : null,
@@ -574,7 +583,7 @@ export default function SuppliersPage() {
       currency: productFormData.currency || "USD",
       price_basis: productFormData.price_basis || "FOB",
       capacity_quantity: productFormData.capacity_quantity ? String(productFormData.capacity_quantity) : null,
-      capacity_unit: (productFormData.capacity_unit || "PIECES").toUpperCase(),
+      capacity_unit: (productFormData.capacity_unit || "METRIC_TONNE").toUpperCase(),
       capacity_period: "MONTH",
       lead_time_value: productFormData.lead_time_value ? Number(productFormData.lead_time_value) : null,
       lead_time_unit: "DAYS",
@@ -620,6 +629,20 @@ export default function SuppliersPage() {
     retry: false,
   });
 
+  const { data: requirementsForFailure = [] } = useQuery<BuyerRequirement[]>({
+    queryKey: ["requirementsForFailure"],
+    enabled: Boolean(selectedEvidenceForFailure) && canConfirmFailure,
+    queryFn: async () => {
+      try {
+        return await fetchAllPages<BuyerRequirement>("/api/v1/requirements/");
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 30 * 1000,
+    retry: false,
+  });
+
   const confirmFailureMutation = useMutation({
     mutationFn: ({ evidenceId, payload }: { evidenceId: string; payload: ConfirmEvidenceFailureRequest }) =>
       apiFetch<ConfirmedEvidenceFailure>(
@@ -632,6 +655,7 @@ export default function SuppliersPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["confirmedFailures", selectedEvidenceId] });
       setFailureCriterionId("");
+      setFailureRequirementId("");
       setFailureReason("");
       setFailureError(null);
       setPendingFailureConfirm(false);
@@ -646,6 +670,7 @@ export default function SuppliersPage() {
         err instanceof ApiError && err.fieldErrors
           ? [
               ...(err.fieldErrors.criterion_id || []),
+              ...(err.fieldErrors.requirement_id || []),
               ...(err.fieldErrors.reason || []),
             ].join(" ")
           : "";
@@ -714,6 +739,10 @@ export default function SuppliersPage() {
       setFailureError("criterion_id must use letters, digits, _ . : - (no spaces, max 100 chars).");
       return;
     }
+    if (!failureRequirementId) {
+      setFailureError("Please select the buyer requirement this failure applies to.");
+      return;
+    }
     if (!trimmedReason || trimmedReason.length > 255) {
       setFailureError("Reason is required (max 255 characters).");
       return;
@@ -725,7 +754,11 @@ export default function SuppliersPage() {
     }
     confirmFailureMutation.mutate({
       evidenceId: selectedEvidenceId,
-      payload: { criterion_id: trimmedCrit, reason: trimmedReason },
+      payload: {
+        criterion_id: trimmedCrit,
+        requirement_id: failureRequirementId,
+        reason: trimmedReason,
+      },
     });
   };
 
@@ -1279,13 +1312,19 @@ export default function SuppliersPage() {
                                 <div className={styles.productMandarin}>{product.product_name_zh}</div>
                               )}
                               <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                                {product.product_category} · ID: {product.product_id}
+                                {formatCategoryLabel(product.product_category)} · ID: {product.product_id}
                               </span>
                             </div>
                             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                               <StatusBadge status={product.translation_status} />
                             </div>
                           </div>
+
+                          {product.legacy_fields && product.legacy_fields.length > 0 && (
+                            <div style={{ fontSize: "0.78rem", color: "var(--color-warning-text)" }}>
+                              Legacy values needing correction: <strong>{product.legacy_fields.join(", ")}</strong>
+                            </div>
+                          )}
 
                           {product.description && (
                             <p style={{ fontSize: "0.8125rem", color: "var(--color-text-muted)" }}>
@@ -1296,7 +1335,7 @@ export default function SuppliersPage() {
                           <div className={styles.productGrid}>
                             <div className={styles.productMetaItem}>
                               <span className={styles.productMetaLabel}>Origin</span>
-                              <span className={styles.productMetaValue}>{product.origin || "India"}</span>
+                              <span className={styles.productMetaValue}>{product.origin || "Not provided"}</span>
                             </div>
                             <div className={styles.productMetaItem}>
                               <span className={styles.productMetaLabel}>MOQ</span>
@@ -1394,6 +1433,7 @@ export default function SuppliersPage() {
                                 onClick={() => {
                                   setSelectedEvidenceForFailure(evd);
                                   setFailureCriterionId("");
+                                  setFailureRequirementId("");
                                   setFailureReason("");
                                   setFailureError(null);
                                 }}
@@ -1517,10 +1557,10 @@ export default function SuppliersPage() {
                   </FormField>
                 </div>
 
-                <FormField label="Country of Origin" htmlFor="p_origin" errors={productFormErrors.origin}>
+                <FormField label="Country of Origin" htmlFor="p_origin" hint="Optional (e.g. IN or CN; leave blank if unknown)" errors={productFormErrors.origin}>
                   <Input
                     id="p_origin"
-                    placeholder="e.g. India"
+                    placeholder="e.g. IN or CN (leave blank if unknown)"
                     value={productFormData.origin}
                     onChange={(e) => setProductFormData({ ...productFormData, origin: e.target.value })}
                   />
@@ -1565,11 +1605,11 @@ export default function SuppliersPage() {
                       value={productFormData.minimum_order_unit}
                       onChange={(e) => setProductFormData({ ...productFormData, minimum_order_unit: e.target.value })}
                     >
-                      <option value="PIECES">PIECES</option>
-                      <option value="KG">KG</option>
-                      <option value="MT">MT (Metric Tonnes)</option>
-                      <option value="BOXES">BOXES</option>
-                      <option value="CONTAINERS">CONTAINERS</option>
+                      {APPROVED_UNIT_OPTIONS.map((u) => (
+                        <option key={u.value} value={u.value}>
+                          {u.label}
+                        </option>
+                      ))}
                     </Select>
                   </FormField>
                 </div>
@@ -1639,9 +1679,7 @@ export default function SuppliersPage() {
                       value={productFormData.lead_time_unit}
                       onChange={(e) => setProductFormData({ ...productFormData, lead_time_unit: e.target.value })}
                     >
-                      <option value="days">days</option>
-                      <option value="weeks">weeks</option>
-                      <option value="months">months</option>
+                      <option value="DAYS">Calendar days (DAYS)</option>
                     </Select>
                   </FormField>
                 </div>
@@ -1913,6 +1951,17 @@ export default function SuppliersPage() {
                         <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
                           {cf.reason}
                         </span>
+                        <span className={styles.evidenceRef}>
+                          {cf.requirement
+                            ? `Requirement: ${cf.requirement}`
+                            : "Legacy confirmation (pre-NEW-39; no longer applies)"}
+                          {cf.subject_type && cf.subject_id
+                            ? ` · ${cf.subject_type}: ${cf.subject_id}`
+                            : ""}
+                          {cf.issue_date || cf.expiry_date
+                            ? ` · Dates: ${cf.issue_date || "—"} to ${cf.expiry_date || "—"}`
+                            : ""}
+                        </span>
                         {(cf.reviewer_email || cf.confirmed_at) && (
                           <span className={styles.evidenceRef}>
                             Confirmed by {cf.reviewer_email || "Reviewer"}{" "}
@@ -1927,6 +1976,29 @@ export default function SuppliersPage() {
 
               {canConfirmFailure && (
                 <form onSubmit={handleConfirmFailureSubmit} style={{ display: "flex", flexDirection: "column", gap: "0.75rem", borderTop: "1px solid var(--color-border)", paddingTop: "0.75rem" }}>
+                  <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                    A renewed document is added as a new record.
+                  </p>
+                  <FormField label="Buyer Requirement (NEW-39 Scope)" htmlFor="cf_requirement_id" required>
+                    <Select
+                      id="cf_requirement_id"
+                      value={failureRequirementId}
+                      onChange={(e) => {
+                        setFailureRequirementId(e.target.value);
+                        if (pendingFailureConfirm) setPendingFailureConfirm(false);
+                      }}
+                      required
+                    >
+                      <option value="" disabled>
+                        Select a buyer requirement
+                      </option>
+                      {requirementsForFailure.map((req) => (
+                        <option key={req.requirement_id} value={req.requirement_id}>
+                          {req.requirement_title} ({req.requirement_id})
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
                   <FormField label="Criterion ID" htmlFor="cf_criterion_id" required>
                     <Input
                       id="cf_criterion_id"
@@ -1960,7 +2032,7 @@ export default function SuppliersPage() {
                     <AlertBanner
                       type="warning"
                       title="Confirm Permanent Evidence Failure"
-                      message={`Record confirmed failure for "${selectedEvidenceForFailure.document_type} — ${selectedEvidenceForFailure.document_name}" on criterion ${failureCriterionId.trim()} ("${failureReason.trim()}")? This record is append-only and cannot be withdrawn.`}
+                      message={`Record confirmed failure for "${selectedEvidenceForFailure.document_type} — ${selectedEvidenceForFailure.document_name}" (${selectedEvidenceForFailure.subject_type || "subject"}: ${selectedEvidenceForFailure.subject_id || "—"}; dates: ${selectedEvidenceForFailure.issue_date || "—"} to ${selectedEvidenceForFailure.expiry_date || "—"}) on requirement ${failureRequirementId} and criterion ${failureCriterionId.trim()} ("${failureReason.trim()}")? This record is append-only and cannot be withdrawn.`}
                     />
                   )}
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>

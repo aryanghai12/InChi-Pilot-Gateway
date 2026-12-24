@@ -56,8 +56,9 @@ Run from `frontend/` (or `npm --prefix frontend run <script>`):
 ## 5. Known Limitations & Pending External Dependencies
 - **M8 (`/opportunities`) Persistence:** Backend endpoints are not built (`apps/opportunities/` empty, pending `D-24`/`D-07`). Surfaces `404` as `"Not yet available: backend pending"`.
 - **`Run History` Pagination (`/matching`):** The `Run History` selector displays the first page (`PAGE_SIZE` 25) returned newest-first by `/api/v1/matching/runs/?requirement_id=`.
-- **Category Wire Values (`NEW-04`):** `BuyerRequirementSerializer` on `main` currently accepts `"Agriculture and Food"` (and the 7 existing choices). The UI restricts create/edit forms to `"Agriculture & Food (Active MVP)"` sending `"Agriculture and Food"` while sending the required `product_type_code` (`CUMIN_SEEDS` / `BLACK_PEPPER`).
-- **Product `origin` (`NEW-04`):** Product `origin` currently defaults to `"India"` (free text) until Vishal migrates it to ISO alpha-2 (`IN`/`CN`).
+- **Category Wire Values & Units (`NEW-04`, `ISSUE-030`):** Forms use `AGRICULTURE_FOOD`, `product_type_code` (`CUMIN_SEEDS` / `BLACK_PEPPER`), approved unit codes (`METRIC_TONNE`, `KILOGRAM`, `PIECE`, `LITRE`, `CARTON`), and `DAYS` lead time; list filters on `/products` and `/requirements` match both `AGRICULTURE_FOOD` and legacy `"Agriculture and Food"`.
+- **Product `origin` (`NEW-04`, `ISSUE-030`):** Product `origin` is no longer pre-filled as `"India"`; blank origins display as `"Not provided"`.
+- **`CR-05` & `/opportunities` (`NEW-43`, `D-24`):** `CR-05` stays visible on `/readiness` without blocking Submit; `/opportunities` is labelled `Opportunities (Phase 2)`.
 - **Structured Criteria (`ISSUE-046`, `NEW-32`, `DEP-13`):** Evidence assurance levels (`presence`, `source_check`, `declaration_permitted`) are wired and marked `UNAPPROVED – DEP-13` pending Adrika's wording confirmation; `CFG-06`/`CFG-11` product attributes await BNCS approval.
 - **Unapproved Labels:** M8 stages/transitions (`D-07`/`D-24`) remain explicitly marked `UNAPPROVED`. (`D-06` disposition codes are now decided.)
 - **Pending Reviews / External Checks:** Ajendra's CSP console check (`ISSUE-028`) and Harish's E2E verification (`ISSUE-043`, `#128`).
