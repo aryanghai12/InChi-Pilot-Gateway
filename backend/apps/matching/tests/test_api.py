@@ -138,6 +138,7 @@ class MatchRunApiBase(TestCase):
                     "document_name": "PHYTOSANITARY_CERTIFICATE",
                     "is_mandatory": True,
                     "verification": "presence",
+                    "declaration_permitted": False,
                 }
             ],
             "owner": self.analyst,
