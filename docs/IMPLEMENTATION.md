@@ -4,13 +4,13 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 
 | | |
 |---|---|
-| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181). |
-| **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run on 23 December. In November the full stack built and all four services became healthy. Test results are in §6. |
+| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for `main` at `da3e179`: the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181), rules `v2.2-rules-r5` and new test results. |
+| **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run by Aryan in December. In November the full stack built and all four services became healthy. Test results are in §6. |
 | **Owner** | Aryan Ghai (integration and setup guide). Reviewers: Abhishek, Priyanka, Alok, Harish. |
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
 
 > [!WARNING]
-> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Failed logins are throttled since PR #108 (9 Dec 2026): five a minute per email, then 429 `throttled`. The limit is shared by all workers through the database cache (TD-04, PR #150). The matching engine accepts only calls that carry the shared token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181, 24 Dec 2026). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
+> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Failed logins are throttled since PR #108 (9 Dec 2026): five a minute per email, then 429 `throttled`. The limit is shared by all workers through the database cache (TD-04, PR #150). The matching engine accepts only calls that carry the shared token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181, merged 25 Dec 2026). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
 
 **Contents**
 
@@ -125,7 +125,7 @@ Open `.env` in any text editor and change these values:
 
 Leave everything else as it is. Notes:
 
-- **If your `.env` is from before 24 December 2026**, it has no `MATCHING_INTERNAL_TOKEN`, and Docker Compose stops with `Set MATCHING_INTERNAL_TOKEN in .env`. Add the line `MATCHING_INTERNAL_TOKEN=<your random value>`, then run `docker compose up --build -d`. Compose gives the same value to the backend and the engine.
+- **If your `.env` is from before 25 December 2026**, it has no `MATCHING_INTERNAL_TOKEN`, and Docker Compose stops with `Set MATCHING_INTERNAL_TOKEN in .env`. Add the line `MATCHING_INTERNAL_TOKEN=<your random value>`, then run `docker compose up --build -d`. Compose gives the same value to the backend and the engine.
 - The `DATABASE_URL` line in the root `.env` is **not used** by Docker Compose. Compose builds the database URL itself from `POSTGRES_*`.
 - Do not use real personal data or real passwords anywhere. This pilot runs on synthetic data only.
 
@@ -203,7 +203,7 @@ The three roles implemented today are `platform_admin`, `commercial_analyst` and
 
 ### 3.8 Seed the synthetic ISSUE-029 demo dataset
 
-The backend provides an idempotent `seed_demo` command for the synthetic dataset. It creates three suppliers with six Agriculture & Food products, three buyer requirements, six stored match runs/results, evidence examples, and one account for each of the three roles currently implemented. One product has no Review Complete assessment while another product from the same supplier does. The seed contains no inactive-category products; matching tests cover the `category_not_active` exclusion separately. One requirement intentionally has a mandatory evidence criterion without an assurance level and remains Draft.
+The backend provides an idempotent `seed_demo` command for the synthetic dataset. It creates three suppliers with six Agriculture & Food products, three buyer requirements, seven stored match runs, evidence examples, and one account for each of the three roles currently implemented. One product has no Review Complete assessment while another product from the same supplier does. The seed contains no inactive-category products; matching tests cover the `category_not_active` exclusion separately. One requirement intentionally has a mandatory evidence criterion without an assurance level and remains Draft.
 
 For Docker Compose, set `DEMO_USER_PASSWORD` in the ignored repository-root `.env` before starting/recreating the backend. Do not commit the password or use a real credential. If it is omitted, the command still seeds the fixture but creates the role accounts with unusable passwords and prints a warning; set the variable and rerun to enable login.
 
@@ -330,7 +330,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | Path | What it does | Module | Status |
 |---|---|---|---|
 | `config/` | Settings from environment variables, URL routes, structured error handler (`{code, message, field_errors, correlation_id}`), JSON 404 for unknown `/api/` paths | — | Live |
-| `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, approved 23 Dec; `UNAPPROVED` marker to be removed, NEW-05), `create_platform_admin`, restricted Django admin | M1 | Live. AUD-01 fixed (anonymous `register/` and `verify/` routes removed, PR #83) |
+| `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, approved 23 Dec), `create_platform_admin`, restricted Django admin | M1 | Live. AUD-01 fixed (anonymous `register/` and `verify/` routes removed, PR #83) |
 | `apps/registry/` | Suppliers (draft → complete → archived), products linked to suppliers, evidence metadata; `version` field for 409-on-conflict edits | M2, M3 | Live. Also product type, price unit, `verify/` and `confirm-failure/` |
 | `apps/readiness/` | China-readiness assessments: 18 questions (CR-01–CR-18), submission gate, six workflow states, three outcomes, nine evidence conditions, reviewer cannot review own submission | M4 | Live; v2.2 §6 question text (PR #118) |
 | `apps/demand/` | Buyer requirements: draft → ready_for_matching → closed, `mark-ready` completeness gate, mandatory vs preferred criteria | M5 | Live; the gate also checks category, product type and evidence setting (PRs #138, #160) |
@@ -338,7 +338,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | `apps/dashboard/` | SCR-01 summary: supplier, product, assessments-needing-review and open-requirement counts, plus the work queue | M9 | API live (PR #110); tests in `tests/` |
 | `apps/matching/` | Django side of matching: `supplier_selector.py`, `request_builder.py`, `integrations/ai_engine_client.py`, `result_handler.py`, `persister.py`, `weekly_summary.py`; models, views and URLs for runs, results and dispositions; `seed_demo` | M6, M7 | Live (PRs #141, #148, #151, #153); 170 tests |
 | `apps/opportunities/` | Empty app shell | M8 | Not started (Phase 2, D-24) |
-| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r3`, contract `0.5.0`; 180 tests |
+| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r5`, contract `0.5.0`; 204 tests |
 | `Dockerfile` | Two targets: `django` (gunicorn) and `matching` (uvicorn) | — | Live |
 | `docker-entrypoint.sh` | Waits for DB, migrates, collects static, bootstraps admin | — | Live |
 
@@ -381,7 +381,7 @@ Every page except `opportunities` calls a live endpoint. `opportunities` has no 
 
 ## 6. Running tests and quality checks
 
-Results recorded on 24 Dec 2026 (`main` at `c54f264`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
+Results recorded on 25 Dec 2026 (`main` at `da3e179`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
 
 ### 6.1 Backend (Django apps)
 
@@ -389,7 +389,7 @@ From `backend/` with the virtual environment active. To use SQLite, set `USE_SQL
 
 ```bash
 SECRET_KEY=local-test USE_SQLITE=True python -m pytest --ds=config.settings apps
-# 24 Dec: 425 passed, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
+# 25 Dec: 510 passed, 14 skipped, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
 ```
 
 PowerShell: `$env:SECRET_KEY="local-test"; $env:USE_SQLITE="True"; python -m pytest --ds=config.settings apps`
@@ -399,14 +399,14 @@ Other checks:
 ```bash
 python manage.py check                                # no issues
 python manage.py makemigrations --check --dry-run     # "No changes detected"
-ruff check .                                          # 24 Dec: 67 errors (NEW-19); CI checks only ../e2e
+ruff check .                                          # 25 Dec: 92 errors with Ruff 0.17.5 (NEW-19); CI checks only ../e2e
 ```
 
 ### 6.2 Matching engine
 
 ```bash
 python -m pytest ai_matching/tests
-# 24 Dec: 180 passed
+# 25 Dec: 204 passed
 ```
 
 ### 6.3 Frontend
@@ -443,11 +443,12 @@ On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build;
 Be clear about what is and is not working, so nobody demos something that cannot run:
 
 - **Working on `main`:** a user starts a run for a requirement that is Ready for Matching. Django selects the candidates, stores the ones left out with a reason, calls the engine and stores the results. A Reviewer records a disposition with a reason. All of it is audited.
-- **Rules:** Baseline v2.2, deterministic (contract `0.5.0`, rules `v2.2-rules-r3`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
+- **Rules:** Baseline v2.2, deterministic (contract `0.5.0`, rules `v2.2-rules-r5`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
 - **Failure (D-26):** the run is stored as `Failed` with its versions and an error reference, an audit event is written, and an authorised user can retry. There is no fallback engine.
 - **Scope:** Agriculture & Food (`AGRICULTURE_FOOD`) only, with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`).
 - **Limitation:** no product attribute is approved yet (D-29, APR-14), so every specification comes out as Unknown, and live results are *Information Required* or *Not Eligible*. The *Eligible* example in `seed_demo` is a stored fixture, not a live result.
-- **Changes BNCS asked for on 23 Dec, not on `main` yet** ([record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): a narrower reach for a confirmed evidence failure (NEW-39), and the assurance-level and evidence-reference corrections (NEW-34 to NEW-37).
+- **Evidence:** a Reviewer-confirmed failure applies to the one requirement the Reviewer names. A document with a confirmed failure never satisfies a criterion; another document of that type is judged on its own (APR-43, [25 Dec record](governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)).
+- **Not built:** the 90-day limit and tested lot for laboratory reports (NEW-40, after APR-14), and the checks before Ready for Matching (NEW-44, NEW-45).
 - **Not shown yet:** a live demonstration of the full journey on the Compose stack.
 
 ---

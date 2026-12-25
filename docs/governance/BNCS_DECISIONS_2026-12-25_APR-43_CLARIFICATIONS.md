@@ -48,16 +48,17 @@
 > 2. approve
 > 3. approve
 
-## 3. What still has to change
+## 3. Build status
 
-Read on 25 December 2026 from `main` at `feb4c57` and open PR #182 at `fc9f132`. No tests were run for this record.
+Checked on 25 December 2026 on `main` at `da3e179`.
 
-| # | Approved rule | `main` | PR #182 (open) | To do |
-|---|---|---|---|---|
-| 1 | FAIL only when every document of that type has a confirmed failure in scope | **Differs.** `assess_evidence()` in `backend/ai_matching/services/eligibility.py` gives FAIL when any document has a confirmed failure and none satisfies the criterion | Not changed | Alok: change the rule, with tests and a new rules version |
-| 1 | A document with a confirmed failure in scope cannot satisfy the criterion | **Differs.** The same function does not exclude such a document, so it can still give PASS if its recorded condition is acceptable | Not changed | Alok: exclude it, with a test |
-| 2 | The failure stays with the record. It does not end on expiry, or when the dates are corrected | Dates are not checked, so the failure stays | **Differs.** `ConfirmedEvidenceFailure.applies_to()` stops counting the failure when the issue or expiry date changes | Vishal: remove the date comparison and the `UNAPPROVED` note, and update the test and impact note. The stored dates can stay as history |
-| 2 | A renewed document is a new evidence record | Not stated on the screen | Not stated | Priyanka: say so where a Reviewer confirms a failure or a user edits evidence dates |
-| 3 | One confirmation applies to the one requirement the Reviewer names | **Differs.** It reaches every requirement that asks for that document type | **Matches.** `requirement_id` is required, and only that requirement is affected | Merge PR #182 with the matching screen change (Priyanka) |
+| # | Approved rule | Built in | Evidence (run 25 Dec, SQLite) |
+|---|---|---|---|
+| 1 | A document with a confirmed failure cannot satisfy the criterion. FAIL only when every document of that type has one | PR #185, rules `v2.2-rules-r4` (now r5) | Engine suite: 204 passed |
+| 2 | The failure stays with the record. It does not end on expiry, or when the dates are corrected | PR #182 | `test_correcting_the_dates_does_not_remove_the_failure` passed |
+| 2 | A renewed document is a new evidence record | PR #182; the screen says so (PR #178) | `test_a_renewed_document_is_a_new_record_judged_on_its_own` passed |
+| 3 | One confirmation applies to the one requirement the Reviewer names | PR #182; the screen sends the requirement (PR #178) | `test_another_requirement_for_the_same_evidence_type_is_not_affected` passed |
 
-The tested lot is part of APR-43 and still waits for NEW-40. Harish tests all three rules. RSK-16 stays open until they are built.
+**Remaining:** the tested lot, which waits for NEW-40 and the dictionary (APR-14), and independent tests by Harish.
+
+When this record was first written, on 25 December from `main` at `feb4c57`, the engine rule and the scope were not on `main`. The Git history has that version.

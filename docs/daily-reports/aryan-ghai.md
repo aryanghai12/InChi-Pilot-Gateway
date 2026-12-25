@@ -6,6 +6,40 @@ Only Aryan Ghai writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## After Week 8 - 21-25 December 2026
+
+_The approved programme ended on 18 December. This report covers the closure work after it. An extension is requested, not confirmed (D-30)._
+
+**Completed**
+- Recorded the BNCS responses of 21 and 23 December, filed the final decision record v1.2, and brought the registers, plan and main documents up to date - merged 24 Dec - evidence: PR #143, [23 Dec record](../governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md).
+- Recorded the three APR-43 clarifications approved on 25 December, decision TD-14 and the engine-token setup steps - in review - evidence: PR #184, [25 Dec record](../governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md).
+- Re-checked every open issue on `main` at `da3e179`: closed seven, added NEW-45 to NEW-48 - in review - evidence: PR #184, [ISSUES.md](../../ISSUES.md).
+- Wrote the [handover index](../governance/handover-index.md), [runbook](../governance/demo-runbook.md), [known limitations](../governance/known-limitations.md), [Phase 2 backlog](../governance/phase-2-backlog.md) and interim [final report](../governance/final-report.md) - drafted, in review - evidence: PR #184.
+- Prepared the next [decision request](../governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) - drafted, not sent.
+
+**Meetings, reviews and coordination**
+- Reviewed and merged team PRs from #158 (22 Dec) to #187 (25 Dec) - evidence: review comments and `merged_by` on each PR. Changes were requested on #168, #178 and #183 before approval.
+
+**In progress**
+- BNCS answers still open - NEW-03.
+- `main` branch settings - NEW-41 - the settings are written down, not applied.
+- Governance pack - M11-AC5, M11-AC11 - final versions follow the live demonstration and UAT.
+
+**Tests and validation**
+- 25 Dec, `main` at `da3e179` plus documents only (SQLite, `REQUIRE_ENGINE_TESTS=1`): backend apps -> 510 passed, 14 skipped; `pytest ai_matching/tests` -> 204 passed; QA suites in `e2e/backend` -> 277 passed, 12 skipped; `vitest run` -> 107 passed; typecheck and lint -> clean; `ruff check .` -> 92 errors; `makemigrations --check --dry-run` -> no changes.
+- Test run on `complete-review/` -> accepts Ready for Matching with CR-05 blank and with expired or disputed evidence (NEW-44, NEW-45).
+- Docker Compose stack, Playwright and live screens not run.
+
+**Blocked, dependencies and decisions needed**
+- Extension and end date, Programme Sponsor - waiting on BNCS - since 2026-12-18 - D-30.
+- Attribute dictionary - waiting on BNCS; v0.9.2 files waiting on Adrika - since 2026-12-23 - APR-14, NEW-32.
+- Weekly reports: Adrika Weeks 5 to 8, Priyanka Week 8 - NEW-08.
+
+**Next week**
+- Send the decision request after Adrika confirms Annex A - NEW-03.
+- Apply the `main` settings and have Ajendra confirm them - NEW-41.
+- Rehearse the runbook with Harish - M11-AC4.
+
 ## Week 8 - 14-18 December 2026
 
 _Recorded late on 2026-12-23._
