@@ -1,0 +1,48 @@
+# Known limitations
+
+| | |
+|---|---|
+| **Owner** | Aryan Ghai, with input from the owner of each item |
+| **State** | 25 December 2026, `main` at `da3e179`. **Not reviewed by BNCS yet** (M11-AC5, APR-39). |
+| **Classification** | Partial, supervised, non-production technical prototype (BNCS, 23 Dec 2026) |
+
+## What the pilot is not
+
+- It is not a production system. It has had no penetration test or certification (R1).
+- Results support a decision. They are not legal, customs, regulatory or commercial approval.
+- It uses synthetic data only. Results say nothing about performance with real data.
+
+## Limits of what works today
+
+| ID | Limitation | Effect | Until |
+|---|---|---|---|
+| L-01 | The attribute dictionary is not approved | Specifications stay Unknown, so a live run cannot give *Eligible* and no match can be accepted | APR-14, then the build |
+| L-02 | Laboratory reports have no test date or lot number | The 90-day limit and the tested lot are not checked | NEW-40, after APR-14 |
+| L-03 | Ready for Matching is accepted with CR-05 blank, or with expired or disputed evidence | A Reviewer has to check both by hand | NEW-44, NEW-45 |
+| L-04 | An edit that breaks the Ready gate is refused, not saved as Draft | The user has to correct the edit first | NEW-46 |
+| L-05 | The dashboard has no history section | Only the current readiness status is shown | NEW-35 |
+| L-06 | Matching compares evidence by document type, not by a controlled code | Different spellings of a document type may not match | Controlled evidence types |
+| L-07 | Older unit, category and country values are kept and flagged | A user has to correct them. The system never converts | — (as decided) |
+| L-08 | Only Agriculture & Food, with cumin seeds and black pepper, is active | Other categories cannot be matched | Phase 2 |
+| L-09 | Evidence is a description only. Files cannot be uploaded | Documents are kept elsewhere | Phase 2 (D-10) |
+| L-10 | The opportunity pipeline is not built. A labelled screen exists without an API | An accepted match is not followed up in the system | Phase 2 (D-24) |
+| L-11 | English only, with fields for Chinese names and descriptions | No translation in the system | Phase 2 (D-28) |
+| L-12 | The demo data is small: 3 suppliers, 6 products, 3 requirements | It shows the workflow, not performance | DS-32 |
+
+## Accepted security risks
+
+BNCS accepted R1, R2, R3, R4, R6 and R11 for the supervised pilot on 23 December 2026. Details are in the [residual-risk statement](../security/RESIDUAL_RISK_STATEMENT.md). In short: no HTTPS on the local stack, a content policy that allows inline scripts, a short sign-in lock, and no limit on how often a signed-in user starts a run.
+
+**Not accepted yet:** four findings in development tools (R8) and the independent check of the restore evidence (R10).
+
+## Not shown yet
+
+- The full journey live on the Compose stack.
+- UAT, and a full regression on one final commit.
+- A clean start by someone new to the project.
+
+## Process limits
+
+- GitHub does not enforce the merge rule yet (NEW-41).
+- Backend formatting checks are not clean and not enforced (NEW-19, ISSUE-045).
+- The old `database/` project is still in the repository. The application does not use it (TD-14).
