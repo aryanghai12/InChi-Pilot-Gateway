@@ -200,6 +200,7 @@ export interface Product {
   lead_time_value?: number | null;
   lead_time_unit?: LeadTimeUnit;
   evidence_refs?: string[];
+  legacy_fields?: string[];
   version: number;
   created_by?: string | null;
   created_at?: string;
@@ -364,6 +365,7 @@ export interface AssessmentAnswer {
   question_id: string;
   response: string;
   evidence_condition?: EvidenceCondition;
+  evidence_id?: string;
   evidence_reference?: string;
   notes?: string;
   is_limitation_declared?: boolean;
@@ -390,6 +392,7 @@ export interface SupplierAssessment {
   completeness: CompletenessStatus;
   outcome: AssessmentOutcome;
   outcome_reason?: string;
+  information_request_notes?: string;
   missing_items?: string[];
   blocking_items?: string[];
   submitted_by?: string;
@@ -426,6 +429,11 @@ export type OrderFrequency = "One-off" | "Monthly" | "Quarterly" | "Annual";
  * (`AGRICULTURE_FOOD` under CR v1.3) until the backend migration updates stored values.
  */
 export type ProductCategory =
+  | "AGRICULTURE_FOOD"
+  | "MINERALS_METALS"
+  | "MARINE_PRODUCTS"
+  | "CHEMICALS"
+  | "PETROLEUM_PRODUCTS"
   | "Agriculture and Food"
   | "Textiles"
   | "Engineering Goods"
@@ -491,6 +499,7 @@ export interface BuyerRequirement {
   version: number; // BUY-030
   matching_ready: boolean; // BUY-032
   blocking_reasons?: string[]; // BUY-032
+  legacy_fields?: string[];
   created_at?: string; // BUY-031
   updated_at?: string; // BUY-031
   created_by?: string; // BUY-031
@@ -559,6 +568,11 @@ export interface ApiDispositionRecord {
 export interface ConfirmedEvidenceFailure {
   id: string;
   evidence_item?: string;
+  requirement?: string | null;
+  subject_type?: EvidenceSubjectType | "";
+  subject_id?: string | null;
+  issue_date?: string | null;
+  expiry_date?: string | null;
   criterion_id: string;
   reason: string;
   reviewer_email?: string;
@@ -567,6 +581,7 @@ export interface ConfirmedEvidenceFailure {
 
 export interface ConfirmEvidenceFailureRequest {
   criterion_id: string;
+  requirement_id: string;
   reason: string;
 }
 

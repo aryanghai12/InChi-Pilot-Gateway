@@ -12,6 +12,7 @@ supplier_selector mapping on its own. All users and records are synthetic.
 
 import os
 import unittest
+import uuid
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
 
@@ -19,12 +20,13 @@ from django.test import SimpleTestCase
 from rest_framework import status
 
 from apps.accounts.models import Role
+from apps.demand.models import BuyerRequirement
 from apps.matching.models import MatchRun
 from apps.matching.schemas.matching_request import ConfirmedEvidenceFailurePayload
 from apps.matching.schemas.matching_response import MatchingResponsePayload
 from apps.matching.services.supplier_selector import _evidence_payload
 from apps.matching.tests.test_api import MatchRunApiBase
-from apps.registry.models import EvidenceItem
+from apps.registry.models import ConfirmedEvidenceFailure, EvidenceItem
 
 try:
     from fastapi.testclient import TestClient
@@ -96,10 +98,14 @@ class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
         ]
         return result, finding
 
-    def confirm(self, evidence):
+    def confirm(self, evidence, requirement=None):
         response = self.client_as(self.reviewer).post(
             f"/api/v1/evidence/{evidence.pk}/confirm-failure/",
-            {"criterion_id": "BUY-022", "reason": REASON},
+            {
+                "criterion_id": "BUY-022",
+                "requirement_id": str((requirement or self.requirement).pk),
+                "reason": REASON,
+            },
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
@@ -144,19 +150,95 @@ class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
     def test_discrepant_evidence_is_unknown_until_a_reviewer_confirms_a_failure(self):
         self.assert_unknown_then_fail(self.add_evidence(review_status="discrepancy"))
 
-    def test_source_checked_evidence_still_passes_despite_an_old_confirmation(self):
+    def test_source_checked_evidence_with_a_confirmed_failure_fails(self):
+        # APR-43 clarifications 1 and 2 (BNCS, 25 Dec 2026; rules v2.2-rules-r4): a document
+        # with a Reviewer-confirmed failure never satisfies the criterion, and the failure
+        # stays with that record.
         evidence = self.add_evidence(review_status="official_source_checked")
-        self.confirm(evidence)
+        confirmed = self.confirm(evidence)
         _, finding = self.evidence_finding()
-        self.assertEqual(finding["outcome"], "PASS", finding)
+        self.assertEqual(finding["outcome"], "FAIL", finding)
+        self.assertIn(REASON, finding["detail"])
+        self.assertIn(confirmed["audit_event_id"], finding["detail"])
+
+    def test_another_requirement_for_the_same_evidence_type_is_not_affected(self):
+        """APR-43 / NEW-39: only the requirement the Reviewer chose changes."""
+        evidence = self.add_evidence()
+        other = BuyerRequirement.objects.get(pk=self.requirement.pk)
+        other.pk = uuid.uuid4()
+        other._state.adding = True
+        other.save()
+
+        self.confirm(evidence, other)
+        result, finding = self.evidence_finding()
+        self.assertEqual(finding["outcome"], "UNKNOWN", finding)
+        self.assertNotEqual(result["eligibility_result"], "NOT_ELIGIBLE", result)
+
+        self.requirement, chosen = other, self.requirement
+        self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
+        self.requirement = chosen
+
+    def test_correcting_the_dates_does_not_remove_the_failure(self):
+        """APR-43, BNCS 25 Dec 2026: the failure stays with its evidence record."""
+        dates = {"issue_date": date(2019, 2, 1), "expiry_date": date(2020, 1, 31)}
+        evidence = self.add_evidence(**dates)
+        self.confirm(evidence)
+        self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
+        for corrected in (
+            {"issue_date": date(2026, 2, 1)},
+            {"expiry_date": date(2099, 1, 31)},
+        ):
+            with self.subTest(corrected=corrected):
+                EvidenceItem.objects.filter(pk=evidence.pk).update(
+                    **{**dates, **corrected}
+                )
+                self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
+
+    def test_a_renewed_document_is_a_new_record_judged_on_its_own(self):
+        self.confirm(self.add_evidence(expiry_date=date(2020, 1, 31)))
+        self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
+        self.add_evidence(
+            review_status="official_source_checked", expiry_date=date(2099, 1, 31)
+        )
+        self.assertEqual(self.evidence_finding()[1]["outcome"], "PASS")
+
+    def test_evidence_moved_to_the_supplier_is_judged_afresh(self):
+        evidence = self.add_evidence()
+        self.confirm(evidence)
+        evidence.subject_type, evidence.subject_id = (
+            "supplier",
+            self.product.supplier_id,
+        )
+        evidence.save()
+        self.assertEqual(self.evidence_finding()[1]["outcome"], "UNKNOWN")
+
+    def test_a_confirmation_without_a_scope_no_longer_applies(self):
+        """Rows stored before NEW-39 cannot say which requirement they were about."""
+        evidence = self.add_evidence()
+        failure = ConfirmedEvidenceFailure.objects.filter(
+            pk=self.confirm(evidence)["id"]
+        )
+        failure.update(
+            requirement=None,
+            subject_type="",
+            subject_id=None,
+            issue_date=None,
+            expiry_date=None,
+        )
+        self.assertEqual(self.evidence_finding()[1]["outcome"], "UNKNOWN")
 
 
-def _failure(reason, audit_event_id, confirmed_at, failure_id):
-    return SimpleNamespace(
+REQUIREMENT_ID = uuid.uuid4()
+SUBJECT = {"subject_type": "product", "subject_id": uuid.uuid4()}
+
+
+def _failure(reason, audit_event_id, confirmed_at, requirement_id=REQUIREMENT_ID):
+    return ConfirmedEvidenceFailure(
         reason=reason,
         audit_event_id=audit_event_id,
         confirmed_at=confirmed_at,
-        id=failure_id,
+        requirement_id=requirement_id,
+        **SUBJECT,
     )
 
 
@@ -168,22 +250,32 @@ class EvidencePayloadConfirmedFailureTests(SimpleTestCase):
             document_type=EVIDENCE_TYPE,
             presence_status="provided",
             review_status="document_received_unverified",
+            issue_date=None,
             expiry_date=None,
+            **SUBJECT,
             **extra,
         )
 
     def test_items_without_the_relation_or_without_failures_send_none(self):
-        self.assertIsNone(_evidence_payload(self.item()).reviewer_confirmed_failure)
-        self.assertIsNone(
-            _evidence_payload(
-                self.item(confirmed_failures=[])
-            ).reviewer_confirmed_failure
-        )
+        for item in (self.item(), self.item(confirmed_failures=[])):
+            self.assertIsNone(
+                _evidence_payload(item, REQUIREMENT_ID).reviewer_confirmed_failure
+            )
 
-    def test_the_latest_failure_is_sent(self):
-        older = _failure("Old reason", "a1", datetime(2026, 12, 1, tzinfo=UTC), "1")
-        newer = _failure("New reason", "b2", datetime(2026, 12, 5, tzinfo=UTC), "2")
-        payload = _evidence_payload(self.item(confirmed_failures=[newer, older]))
+    def test_nothing_is_sent_when_the_requirement_is_not_given(self):
+        failure = _failure("Reason", "a1", datetime(2026, 12, 1, tzinfo=UTC))
+        item = self.item(confirmed_failures=[failure])
+        self.assertIsNone(_evidence_payload(item).reviewer_confirmed_failure)
+
+    def test_the_latest_failure_for_this_requirement_is_sent(self):
+        older = _failure("Old reason", "a1", datetime(2026, 12, 1, tzinfo=UTC))
+        newer = _failure("New reason", "b2", datetime(2026, 12, 5, tzinfo=UTC))
+        other = _failure(
+            "Other buyer", "c3", datetime(2026, 12, 9, tzinfo=UTC), uuid.uuid4()
+        )
+        payload = _evidence_payload(
+            self.item(confirmed_failures=[newer, older, other]), str(REQUIREMENT_ID)
+        )
         self.assertEqual(
             payload.reviewer_confirmed_failure,
             ConfirmedEvidenceFailurePayload(reason="New reason", audit_event_id="b2"),

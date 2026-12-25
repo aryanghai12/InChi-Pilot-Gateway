@@ -16,11 +16,15 @@ import {
   ApiError,
 } from "@/lib/api/types";
 import {
+  ACTIVE_MVP_CATEGORY,
   ACTIVE_PRODUCT_CATEGORY_OPTIONS,
+  APPROVED_UNIT_OPTIONS,
   MVP_PRODUCT_TYPES,
   PRODUCT_CATEGORIES,
   PRODUCT_CATEGORY_OPTIONS,
+  formatCategoryLabel,
   formatProductTypeLabel,
+  isActiveMvpCategory,
 } from "@/lib/requirements/completeness";
 import { Button } from "@/components/forms/Button";
 import { FormField } from "@/components/forms/FormField";
@@ -83,9 +87,9 @@ export default function ProductsPage() {
     product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
     description: "",
     specifications: "",
-    origin: "India",
+    origin: "",
     minimum_order_quantity: "",
-    minimum_order_unit: "PIECES",
+    minimum_order_unit: "METRIC_TONNE",
     indicative_price_min: "",
     indicative_price_max: "",
     currency: "USD",
@@ -146,7 +150,7 @@ export default function ProductsPage() {
           product_id: p.id || p.product_id || "",
           supplier_id: p.supplier || p.supplier_id || "",
           minimum_order_quantity: p.moq_value ? Number(p.moq_value) : p.minimum_order_quantity,
-          minimum_order_unit: p.moq_unit || p.minimum_order_unit || "PIECES",
+          minimum_order_unit: p.moq_unit || p.minimum_order_unit || "",
           indicative_price_min: p.price_min ? Number(p.price_min) : p.indicative_price_min,
           indicative_price_max: p.price_max ? Number(p.price_max) : p.indicative_price_max,
         }));
@@ -170,7 +174,11 @@ export default function ProductsPage() {
         (p.product_id && p.product_id.toLowerCase().includes(searchTerm.toLowerCase())) ||
         p.product_category.toLowerCase().includes(searchTerm.toLowerCase());
 
-      const matchCategory = categoryFilter === "All" || p.product_category === categoryFilter;
+      const matchCategory =
+        categoryFilter === "All" ||
+        (categoryFilter === ACTIVE_MVP_CATEGORY
+          ? isActiveMvpCategory(p.product_category)
+          : p.product_category === categoryFilter);
 
       const trans = p.translation_status.toLowerCase();
       const matchTrans =
@@ -252,7 +260,7 @@ export default function ProductsPage() {
       specifications: formData.specifications.trim() || undefined,
       origin: formData.origin.trim() || undefined,
       moq_value: formData.minimum_order_quantity ? String(formData.minimum_order_quantity) : null,
-      moq_unit: (formData.minimum_order_unit || "PIECES").toUpperCase() as MoqUnit,
+      moq_unit: (formData.minimum_order_unit || "METRIC_TONNE").toUpperCase() as MoqUnit,
       price_min: formData.indicative_price_min ? String(formData.indicative_price_min) : null,
       price_max: formData.indicative_price_max ? String(formData.indicative_price_max) : null,
       currency: formData.currency || "USD",
@@ -463,7 +471,7 @@ export default function ProductsPage() {
                       <span style={{ fontWeight: 500 }}>{supplierName}</span>
                     </td>
                     <td>
-                      <div style={{ fontSize: "0.8125rem" }}>{p.product_category}</div>
+                      <div style={{ fontSize: "0.8125rem" }}>{formatCategoryLabel(p.product_category)}</div>
                       <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
                         {formatProductTypeLabel(p.product_type_code)}
                       </div>
@@ -578,7 +586,7 @@ export default function ProductsPage() {
               <div className={styles.formGrid}>
                 <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Category:</span>{" "}
-                  <span style={{ fontSize: "0.875rem" }}>{selectedProduct.product_category}</span>
+                  <span style={{ fontSize: "0.875rem" }}>{formatCategoryLabel(selectedProduct.product_category)}</span>
                 </div>
                 <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Product Type:</span>{" "}
@@ -586,8 +594,13 @@ export default function ProductsPage() {
                 </div>
                 <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Origin:</span>{" "}
-                  <span style={{ fontSize: "0.875rem" }}>{selectedProduct.origin || "India"}</span>
+                  <span style={{ fontSize: "0.875rem" }}>{selectedProduct.origin || "Not provided"}</span>
                 </div>
+                {selectedProduct.legacy_fields && selectedProduct.legacy_fields.length > 0 && (
+                  <div style={{ gridColumn: "1 / -1", fontSize: "0.78rem", color: "var(--color-warning-text)" }}>
+                    Legacy values needing correction: <strong>{selectedProduct.legacy_fields.join(", ")}</strong>
+                  </div>
+                )}
                 <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>MOQ:</span>{" "}
                   <span style={{ fontSize: "0.875rem" }}>
@@ -708,8 +721,9 @@ export default function ProductsPage() {
                 </div>
 
                 <div className={styles.formGrid}>
-                  <FormField label="Country of Origin" errors={formErrors.origin}>
+                  <FormField label="Country of Origin" hint="Optional (e.g. IN or CN; leave blank if unknown)" errors={formErrors.origin}>
                     <Input
+                      placeholder="e.g. IN or CN (leave blank if unknown)"
                       value={formData.origin}
                       onChange={(e) => setFormData({ ...formData, origin: e.target.value })}
                     />
@@ -749,11 +763,11 @@ export default function ProductsPage() {
                       value={formData.minimum_order_unit}
                       onChange={(e) => setFormData({ ...formData, minimum_order_unit: e.target.value })}
                     >
-                      <option value="PIECES">PIECES</option>
-                      <option value="KG">KG</option>
-                      <option value="MT">MT (Metric Tonnes)</option>
-                      <option value="BOXES">BOXES</option>
-                      <option value="CONTAINERS">CONTAINERS</option>
+                      {APPROVED_UNIT_OPTIONS.map((u) => (
+                        <option key={u.value} value={u.value}>
+                          {u.label}
+                        </option>
+                      ))}
                     </Select>
                   </FormField>
                 </div>

@@ -38,7 +38,13 @@ MATERIAL_EDITS = {
     "required_lead_time_unit": "WEEKS",
     "mandatory_criteria": [{"criterion_id": "C1", "value": 1}],
     "preferred_criteria": [{"criterion_id": "P1"}],
-    "required_evidence": [{"evidence_type": "TEST", "verification": "source_check"}],
+    "required_evidence": [
+        {
+            "evidence_type": "TEST",
+            "verification": "source_check",
+            "declaration_permitted": False,
+        }
+    ],
     "priority_weights": {"synthetic": 1},
     "buyer_preferences": {"language": "zh"},
 }

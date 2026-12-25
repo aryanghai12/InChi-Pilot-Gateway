@@ -301,15 +301,15 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [Medium] NEW-34: Assurance level and self-declaration are one setting
 
-**Status:** Open (raised 23 Dec 2026)
+**Status:** Partly resolved in PR #183 (2026-12-25): the Ready gate is updated. Every mandatory `required_evidence` entry must state `verification` (`presence` or `source_check`, no default) **and** an explicit boolean `declaration_permitted`; the flag never replaces the level, and `source_check` with `true` is refused, on all three Ready paths (`mark-ready/`, create as Ready, `PATCH` of a Ready requirement). The keys stay `verification` / `declaration_permitted` (a rename to `assurance_level` waits for dictionary v0.9.2). Evidence: `pytest apps/demand` → 55 passed, 4 skipped (PostgreSQL-only). Remaining: Alok (engine rules r4), Priyanka (two separate form inputs), Harish (tests). Raised 23 Dec 2026.
 **Labels:** `api` `M5` `severity:medium` `owner:abhishek` · **Co-owners:** Alok (engine input), Priyanka (form) · **Tester:** Harish · **Refs:** APR-15, CFG-01, v1.3-C3
 
 **Description.** The Ready gate accepts `declaration_permitted: true` with no assurance level, and the requirement form offers it as a third level. BNCS wants `assurance_level` (`presence` or `source_check`) always stated, and `declaration_permitted` as a separate Yes or No.
 
 **Acceptance**
-- [ ] A mandatory evidence criterion without `assurance_level` is refused at the Ready gate, with no default.
-- [ ] `declaration_permitted` is an explicit Yes or No and never replaces the level.
-- [ ] `source_check` with Yes is refused; the form shows two separate inputs.
+- [x] A mandatory evidence criterion without `assurance_level` is refused at the Ready gate, with no default. `test_mandatory_evidence_without_valid_assurance_level_is_blocked` (cases "declaration true without verification", "missing assurance level").
+- [x] `declaration_permitted` is an explicit Yes or No and never replaces the level. Same test: omitted, `null`, `"yes"` and `1` are refused.
+- [ ] `source_check` with Yes is refused; the form shows two separate inputs. Backend part done (case "source check plus declaration"); the form is Priyanka's.
 
 ---
 
@@ -379,7 +379,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [High] ISSUE-042: Two divergent buyer-requirement schemas; `database/` is still not integrated
 
-**Status:** Open (re-checked 23 Dec). `MatchRun`, `MatchResult`, disposition and seed are now in `backend/` (PRs #141, #148, #151). `database/` is still a separate project with its own requirement models, tested by CI, and the decision on its future is not recorded.
+**Status:** Partly resolved (2026-12-24). `backend/` now has the one demand schema in use, with requirement versions (PRs #172, #174), and CI tests it. `database/` is kept as a project record and marked as not used by the application. Remaining: Aryan records the decision.
 **Labels:** `database` `integration` `M5` `severity:high` `owner:vishal` · **Co-owners:** Abhishek, Alok; Aryan records the decision · **Refs:** v2.2 §2.2, §2.3
 
 **Description.** `database/` is a standalone Django project whose models (versioned requirements, criteria tables, new indexes) the running backend does not use. The backend uses a flat `BuyerRequirement` with JSON criteria and no versions. Work keeps landing in the unused project, and no `MatchRun`, `MatchResult` or disposition model exists in `backend/` for Week 6 (DEP-04).
@@ -393,14 +393,14 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-36: Readiness evidence is matched by document name
 
-**Status:** Open (raised 23 Dec 2026)
+**Status:** Partly resolved in PR #182 (2026-12-24). Assessment evidence links to the registry record by ID, and the gate checks all four IDs. Remaining: the evidence picker on the readiness screen (Priyanka).
 **Labels:** `database` `api` `M4` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (gate, serializer), Priyanka (picker) · **Tester:** Harish · **Refs:** APR-18, v2.2 §7
 
 **Description.** BNCS confirmed that a reference is valid only when `evidence_id`, `criterion_id`, `subject_type` and `subject_id` all match, and that the document name is only a label. Registry evidence has the subject fields. The readiness submission gate still matches on criterion and document name.
 
 **Acceptance**
-- [ ] Assessment evidence references the evidence record by ID; migration with an impact note.
-- [ ] The gate refuses a reference where any of the four IDs differs; renaming a document changes nothing.
+- [x] Assessment evidence references the evidence record by ID; migration with an impact note.
+- [x] The gate refuses a reference where any of the four IDs differs; renaming a document changes nothing.
 
 ---
 
@@ -419,7 +419,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] ISSUE-008: Editing a ready requirement overwrites it; no version history
 
-**Status:** Open (re-checked 23 Dec). A run stores the requirement version number and the versions of its inputs, but not their content, and editing a requirement still overwrites the row.
+**Status:** Resolved in PRs #172, #174 and #177 (2026-12-24). Every edit saves a version, old versions can be read, a material edit of a Ready requirement returns it to Draft, and each new match run links to its requirement version.
 **Labels:** `database` `M5` `severity:medium` `owner:vishal` · **Co-owner:** Abhishek · **Refs:** v2.2 REQ-003, AC-18, AC-21, D-17, D-26
 
 **Description.** `BuyerRequirement.version` is only an optimistic-concurrency counter; edits overwrite the row. Match runs cannot reference the exact input version (AC-18), and D-26 requires a failed run to preserve the input version.
@@ -427,13 +427,13 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 **Fix.** Add a version snapshot model (with ISSUE-042); a material edit to a ready requirement creates a new version or returns it to Draft; runs store the version ID.
 
 **Acceptance**
-- [ ] Old versions are retrievable after an edit; tests added.
+- [x] Old versions are retrievable after an edit; tests added.
 
 ---
 
 ### [Medium] ISSUE-030: Product origin defaults to "India"; no certifications field
 
-**Status:** Open (re-checked 23 Dec): `Product.origin` still defaults to `India`.
+**Status:** Partly resolved in PR #173 (2026-12-24). A blank origin is stored as blank. Remaining: the screens show it as "Not provided" (PR #178, Priyanka), and Adrika and Alok agree how certificates are stored.
 **Labels:** `database` `M3` `severity:medium` `owner:vishal` · **Co-owners:** Adrika, Alok · **Refs:** v2.2 PRD-016, §10.1
 
 **Description.** Re-verified 30 Nov: a product created without `origin` reads back as `India` (`registry/models.py` line 132); `currency` defaults to USD. A mandatory origin rule could see a false Pass. Certifications exist only in evidence text.
@@ -449,7 +449,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-04: Align category and other controlled values; add the Buyer Organisation entity
 
-**Status:** Partly resolved (re-checked 23 Dec). Done: `product_type_code` and `price_unit` on products and requirements (PRs #141, #159, #160). Remaining: `QuantityUnit` still has `MT`, `KG`, `PIECES`, `BOXES`, `CONTAINERS`; lead time still allows weeks and months; countries are free text; `demand.ProductCategory` still has seven categories. Supplier types and Buyer Organisation stay as built (APR-04, approved).
+**Status:** Partly resolved in PR #173 (2026-12-24). Approved unit, day, country and category codes are in the backend; other values are kept and flagged, never converted. Remaining: the screens (PR #178, Priyanka), and Alok confirms the codes of the four inactive categories.
 **Labels:** `database` `v2.2` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (serializers), Alok (engine category rule), Priyanka (pickers) · **Refs:** D-02, CRQ-001, v2.2 §5.1, BYR-001–003, D-23
 
 **Description**
@@ -464,7 +464,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Acceptance**
 - [ ] Registry, demand and engine share the approved unit, lead-time and country codes; migration plus impact note reviewed by Abhishek, Alok and Harish.
-- [ ] Legacy values are flagged, and a test proves none is converted or silently mapped.
+- [x] Legacy values are flagged, and a test proves none is converted or silently mapped.
 - [x] Price unit stored on products and requirements (checked 23 Dec).
 - [ ] The five approved categories (D-02) shared by all three; only `AGRICULTURE_FOOD` active and offered in the demonstration; `CUMIN_SEEDS` and `BLACK_PEPPER` stored as product types.
 - [x] Supplier types and Buyer Organisation as built: approved by BNCS (APR-04, APR-13, 23 Dec 2026).
@@ -473,19 +473,19 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Low] ISSUE-031: Seed criteria use `unknown_policy="exclude"` and inconsistent country codes
 
-**Status:** Open (re-checked 23 Dec): `database/` seed line 206 unchanged. The backend seed (PR #141) does not use it.
+**Status:** Resolved in PR #182 (2026-12-24). The backend seed replaces the old one (PR #141). A test runs the real rules engine on the seeded records.
 **Labels:** `database` `severity:low` `owner:vishal` · **Refs:** v2.2 §9.3
 
 **Description.** `database/apps/demand/management/commands/seed_demo.py` (lines 205–206) sets `unknown_policy="exclude"` and compares `"IN"`, while the registry stores "India". Under v2.2 an unknown mandatory value means INFORMATION_REQUIRED.
 
 **Acceptance**
-- [ ] Seeded requirements demonstrate v2.2 unknown handling (moot if ISSUE-029 replaces this seed).
+- [x] Seeded requirements demonstrate v2.2 unknown handling (moot if ISSUE-029 replaces this seed).
 
 ---
 
 ### [Low] ISSUE-032: Database integration and backup notes are stale
 
-**Status:** Partly resolved in PR #123 (merged 9 Dec 2026). Re-checked 23 Dec: `backend-integration-notes.md` still refers to `database_backup_temp/` (lines 5, 63) and `DB_PORT=5433` (line 34), and `test-evidence.md` line 116 to port 5433.
+**Status:** Partly resolved in PR #176 (2026-12-24). `docs/data/backup-and-restore.md` was followed command by command and works. The older notes in `database/docs/` are kept as a record. Remaining: Ajendra and Harish confirm this is enough.
 **Labels:** `docs` `severity:low` `owner:vishal`
 
 **Description.** `database/docs/backend-integration-notes.md` refers to `database_backup_temp/` and `DB_PORT=5433`; `backup-recovery.md` and `test-evidence.md` also cite port 5433. The package is `database/` and Compose uses 5432.
@@ -518,7 +518,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [Medium] ISSUE-048: Unrecorded embedding model in committed defaults; no engine service auth
 
-**Status:** Partly resolved in PR #116 (2026-12-08). The service-authentication decision was made by Ajendra and Abhishek on 21 Dec and is recorded as **TD-13** in ARCHITECTURE §9 (23 Dec). **Engine side done in the PR from branch `fix/alok-engine-token` (2026-12-24)**, to merge after Abhishek's Django client, Compose and `.env.example` PR. Remaining: Abhishek's PR and Ajendra's review. This replaces the "blocked" notes below.
+**Status:** Resolved in PR #181 (2026-12-25). Both sides of TD-13 are merged on `main`: Abhishek's Django client, Compose and `.env.example` (PR #180) and the engine (PR #181), so Django sends the token and the engine refuses calls without it, with tests on both sides. Ajendra reviewed it (25 Dec); his registers (R6, F3) are his to update. Earlier: model defaults fixed in PR #116 (2026-12-08); decision recorded as TD-13 in ARCHITECTURE §9 (23 Dec). This replaces the "blocked" notes below.
 **Labels:** `ai-matching` `config` `security` `severity:medium` `owner:alok` · **Co-owners:** Ajendra, Abhishek · **Refs:** AUD-07, D-11, D-21
 
 **Description.** Root `.env.example` still sets `EMBEDDING_PROVIDER=sentence_transformers` and `EMBEDDING_MODEL_NAME=sentence-transformers/all-MiniLM-L6-v2` (lines 80–81), with the comment "semantic matching is mandatory". The `matching` image does not install the library. The engine accepts any caller on the Docker network.
@@ -528,13 +528,13 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 **Acceptance**
 - [x] No model name in committed defaults; `/health` reflects reality (8 Dec).
 - [x] Service-auth decision recorded (TD-13, 23 Dec 2026).
-- [ ] Django sends the token and the engine refuses calls without it; tests added; Ajendra reviews.
+- [x] Django sends the token and the engine refuses calls without it; tests added; Ajendra reviews. **Code and tests merged (PRs #180, #181, 25 Dec); reviewed by Ajendra (25 Dec).**
 
 **Re-checked 2026-12-11:** `.env.example` lines 80–85 and `docker-compose.yml` lines 52–53 default to `EMBEDDING_PROVIDER=none` with an empty model name; `GET /health` reports `semantic_required: false` and `semantic_library_available` (`test_api.py` passes). The box stays unticked only because the service-auth decision (Ajendra, Abhishek; recorded by Aryan) is still not recorded. Alok's part is done; nothing more can be implemented until that decision exists.
 **Re-checked 2026-12-16:** with NEW-29 the engine no longer reads any `EMBEDDING_*` variable and `/health` has no semantic fields, so the first box stays met. Abhishek proposed the variable name `MATCHING_INTERNAL_TOKEN` for the shared secret (O-3 proposes the header `X-Engine-Token`). Code waits for Ajendra's and Abhishek's decision and Aryan's §9 record.
 **Re-checked 2026-12-22** on `main` at `6f81990`: `.env.example` and `docker-compose.yml` have no `EMBEDDING_*` lines, and `.env.example` states that semantic similarity is not approved, so the first box stays met. ARCHITECTURE §9 still has no service-authentication entry and neither side reads a token, so the second box stays open. Status unchanged: **Blocked — service-auth decision (Ajendra, Abhishek; recorded by Aryan).**
 **Re-checked 2026-12-23** on `main` at `5284154`: no change; ARCHITECTURE §9 has no service-authentication entry. **Blocked — service-auth decision (Ajendra, Abhishek; recorded by Aryan).**
-**2026-12-24, engine side (PR from branch `fix/alok-engine-token`, from `main` at `adc8a1b`):** `require_engine_token()` (`ai_matching/api/dependencies.py`) guards `POST /match`: `X-Engine-Token` must equal `MATCHING_INTERNAL_TOKEN` (`hmac.compare_digest`; no default, read on every call); otherwise 401 `engine_token_rejected` with the error envelope and an `MER-` reference, one message for missing, wrong or not configured, checked before the body. Only the reason category is logged, never a token. `GET /health` stays open. Contract `0.5.0` unchanged (header only; `MATCHING_CONTRACT.md` §2, §8, O-3). Test-only changes in other members' files, with their approval: Abhishek's `apps/matching/tests/test_confirmed_failure_flow.py` (header on the in-process call) and Harish's `e2e/backend/test_week5_matching.py` (header in the `engine_api` fixture, `InProcessEngineClient._request()` and the subprocess script; a new missing/invalid token test). Existing assertions unchanged. Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`, synthetic tokens only):
+**2026-12-24, engine side (PR #181 from branch `fix/alok-engine-token`, from `main` at `adc8a1b`; merged 25 Dec after PR #180):** `require_engine_token()` (`ai_matching/api/dependencies.py`) guards `POST /match`: `X-Engine-Token` must equal `MATCHING_INTERNAL_TOKEN` (`hmac.compare_digest`; no default, read on every call); otherwise 401 `engine_token_rejected` with the error envelope and an `MER-` reference, one message for missing, wrong or not configured, checked before the body. Only the reason category is logged, never a token. `GET /health` stays open. Contract `0.5.0` unchanged (header only; `MATCHING_CONTRACT.md` §2, §8, O-3). Test-only changes in other members' files, with their approval: Abhishek's `apps/matching/tests/test_confirmed_failure_flow.py` (header on the in-process call) and Harish's `e2e/backend/test_week5_matching.py` (header in the `engine_api` fixture, `InProcessEngineClient._request()` and the subprocess script; a new missing/invalid token test). Existing assertions unchanged. Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`, synthetic tokens only):
 - `pytest ai_matching/tests` → 193 passed (13 new in `test_engine_token.py`: configured token 200; missing, wrong, blank, case-different, unset and blank-configured tokens 401; token checked before the body; authenticated invalid body still 422; `/health` open; `hmac.compare_digest` used; logs carry the reason only; token read on every call; test helper).
 - New `apps/matching/tests/test_engine_token_flow.py` (through `POST /api/v1/matching/runs/` and the real `AIEngineClient.match`): configured token completes the run; missing or wrong token gives a Failed run with no results, the engine's `MER-` reference, the safe message and a failure audit event (D-26).
 - `pytest --ds=config.settings apps` → 457 passed, 3 skipped, 1 failed: Vishal's `apps/demand/test_versions.py::BackfillTests`, which SQLite refuses (`schema_editor()` inside a `TestCase` transaction) on `main` as well; unrelated to the token. CI runs it on PostgreSQL.
@@ -574,7 +574,17 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 **Also co-owner of:** NEW-34 (engine input for the assurance level), NEW-39 (selector and contract), NEW-40 (90-day rule), NEW-32 (dictionary).
 
-**ISSUE-008 / ISSUE-042, Alok's part (runs linked to their requirement version):** done in the PR from branch `fix/alok-run-requirement-snapshot` (2026-12-24), as Aryan asked in his review of PR #174. `DjangoMatchRunPersister.save_run()` (`apps/matching/services/persister.py`, Vishal's file, changed with his approval) sets `MatchRun.requirement_snapshot` to the `BuyerRequirementVersion` row with the run's own `requirement_version`, inside the same transaction as the run, its results and its audit event. Completed and failed runs are both linked; with no recorded row (data from before version history) the link stays empty and the run is still stored. No model, migration or contract change. Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`):
+**NEW-39 / APR-43, Alok's engine part (clarification 1, approved by BNCS on 25 Dec 2026; Aryan records it):** done in the PR from branch `fix/alok-apr43-evidence-outcome` (2026-12-25, from `main` at `feb4c57`). `eligibility.assess_evidence()`: a document with a Reviewer-confirmed failure never satisfies an evidence criterion, whatever its condition; another satisfying document still gives PASS; FAIL only when every document of that type has a confirmed failure; otherwise UNKNOWN, with the confirmed failures' audit events in the detail. Preferred evidence uses the same function, so it follows the same rule (MET, NOT_MET, UNKNOWN). Rules `v2.2-rules-r4` on both sides; contract `0.5.0` unchanged. One assertion in Abhishek's `apps/matching/tests/test_confirmed_failure_flow.py` changed with his approval: the source-checked document with a confirmed failure now expects FAIL with the reason and audit event (test renamed); nothing else in the file changed. Clarifications 2 and 3 (the failure stays with its record past expiry; each confirmation applies to the one requirement the Reviewer names) are the stored scope and API in NEW-39 (Abhishek, PR #182; Vishal for storage). Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`):
+- `pytest ai_matching/tests` → 201 passed (8 new: a confirmed document never satisfies, for source-checked and presence criteria; another satisfying document passes; one failed plus one unverified, expired, discrepant or missing document gives UNKNOWN; order does not matter; FAIL only when every document has a failure; documents of another type are not counted; a missing assurance level stays UNKNOWN; preferred evidence follows the same rule). The existing cases EV-07 and "a satisfying item outweighs a confirmed failure" are unchanged and pass.
+- `pytest --ds=config.settings apps/matching apps/accounts/tests/test_security_posture.py` → 257 passed; `pytest --ds=config.settings apps` → 474 passed, 13 skipped, 0 failed; CI QA suites → 277 passed, 12 skipped, 0 failed.
+- `ruff check` and `ruff format --check` on every changed file → passed; `makemigrations --check` → no changes; `manage.py check` → no issues. Not run: PostgreSQL, Docker Compose, a negative check with the old rule restored.
+
+**NEW-34 / APR-15, Alok's engine part (BNCS, 23 Dec 2026):** done in the PR from branch `fix/alok-new34-assurance-input` (2026-12-25), built on the rules r4 branch above; to merge after that PR and Abhishek's Ready gate PR #183. `preprocessing._evidence_requirements()` no longer reads `declaration_permitted: true` without `verification` as the `presence` level: such a criterion has no level, so `assess_evidence()` gives UNKNOWN, and its detail says that permitting a declaration does not set the level. Required and preferred evidence alike. `request_builder` already sent the two as separate inputs; only its docstring changed. Rules `v2.2-rules-r5` on both sides; contract `0.5.0` unchanged. Evaluation pack EV-14 now states the presence level as well as the declaration (result still PASS). A requirement made Ready before #183 with only `declaration_permitted` now gives INFORMATION_REQUIRED until its level is stated. No other member's file changed. Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`):
+- `pytest ai_matching/tests` → 204 passed: `test_pipeline.test_declaration_permitted_alone_is_not_an_assurance_level` (was `..._is_itself_a_defined_assurance_level`, which expected PASS); new `test_presence_level_with_a_declaration_permitted_accepts_a_self_declaration`, `test_a_declaration_permission_never_sets_the_assurance_level` (required and preferred), `test_presence_without_a_declaration_permission_rejects_a_self_declaration`.
+- `pytest --ds=config.settings apps` → 474 passed, 13 skipped, 0 failed; CI QA suites → 277 passed, 12 skipped, 0 failed.
+- `ruff check` and `ruff format` on every changed file → passed (formatting touched only the new lines). Not run: PostgreSQL, Docker Compose. Tested without #183 on the branch; the Ready gate side was run separately on #183 (527 passed, 16 skipped).
+
+**ISSUE-008 / ISSUE-042, Alok's part (runs linked to their requirement version):** done in PR #177 from branch `fix/alok-run-requirement-snapshot` (2026-12-24, merged), as Aryan asked in his review of PR #174. `DjangoMatchRunPersister.save_run()` (`apps/matching/services/persister.py`, Vishal's file, changed with his approval) sets `MatchRun.requirement_snapshot` to the `BuyerRequirementVersion` row with the run's own `requirement_version`, inside the same transaction as the run, its results and its audit event. Completed and failed runs are both linked; with no recorded row (data from before version history) the link stays empty and the run is still stored. No model, migration or contract change. Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`):
 - `apps/matching/tests/test_requirement_snapshot.py` → 7 passed: completed run linked; failed run linked (D-26); no recorded row gives an empty link; a newer unrecorded version is never linked to an older row; after an edit each run keeps its own version and content; a retry links the new run and leaves the failed run unchanged; an audit failure stores neither the run nor its link.
 - Negative check: with the link line set to `None`, 4 of the 7 fail (the four that expect a link); restored, 7 passed.
 - `pytest --ds=config.settings apps` → 462 passed, 3 skipped, 1 failed: `apps/demand/test_versions.py::BackfillTests` (Vishal's), which calls `connection.schema_editor()` inside a `TestCase` transaction; SQLite refuses that ("SQLite schema editor cannot be used while foreign key constraint checks are enabled"), before any persister code runs. The test does not use the persister; CI runs it on PostgreSQL.

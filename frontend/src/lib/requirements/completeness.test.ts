@@ -8,8 +8,10 @@ import {
   PRODUCT_CATEGORY_OPTIONS,
   buildRequiredEvidenceItem,
   evaluateRequirementCompleteness,
+  formatCategoryLabel,
   formatProductTypeLabel,
   hasMissingMandatoryEvidenceAssurance,
+  isActiveMvpCategory,
   isRequirementEligibleForMatchRun,
   validatePriceBounds,
   RequirementFormData,
@@ -19,41 +21,40 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
   const validData: RequirementFormData = {
     buyer_organisation_name: "Shanghai Food Trading Co.",
     requirement_title: "Cumin Seeds Export Lot (200 MT)",
-    product_category_id: "Agriculture and Food",
+    product_category_id: "AGRICULTURE_FOOD",
     quantity_value: 200,
-    quantity_unit: "tonnes",
+    quantity_unit: "METRIC_TONNE",
     delivery_location: "Shanghai Port, China",
     target_price_min: 1500,
     target_price_max: 1800,
   };
 
-  it("keeps wire category values compatible with the live OpenAPI enum while labelling Agriculture & Food active", () => {
-    const openapiEnum = [
-      "Agriculture and Food",
-      "Textiles",
-      "Engineering Goods",
-      "Electronic Goods",
-      "Chemicals",
-      "Minerals & Metals",
-      "Marine Products",
+  it("uses BNCS-approved D-02 category codes and matches both new and legacy active category spellings", () => {
+    const approvedCodes = [
+      "AGRICULTURE_FOOD",
+      "MINERALS_METALS",
+      "MARINE_PRODUCTS",
+      "CHEMICALS",
+      "PETROLEUM_PRODUCTS",
     ];
-    expect(PRODUCT_CATEGORIES).toEqual(openapiEnum);
-    expect(openapiEnum).toContain(ACTIVE_MVP_CATEGORY);
-    expect(ACTIVE_MVP_CATEGORY).toBe("Agriculture and Food");
+    expect(PRODUCT_CATEGORIES).toEqual(approvedCodes);
+    expect(ACTIVE_MVP_CATEGORY).toBe("AGRICULTURE_FOOD");
     expect(MVP_CATEGORY_CODE).toBe("AGRICULTURE_FOOD");
     expect(MVP_PRODUCT_TYPES).toEqual([
       { code: "CUMIN_SEEDS", label: "Cumin seeds" },
       { code: "BLACK_PEPPER", label: "Black pepper" },
     ]);
-    expect(PRODUCT_CATEGORIES).not.toContain("Petroleum Products");
-    expect(PRODUCT_CATEGORIES).not.toContain("Agriculture & Food");
+    expect(isActiveMvpCategory("AGRICULTURE_FOOD")).toBe(true);
+    expect(isActiveMvpCategory("Agriculture and Food")).toBe(true);
+    expect(isActiveMvpCategory("CHEMICALS")).toBe(false);
+    expect(formatCategoryLabel("AGRICULTURE_FOOD")).toBe("Agriculture & Food");
 
     const activeOpt = PRODUCT_CATEGORY_OPTIONS.find((opt) => opt.value === ACTIVE_MVP_CATEGORY);
     expect(activeOpt?.label).toBe("Agriculture & Food (Active MVP)");
     expect(activeOpt?.isActiveMvp).toBe(true);
     expect(ACTIVE_PRODUCT_CATEGORY_OPTIONS).toEqual([
       {
-        value: "Agriculture and Food",
+        value: "AGRICULTURE_FOOD",
         label: "Agriculture & Food (Active MVP)",
         isActiveMvp: true,
       },
@@ -88,44 +89,40 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
     expect(isRequirementEligibleForMatchRun(null)).toBe(false);
   });
 
-  it("builds required_evidence items with DEP-13 assurance levels and flags missing mandatory levels", () => {
-    const presenceItem = buildRequiredEvidenceItem("ev-1", "Phytosanitary Cert", true, "presence");
-    const sourceItem = buildRequiredEvidenceItem("ev-2", "FSSAI License", true, "source_check");
-    const declItem = buildRequiredEvidenceItem("ev-3", "Export Packing Spec", true, "declaration_permitted");
-    const unsetMandatory = buildRequiredEvidenceItem("ev-4", "Lab Report", true, "");
-    const unsetOptional = buildRequiredEvidenceItem("ev-5", "Optional Brochure", false, "");
+  it("NEW-34 (APR-15): requires both verification level and explicit declaration_permitted boolean", () => {
+    const presenceNoDecl = buildRequiredEvidenceItem("ev-1", "Phytosanitary Cert", true, "presence", "false");
+    const presenceYesDecl = buildRequiredEvidenceItem("ev-2", "Export Packing Spec", true, "presence", "true");
+    const sourceNoDecl = buildRequiredEvidenceItem("ev-3", "FSSAI License", true, "source_check", "false");
+    const sourceYesDecl = buildRequiredEvidenceItem("ev-4", "Contradictory", true, "source_check", "true");
+    const missingLevel = buildRequiredEvidenceItem("ev-5", "Lab Report", true, "", "true");
+    const missingDecl = buildRequiredEvidenceItem("ev-6", "Origin Cert", true, "presence", "");
+    const unsetOptional = buildRequiredEvidenceItem("ev-7", "Optional Brochure", false, "", "");
 
-    expect(presenceItem).toEqual({
+    expect(presenceNoDecl).toEqual({
       id: "ev-1",
       document_name: "Phytosanitary Cert",
       is_mandatory: true,
       verification: "presence",
+      declaration_permitted: false,
     });
-    expect(sourceItem).toEqual({
+    expect(presenceYesDecl).toEqual({
       id: "ev-2",
+      document_name: "Export Packing Spec",
+      is_mandatory: true,
+      verification: "presence",
+      declaration_permitted: true,
+    });
+    expect(sourceNoDecl).toEqual({
+      id: "ev-3",
       document_name: "FSSAI License",
       is_mandatory: true,
       verification: "source_check",
+      declaration_permitted: false,
     });
-    expect(declItem).toEqual({
-      id: "ev-3",
-      document_name: "Export Packing Spec",
-      is_mandatory: true,
-      declaration_permitted: true,
-    });
-    expect(hasMissingMandatoryEvidenceAssurance([presenceItem, sourceItem, declItem, unsetOptional])).toBe(false);
-    expect(hasMissingMandatoryEvidenceAssurance([unsetMandatory])).toBe(true);
-    expect(
-      hasMissingMandatoryEvidenceAssurance([
-        {
-          id: "ev-bad",
-          document_name: "Contradictory",
-          is_mandatory: true,
-          verification: "source_check",
-          declaration_permitted: true,
-        },
-      ])
-    ).toBe(true);
+    expect(hasMissingMandatoryEvidenceAssurance([presenceNoDecl, presenceYesDecl, sourceNoDecl, unsetOptional])).toBe(false);
+    expect(hasMissingMandatoryEvidenceAssurance([sourceYesDecl])).toBe(true);
+    expect(hasMissingMandatoryEvidenceAssurance([missingLevel])).toBe(true);
+    expect(hasMissingMandatoryEvidenceAssurance([missingDecl])).toBe(true);
   });
 
   it("marks requirement as Matching Ready and Complete when all mandatory gates are met", () => {

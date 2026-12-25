@@ -37,4 +37,26 @@ describe("Frontend Governance & Security Safeguards (NEW-02, ISSUE-022/023, NEW-
     expect(dashboardSource).not.toContain("average_readiness");
     expect(matchingSource).not.toContain("Verified Manufacturer");
   });
+
+  it("NEW-04 (CFG-03, CFG-09, CFG-12): requirements form offers only approved units, DAYS lead time, and ISO market codes", () => {
+    const reqSource = fs.readFileSync(path.join(workspaceDir, "requirements", "page.tsx"), "utf8");
+    expect(reqSource).toContain("APPROVED_UNIT_OPTIONS");
+    expect(reqSource).not.toContain('value="meters"');
+    expect(reqSource).not.toContain('value="tonnes"');
+    expect(reqSource).not.toContain('value="weeks"');
+    expect(reqSource).not.toContain('value="months"');
+    expect(reqSource).toContain('value="DAYS"');
+    expect(reqSource).toContain('value="CN"');
+    expect(reqSource).toContain('value="IN"');
+    expect(reqSource).not.toContain('value="Southeast Asia"');
+    expect(reqSource).not.toContain('value="Global"');
+  });
+
+  it("NEW-04 (CFG-09): suppliers Add Product form offers only DAYS for lead time (no weeks or months)", () => {
+    const suppliersSource = fs.readFileSync(path.join(workspaceDir, "suppliers", "page.tsx"), "utf8");
+    expect(suppliersSource).toContain('<option value="DAYS">Calendar days (DAYS)</option>');
+    expect(suppliersSource).not.toContain('value="weeks"');
+    expect(suppliersSource).not.toContain('value="months"');
+    expect(suppliersSource).not.toContain('lead_time_unit: "days"');
+  });
 });

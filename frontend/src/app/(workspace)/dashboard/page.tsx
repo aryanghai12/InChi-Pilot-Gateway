@@ -170,7 +170,7 @@ export default function DashboardPage() {
             <div>
               <h2 className={styles.cardTitle}>China Readiness Outcomes</h2>
               <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
-                Categorical outcomes under 18-question criteria (SCR-01)
+                Latest Review Complete outcome per product (SCR-01)
               </span>
             </div>
             <Link href="/readiness" className={styles.cardHeaderLink} aria-label="View China Readiness assessments">

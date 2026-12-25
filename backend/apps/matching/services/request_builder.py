@@ -23,7 +23,8 @@ lists; the adapter maps each entry without inventing rules:
   verification None: configuration v1.3 makes it incomplete, so its finding is
   Unknown. (Blocking such a requirement from becoming Ready for Matching is the
   demand app's readiness gate, owned by Abhishek/Vishal.) No self-declaration is
-  accepted unless the entry permits it explicitly.
+  accepted unless the entry permits it explicitly. The two are sent separately and
+  "declaration_permitted" never stands in for "verification" (APR-15, NEW-34).
 * price_unit (CFG-07) is read from BuyerRequirement and compared exactly by the engine.
 * delivery_window_start/end are the fulfilment window for CFG-08.
 * product_type_code (BNCS Q5) is read from BuyerRequirement and compared by the engine
@@ -41,6 +42,8 @@ NOTE ON ARCHITECTURE & DECISIONS:
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Sequence
 from datetime import date
 from typing import Any
@@ -211,6 +214,27 @@ def _evidence(entries: Any) -> tuple[EvidenceCriterionPayload, ...]:
                 )
             )
     return tuple(result)
+
+
+_TOKEN_SEPARATORS = re.compile(r"[\s\-/&]+")
+
+
+def evidence_type_token(value: str) -> str:
+    """The form in which the engine compares evidence types (checked by test_contract.py)."""
+    text = "".join(
+        " " if unicodedata.category(ch).startswith("C") else ch
+        for ch in unicodedata.normalize("NFKC", value or "")
+    )
+    return _TOKEN_SEPARATORS.sub("_", text.strip().upper()).strip("_")
+
+
+def mandatory_evidence_types(requirement) -> set[str]:
+    """The evidence types a requirement makes mandatory, as the engine compares them."""
+    return {
+        evidence_type_token(item.evidence_type)
+        for item in _evidence(requirement.required_evidence)
+        if item.classification.strip().lower() == "mandatory"
+    }
 
 
 def _iso(value) -> str | None:

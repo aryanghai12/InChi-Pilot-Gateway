@@ -11,14 +11,17 @@ All users and records are synthetic.
 """
 
 import unittest
+from datetime import date
 from unittest.mock import patch
 
+from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
+from apps.demand.models import BuyerRequirement
 from apps.registry.models import ConfirmedEvidenceFailure, EvidenceItem, Supplier
 from apps.registry.serializers import (
     NON_EVIDENCE_CRITERION_KEYS,
@@ -54,6 +57,21 @@ class ConfirmFailureApiBase(TestCase):
             supplier=self.supplier,
             document_type="PHYTOSANITARY_CERTIFICATE",
             evidence_reference="SYNTHETIC-PHYTO-001",
+            issue_date=date(2026, 1, 10),
+            expiry_date=date(2027, 1, 9),
+        )
+        self.requirement = self.make_requirement(
+            "PHYTOSANITARY_CERTIFICATE", "ISO_9001"
+        )
+
+    def make_requirement(self, *evidence_types, **entry):
+        return BuyerRequirement.objects.create(
+            buyer_organisation_name="Synthetic China Buyer",
+            product_category="AGRICULTURE_FOOD",
+            required_evidence=[
+                {"evidence_type": name, "classification": "mandatory", **entry}
+                for name in evidence_types
+            ],
         )
 
     def client_as(self, user=None):
@@ -66,7 +84,12 @@ class ConfirmFailureApiBase(TestCase):
         return f"/api/v1/evidence/{(evidence or self.evidence).pk}/{suffix}/"
 
     def confirm(self, user=None, evidence=None, **payload):
-        body = {"criterion_id": "BUY-022", "reason": REASON, **payload}
+        body = {
+            "criterion_id": "BUY-022",
+            "requirement_id": str(self.requirement.pk),
+            "reason": REASON,
+            **payload,
+        }
         body = {k: v for k, v in body.items() if v is not None}
         return self.client_as(user or self.reviewer).post(
             self.url(evidence), body, format="json"
@@ -137,6 +160,11 @@ class ConfirmFailureCreateTests(ConfirmFailureApiBase):
             {
                 "criterion_id": {"before": None, "after": "BUY-022"},
                 "document_type": {"before": None, "after": "PHYTOSANITARY_CERTIFICATE"},
+                "requirement": {"before": None, "after": str(self.requirement.pk)},
+                "subject_type": {"before": None, "after": "supplier"},
+                "subject_id": {"before": None, "after": str(self.supplier.pk)},
+                "issue_date": {"before": None, "after": "2026-01-10"},
+                "expiry_date": {"before": None, "after": "2027-01-09"},
             },
         )
         # The evidence record itself is not changed.
@@ -238,6 +266,68 @@ class ConfirmFailureCreateTests(ConfirmFailureApiBase):
         self.assertNotIn("storage down", response.content.decode())
         self.assertFalse(self.failure_events().exists())
         self.assertFalse(ConfirmedEvidenceFailure.objects.exists())
+
+
+class ConfirmFailureScopeTests(ConfirmFailureApiBase):
+    """APR-43 / NEW-39: the scope is chosen by the Reviewer, stored and audited."""
+
+    def test_the_scope_is_stored_returned_and_audited(self):
+        response = self.confirm()
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        expected = {
+            "requirement": str(self.requirement.pk),
+            "subject_type": "supplier",
+            "subject_id": str(self.supplier.pk),
+            "issue_date": "2026-01-10",
+            "expiry_date": "2027-01-09",
+        }
+        changes = self.failure_events().get().changes
+        for name, value in expected.items():
+            self.assertEqual(response.json()[name], value)
+            self.assertEqual(changes[name], {"before": None, "after": value})
+
+    def test_a_requirement_is_mandatory_and_must_exist(self):
+        for value in (None, "", "not-an-id", "00000000-0000-4000-8000-000000000000"):
+            with self.subTest(value=value):
+                response = self.confirm(requirement_id=value)
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("requirement_id", response.json()["field_errors"])
+        self.assertFalse(ConfirmedEvidenceFailure.objects.exists())
+
+    def test_a_requirement_that_does_not_rely_on_this_evidence_is_refused(self):
+        for requirement in (
+            self.make_requirement("ISO_9001"),
+            self.make_requirement(),
+            self.make_requirement(
+                "PHYTOSANITARY_CERTIFICATE", classification="preferred"
+            ),
+        ):
+            with self.subTest(evidence=requirement.required_evidence):
+                response = self.confirm(requirement_id=str(requirement.pk))
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("requirement_id", response.json()["field_errors"])
+        self.assertFalse(self.failure_events().exists())
+
+    def test_another_spelling_of_the_evidence_type_is_recognised(self):
+        requirement = self.make_requirement("Phytosanitary certificate")
+        self.assertEqual(
+            self.confirm(requirement_id=str(requirement.pk)).status_code,
+            status.HTTP_201_CREATED,
+        )
+
+    def test_a_partly_filled_scope_is_refused_by_the_database(self):
+        failure = ConfirmedEvidenceFailure.objects.get(pk=self.confirm().json()["id"])
+        for values in (
+            {"requirement": None},
+            {"subject_type": ""},
+            {"subject_id": None},
+        ):
+            with (
+                self.subTest(values=values),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                ConfirmedEvidenceFailure.objects.filter(pk=failure.pk).update(**values)
 
 
 class ConfirmedFailureReadTests(ConfirmFailureApiBase):

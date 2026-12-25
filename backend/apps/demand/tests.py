@@ -128,20 +128,25 @@ class BuyerRequirementSpecificationTests(TestCase):
 
 # ---------------------------------------------------------------------------------------
 # NEW-33: BNCS configuration v1.3 (14 Dec 2026) conditions on the Ready-for-Matching gate.
+# NEW-34 / APR-15 (23 Dec 2026): a mandatory entry states both "verification" and an explicit
+# boolean "declaration_permitted"; the flag never replaces the level.
 
 PRESENCE = {
     "document_name": "Phytosanitary certificate",
     "is_mandatory": True,
     "verification": "presence",
+    "declaration_permitted": False,
 }
 SOURCE_CHECK = {
     "evidence_type": "FSSAI_LICENCE",
     "classification": "mandatory",
     "verification": "Source-Check",
+    "declaration_permitted": False,
 }
 DECLARATION = {
     "document_name": "Origin declaration",
     "is_mandatory": True,
+    "verification": "presence",
     "declaration_permitted": True,
 }
 PREFERRED_NO_LEVEL = {"document_name": "Organic certificate", "is_mandatory": False}
@@ -149,6 +154,42 @@ PREFERRED_NO_LEVEL = {"document_name": "Organic certificate", "is_mandatory": Fa
 INVALID_MANDATORY_EVIDENCE = {
     "missing assurance level": [
         {"document_name": "Phytosanitary certificate", "is_mandatory": True}
+    ],
+    # APR-15: the declaration flag never replaces the assurance level.
+    "declaration true without verification": [
+        {
+            "document_name": "Origin declaration",
+            "is_mandatory": True,
+            "declaration_permitted": True,
+        }
+    ],
+    "declaration false without verification": [
+        {"evidence_type": "LAB_REPORT", "declaration_permitted": False}
+    ],
+    # APR-15: declaration_permitted must be stated explicitly as true or false.
+    "presence without declaration_permitted": [
+        {"document_name": "Lab report", "verification": "presence"}
+    ],
+    "presence with null declaration_permitted": [
+        {
+            "document_name": "Lab report",
+            "verification": "presence",
+            "declaration_permitted": None,
+        }
+    ],
+    "presence with declaration_permitted 'yes'": [
+        {
+            "document_name": "Lab report",
+            "verification": "presence",
+            "declaration_permitted": "yes",
+        }
+    ],
+    "presence with declaration_permitted 1": [
+        {
+            "document_name": "Lab report",
+            "verification": "presence",
+            "declaration_permitted": 1,
+        }
     ],
     "null verification": [{"evidence_type": "LAB_REPORT", "verification": None}],
     "unrecognised verification": [
@@ -248,12 +289,22 @@ class MarkReadyEvidenceAssuranceTests(ReadyGateV13Base):
                 self.assertTrue(body["field_errors"]["required_evidence"])
                 self.assertTrue(body["field_errors"]["blocking_reasons"])
                 self.assert_unchanged(requirement)
+                self.assertFalse(
+                    AuditEvent.objects.filter(
+                        object_id=str(requirement.pk),
+                        action="mark_ready",
+                        outcome="success",
+                    ).exists()
+                )
 
     def test_valid_assurance_levels_and_empty_evidence_pass(self):
+        # APR-15 valid combinations: presence + false, presence + true, source_check + false.
         cases = {
-            "presence": [PRESENCE],
-            "source check (normalised spelling)": [SOURCE_CHECK],
-            "declaration permitted": [DECLARATION],
+            "presence, declaration not permitted": [PRESENCE],
+            "source check (normalised spelling), declaration not permitted": [
+                SOURCE_CHECK
+            ],
+            "presence, declaration permitted": [DECLARATION],
             "mixed with a preferred entry that has no level": [
                 PRESENCE,
                 DECLARATION,

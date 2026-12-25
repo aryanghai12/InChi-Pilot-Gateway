@@ -35,7 +35,13 @@ def make_requirement(**overrides):
         "delivery_window_start": date(2027, 1, 5),
         "mandatory_criteria": [{"criterion_id": "C1", "operator": "eq", "value": "A"}],
         "preferred_criteria": [{"criterion_id": "P1"}],
-        "required_evidence": [{"evidence_type": "TEST", "verification": "presence"}],
+        "required_evidence": [
+            {
+                "evidence_type": "TEST",
+                "verification": "presence",
+                "declaration_permitted": False,
+            }
+        ],
         "buyer_preferences": {"language": "en"},
         "requirement_status": RequirementStatus.READY_FOR_MATCHING,
         **overrides,

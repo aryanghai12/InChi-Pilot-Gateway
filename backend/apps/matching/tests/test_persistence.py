@@ -1,15 +1,23 @@
 import os
+import unittest
 from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
+from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement, BuyerRequirementVersion, RequirementStatus
 from apps.matching.models import MatchResult, MatchRun
+from apps.matching.tests.test_api import ENGINE_FACTORY, RUNS
+from apps.matching.tests.test_confirmed_failure_flow import (
+    ENGINE_AVAILABLE,
+    REQUIRE_ENGINE_TESTS,
+    _InProcessRulesEngine,
+)
 from apps.readiness.models import (
     AssessmentEvidence,
     ReadinessAssessment,
@@ -302,3 +310,72 @@ class SeedDemoCommandTests(TestCase):
         role_accounts = User.objects.filter(email__startswith="demo-")
         self.assertEqual(role_accounts.count(), 3)
         self.assertFalse(any(account.has_usable_password() for account in role_accounts))
+
+
+@unittest.skipUnless(
+    ENGINE_AVAILABLE or REQUIRE_ENGINE_TESTS,
+    "FastAPI engine dependencies are not installed.",
+)
+class SeededRequirementsUnknownHandlingTests(TestCase):
+    """ISSUE-031 (v2.2 §9.3): the real rules engine, run on the seeded records, reports an
+    unknown mandatory value as INFORMATION_REQUIRED. It never drops or fails the candidate."""
+
+    CUMIN_REQUIREMENT = "30000000-0000-4000-8000-000000000001"
+    PEPPER_REQUIREMENT = "30000000-0000-4000-8000-000000000002"
+    EXPIRED_CERTIFICATE_PRODUCT = "20000000-0000-4000-8000-000000000003"
+    DISCREPANT_CERTIFICATE_PRODUCT = "20000000-0000-4000-8000-000000000004"
+
+    def setUp(self):
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": ""}):
+            call_command("seed_demo", verbosity=0, stderr=StringIO())
+        engine_patch = patch(ENGINE_FACTORY, side_effect=_InProcessRulesEngine)
+        engine_patch.start()
+        self.addCleanup(engine_patch.stop)
+
+    def live_results(self, requirement_id):
+        requirement = BuyerRequirement.objects.get(pk=requirement_id)
+        client = APIClient()
+        client.force_authenticate(User.objects.get(email="demo-commercial-analyst@bncs.local"))
+        response = client.post(
+            RUNS,
+            {"requirement_id": requirement_id, "requirement_version": requirement.version},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.json())
+        body = response.json()
+        self.assertEqual(body["status"], MatchRun.Status.COMPLETED, body)
+        self.assertNotEqual(body["engine"], "issue_029_synthetic_fixture")
+        return {result["candidate_id"]: result for result in body["results"]}
+
+    def assert_unknown_evidence(self, requirement_id, product_id, evidence_type):
+        results = self.live_results(requirement_id)
+        self.assertIn(product_id, results, "The candidate was dropped instead of reported.")
+        result = results[product_id]
+        self.assertEqual(result["eligibility_result"], "INFORMATION_REQUIRED", result)
+        [finding] = [
+            f for f in result["mandatory_findings"] if evidence_type in f["detail"].upper()
+        ]
+        self.assertEqual(finding["outcome"], "UNKNOWN", finding)
+
+    def test_expired_mandatory_certificate_is_information_required(self):
+        self.assert_unknown_evidence(
+            self.CUMIN_REQUIREMENT,
+            self.EXPIRED_CERTIFICATE_PRODUCT,
+            "PHYTOSANITARY_CERTIFICATE",
+        )
+
+    def test_discrepant_mandatory_certificate_is_information_required(self):
+        self.assert_unknown_evidence(
+            self.PEPPER_REQUIREMENT,
+            self.DISCREPANT_CERTIFICATE_PRODUCT,
+            "QUALITY_CERTIFICATE",
+        )
+
+    def test_seeded_countries_use_one_code_format(self):
+        self.assertEqual(
+            set(Supplier.objects.values_list("country_of_registration", flat=True)), {"IN"}
+        )
+        self.assertEqual(set(Product.objects.values_list("origin", flat=True)), {"IN"})
+        self.assertEqual(
+            set(BuyerRequirement.objects.values_list("target_market", flat=True)), {"CN"}
+        )

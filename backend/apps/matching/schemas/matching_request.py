@@ -33,9 +33,11 @@ from typing import Any
 
 # Must equal ai_matching.core.constants (checked by test_contract.py).
 # 0.4.0 / r2 were finalised after PR #130 merged (v1.3-C8); 0.5.0 / r3 add the BNCS Q5
-# product type gate.
+# product type gate. r4 (contract unchanged): APR-43 clarification 1 on documents with a
+# Reviewer-confirmed failure (BNCS, 25 Dec 2026). r5 (contract unchanged): APR-15, a
+# declaration permission never sets the assurance level (NEW-34).
 CONTRACT_VERSION = "0.5.0"
-RULES_VERSION = "v2.2-rules-r3"
+RULES_VERSION = "v2.2-rules-r5"
 
 EVIDENCE_PRESENCE = "presence"
 EVIDENCE_SOURCE_CHECK = "source_check"

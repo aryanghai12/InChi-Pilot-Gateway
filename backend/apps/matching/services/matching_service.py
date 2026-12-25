@@ -205,7 +205,9 @@ def run_matching(
 
     requirement_payload = requirement_payload_from_model(requirement)
     included, excluded = prefilter_candidates(products, assessments_by_product)
-    candidates = build_candidate_payloads(included, assessments_by_product)
+    candidates = build_candidate_payloads(
+        included, assessments_by_product, requirement_payload.requirement_id
+    )
     on_date = evaluation_date or timezone.localdate()
     request = build_matching_request(
         requirement_payload, candidates, on_date, correlation_id, rules_version

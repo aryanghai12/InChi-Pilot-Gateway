@@ -357,19 +357,25 @@ def test_m4_gate_requires_referenced_evidence_record(records):
 @pytest.mark.parametrize(
     "evidence_criterion,evidence_name,expected",
     [
-        ("CR-13", "synthetic-report", 200),  # same criterion and name: linked
-        ("CR-12", "synthetic-report", 400),  # same name, different criterion
-        ("CR-13", "other-report", 400),  # same criterion, different name
+        ("CR-13", "synthetic-report", 200),  # same evidence and criterion
+        ("CR-12", "synthetic-report", 400),  # same evidence, different criterion
+        ("CR-13", "other-report", 200),  # the name is only a label
     ],
 )
 def test_m4_gate_referenced_evidence_matching_rule(
     records, evidence_criterion, evidence_name, expected
 ):
-    # Pins main's current matching rule (criterion_id AND document_name), which
-    # models.py marks UNAPPROVED; a rule change must update these cases.
+    # APR-18 / NEW-36: evidence is matched by ID and criterion, never by document name.
     assessment = records.assessment
+    evidence = EvidenceItem.objects.create(
+        supplier=assessment.supplier,
+        document_type="TEST_REPORT",
+        evidence_reference="SYN-W4",
+        document_name="synthetic-report",
+    )
     assessment.answers["CR-13"] = {
         "response": "Synthetic report",
+        "evidence_id": str(evidence.pk),
         "evidence_reference": "synthetic-report",
         "evidence_condition": "document_received_unverified",
     }
@@ -377,6 +383,9 @@ def test_m4_gate_referenced_evidence_matching_rule(
     AssessmentEvidence.objects.create(
         assessment=assessment,
         criterion_id=evidence_criterion,
+        evidence_item=evidence,
+        subject_type=evidence.subject_type,
+        subject_id=evidence.subject_id,
         document_name=evidence_name,
     )
     response = client_for(records).post(

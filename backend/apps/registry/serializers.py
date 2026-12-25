@@ -3,6 +3,11 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.demand.models import BuyerRequirement
+from apps.matching.services.request_builder import (
+    evidence_type_token,
+    mandatory_evidence_types,
+)
 from apps.readiness.models import EvidenceCondition
 from apps.registry.controlled_values import legacy_fields, normalise_unit
 from apps.registry.models import (
@@ -694,6 +699,15 @@ class EvidenceConfirmFailureSerializer(serializers.Serializer):
             "export.*, language.*) are refused (CFG-02)."
         ),
     )
+    requirement_id = serializers.PrimaryKeyRelatedField(
+        queryset=BuyerRequirement.objects.all(),
+        source="requirement",
+        pk_field=serializers.UUIDField(),
+        help_text=(
+            "The buyer requirement this failure applies to (APR-43). It must ask for this "
+            "evidence type as mandatory. Other requirements are not affected."
+        ),
+    )
     reason = StrictCharField(
         max_length=CONFIRMED_FAILURE_REASON_MAX_LENGTH,
         allow_blank=False,
@@ -732,11 +746,28 @@ class EvidenceConfirmFailureSerializer(serializers.Serializer):
                     ]
                 }
             )
+        if evidence_type_token(document_type) not in mandatory_evidence_types(
+            attrs["requirement"]
+        ):
+            raise serializers.ValidationError(
+                {
+                    "requirement_id": [
+                        f"This requirement does not ask for {document_type} as mandatory evidence."
+                    ]
+                }
+            )
         return attrs
 
 
 class ConfirmedEvidenceFailureSerializer(serializers.ModelSerializer):
-    """A stored Reviewer-confirmed evidence failure (append-only; NEW-28)."""
+    """
+    A stored Reviewer-confirmed evidence failure (append-only; NEW-28) with its scope (NEW-39).
+    A null requirement means it was confirmed before NEW-39 and no longer applies.
+    """
+
+    subject_type = serializers.ChoiceField(
+        choices=EvidenceSubjectType.choices, read_only=True, allow_blank=True
+    )
 
     evidence_item = serializers.UUIDField(source="evidence_item_id", read_only=True)
     reviewer = serializers.UUIDField(source="reviewer_id", read_only=True)
@@ -748,6 +779,11 @@ class ConfirmedEvidenceFailureSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "evidence_item",
+            "requirement",
+            "subject_type",
+            "subject_id",
+            "issue_date",
+            "expiry_date",
             "criterion_id",
             "reviewer",
             "reviewer_email",

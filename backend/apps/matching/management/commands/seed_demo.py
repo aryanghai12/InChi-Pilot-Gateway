@@ -27,6 +27,7 @@ from apps.registry.controlled_values import ProductCategoryCode
 from apps.registry.models import (
     CapacityPeriod,
     EvidenceItem,
+    EvidenceSubjectType,
     Product,
     ProductStatus,
     ProductTypeCode,
@@ -422,7 +423,15 @@ class Command(BaseCommand):
                 },
             )
 
-        for product_id, criterion_id, document_type, condition, expiry_date, evidence_id in (
+        for (
+            product_id,
+            criterion_id,
+            document_type,
+            condition,
+            expiry_date,
+            evidence_id,
+            evidence_item_id,
+        ) in (
             (
                 "20000000-0000-4000-8000-000000000003",
                 "CR-06",
@@ -430,6 +439,7 @@ class Command(BaseCommand):
                 EvidenceCondition.EXPIRED,
                 today - timedelta(days=1),
                 "70000000-0000-4000-8000-000000000001",
+                "60000000-0000-4000-8000-000000000002",
             ),
             (
                 "20000000-0000-4000-8000-000000000004",
@@ -438,6 +448,7 @@ class Command(BaseCommand):
                 EvidenceCondition.DISCREPANCY,
                 None,
                 "70000000-0000-4000-8000-000000000002",
+                "60000000-0000-4000-8000-000000000003",
             ),
         ):
             assessment = assessments[product_id]
@@ -446,6 +457,9 @@ class Command(BaseCommand):
                 defaults={
                     "assessment": assessment,
                     "criterion_id": criterion_id,
+                    "evidence_item_id": evidence_item_id,
+                    "subject_type": EvidenceSubjectType.PRODUCT,
+                    "subject_id": product_id,
                     "document_name": document_type,
                     "evidence_condition": condition,
                     "expiry_date": expiry_date,
@@ -463,6 +477,7 @@ class Command(BaseCommand):
             }
             if not is_incomplete:
                 evidence["verification"] = "presence"
+                evidence["declaration_permitted"] = False  # APR-15 (NEW-34)
             requirement, _ = BuyerRequirement.objects.update_or_create(
                 id=values["id"],
                 defaults={

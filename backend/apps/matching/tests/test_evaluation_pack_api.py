@@ -162,6 +162,7 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
                     "document_name": EVIDENCE_TYPE,
                     "is_mandatory": True,
                     "verification": "presence",
+                    "declaration_permitted": False,
                 }
             ],
         )
