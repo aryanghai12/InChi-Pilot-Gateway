@@ -4,5 +4,5 @@
     "strict": true, "noEmit": true, "allowJs": true, "checkJs": false,
     "types": ["node"]
   },
-  "include": ["playwright.config.ts", "tests/**/*.ts", "support/**/*.ts", "support/environment.mjs"]
+  "include": ["playwright.config.ts", "seeded.config.ts", "seeded/**/*.ts", "tests/**/*.ts", "support/**/*.ts", "support/environment.mjs"]
 }

@@ -1047,3 +1047,87 @@ class TestReviewerDecision(decisions.DispositionApiBase):
             actor=self.reviewer,
             reason="Synthetic eligibility checked",
         ).exists()
+
+
+@pytest.mark.parametrize(
+    "code,expected",
+    [
+        ("CUMIN_SEEDS", "ELIGIBLE"),
+        ("BLACK_PEPPER", "NOT_ELIGIBLE"),
+        ("", "NOT_ELIGIBLE"),
+        ("cumin_seeds", "NOT_ELIGIBLE"),
+    ],
+)
+def test_new38_product_type_gate(engine_api, code, expected):
+    payload = match_request_payload(
+        candidates=[candidate_payload(1, product_type_code=code)]
+    )
+    response = engine_api.post("/match", json=payload)
+    assert response.status_code == 200, response.text
+    [result] = response.json()["results"]
+    assert result["eligibility_result"] == expected
+    [rule] = [r for r in result["mandatory_findings"] if r["rule"] == "PRODUCT_TYPE"]
+    assert rule["criterion_key"] == "product_type_code"
+    assert rule["outcome"] == ("PASS" if expected == "ELIGIBLE" else "FAIL")
+
+
+@pytest.mark.parametrize(
+    "second,expected",
+    [
+        (None, "FAIL"),
+        ("EXPIRED", "UNKNOWN"),
+        ("THIRD_PARTY_REPORT_SOURCE_CHECKED", "PASS"),
+    ],
+)
+def test_new39_all_documents_must_fail_for_evidence_failure(second, expected):
+    checked = {
+        "evidence_type": "TEST_REPORT",
+        "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+    }
+    revoked = {
+        **checked,
+        "reviewer_confirmed_failure": {
+            "reason": "Synthetic issuer revocation",
+            "audit_event_id": str(uuid.uuid4()),
+        },
+    }
+    documents = [revoked]
+    if second:
+        documents.append({**checked, "condition": second})
+    for order in (documents, documents[::-1]):
+        [result] = run([candidate_payload(1, evidence=order)]).results
+        assert finding(result, "evidence.TEST_REPORT").outcome == expected
+        assert (
+            result.eligibility_result
+            == {
+                "FAIL": "NOT_ELIGIBLE",
+                "PASS": "ELIGIBLE",
+                "UNKNOWN": "INFORMATION_REQUIRED",
+            }[expected]
+        )
+
+
+@pytest.mark.parametrize(
+    "level,allowed,outcome",
+    [
+        (None, True, "UNKNOWN"),
+        ("presence", False, "UNKNOWN"),
+        ("presence", True, "PASS"),
+    ],
+)
+def test_new34_self_declaration_never_supplies_a_missing_level(level, allowed, outcome):
+    criterion = {
+        "evidence_type": "TEST_REPORT",
+        "classification": "mandatory",
+        "declaration_permitted": allowed,
+    }
+    if level:
+        criterion["verification"] = level
+    document = {"evidence_type": "TEST_REPORT", "condition": "SELF_DECLARED"}
+    [result] = run(
+        [candidate_payload(1, evidence=[document])], evidence_criteria=[criterion]
+    ).results
+    assert finding(result, "evidence.TEST_REPORT").outcome == outcome
+    assert result.eligibility_result == (
+        "ELIGIBLE" if outcome == "PASS" else "INFORMATION_REQUIRED"
+    )
