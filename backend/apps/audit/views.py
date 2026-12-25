@@ -4,7 +4,7 @@ M10 Audit history read API (IF-06 read side, Baseline v2.2 SCR-07).
 GET only. There is no create, update or delete path (M10-AC2): unsupported methods
 return 405.
 
-Access (UNAPPROVED, D-09): policy "audit_event" lets Platform Admin, Commercial Analyst and
+Access (D-09, approved as built, APR-02): policy "audit_event" lets Platform Admin, Commercial Analyst and
 Reviewer read. Platform Admin sees every event. Other roles see only events on business
 records (policy.BUSINESS_AUDIT_OBJECT_TYPES). Authentication ("login"), account-management
 ("user") and access-denial ("access_control") events are never returned to them, in the list
@@ -101,7 +101,7 @@ def parse_date_bound(value, param, *, end_of_day):
             "Commercial Analyst and Reviewer see only business-record events (supplier, product, "
             "evidenceitem, readinessassessment, assessmentevidence, buyerrequirement, and the planned "
             "matching types); login, user and access_control events are Platform Admin only and are "
-            "never returned to other roles. Role scoping is UNAPPROVED (D-09)."
+            "never returned to other roles. Role scoping follows the approved matrix (APR-02)."
         ),
         parameters=AUDIT_LIST_PARAMETERS,
     ),

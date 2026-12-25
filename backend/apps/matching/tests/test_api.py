@@ -1,7 +1,7 @@
 """
 M6 match-run API (IF-08): POST/GET /api/v1/matching/runs/ and POST .../{id}/retry/.
 
-Covers per-role access (policy "match_run", UNAPPROVED D-09), completed and failed runs (D-26),
+Covers per-role access (policy "match_run", APR-02), completed and failed runs (D-26),
 blocked preconditions (v2.2 AC-12, v1.3-C4), version conflicts, the CFG-05 / v1.3-C1 prefilter
 report (NEW-31), retry independence and immutability (AC-21), filters and query counts.
 The rules engine is replaced by a stub that answers each request it receives.
@@ -167,7 +167,7 @@ class MatchRunApiBase(TestCase):
 
 
 class MatchRunAccessTests(MatchRunApiBase):
-    """Per-role allow / deny on every endpoint (policy "match_run", UNAPPROVED D-09)."""
+    """Per-role allow / deny on every endpoint (policy "match_run", APR-02)."""
 
     def test_anonymous_gets_401_everywhere(self):
         run_id = self.start().json()["id"]

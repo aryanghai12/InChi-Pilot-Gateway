@@ -1,9 +1,9 @@
 """
 M9 Dashboard summary API (IF-07, Baseline v2.2 SCR-01).
 
-Metric definitions (M9-AC2). UNAPPROVED: filters pending formal confirmation of
-metric definitions (D-08) per AGENTS.md §B rule 9. Every figure is a live query
-on stored records; nothing is cached, estimated or hard-coded (M9-AC3).
+Metric definitions (M9-AC2): D-08 is decided (SCR-01; readiness count APR-17, 23 Dec 2026).
+Every figure is a live query on stored records; nothing is cached, estimated or hard-coded
+(M9-AC3).
 
 | Field                      | Source            | Filter / exclusion                                              |
 |----------------------------|-------------------|-----------------------------------------------------------------|
@@ -49,7 +49,7 @@ from apps.demand.models import BuyerRequirement, RequirementStatus
 from apps.readiness.models import ReadinessAssessment, ReadinessOutcome, WorkflowState
 from apps.registry.models import Product, Supplier, SupplierStatus
 
-WORK_QUEUE_LIMIT = 20  # UNAPPROVED (D-08): queue size pending SCR-01 confirmation
+WORK_QUEUE_LIMIT = 20  # D-08 / APR-17: 20 rows, newest first
 
 NEEDS_REVIEW_STATES = (WorkflowState.SUBMITTED, WorkflowState.UNDER_REVIEW)
 OPEN_ASSESSMENT_STATES = (*NEEDS_REVIEW_STATES, WorkflowState.INFORMATION_REQUIRED)
@@ -58,7 +58,7 @@ OPEN_REQUIREMENT_STATES = (
     RequirementStatus.READY_FOR_MATCHING,
 )
 
-# Suggested next step per state (SCR-01 "Action" column). UNAPPROVED (D-08).
+# Suggested next step per state (SCR-01 "Action" column; D-08).
 ASSESSMENT_ACTIONS = {
     WorkflowState.SUBMITTED: "start_review",
     WorkflowState.UNDER_REVIEW: "complete_review",
@@ -210,7 +210,7 @@ class DashboardSummaryView(APIView):
         summary="Dashboard Summary",
         description=(
             "Current-state counts and a bounded work queue built from live records (Baseline v2.2 SCR-01). "
-            "Metric filters are UNAPPROVED pending D-08. No readiness score, match percentage, match count or "
+            "Metric definitions follow D-08 (SCR-01, APR-17). No readiness score, match percentage, match count or "
             "opportunity count is returned."
         ),
         responses={
