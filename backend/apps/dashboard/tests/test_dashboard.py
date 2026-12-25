@@ -160,6 +160,7 @@ class DashboardSummaryTests(DashboardTestBase):
             "suppliers_by_status",
             "assessments_by_state",
             "readiness_outcomes",
+            "readiness_outcomes_history",
             "requirements_by_status",
         ):
             for value in data[group].values():
@@ -488,3 +489,41 @@ class CurrentReadinessPerProductTests(DashboardTestBase):
     def test_a_review_without_products_is_not_counted(self):
         self.review(ReadinessOutcome.READY_FOR_MATCHING)
         self.assert_outcomes()
+        self.assert_history()
+
+    def assert_history(self, **expected):
+        self.assertEqual(
+            self.get_summary()["readiness_outcomes_history"],
+            {**dict.fromkeys(ReadinessOutcome.values, 0), **expected},
+        )
+
+    def test_history_counts_only_the_reviews_before_the_latest_one(self):
+        self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a, self.b)
+        self.assert_history()
+
+        self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        self.assert_history(information_required=1)
+
+        # One earlier review of two products counts for each; B still has only its latest.
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
+        self.assert_history(information_required=2)
+        self.assert_outcomes(ready_for_matching=1, information_required=1)
+
+        # Work that is not a completed review is neither current status nor history. An
+        # archived assessment keeps its outcome but is no longer Review Complete.
+        self.review(
+            ReadinessOutcome.NOT_CURRENTLY_ELIGIBLE,
+            self.a,
+            state=WorkflowState.ARCHIVED,
+        )
+        self.review(None, self.a, state=WorkflowState.DRAFT)
+        self.review(None, self.b, state=WorkflowState.UNDER_REVIEW)
+        self.assert_history(information_required=2)
+
+    def test_history_excludes_archived_suppliers(self):
+        self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
+        self.assert_history(information_required=1)
+        self.supplier.record_status = SupplierStatus.ARCHIVED
+        self.supplier.save()
+        self.assert_history()

@@ -14,6 +14,8 @@ Every figure is a live query on stored records; nothing is cached, estimated or 
 | assessments_by_state       | ReadinessAssessment | grouped by workflow_state; supplier not archived              |
 | readiness_outcomes         | Product           | outcome of the product's latest review_complete assessment,     |
 |                            |                   | grouped; never-reviewed products and archived suppliers excluded |
+| readiness_outcomes_history | Product reviews   | outcome of every earlier review_complete assessment of a        |
+|                            |                   | product, grouped; its latest one and archived suppliers excluded |
 | open_requirements          | BuyerRequirement  | requirement_status in (draft, ready_for_matching)               |
 | requirements_by_status     | BuyerRequirement  | all records, grouped by requirement_status                      |
 | work_queue                 | both              | open assessments (submitted, under_review, information_required)|
@@ -27,7 +29,10 @@ suppliers_by_status reports archived suppliers (as its own "archived" count). Re
 are not linked to suppliers and are unaffected.
 
 readiness_outcomes counts products: each product once, by its latest completed review (APR-17,
-BNCS, 23 Dec 2026; NEW-35). Earlier reviews are history and are not counted. Every other
+BNCS, 23 Dec 2026; NEW-35). Earlier reviews are history: readiness_outcomes_history counts them
+apart, once per product and review (review outcomes, not unique products), and they are never
+added to current status. UNAPPROVED: this is the team's proposed interpretation, agreed with
+Adrika on 25 Dec 2026; BNCS asked for history separately but did not define how to count it. Every other
 assessment figure counts records: a supplier with two assessments adds two. Excluded by SCR-01 scope (Adrika, 29 Nov 2026): numeric readiness
 averages, match percentages or counts, and opportunity counts (D-24).
 
@@ -43,7 +48,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import RolePermission
-from apps.dashboard.queries import products_with_current_outcome
+from apps.dashboard.queries import (
+    earlier_completed_reviews,
+    products_with_current_outcome,
+)
 from apps.dashboard.serializers import DashboardSummarySerializer
 from apps.demand.models import BuyerRequirement, RequirementStatus
 from apps.readiness.models import ReadinessAssessment, ReadinessOutcome, WorkflowState
@@ -186,6 +194,11 @@ def build_dashboard_summary(now=None):
         "readiness_outcomes": counts_by(
             products_with_current_outcome(),
             "current_outcome",
+            ReadinessOutcome.choices,
+        ),
+        "readiness_outcomes_history": counts_by(
+            earlier_completed_reviews(),
+            "readinessassessment__readiness_outcome",
             ReadinessOutcome.choices,
         ),
         "open_requirements": requirements.filter(

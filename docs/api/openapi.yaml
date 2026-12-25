@@ -2842,6 +2842,8 @@ components:
           $ref: '#/components/schemas/AssessmentsByState'
         readiness_outcomes:
           $ref: '#/components/schemas/ReadinessOutcomeCounts'
+        readiness_outcomes_history:
+          $ref: '#/components/schemas/ReadinessOutcomeHistoryCounts'
         open_requirements:
           type: integer
           minimum: 0
@@ -2860,6 +2862,7 @@ components:
       - generated_at
       - open_requirements
       - readiness_outcomes
+      - readiness_outcomes_history
       - requirements_by_status
       - suppliers_by_status
       - total_products
@@ -4774,6 +4777,29 @@ components:
         * `ready_for_matching` - Ready for matching
         * `information_required` - Information required
         * `not_currently_eligible` - Not currently eligible
+    ReadinessOutcomeHistoryCounts:
+      type: object
+      description: 'History, not current status: earlier Review Complete assessments
+        per outcome, counted once per product and review. Each product''s latest review
+        is left out (it is in readiness_outcomes), and so are products of archived
+        suppliers. Show it in a separate, labelled section and never add it to readiness_outcomes.'
+      properties:
+        ready_for_matching:
+          type: integer
+          minimum: 0
+          description: Count of 'Ready for matching'.
+        information_required:
+          type: integer
+          minimum: 0
+          description: Count of 'Information required'.
+        not_currently_eligible:
+          type: integer
+          minimum: 0
+          description: Count of 'Not currently eligible'.
+      required:
+      - information_required
+      - not_currently_eligible
+      - ready_for_matching
     RequirementStatusEnum:
       enum:
       - draft
