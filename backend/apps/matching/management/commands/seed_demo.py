@@ -11,7 +11,11 @@ from django.utils import timezone
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.audit.services import record_event
-from apps.demand.models import BuyerRequirement, BuyerRequirementVersion, RequirementStatus
+from apps.demand.models import (
+    BuyerRequirement,
+    BuyerRequirementVersion,
+    RequirementStatus,
+)
 from apps.matching.models import MatchResult, MatchRun
 from apps.matching.services.persister import DjangoMatchRunPersister
 from apps.matching.services.result_handler import MatchResultRecord, MatchRunRecord
@@ -146,8 +150,7 @@ ASSESSMENT_IDS = {
 }
 
 RUN_IDS = tuple(
-    _sequence_uuid("50000000-0000-4000-8000-000000000001", index)
-    for index in range(7)
+    _sequence_uuid("50000000-0000-4000-8000-000000000001", index) for index in range(7)
 )
 LEGACY_PHASE_TWO_RUN_ID = "50000000-0000-4000-8000-000000000006"
 PRODUCT_TYPE_RUN_ID = "50000000-0000-4000-8000-000000000007"
@@ -228,17 +231,23 @@ class Command(BaseCommand):
             assessments = self._seed_assessments(products, users)
             self._seed_evidence(products, assessments)
             requirements = self._seed_requirements(users[Role.COMMERCIAL_ANALYST])
-            self._seed_runs(requirements, products, assessments, users[Role.COMMERCIAL_ANALYST])
+            self._seed_runs(
+                requirements, products, assessments, users[Role.COMMERCIAL_ANALYST]
+            )
 
         if password is None:
-            self.stderr.write(self.style.WARNING(
-                "DEMO_USER_PASSWORD is not set. Demo role accounts have unusable passwords; "
-                "set the variable and rerun seed_demo to enable login."
-            ))
-        self.stdout.write(self.style.SUCCESS(
-            "ISSUE-029 demo data is ready: 3 suppliers, 6 products, 3 requirements, "
-            "7 match runs, and one account for each implemented role."
-        ))
+            self.stderr.write(
+                self.style.WARNING(
+                    "DEMO_USER_PASSWORD is not set. Demo role accounts have unusable passwords; "
+                    "set the variable and rerun seed_demo to enable login."
+                )
+            )
+        self.stdout.write(
+            self.style.SUCCESS(
+                "ISSUE-029 demo data is ready: 3 suppliers, 6 products, 3 requirements, "
+                "7 match runs, and one account for each implemented role."
+            )
+        )
 
     def _seed_users(self, password):
         users = {}
@@ -292,14 +301,14 @@ class Command(BaseCommand):
                     "record_status": ProductStatus.ACTIVE,
                     "origin": "IN",
                     "specifications": values["name"],
-                    "moq_value": Decimal("1"),
+                    "moq_value": Decimal(1),
                     "moq_unit": "METRIC_TONNE",
                     "price_min": Decimal(values["price_min"]),
                     "price_max": Decimal(values["price_max"]),
                     "currency": "USD",
                     "price_basis": "FOB",
                     "price_unit": "METRIC_TONNE",
-                    "capacity_quantity": Decimal("10"),
+                    "capacity_quantity": Decimal(10),
                     "capacity_unit": "METRIC_TONNE",
                     "capacity_period": CapacityPeriod.MONTH,
                     "lead_time_value": 15,
@@ -324,22 +333,24 @@ class Command(BaseCommand):
                 "and assessment before reseeding."
             )
 
-        linked_product_ids = set(
+        linked_product_ids = {
             str(product_id)
             for product_id in assessment.linked_products.values_list("id", flat=True)
-        )
+        }
         if not (
             str(product.supplier_id) == SUPPLIERS[2][0]
             and product.product_name == "Synthetic Phase 2 candidate"
             and product.product_category == "Textiles"
-            and product.description == "Synthetic product record for ISSUE-029 demonstration."
+            and product.description
+            == "Synthetic product record for ISSUE-029 demonstration."
             and product.specifications == "Synthetic Phase 2 candidate"
             and product.version == 1
             and assessment.supplier_id == product.supplier_id
             and assessment.workflow_state == WorkflowState.REVIEW_COMPLETE
             and assessment.readiness_outcome == ReadinessOutcome.READY_FOR_MATCHING
             and assessment.submission_notes == "Synthetic ISSUE-029 demo assessment."
-            and assessment.reviewer_notes == "Synthetic demo assessment; not a real supplier review."
+            and assessment.reviewer_notes
+            == "Synthetic demo assessment; not a real supplier review."
             and linked_product_ids == {str(product.id)}
             and not assessment.evidence_items.exists()
             and not product.evidence_items.exists()
@@ -410,7 +421,13 @@ class Command(BaseCommand):
                 None,
             ),
         )
-        for evidence_id, product_id, document_type, review_status, expiry_date in evidence_definitions:
+        for (
+            evidence_id,
+            product_id,
+            document_type,
+            review_status,
+            expiry_date,
+        ) in evidence_definitions:
             product = products[product_id]
             EvidenceItem.objects.update_or_create(
                 id=evidence_id,
@@ -492,9 +509,9 @@ class Command(BaseCommand):
                     "product_category": ProductCategoryCode.AGRICULTURE_FOOD,
                     "product_type_code": values["product_type_code"],
                     "product_specifications": values["product"],
-                    "quantity_value": Decimal("5"),
+                    "quantity_value": Decimal(5),
                     "quantity_unit": "METRIC_TONNE",
-                    "target_price_min": Decimal("700"),
+                    "target_price_min": Decimal(700),
                     "target_price_max": Decimal(values["price_max"]),
                     "currency_code": "USD",
                     "price_basis": "FOB",
@@ -516,7 +533,10 @@ class Command(BaseCommand):
         requirement.refresh_from_db()
         latest = requirement.versions.order_by("-version").first()
         if latest is not None:
-            if (latest.version, latest.content) == (requirement.version, requirement.content()):
+            if (latest.version, latest.content) == (
+                requirement.version,
+                requirement.content(),
+            ):
                 return
             requirement.version = max(latest.version, requirement.version) + 1
             requirement.save(update_fields=["version", "updated_at"])
@@ -619,39 +639,52 @@ class Command(BaseCommand):
             if "excluded" in spec:
                 excluded_product_id, reason_code, detail = spec["excluded"]
                 excluded_product = products[excluded_product_id]
-                excluded = ({
-                    "candidate_id": str(excluded_product.id),
-                    "supplier_id": str(excluded_product.supplier_id),
-                    "reason_code": reason_code,
-                    "detail": detail,
-                },)
+                excluded = (
+                    {
+                        "candidate_id": str(excluded_product.id),
+                        "supplier_id": str(excluded_product.supplier_id),
+                        "reason_code": reason_code,
+                        "detail": detail,
+                    },
+                )
             record = MatchRunRecord(
                 status="completed",
                 engine=SYNTHETIC_ENGINE,
                 rules_version=SYNTHETIC_RULES_VERSION,
-                evaluation_date=existing.evaluation_date if existing else timezone.localdate(),
+                evaluation_date=existing.evaluation_date
+                if existing
+                else timezone.localdate(),
                 requirement_id=str(requirement.id),
-                requirement_version=existing.requirement_version if existing else requirement.version,
+                requirement_version=existing.requirement_version
+                if existing
+                else requirement.version,
                 actor_id=str(actor.id),
                 correlation_id=f"DEMO-ISSUE-029-{index + 1:02d}",
                 started_at=now,
                 finished_at=now,
                 candidates_submitted=len(included_ids),
                 candidates_eligible=int(spec["eligibility"] == "ELIGIBLE"),
-                candidates_information_required=int(spec["eligibility"] == "INFORMATION_REQUIRED"),
+                candidates_information_required=int(
+                    spec["eligibility"] == "INFORMATION_REQUIRED"
+                ),
                 candidates_not_eligible=int(spec["eligibility"] == "NOT_ELIGIBLE"),
                 input_versions=input_versions,
-                run_warnings=("Synthetic fixture data; not a live matching evaluation.",),
+                run_warnings=(
+                    "Synthetic fixture data; not a live matching evaluation.",
+                ),
                 results=(result,),
                 excluded_candidates=excluded,
                 supplier_status_mapping_version=SUPPLIER_STATUS_MAPPING_VERSION,
             )
             run, created = self._save_or_verify_run(persister, record, run_id)
-            if created or not AuditEvent.objects.filter(
-                action="match_run",
-                object_id=str(run.id),
-                correlation_id=record.correlation_id,
-            ).exists():
+            if (
+                created
+                or not AuditEvent.objects.filter(
+                    action="match_run",
+                    object_id=str(run.id),
+                    correlation_id=record.correlation_id,
+                ).exists()
+            ):
                 record_event(
                     actor=actor,
                     action="match_run",
@@ -693,11 +726,13 @@ class Command(BaseCommand):
             and existing.engine == record.engine
             and existing.rules_version == record.rules_version
             and existing.evaluation_date == record.evaluation_date
-            and (str(existing.actor_id) if existing.actor_id is not None else None) == record.actor_id
+            and (str(existing.actor_id) if existing.actor_id is not None else None)
+            == record.actor_id
             and existing.correlation_id == record.correlation_id
             and existing.candidates_submitted == record.candidates_submitted
             and existing.candidates_eligible == record.candidates_eligible
-            and existing.candidates_information_required == record.candidates_information_required
+            and existing.candidates_information_required
+            == record.candidates_information_required
             and existing.candidates_not_eligible == record.candidates_not_eligible
             and existing.input_versions == list(record.input_versions)
             and existing.error_code == record.error_code
@@ -705,7 +740,8 @@ class Command(BaseCommand):
             and existing.error_reference == record.error_reference
             and existing.run_warnings == list(record.run_warnings)
             and existing.excluded_candidates == list(record.excluded_candidates)
-            and existing.supplier_status_mapping_version == record.supplier_status_mapping_version
+            and existing.supplier_status_mapping_version
+            == record.supplier_status_mapping_version
         )
         if not run_matches and self._is_legacy_phase_two_run(
             existing,
@@ -762,12 +798,14 @@ class Command(BaseCommand):
         expected_results,
         stored_results,
     ):
-        legacy_exclusion = [{
-            "candidate_id": LEGACY_PHASE_TWO_PRODUCT_ID,
-            "supplier_id": SUPPLIERS[2][0],
-            "reason_code": "category_not_active",
-            "detail": "The product category is inactive for the MVP and was not evaluated.",
-        }]
+        legacy_exclusion = [
+            {
+                "candidate_id": LEGACY_PHASE_TWO_PRODUCT_ID,
+                "supplier_id": SUPPLIERS[2][0],
+                "reason_code": "category_not_active",
+                "detail": "The product category is inactive for the MVP and was not evaluated.",
+            }
+        ]
         legacy_input_versions = [
             item
             for item in existing.input_versions
@@ -790,12 +828,15 @@ class Command(BaseCommand):
             and existing.engine == record.engine
             and existing.rules_version == record.rules_version
             and existing.evaluation_date == record.evaluation_date
-            and (str(existing.actor_id) if existing.actor_id is not None else None) == record.actor_id
+            and (str(existing.actor_id) if existing.actor_id is not None else None)
+            == record.actor_id
             and existing.correlation_id == record.correlation_id
             and existing.candidates_eligible == record.candidates_eligible
-            and existing.candidates_information_required == record.candidates_information_required
+            and existing.candidates_information_required
+            == record.candidates_information_required
             and existing.candidates_not_eligible == record.candidates_not_eligible
             and existing.run_warnings == list(record.run_warnings)
-            and existing.supplier_status_mapping_version == record.supplier_status_mapping_version
+            and existing.supplier_status_mapping_version
+            == record.supplier_status_mapping_version
             and stored_results == expected_results
         )

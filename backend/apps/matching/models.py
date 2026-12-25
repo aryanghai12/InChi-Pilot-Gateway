@@ -1,4 +1,5 @@
 import uuid
+from typing import ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -51,12 +52,16 @@ class MatchRun(models.Model):
     error_reference = models.CharField(max_length=100, blank=True, default="")
     run_warnings = models.JSONField(default=list, blank=True)
     excluded_candidates = models.JSONField(default=list, blank=True)
-    supplier_status_mapping_version = models.CharField(max_length=100, blank=True, default="")
+    supplier_status_mapping_version = models.CharField(
+        max_length=100, blank=True, default=""
+    )
 
     class Meta:
-        ordering = ["-started_at"]
-        indexes = [
-            models.Index(fields=["requirement", "-started_at"], name="matching_run_req_date_idx"),
+        ordering: ClassVar[list] = ["-started_at"]
+        indexes: ClassVar[list] = [
+            models.Index(
+                fields=["requirement", "-started_at"], name="matching_run_req_date_idx"
+            ),
         ]
 
     def save(self, *args, **kwargs):
@@ -90,7 +95,9 @@ class MatchResult(models.Model):
     assessment_id = models.CharField(max_length=64, null=True, blank=True)
     assessment_version = models.PositiveIntegerField(null=True, blank=True)
     readiness_outcome = models.CharField(max_length=50, null=True, blank=True)
-    eligibility_result = models.CharField(max_length=30, choices=EligibilityResult.choices, db_index=True)
+    eligibility_result = models.CharField(
+        max_length=30, choices=EligibilityResult.choices, db_index=True
+    )
     mandatory_findings = models.JSONField(default=list)
     preferences_evaluated = models.BooleanField(default=False)
     preference_findings = models.JSONField(default=list, blank=True)
@@ -100,9 +107,11 @@ class MatchResult(models.Model):
     warnings = models.JSONField(default=list, blank=True)
 
     class Meta:
-        ordering = ["id"]
-        constraints = [
-            models.UniqueConstraint(fields=["run", "candidate_id"], name="matching_run_candidate_unique"),
+        ordering: ClassVar[list] = ["id"]
+        constraints: ClassVar[list] = [
+            models.UniqueConstraint(
+                fields=["run", "candidate_id"], name="matching_run_candidate_unique"
+            ),
         ]
 
     def __str__(self):
@@ -145,8 +154,8 @@ class MatchDisposition(models.Model):
     )
 
     class Meta:
-        ordering = ["match_result", "version"]
-        constraints = [
+        ordering: ClassVar[list] = ["match_result", "version"]
+        constraints: ClassVar[list] = [
             models.CheckConstraint(
                 condition=models.Q(reason__regex=r"\S"),
                 name="matching_disposition_reason_nonempty",

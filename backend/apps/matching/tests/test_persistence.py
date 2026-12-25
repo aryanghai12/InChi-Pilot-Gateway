@@ -10,7 +10,11 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
-from apps.demand.models import BuyerRequirement, BuyerRequirementVersion, RequirementStatus
+from apps.demand.models import (
+    BuyerRequirement,
+    BuyerRequirementVersion,
+    RequirementStatus,
+)
 from apps.matching.models import MatchResult, MatchRun
 from apps.matching.schemas.matching_response import MATCHING_RULES
 from apps.matching.tests.test_api import ENGINE_FACTORY, RUNS
@@ -74,7 +78,8 @@ class SeedDemoCommandTests(TestCase):
             self.assertEqual(MatchResult.objects.count(), 7)
             self.assertTrue(
                 all(
-                    "Synthetic fixture data; not a live matching evaluation." in run.run_warnings
+                    "Synthetic fixture data; not a live matching evaluation."
+                    in run.run_warnings
                     for run in MatchRun.objects.all()
                 )
             )
@@ -104,12 +109,22 @@ class SeedDemoCommandTests(TestCase):
             )
             self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
             self.assertEqual(AssessmentEvidence.objects.count(), 2)
-            self.assertEqual(EvidenceItem.objects.filter(review_status="expired").count(), 1)
-            self.assertEqual(EvidenceItem.objects.filter(review_status="discrepancy").count(), 1)
+            self.assertEqual(
+                EvidenceItem.objects.filter(review_status="expired").count(), 1
+            )
+            self.assertEqual(
+                EvidenceItem.objects.filter(review_status="discrepancy").count(), 1
+            )
 
-            supplier_one_cumin = Product.objects.get(pk="20000000-0000-4000-8000-000000000001")
-            supplier_one_pepper = Product.objects.get(pk="20000000-0000-4000-8000-000000000002")
-            self.assertEqual(supplier_one_cumin.supplier_id, supplier_one_pepper.supplier_id)
+            supplier_one_cumin = Product.objects.get(
+                pk="20000000-0000-4000-8000-000000000001"
+            )
+            supplier_one_pepper = Product.objects.get(
+                pk="20000000-0000-4000-8000-000000000002"
+            )
+            self.assertEqual(
+                supplier_one_cumin.supplier_id, supplier_one_pepper.supplier_id
+            )
             self.assertTrue(supplier_one_cumin.readiness_assessments.exists())
             self.assertFalse(supplier_one_pepper.readiness_assessments.exists())
 
@@ -122,20 +137,36 @@ class SeedDemoCommandTests(TestCase):
             self.assertEqual(incomplete.requirement_status, RequirementStatus.DRAFT)
             self.assertFalse(incomplete.match_runs.exists())
 
-            no_assessment_run = MatchRun.objects.get(pk="50000000-0000-4000-8000-000000000001")
-            self.assertEqual(no_assessment_run.excluded_candidates[0]["reason_code"], "no_review_complete_assessment")
-            self.assertFalse(
-                MatchResult.objects.filter(candidate_id="20000000-0000-4000-8000-000000000007").exists()
+            no_assessment_run = MatchRun.objects.get(
+                pk="50000000-0000-4000-8000-000000000001"
             )
-            final_demo_run = MatchRun.objects.get(pk="50000000-0000-4000-8000-000000000006")
+            self.assertEqual(
+                no_assessment_run.excluded_candidates[0]["reason_code"],
+                "no_review_complete_assessment",
+            )
+            self.assertFalse(
+                MatchResult.objects.filter(
+                    candidate_id="20000000-0000-4000-8000-000000000007"
+                ).exists()
+            )
+            final_demo_run = MatchRun.objects.get(
+                pk="50000000-0000-4000-8000-000000000006"
+            )
             self.assertEqual(final_demo_run.candidates_submitted, 1)
             self.assertEqual(final_demo_run.excluded_candidates, [])
             self.assertEqual(len(final_demo_run.input_versions), 1)
 
             role_accounts = User.objects.filter(email__startswith="demo-")
             self.assertEqual(role_accounts.count(), 3)
-            self.assertEqual(set(role_accounts.values_list("role", flat=True)), set(Role.values))
-            self.assertTrue(all(account.check_password("Synthetic-Demo-Pass-029!") for account in role_accounts))
+            self.assertEqual(
+                set(role_accounts.values_list("role", flat=True)), set(Role.values)
+            )
+            self.assertTrue(
+                all(
+                    account.check_password("Synthetic-Demo-Pass-029!")
+                    for account in role_accounts
+                )
+            )
 
             initial_counts = (
                 Supplier.objects.count(),
@@ -209,13 +240,21 @@ class SeedDemoCommandTests(TestCase):
             }
             run.input_versions = [*run.input_versions, legacy_input]
             run.candidates_submitted = 2
-            run.excluded_candidates = [{
-                "candidate_id": str(product.id),
-                "supplier_id": str(supplier.id),
-                "reason_code": "category_not_active",
-                "detail": "The product category is inactive for the MVP and was not evaluated.",
-            }]
-            run.save(update_fields=["input_versions", "candidates_submitted", "excluded_candidates"])
+            run.excluded_candidates = [
+                {
+                    "candidate_id": str(product.id),
+                    "supplier_id": str(supplier.id),
+                    "reason_code": "category_not_active",
+                    "detail": "The product category is inactive for the MVP and was not evaluated.",
+                }
+            ]
+            run.save(
+                update_fields=[
+                    "input_versions",
+                    "candidates_submitted",
+                    "excluded_candidates",
+                ]
+            )
 
             call_command("seed_demo", verbosity=0)
 
@@ -237,8 +276,12 @@ class SeedDemoCommandTests(TestCase):
 
             legacy_run = MatchRun.objects.get(pk="50000000-0000-4000-8000-000000000003")
             legacy_result = legacy_run.results.get()
-            self.assertEqual(legacy_result.candidate_id, "20000000-0000-4000-8000-000000000005")
-            self.assertEqual(legacy_result.mandatory_findings[0]["rule"], "COMMERCIAL_FIT")
+            self.assertEqual(
+                legacy_result.candidate_id, "20000000-0000-4000-8000-000000000005"
+            )
+            self.assertEqual(
+                legacy_result.mandatory_findings[0]["rule"], "COMMERCIAL_FIT"
+            )
 
             Product.objects.update(product_type_code="")
             BuyerRequirement.objects.update(product_type_code="")
@@ -246,29 +289,39 @@ class SeedDemoCommandTests(TestCase):
             call_command("seed_demo", verbosity=0)
 
         self.assertEqual(Product.objects.exclude(product_type_code="").count(), 6)
-        self.assertEqual(BuyerRequirement.objects.exclude(product_type_code="").count(), 3)
+        self.assertEqual(
+            BuyerRequirement.objects.exclude(product_type_code="").count(), 3
+        )
         self.assertEqual(MatchRun.objects.count(), 7)
         self.assertEqual(MatchResult.objects.count(), 7)
         self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
 
         legacy_run.refresh_from_db()
         legacy_result.refresh_from_db()
-        self.assertEqual(legacy_result.candidate_id, "20000000-0000-4000-8000-000000000005")
+        self.assertEqual(
+            legacy_result.candidate_id, "20000000-0000-4000-8000-000000000005"
+        )
         self.assertEqual(legacy_result.mandatory_findings[0]["rule"], "COMMERCIAL_FIT")
         self.assertEqual(legacy_result.eligibility_result, "NOT_ELIGIBLE")
 
         mismatch_run = MatchRun.objects.get(pk="50000000-0000-4000-8000-000000000007")
         mismatch_result = mismatch_run.results.get()
         self.assertEqual(mismatch_run.requirement.product_type_code, "CUMIN_SEEDS")
-        self.assertEqual(mismatch_result.candidate_id, "20000000-0000-4000-8000-000000000006")
+        self.assertEqual(
+            mismatch_result.candidate_id, "20000000-0000-4000-8000-000000000006"
+        )
         self.assertEqual(mismatch_result.mandatory_findings[0]["rule"], "PRODUCT_TYPE")
 
     def test_seed_demo_keeps_version_history(self):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
             call_command("seed_demo", verbosity=0)
             call_command("seed_demo", verbosity=0)
-            requirement = BuyerRequirement.objects.get(pk="30000000-0000-4000-8000-000000000001")
-            self.assertEqual(list(requirement.versions.values_list("version", flat=True)), [1])
+            requirement = BuyerRequirement.objects.get(
+                pk="30000000-0000-4000-8000-000000000001"
+            )
+            self.assertEqual(
+                list(requirement.versions.values_list("version", flat=True)), [1]
+            )
 
             # A user edits the demo requirement, then the demo data is restored.
             requirement.requirement_title = "Edited"
@@ -284,7 +337,8 @@ class SeedDemoCommandTests(TestCase):
             [requirement.requirement_title, "Edited", requirement.requirement_title],
         )
         self.assertEqual(
-            set(requirement.match_runs.values_list("requirement_version", flat=True)), {1}
+            set(requirement.match_runs.values_list("requirement_version", flat=True)),
+            {1},
         )
 
     def test_seed_demo_uses_only_rule_codes_of_the_engine(self):
@@ -304,7 +358,9 @@ class SeedDemoCommandTests(TestCase):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
             call_command("seed_demo", verbosity=0)
             current = stored()
-            result = MatchResult.objects.get(run_id="50000000-0000-4000-8000-000000000007")
+            result = MatchResult.objects.get(
+                run_id="50000000-0000-4000-8000-000000000007"
+            )
             result.mandatory_findings[0]["rule"] = "PRODUCT_TYPE_MISMATCH"
             result.save(update_fields=["mandatory_findings"])
 
@@ -315,7 +371,9 @@ class SeedDemoCommandTests(TestCase):
             # Any other difference is still refused, even together with the old code.
             result.explanation = ["Tampered synthetic result."]
             result.save(update_fields=["mandatory_findings", "explanation"])
-            with self.assertRaisesRegex(CommandError, "already exists with different data"):
+            with self.assertRaisesRegex(
+                CommandError, "already exists with different data"
+            ):
                 call_command("seed_demo", verbosity=0)
 
     def test_seed_demo_rejects_mismatched_persisted_result(self):
@@ -328,9 +386,11 @@ class SeedDemoCommandTests(TestCase):
         result.explanation = ["Tampered synthetic result."]
         result.save(update_fields=["explanation"])
 
-        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
-            with self.assertRaisesRegex(CommandError, "already exists with different data"):
-                call_command("seed_demo", verbosity=0)
+        with (
+            patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}),
+            self.assertRaisesRegex(CommandError, "already exists with different data"),
+        ):
+            call_command("seed_demo", verbosity=0)
 
     def test_seed_demo_without_password_creates_accounts_that_cannot_log_in(self):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": ""}):
@@ -341,7 +401,9 @@ class SeedDemoCommandTests(TestCase):
         self.assertEqual(MatchRun.objects.count(), 7)
         role_accounts = User.objects.filter(email__startswith="demo-")
         self.assertEqual(role_accounts.count(), 3)
-        self.assertFalse(any(account.has_usable_password() for account in role_accounts))
+        self.assertFalse(
+            any(account.has_usable_password() for account in role_accounts)
+        )
 
 
 @unittest.skipUnless(
@@ -367,10 +429,15 @@ class SeededRequirementsUnknownHandlingTests(TestCase):
     def live_results(self, requirement_id):
         requirement = BuyerRequirement.objects.get(pk=requirement_id)
         client = APIClient()
-        client.force_authenticate(User.objects.get(email="demo-commercial-analyst@bncs.local"))
+        client.force_authenticate(
+            User.objects.get(email="demo-commercial-analyst@bncs.local")
+        )
         response = client.post(
             RUNS,
-            {"requirement_id": requirement_id, "requirement_version": requirement.version},
+            {
+                "requirement_id": requirement_id,
+                "requirement_version": requirement.version,
+            },
             format="json",
         )
         self.assertEqual(response.status_code, 201, response.json())
@@ -381,11 +448,15 @@ class SeededRequirementsUnknownHandlingTests(TestCase):
 
     def assert_unknown_evidence(self, requirement_id, product_id, evidence_type):
         results = self.live_results(requirement_id)
-        self.assertIn(product_id, results, "The candidate was dropped instead of reported.")
+        self.assertIn(
+            product_id, results, "The candidate was dropped instead of reported."
+        )
         result = results[product_id]
         self.assertEqual(result["eligibility_result"], "INFORMATION_REQUIRED", result)
         [finding] = [
-            f for f in result["mandatory_findings"] if evidence_type in f["detail"].upper()
+            f
+            for f in result["mandatory_findings"]
+            if evidence_type in f["detail"].upper()
         ]
         self.assertEqual(finding["outcome"], "UNKNOWN", finding)
 
@@ -405,9 +476,11 @@ class SeededRequirementsUnknownHandlingTests(TestCase):
 
     def test_seeded_countries_use_one_code_format(self):
         self.assertEqual(
-            set(Supplier.objects.values_list("country_of_registration", flat=True)), {"IN"}
+            set(Supplier.objects.values_list("country_of_registration", flat=True)),
+            {"IN"},
         )
         self.assertEqual(set(Product.objects.values_list("origin", flat=True)), {"IN"})
         self.assertEqual(
-            set(BuyerRequirement.objects.values_list("target_market", flat=True)), {"CN"}
+            set(BuyerRequirement.objects.values_list("target_market", flat=True)),
+            {"CN"},
         )
