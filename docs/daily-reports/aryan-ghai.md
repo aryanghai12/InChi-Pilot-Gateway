@@ -18,7 +18,7 @@ _The approved programme ended on 18 December. This report covers the closure wor
 - Prepared the next [decision request](../governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) - drafted, not sent. Applied Adrika's comments and added the counting rule for readiness history.
 
 **Meetings, reviews and coordination**
-- Reviewed team PRs from #158 (22 Dec) to #193 (25 Dec); all are merged except #192, which is approved and waits for small fixes - evidence: review comments on each PR. Changes were requested on #168, #178, #183 and #190 before approval.
+- Reviewed team PRs from #158 (22 Dec) to #193 (25 Dec); all are merged except #192, which is approved and waits for Vishal's approval and CI - evidence: review comments on each PR. Changes were requested on #168, #178, #183 and #190 before approval.
 
 **In progress**
 - BNCS answers still open - NEW-03.

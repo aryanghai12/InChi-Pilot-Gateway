@@ -211,7 +211,7 @@ BNCS approved the **sequence only** on 23 Dec (APR-41). It does not extend the p
 | — | Done 25 Dec: independent tests of NEW-34 to NEW-39 and NEW-43, list check on Compose (ISSUE-043), automated rehearsal of the journey (PR #190); `database/` kept as a project record (TD-14) | Harish; Vishal, Aryan | — |
 | 1 | Require passing CI, an up-to-date branch and one independent approval on `main` (NEW-41, §10) | Aryan → Ajendra | — |
 | 1 | Verify the restore and concurrency evidence (R10). Harish: done 25 Dec | Ajendra | — |
-| 1 | Merge PR #192 (backend Ruff, NEW-19) after its small fixes, then add Ruff to CI (ISSUE-045) | Abhishek, Vishal (review), then Harish | — |
+| 1 | Merge PR #192 (backend Ruff, NEW-19; fixes made 25 Dec) after Vishal's approval and CI, then add Ruff to CI (ISSUE-045) | Abhishek, Vishal (review), then Harish | — |
 | 1 | Save an edit that breaks the Ready gate as Draft (NEW-46) | Abhishek; Harish tests | Confirmed by Adrika, 25 Dec |
 | 2 | Small open items: NEW-47 (engine text), NEW-48, NEW-04, ISSUE-030; check of the history section with real data (NEW-35) | Owners in ISSUES.md | — |
 | 2 | Checks before Ready for Matching (NEW-44, NEW-45) | Adrika, then Abhishek; Harish tests | Adrika's list; BNCS answer on NEW-44 |
@@ -230,7 +230,7 @@ Updated 25 December 2026 on `main` at `14980b1`. Work in order from left to righ
 |---|---|---|
 | **Aryan** | Apply the `main` settings in §10 (NEW-41). Send the decision request after Adrika's final yes. Get the PR #121 review on record. Chase the missing weekly reports (NEW-08) | BNCS: extension, Sponsor, dictionary, readiness-history rule, records (NEW-03). Final versions of the governance pack, tag `v0.1-pilot` and the Final Closure Confirmation after UAT |
 | **Adrika** | Give a final yes to Annex A of the decision request (NEW-15). Send the list of criteria with mandatory evidence (NEW-45). File dictionary v0.9.2, its sheet and the BNCS message, and the controlled copy of v1.3 (NEW-32). Create `docs/product/` with the UX pack and user guide (ISSUE-021). Agree certificate storage with Alok (ISSUE-030). Reports for Weeks 5 to 8 | UAT with Harish on the final build |
-| **Abhishek** | Finish PR #192: `manage.py` executable, test result in the description, update from `main` (NEW-19). Save an edit that breaks the Ready gate as Draft, with a test (NEW-46) | NEW-45: Adrika's list. NEW-44: BNCS. Criteria validation (ISSUE-046): APR-14 |
+| **Abhishek** | Merge PR #192 once Vishal approves (NEW-19). Save an edit that breaks the Ready gate as Draft, with a test (NEW-46) | NEW-45: Adrika's list. NEW-44: BNCS. Criteria validation (ISSUE-046): APR-14 |
 | **Vishal** | Review PR #192, which changes your models, seed command and tests. No other open build work: the `database/` folder stays as a project record | Test date and lot number (NEW-40): APR-14. Readiness-history rule (NEW-35): BNCS |
 | **Alok** | Use the approved APR-16 text for candidates left out (NEW-47). Correct `docs/ai/HANDOVER.md` §6 and §8. Confirm the four inactive category codes (NEW-04). Agree certificate storage with Adrika (ISSUE-030) | The attributes and the 90-day rule (NEW-40): APR-14. Final evaluation pack (NEW-42): APR-14 and the final commit |
 | **Priyanka** | Correct the evidence text and old labels (NEW-48). Live check of the disposition screen. Week 8 report, and Weeks 1 to 7 in the template | Structured criteria inputs (ISSUE-046): APR-14. npm upgrades: BNCS answer on R8 |
