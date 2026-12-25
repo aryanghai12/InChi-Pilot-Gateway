@@ -292,6 +292,8 @@ OUTCOME_CASES = [
                 {
                     "evidence_type": "TEST_REPORT",
                     "classification": "mandatory",
+                    # APR-15 (rules r5): the level is stated; the declaration is a separate Yes.
+                    "verification": "presence",
                     "declaration_permitted": True,
                 }
             ]

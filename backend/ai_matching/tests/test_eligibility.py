@@ -324,6 +324,53 @@ class RequiredEvidenceTests(unittest.TestCase):
                     CriterionOutcome.PASS,
                 )
 
+    def test_a_declaration_permission_never_sets_the_assurance_level(self):
+        """APR-15 (rules v2.2-rules-r5): with no verification, a declaration permission leaves the
+        criterion incomplete, for required and preferred evidence alike."""
+        requirement = requirement_payload(
+            evidence_criteria=[
+                {
+                    "evidence_type": "TEST_REPORT",
+                    "classification": "mandatory",
+                    "declaration_permitted": True,
+                }
+            ]
+        )
+        prepared = prepare_requirement(BuyerRequirementInput(**requirement))
+        self.assertEqual(
+            prepared.values["mandatory_evidence"],
+            (EvidenceRequirement("TEST_REPORT", None, True),),
+        )
+        for condition in ("SELF_DECLARED", "OFFICIAL_SOURCE_CHECKED"):
+            with self.subTest(condition=condition):
+                self.assertEqual(
+                    _outcome(
+                        MatchingRule.REQUIRED_EVIDENCE,
+                        requirement,
+                        evidence=[
+                            {"evidence_type": "TEST_REPORT", "condition": condition}
+                        ],
+                    ),
+                    CriterionOutcome.UNKNOWN,
+                )
+        [preferred] = evaluate_preferences(
+            parse_preferences([], (EvidenceRequirement("TEST_REPORT", None, True),)),
+            _values(
+                evidence=[
+                    {"evidence_type": "TEST_REPORT", "condition": "SELF_DECLARED"}
+                ]
+            ),
+            TODAY,
+        )
+        self.assertEqual(preferred.outcome, PreferenceOutcome.UNKNOWN)
+
+    def test_presence_without_a_declaration_permission_rejects_a_self_declaration(self):
+        """APR-15: declaration_permitted false is an explicit No."""
+        self.assertEqual(
+            _evidence_outcome("SELF_DECLARED", declaration_permitted=False),
+            CriterionOutcome.UNKNOWN,
+        )
+
     def test_self_declaration_passes_only_where_explicitly_permitted(self):
         """CFG-01: Self-Declared evidence may pass only where the buyer criterion permits a declaration."""
         self.assertEqual(_evidence_outcome("SELF_DECLARED"), CriterionOutcome.UNKNOWN)

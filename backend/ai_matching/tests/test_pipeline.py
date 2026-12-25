@@ -588,13 +588,45 @@ class EvidenceAssuranceLevelTests(unittest.TestCase):
             result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED
         )
 
-    def test_declaration_permitted_is_itself_a_defined_assurance_level(self):
-        """v1.3-C3 lists 'declaration permitted' as an accepted assurance level."""
+    def test_declaration_permitted_alone_is_not_an_assurance_level(self):
+        """APR-15 (BNCS, 23 Dec 2026; rules v2.2-rules-r5): declaration_permitted never replaces
+        verification, so a criterion that only permits a declaration is incomplete."""
         requirement = requirement_payload(
             evidence_criteria=[
                 {
                     "evidence_type": "TEST_REPORT",
                     "classification": "mandatory",
+                    "declaration_permitted": True,
+                }
+            ]
+        )
+        candidate = candidate_payload(
+            1, evidence=[{"evidence_type": "TEST_REPORT", "condition": "SELF_DECLARED"}]
+        )
+        result = _only(_run([candidate], requirement))
+        [evidence] = [
+            f
+            for f in result.mandatory_findings
+            if f.rule == MatchingRule.REQUIRED_EVIDENCE
+        ]
+        self.assertEqual(evidence.outcome, CriterionOutcome.UNKNOWN)
+        self.assertIn("assurance level", evidence.detail)
+        self.assertIn("APR-15", evidence.detail)
+        self.assertEqual(
+            result.eligibility_result, EligibilityResult.INFORMATION_REQUIRED
+        )
+
+    def test_presence_level_with_a_declaration_permitted_accepts_a_self_declaration(
+        self,
+    ):
+        """APR-15: the level and the declaration are two separate inputs; with both, a
+        self-declaration satisfies the criterion (CFG-01)."""
+        requirement = requirement_payload(
+            evidence_criteria=[
+                {
+                    "evidence_type": "TEST_REPORT",
+                    "classification": "mandatory",
+                    "verification": "presence",
                     "declaration_permitted": True,
                 }
             ]
