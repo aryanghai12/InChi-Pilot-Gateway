@@ -543,6 +543,24 @@ class CurrentReadinessPerProductTests(DashboardTestBase):
         )
         self.assert_outcomes(ready_for_matching=1, not_currently_eligible=1)
 
+    def test_an_older_review_edited_later_stays_in_history(self):
+        older = self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
+        older.reviewer_notes = "Edited later"
+        older.save()
+        self.assert_history(information_required=1)
+        self.assert_outcomes(ready_for_matching=1)
+
+    def test_the_higher_version_is_current_when_created_at_is_equal(self):
+        higher = self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
+        lower = self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        for assessment, version in ((higher, 3), (lower, 2)):
+            ReadinessAssessment.objects.filter(pk=assessment.pk).update(
+                created_at=higher.created_at, version=version
+            )
+        self.assert_history(information_required=1)
+        self.assert_outcomes(ready_for_matching=1)
+
     def test_history_excludes_archived_suppliers(self):
         self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
         self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)

@@ -5,7 +5,7 @@
 **Status:** Implemented in backend (`backend/apps/dashboard/`, `backend/apps/audit/`). Metric definitions follow D-08 (SCR-01; readiness count APR-17); role access follows the approved matrix (D-09, APR-02).  
 **Base URLs:** `/api/v1/dashboard/summary/`, `/api/v1/audit/events/`  
 **Contract:** `docs/api/openapi.yaml` (regenerated 29 Nov 2026). Run `npm run generate-types` to refresh `src/lib/api/schema.d.ts`.  
-**Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (17) and `apps/audit/tests/test_audit_api.py` (18), both run in CI on PostgreSQL
+**Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (19) and `apps/audit/tests/test_audit_api.py` (18), both run in CI on PostgreSQL
 
 ---
 

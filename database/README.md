@@ -29,7 +29,7 @@ PostgreSQL 17 with pgvector, run as the `db` service in [`docker-compose.yml`](.
 | [Data dictionary](../docs/data/data-dictionary.md) | Look up any table or field |
 | [Backup and restore guide](../docs/data/backup-and-restore.md) | Back up the database and get it back |
 | [Restore evidence](../docs/data/application-restore-evidence.md) and [check script](../docs/data/check-backup-restore.sh) | See and repeat the restore test |
-| [Performance check](../docs/data/performance-check.md) | See how fast each screen is, and why no index was added |
+| [Performance check](../docs/data/performance-check.md) and [script](../docs/data/check_performance.py) | See how fast each screen is, and why no index was added |
 | [Simultaneous-change tests](../backend/apps/registry/tests/test_simultaneous_changes.py) | See that two people editing at once do not overwrite each other |
 
 **Migration notes** (what each change does to existing data): [requirement versions](../docs/data/ISSUE-008-migration-impact.md), [approved codes and origin](../docs/data/NEW-04-ISSUE-030-migration-impact.md), [evidence linked by ID](../docs/data/NEW-36-migration-impact.md), [scope of a confirmed failure](../docs/data/NEW-39-migration-impact.md)
