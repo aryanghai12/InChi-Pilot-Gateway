@@ -1222,8 +1222,8 @@ class SecurityPostureTests(TestCase):
             "backend/ai_matching/requirements-dev.txt",
         ):
             self.assertIn(manifest, sec_ci)
-        # ISSUE-042 / R10: the standalone database/ project is to be retired. While its
-        # manifest exists it must still be audited; once it is removed it may leave the loop.
+        # TD-14 (amended 25 Dec 2026): database/ is kept as a project record. While its
+        # manifest exists it must still be audited; if it is ever removed it may leave the loop.
         if (repo_root / "database" / "requirements.txt").exists():
             self.assertIn("database/requirements.txt", sec_ci)
         # NEW-29: the semantic manifest is gone, so the audit loop no longer lists it.

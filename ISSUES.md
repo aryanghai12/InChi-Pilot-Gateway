@@ -119,7 +119,8 @@ No open issue as primary owner (NEW-06 closed 23 Dec).
 - NEW-05: access matrix aligned with `policy.py` (PR #179).
 - ISSUE-028: security review and browser CSP check complete (register §5, 21 Dec); the checkbox in Priyanka's section is for her or Aryan to tick.
 - Closure condition 9 / R10: PostgreSQL evidence (PRs #176, #190) reviewed; restore and post-restore triggers shown. Gap: the `F2` matching audit rollback test was not run on PostgreSQL. Closure is for BNCS.
-- ISSUE-042 step 3: `test_sec_32` and `test_sec_36` no longer depend on `database/`; removing it stays with Vishal and Harish.
+- ISSUE-042 / TD-14: `database/` is kept (amended 25 Dec). `test_sec_36` now checks the live application restore evidence in `docs/data/`; `database/requirements.txt` stays in the `pip-audit` loop.
+- Security docs: R6, F3 and SEC-14 updated for the built engine token.
 
 **Still to retest:** the `main` ruleset (NEW-41; still 0 approvals and no required checks on 25 Dec). **Then:** the security attestation on the final commit (closure step 13).
 
