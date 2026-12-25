@@ -12,6 +12,7 @@ from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement, BuyerRequirementVersion, RequirementStatus
 from apps.matching.models import MatchResult, MatchRun
+from apps.matching.schemas.matching_response import MATCHING_RULES
 from apps.matching.tests.test_api import ENGINE_FACTORY, RUNS
 from apps.matching.tests.test_confirmed_failure_flow import (
     ENGINE_AVAILABLE,
@@ -99,7 +100,7 @@ class SeedDemoCommandTests(TestCase):
             self.assertEqual(mismatch_result.eligibility_result, "NOT_ELIGIBLE")
             self.assertEqual(
                 mismatch_result.mandatory_findings[0]["rule"],
-                "PRODUCT_TYPE_MISMATCH",
+                "PRODUCT_TYPE",
             )
             self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
             self.assertEqual(AssessmentEvidence.objects.count(), 2)
@@ -260,7 +261,7 @@ class SeedDemoCommandTests(TestCase):
         mismatch_result = mismatch_run.results.get()
         self.assertEqual(mismatch_run.requirement.product_type_code, "CUMIN_SEEDS")
         self.assertEqual(mismatch_result.candidate_id, "20000000-0000-4000-8000-000000000006")
-        self.assertEqual(mismatch_result.mandatory_findings[0]["rule"], "PRODUCT_TYPE_MISMATCH")
+        self.assertEqual(mismatch_result.mandatory_findings[0]["rule"], "PRODUCT_TYPE")
 
     def test_seed_demo_keeps_version_history(self):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
@@ -285,6 +286,37 @@ class SeedDemoCommandTests(TestCase):
         self.assertEqual(
             set(requirement.match_runs.values_list("requirement_version", flat=True)), {1}
         )
+
+    def test_seed_demo_uses_only_rule_codes_of_the_engine(self):
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            call_command("seed_demo", verbosity=0)
+        rules = {
+            finding["rule"]
+            for result in MatchResult.objects.all()
+            for finding in result.mandatory_findings
+        }
+        self.assertLessEqual(rules, MATCHING_RULES)
+
+    def test_seed_demo_corrects_the_old_product_type_rule_code(self):
+        def stored():
+            return list(MatchResult.objects.order_by("pk").values())
+
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            call_command("seed_demo", verbosity=0)
+            current = stored()
+            result = MatchResult.objects.get(run_id="50000000-0000-4000-8000-000000000007")
+            result.mandatory_findings[0]["rule"] = "PRODUCT_TYPE_MISMATCH"
+            result.save(update_fields=["mandatory_findings"])
+
+            call_command("seed_demo", verbosity=0)
+            self.assertEqual(stored(), current)
+            self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
+
+            # Any other difference is still refused, even together with the old code.
+            result.explanation = ["Tampered synthetic result."]
+            result.save(update_fields=["mandatory_findings", "explanation"])
+            with self.assertRaisesRegex(CommandError, "already exists with different data"):
+                call_command("seed_demo", verbosity=0)
 
     def test_seed_demo_rejects_mismatched_persisted_result(self):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):

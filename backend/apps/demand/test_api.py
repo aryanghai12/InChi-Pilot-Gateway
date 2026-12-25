@@ -69,7 +69,7 @@ class DemandApiBase(TestCase):
 
 
 class DemandAccessMatrixTests(DemandApiBase):
-    """NEW-10: allowed and denied paths for every requirement endpoint, per role (policy.py, UNAPPROVED D-09)."""
+    """NEW-10: allowed and denied paths for every requirement endpoint, per role (policy.py, APR-02)."""
 
     def cases(self):
         everyone = {Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER}

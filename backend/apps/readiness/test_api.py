@@ -79,7 +79,7 @@ class ReadinessApiBase(TestCase):
 
 
 class ReadinessAccessMatrixTests(ReadinessApiBase):
-    """NEW-10: allowed and denied paths for every readiness endpoint, per role (policy.py, UNAPPROVED D-09)."""
+    """NEW-10: allowed and denied paths for every readiness endpoint, per role (policy.py, APR-02)."""
 
     ALL: ClassVar[set] = {Role.PLATFORM_ADMIN, Role.COMMERCIAL_ANALYST, Role.REVIEWER}
 

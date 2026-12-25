@@ -685,7 +685,7 @@ class EvidenceConfirmFailureSerializer(serializers.Serializer):
     Input for POST /api/v1/evidence/{id}/confirm-failure/ (NEW-28, CFG-01, CFG-02).
 
     A Reviewer records an objective failure of this mandatory evidence for one structured
-    evidence criterion, with a mandatory reason. UNAPPROVED (D-09): Reviewer only.
+    evidence criterion, with a mandatory reason. Reviewer only (APR-02).
     """
 
     criterion_id = StrictCharField(

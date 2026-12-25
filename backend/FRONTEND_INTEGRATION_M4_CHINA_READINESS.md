@@ -31,7 +31,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
    - **Commercial Analyst:** Creates drafts, edits answers, links products, and submits (`POST /submit/`).
    - **Reviewer:** Starts review (`POST /start-review/`), then requests more information (`POST /request-information/`) or records the outcome (`POST /complete-review/`).
    - **Self-Review Guard:** If a Reviewer submitted the assessment, they **cannot** start or complete its review. A 403 Forbidden is raised with message `"Reviewer cannot approve an assessment they submitted."`
-   - **UNAPPROVED (D-09):** `start-review` is a Reviewer action here. Baseline v2.2 §8.1 names the Analyst for Submitted → Under Review; this is pending confirmation with Adrika/BNCS.
+   - `start-review` is a Reviewer action (approved as built, D-09 / APR-02).
 
 ---
 

@@ -14,7 +14,7 @@ M6 match-run API (IF-08): start, list, read and retry match runs.
 
 M7 dispositions (DEP-04), /api/v1/matching/dispositions/:
 
-* Only a Reviewer records a disposition (M7-AC1; policy "disposition", UNAPPROVED D-09/D-06);
+* Only a Reviewer records a disposition (M7-AC1; policy "disposition", APR-03, D-06);
   every role reads them. The run must be completed (D-26) and ACCEPT_FOR_FOLLOW_UP needs an
   ELIGIBLE result (M7-AC5). The system never records one itself (M7-AC4).
 * History is append-only (v2.2 AC-21): a new disposition on the same result gets the next
@@ -249,7 +249,7 @@ class MatchRunViewSet(
     viewsets.GenericViewSet,
 ):
     """
-    M6 match runs (IF-08). Policy resource "match_run" (UNAPPROVED, D-09): every role reads;
+    M6 match runs (IF-08). Policy resource "match_run" (APR-02): every role reads;
     Commercial Analyst and Reviewer create and retry.
     """
 
@@ -369,7 +369,7 @@ class MatchDispositionViewSet(
     viewsets.GenericViewSet,
 ):
     """
-    M7 dispositions (DEP-04). Policy resource "disposition" (UNAPPROVED, D-09): every role
+    M7 dispositions (DEP-04). Policy resource "disposition" (APR-03): every role
     reads; only the Reviewer records (M7-AC1).
     """
 
