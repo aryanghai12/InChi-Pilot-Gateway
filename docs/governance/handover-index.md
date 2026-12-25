@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai, Technical Project Coordinator |
-| **State** | **Interim, 25 December 2026**, `main` at `da3e179`. No pack is complete or accepted. |
+| **State** | **Interim, 25 December 2026**, `main` at `14980b1`. No pack is complete or accepted. |
 | **Requirement** | M11-AC6 to M11-AC11; closure conditions 12 and 14 ([23 Dec record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §5) |
 | **Final version** | After the final commit, the live demonstration and UAT. The build is then tagged `v0.1-pilot`. The tag does not exist yet. |
 
@@ -18,11 +18,13 @@
 | Architecture, service boundaries, technical decisions | [ARCHITECTURE](../ARCHITECTURE.md) | Filed |
 | API specification | [openapi.yaml](../api/openapi.yaml) | Filed; CI checks it against the code |
 | Interface contracts | [INTEGRATION_PLAN](INTEGRATION_PLAN.md) | Filed |
-| Backend handover, sign-in and role notes | [BACKEND_HANDOVER](../../backend/BACKEND_HANDOVER.md) | Update (NEW-47) |
+| Backend handover, sign-in and role notes | [BACKEND_HANDOVER](../../backend/BACKEND_HANDOVER.md) | Filed (updated in PR #188) |
 | Frontend guide | [FRONTEND_GUIDE](../../frontend/FRONTEND_GUIDE.md) | Filed |
-| Data dictionary | [data-dictionary](../data/data-dictionary.md) | Filed |
+| Data dictionary and database diagram | [data-dictionary](../data/data-dictionary.md), [erd](../data/erd.md) | Filed |
+| Performance check, with script | [performance-check](../data/performance-check.md) | Filed. Pilot size is fast; no index added |
+| Early database prototype | [database/](../../database/README.md) | Kept as a project record; not used by the application (TD-14) |
 | Migration notes | [docs/data](../data/) | Filed |
-| Backup and restore guide, with evidence | [guide](../data/backup-and-restore.md), [evidence](../data/application-restore-evidence.md) | Filed; Harish and Ajendra still have to verify it (R10) |
+| Backup and restore guide, with evidence | [guide](../data/backup-and-restore.md), [evidence](../data/application-restore-evidence.md) | Filed. Harish verified it on 25 December; Ajendra still has to (R10) |
 | Seed data | `python manage.py seed_demo` ([IMPLEMENTATION §3.8](../IMPLEMENTATION.md#38-seed-the-synthetic-issue-029-demo-dataset)) | Filed |
 | Dependency inventory | `backend/requirements*.txt`, `frontend/package-lock.json`, `e2e/package-lock.json` | Filed as lists; no licence summary |
 | Staging guide | [STAGING_CHECKLIST](../security/STAGING_CHECKLIST.md) | Filed. No hosted staging (D-16) |
@@ -65,8 +67,9 @@
 | Artefact | Where | State |
 |---|---|---|
 | Strategy and defect register | [test-strategy](../qa/test-strategy.md), [defects](../qa/defects.md) | Filed |
-| Traceability | [traceability](../qa/traceability.md) | Update: many rows show results of 3 December |
+| Traceability | [traceability](../qa/traceability.md) | Updated 25 December (PR #190). Update the M9 row: the history section is now on the screen (PR #193) |
 | Interim closure review, with demonstration steps and UAT form | [closure-2026-12-24](../qa/closure-2026-12-24.md) | Interim |
+| Independent QA record of 25 December, with evidence | [closure-2026-12-25](../qa/closure-2026-12-25.md) | Interim: for `da3e179`, not the final commit |
 | Regression on the final commit | — | Missing |
 | UAT record and final QA recommendation | — | Missing: UAT has not run |
 
@@ -79,7 +82,7 @@
 | Integration plan and next steps | [INTEGRATION_PLAN](INTEGRATION_PLAN.md) | Filed |
 | BNCS decision records | [governance README](README.md) | Filed |
 | Next request to BNCS | [draft](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) | Draft, not sent |
-| Demonstration runbook | [demo-runbook](demo-runbook.md) | Filed; not rehearsed |
+| Demonstration runbook | [demo-runbook](demo-runbook.md) | Filed; automated rehearsal passed, not yet done by hand |
 | Known limitations | [known-limitations](known-limitations.md) | Filed; not reviewed by BNCS |
 | Phase 2 backlog | [phase-2-backlog](phase-2-backlog.md) | Filed; proposed |
 | Final report | [final-report](final-report.md) | Interim |

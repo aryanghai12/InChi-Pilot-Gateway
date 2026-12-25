@@ -4,7 +4,7 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 
 | | |
 |---|---|
-| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for `main` at `da3e179`: the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181), rules `v2.2-rules-r5` and new test results. |
+| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for `main` at `14980b1`: the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181), rules `v2.2-rules-r5` and new test results. |
 | **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run by Aryan in December. In November the full stack built and all four services became healthy. Test results are in §6. |
 | **Owner** | Aryan Ghai (integration and setup guide). Reviewers: Abhishek, Priyanka, Alok, Harish. |
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
@@ -272,7 +272,7 @@ FASTAPI_MATCHING_URL=http://127.0.0.1:8001
 MATCHING_INTERNAL_TOKEN=<a long random value>
 ```
 
-Generate the token with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. `backend/.env.example` does not list `FASTAPI_MATCHING_URL` or `MATCHING_INTERNAL_TOKEN`, so add both lines yourself.
+Generate the token with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. `backend/.env.example` lists both lines since PR #188. Replace its token placeholder, which is public. If your `backend/.env` is older, add both lines.
 
 Since PR #118 there is **no silent SQLite fallback**: with `DATABASE_URL` empty Django stops with `ImproperlyConfigured` unless you set `USE_SQLITE=True`, which uses a local file (`backend/db.sqlite3`). SQLite is fine for quick experiments and unit tests, but it is not the reference database and has no audit-immutability trigger (TD-03).
 
@@ -373,7 +373,7 @@ Every page except `opportunities` calls a live endpoint. `opportunities` has no 
 | Path | What it is |
 |---|---|
 | `e2e/` | Playwright suite (Harish). See [`e2e/README.md`](../e2e/README.md). |
-| `database/` | A separate Django project used by the data workstream for schema and seed prototyping (Vishal). It is **not** part of the running stack; CI uses its buyer-requirement tests. |
+| `database/` | The early data prototype (Vishal), kept as a project record (TD-14). It is **not** part of the running stack; CI still runs its buyer-requirement tests. Its [README](../database/README.md) links to the live database documents. |
 | `.github/workflows/` | `ci.yml` (tests) and `security.yml` (gitleaks, npm audit, pip-audit, bandit) |
 | `docs/` | All documentation. Start at the [README documentation map](../README.md#documentation-map). |
 
@@ -381,7 +381,7 @@ Every page except `opportunities` calls a live endpoint. `opportunities` has no 
 
 ## 6. Running tests and quality checks
 
-Results recorded on 25 Dec 2026 (`main` at `da3e179`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
+Results recorded on 25 Dec 2026 (`main` at `14980b1`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
 
 ### 6.1 Backend (Django apps)
 
@@ -389,7 +389,7 @@ From `backend/` with the virtual environment active. To use SQLite, set `USE_SQL
 
 ```bash
 SECRET_KEY=local-test USE_SQLITE=True python -m pytest --ds=config.settings apps
-# 25 Dec: 510 passed, 14 skipped, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
+# 25 Dec: 518 passed, 14 skipped, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
 ```
 
 PowerShell: `$env:SECRET_KEY="local-test"; $env:USE_SQLITE="True"; python -m pytest --ds=config.settings apps`
@@ -399,7 +399,7 @@ Other checks:
 ```bash
 python manage.py check                                # no issues
 python manage.py makemigrations --check --dry-run     # "No changes detected"
-ruff check .                                          # 25 Dec: 92 errors with Ruff 0.17.5 (NEW-19); CI checks only ../e2e
+ruff check .                                          # 25 Dec: 92 errors (NEW-19); fixed in PR #192, open; CI checks only ../e2e
 ```
 
 ### 6.2 Matching engine
@@ -414,15 +414,15 @@ python -m pytest ai_matching/tests
 From `frontend/`:
 
 ```bash
-npm run lint        # 23 Dec: clean (PR #155 head)
-npm run typecheck   # 23 Dec: clean
-npm test            # 23 Dec: 98 passed
+npm run lint        # 25 Dec: clean
+npm run typecheck   # 25 Dec: clean
+npm test            # 25 Dec: 108 passed
 npm run build       # production build
 ```
 
 ### 6.4 End-to-end (Playwright)
 
-Owned by Harish. Follow [`e2e/README.md`](../e2e/README.md): `cd e2e && npm ci && npm run preflight && npx playwright install chromium && npm test`. API tests need a running stack and synthetic users per role passed as environment variables (`E2E_BASE_URL`, `E2E_BACKEND=1`, `E2E_*_EMAIL`/`PASSWORD`). Not run locally on 23 Dec; CI runs the smoke set.
+Owned by Harish. Follow [`e2e/README.md`](../e2e/README.md): `cd e2e && npm ci && npm run preflight && npx playwright install chromium && npm test`. API tests need a running stack and synthetic users per role passed as environment variables (`E2E_BASE_URL`, `E2E_BACKEND=1`, `E2E_*_EMAIL`/`PASSWORD`). CI runs the smoke set. The seeded suite (`npm run test:seeded`) passed on the Compose stack on 25 Dec (Harish, [QA record](qa/closure-2026-12-25.md)).
 
 ### 6.5 Security checks
 

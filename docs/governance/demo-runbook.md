@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai. Test steps and UAT record: Harish ([closure review](../qa/closure-2026-12-24.md)) |
-| **State** | **Not rehearsed.** Written on 25 December 2026 from the code at `da3e179`. The steps have not been run on the Compose stack. |
+| **State** | **Not yet done by hand.** Written on 25 December 2026. Harish ran the main steps automatically through the API on a clean Compose stack the same day, including the engine failure and the retry, and they passed ([QA record](../qa/closure-2026-12-25.md)). The screens still need a full walkthrough. |
 | **Requirement** | M11-AC4, APR-37 |
 | **Environment** | Docker Compose on one computer (D-16). Synthetic data only. |
 
@@ -36,7 +36,7 @@ The seeded runs, including the Eligible example, are **stored examples**, not li
 
 | # | Who | Do | Expect |
 |---|---|---|---|
-| 1 | Analyst | Sign in | Dashboard with counts |
+| 1 | Analyst | Sign in | Dashboard with counts. The history section shows 0, because each demo product has one review |
 | 2 | Analyst | Create a supplier, complete it, and add a cumin seeds product | Both saved |
 | 3 | Analyst | Add evidence to the product and record its condition | The condition is shown. No "Verified" badge |
 | 4 | Analyst | Create a readiness assessment for that product. Try to submit it with a required answer missing | Submit is blocked and the missing item is named |
@@ -57,7 +57,7 @@ Expect 403 with code `permission_denied`. If the code is `csrf_failed`, the test
 
 1. Stop the engine only: `docker compose stop matching`
 2. As the Analyst, run matching. Expect a **Failed** run with an error reference and a safe message, and no results.
-3. As the Reviewer, show the audit event.
+3. As the Reviewer, show the audit event. A Reviewer can also select **Retry** in step 5.
 4. Start the engine: `docker compose start matching`. Wait until `docker compose ps` shows it as healthy.
 5. Select **Retry**. Expect a new completed run. The failed run is unchanged.
 
