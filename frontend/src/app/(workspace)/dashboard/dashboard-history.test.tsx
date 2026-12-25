@@ -63,16 +63,35 @@ describe("Dashboard historical readiness outcomes (NEW-35 / APR-17)", () => {
     renderWithQuery(<DashboardPage />);
 
     // Current counts stay strictly from readiness_outcomes (2 + 1 + 0 = 3, NOT 9)
-    expect(await screen.findByText("3 reviewed supplier assessments on record")).toBeDefined();
+    expect(await screen.findByText("3 products with a completed review")).toBeDefined();
 
-    // Historical counts appear in their own labelled section
+    const currentReadyLabel = screen.getAllByText("Ready for Matching")[0];
+    const currentInfoLabel = screen.getAllByText("Information Required")[0];
+    const currentNotEligibleLabel = screen.getAllByText("Not Currently Eligible")[0];
+    expect(currentReadyLabel.parentElement?.textContent).toContain("2");
+    expect(currentInfoLabel.parentElement?.textContent).toContain("1");
+    expect(currentNotEligibleLabel.parentElement?.textContent).toContain("0");
+
+    // Historical counts appear in their own labelled section, each paired with its label
     const historySection = await screen.findByRole("region", {
       name: "Historical Readiness Outcomes",
     });
-    expect(within(historySection).getByText("6 earlier reviews")).toBeDefined();
-    expect(within(historySection).getByText("1")).toBeDefined();
-    expect(within(historySection).getByText("3")).toBeDefined();
-    expect(within(historySection).getByText("2")).toBeDefined();
+    expect(within(historySection).getByText("6 earlier product outcomes")).toBeDefined();
+    expect(
+      within(historySection).getByText(
+        (_content, el) => el?.tagName === "DIV" && el.textContent?.replace(/\s+/g, " ").trim() === "1 Ready for Matching"
+      )
+    ).toBeDefined();
+    expect(
+      within(historySection).getByText(
+        (_content, el) => el?.tagName === "DIV" && el.textContent?.replace(/\s+/g, " ").trim() === "3 Information Required"
+      )
+    ).toBeDefined();
+    expect(
+      within(historySection).getByText(
+        (_content, el) => el?.tagName === "DIV" && el.textContent?.replace(/\s+/g, " ").trim() === "2 Not Currently Eligible"
+      )
+    ).toBeDefined();
     expect(
       within(historySection).getByText(/Kept separate from current counts above \(APR-17\)/i)
     ).toBeDefined();

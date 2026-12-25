@@ -227,8 +227,8 @@ export default function DashboardPage() {
               {totalOutcomes === undefined
                 ? "Readiness outcome counts unavailable."
                 : totalOutcomes > 0
-                  ? `${totalOutcomes} reviewed supplier assessment${totalOutcomes > 1 ? "s" : ""} on record`
-                  : "No reviewed assessments recorded yet."}
+                  ? `${totalOutcomes} product${totalOutcomes === 1 ? "" : "s"} with a completed review`
+                  : "No products with a completed review yet."}
             </span>
           </div>
 
@@ -251,7 +251,7 @@ export default function DashboardPage() {
               <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
                 {totalHistoryOutcomes === undefined
                   ? "Unavailable"
-                  : `${totalHistoryOutcomes} earlier review${totalHistoryOutcomes === 1 ? "" : "s"}`}
+                  : `${totalHistoryOutcomes} earlier product outcome${totalHistoryOutcomes === 1 ? "" : "s"}`}
               </span>
             </div>
             <div
