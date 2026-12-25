@@ -1,5 +1,43 @@
 # Requirements-to-test traceability (M11-AC2)
 
+## Independent verification on 25 December 2026
+
+This section supersedes older status columns for the listed requirements. The earlier matrices preserve the findings at their original dates. See the [execution record](closure-2026-12-25.md) and [test identifiers, counts and skip reasons](evidence/closure-2026-12-25.json). Source was the GitHub main archive at `da3e179` with the local QA changes. PR #184 at `6dca065` supplied the updated work list.
+
+The table uses test name prefixes in [Week 4](../../e2e/backend/test_week4_workflows.py), [Week 5](../../e2e/backend/test_week5_matching.py) and [Week 6](../../e2e/backend/test_week6_regression.py). Browser checks are in [seeded](../../e2e/seeded/closure.spec.ts) and [regular](../../e2e/tests) suites. PASS applies only to the stated scope. Partial coverage does not establish UAT or Compose acceptance.
+
+| Area | Evidence | Current finding |
+|---|---|---|
+| M1, M2, AC-01 | registry-api.spec.ts, test_w6_r1_priority_journey | PASS for draft persistence, stable ID and the journey audit trail |
+| M3, AC-02, AC-03 | registry-api.spec.ts, test_w6_r5_product_validation, test_w6_r5_supplier_invalid | PASS for supplier links and tested invalid inputs |
+| M4, AC-04, NEW-43, APR-07 | test_new43, test_m4_ac1, frontend/src/lib/readiness/evaluation.test.ts | PASS for blank CR-05 allowed and blank CR-11 refused. Browser submission still needs rehearsal |
+| AC-05, NEW-36, APR-18 | test_m4_ac05, test_new36, apps/readiness/test_evidence_links.py | PASS for unverified default and record identity. Same label with another ID is refused, then the actual link succeeds. PostgreSQL backfill remains open |
+| AC-06, SEC-02, NEW-37, APR-19 | test_sec02_explicit_evidence_condition_by_pilot_role, test_new37 | PASS under APR-01/02 for Analyst and Admin writes, Reviewer denial and preserving the prior review when the new condition is omitted, null or empty. Contributor is outside the approved pilot |
+| AC-07, AC-08 | test_m4_ac07_ac08 | BLOCKED for two conditions. Adrika must designate mandatory evidence under NEW-45. Do not infer it from a label |
+| AC-09 | test_m4_ac05, test_new37 | Partial. Metadata checks cannot establish all supplier and factory screen labels |
+| AC-10, M4-AC4 | test_w6_retest_new24, test_week4_blocked_contracts | Edit lock passes. Immutable assessment history and reassessment actions remain unverified |
+| M5, AC-11, NEW-34, APR-15 | test_new34 in Weeks 4 and 5, test_m5_ac2_ready_gate | PASS for Ready validation and real engine. Declaration permission does not supply an assurance level. NEW-46 remains a separate decision |
+| M5-AC4 | test_week4_blocked_contracts | BLOCKED for active criteria version selection. D-23 category decisions do not provide a version-selection API |
+| M6, AC-12 | test_w5_integration_requirement_not_ready, test_edited_requirement_cannot_be_matched_until_ready_again | PASS for refusing non-Ready input and requiring a new Ready transition |
+| AC-13, NEW-38, BNCS Q5 | test_new38_product_type_gate, test_w5_false_mandatory | PASS for exact match, mismatch, blank and unrecognised case. Contract 0.5.0 rule 2a explicitly fails missing product type |
+| AC-13 to AC-15, NEW-39, APR-43 | test_new39 in Weeks 4 and 5, test_w5_missing_information, test_w5_integration_db_records | PASS for named requirement, expiry changes, renewal isolation and order-independent document outcomes. One unresolved alternative gives Unknown. All failed gives Fail. A valid alternative can pass. No live Eligible claim |
+| AC-16, AC-17 | test_w5_false_noncomparable, test_w5_missed_unit_alias | PASS for covered unit, period and price comparisons |
+| AC-18, AC-21, ISSUE-008, M5-AC3 | test_requirement_history_stale_edit, test_run_keeps_the_version_it_used_after_an_edit, test_every_change_is_kept_and_the_ready_version_survives | PASS for stored snapshots, retained run link, Ready to Draft and stale 409 without an extra version. PostgreSQL version protection and competing writers passed R10 |
+| M7, AC-19 | test_w5_reviewer_accepts_eligible_only_with_reason, test_invalid_input_is_400_and_stores_nothing | PASS for required reason and valid outcome handling |
+| AC-20 | test_accept_only_for_eligible_hold_and_reject_for_any_result | Partial. Disposition acceptance does not prove continued supplier eligibility on a different requirement |
+| M8 | test_w6_r7_unmounted_routes | D-24 Phase 2. Unmounted route check passes. No pipeline acceptance |
+| AC-22, SEC-01, SEC-03 | test_w6_r2, test_sec03, registry-api.spec.ts | PASS for tested three-role permissions and unchanged records after denied edits. APR-01/02 supersede Viewer and Contributor scenarios. No owner-only restriction inferred |
+| M9, NEW-35, APR-17 | test_new35, test_w6_dashboard_volume, seeded M9 | PASS for latest completed review per product, archived exclusion and the seeded Compose metrics including the larger dataset. FAIL for separate historical counts, absent from the API and screen |
+| M10, AC-23, SEC-06 | test_w6_r1, test_w6_r3, seeded M10, test_m10_ac2_database_trigger | PASS for journey audit, three-role Compose visibility and application read-only checks. Partial for exhaustive UTC and summary content. Both raw mutation checks passed on PostgreSQL |
+| AC-24 | test_w5_explanations_cite_findings | Partial. Text in engine output does not establish colour-independent rendering of every screen state |
+| M11, AC-25, ISSUE-043 | test_w6_issue029, test_w6_r5_issue043, seeded ISSUE-043 | PASS for stored result classes. ISSUE-043 passed on Compose with all 90 IDs visible once across three lists, 30 per list |
+| SEC-04, SEC-05 | Metadata-only evidence, API envelope and failure checks in Weeks 5 and 6 | Upload checks inapplicable under D-10. Error coverage is partial for SEC-05. No fresh repository-wide security attestation |
+| R10, ISSUE-032, ISSUE-042 | apps/demand/test_versions.py, apps/demand/test_version_history_api.py, apps/registry/tests/test_simultaneous_changes.py | PASS for QA restore and lock proof on PostgreSQL 17.11, including two separate database services and ten concurrency tests. Security review remains independent |
+| M11-AC4, APR-37 | PR #184 demo-runbook.md, test_w5_failed_run_is_preserved_across_denied_and_authorised_retry | PASS for automated Compose API rehearsal including controlled outage and retry. Screen-by-screen presentation and UAT remain separate |
+
+## Historical results through 24 December 2026
+
+
 > **December 3 baseline.** These results describe the earlier implementation. See the [11 December retest](retest-2026-12-11.md) and [24 December closure review](closure-2026-12-24.md) for updated M6/M7, roles, scope and UAT evidence.
 
 **Week 5–6 update, executed 3 December 2026** on `main` `0432d31`: see the [Week 5 matching](execution-2026-12-03-week5-matching.md) and [Week 6 regression](execution-2026-12-03-week6-regression.md) reports and the [feature-freeze baseline](feature-freeze-baseline-2026-12-03.md). The new files are `e2e/backend/test_week5_matching.py` (114 cases), `e2e/backend/test_week6_regression.py` (61) and `frontend/src/app/(workspace)/workspace-states.qa.test.tsx` (7). Totals on SQLite / PostgreSQL 17.12: Django 428/17/22 and 430/17/20, engine 148/0/2 (passed / failed / Blocked). Week 5 work was executed late, on 3 Dec, not during 23–27 Nov. The rows below supersede the "planned / Blocked" M6–M10 rows further down. Week 1–4 rows remain the historical record.

@@ -1,14 +1,15 @@
 """Week 4 API acceptance checks: M4/M5 and v2.2 sections 6-8.
 
 Run against config.settings with pytest-django. Users and records are synthetic;
-each test gets a rolled-back database. Current reference codes are compatibility
-fixtures, not approval of the three-role/seven-category implementation (D-22/23).
+each test gets a rolled-back database. Permissions follow APR-01/02. Legacy reference
+values exercise compatibility and do not define approved category codes.
 Product failures deliberately remain ordinary failing assertions.
 """
 
 import copy
 import secrets
 import uuid
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -17,6 +18,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement, ProductCategory
+from apps.matching.services.supplier_selector import candidate_from_product
 from apps.readiness.models import AssessmentEvidence, ReadinessAssessment
 from apps.registry.models import EvidenceItem, Product, Supplier
 
@@ -434,7 +436,7 @@ def test_m4_current_policy_denies_start_review(records, role):
 
 @pytest.mark.parametrize("condition", ["expired", "discrepancy"])
 @pytest.mark.skip(
-    reason="Blocked: no agreed API field/contract identifies mandatory assessment evidence; free-text fixture labels do not prove applicability (W4-04)"
+    reason="Blocked: no agreed API field/contract identifies mandatory assessment evidence; free-text fixture labels do not prove applicability (W4-04, NEW-45)"
 )
 def test_m4_ac07_ac08_unresolved_mandatory_evidence_blocks_ready(records, condition):
     assessment = records.assessment
@@ -548,7 +550,7 @@ def test_m4_m5_anonymous_mutation_denied(records, resource, action):
 
 @pytest.mark.parametrize("action", ["mark-ready", "close"])
 def test_m5_current_policy_reviewer_lifecycle_denied(records, action):
-    # Characterizes the current policy; v2.2 Reviewer close permission awaits D-22.
+    # APR-02: only the Commercial Analyst can change a requirement's status.
     response = client_for(records, "reviewer").post(
         f"{REQUIREMENTS}{records.demand.pk}/{action}/", {}, format="json"
     )
@@ -661,9 +663,8 @@ def test_m5_ac2_ready_gate_cannot_be_bypassed(records, field, route):
     assert demand.requirement_status == "draft" and demand.version == 1
 
 
-def test_m5_ac1_ac5_create_ready_close_persists_and_audits(records):
-    client = client_for(records)
-    payload = {
+def requirement_payload():
+    return {
         "buyer_organisation_name": "Synthetic workflow buyer",
         "product_category": "Agriculture and Food",
         "product_type_code": "CUMIN_SEEDS",
@@ -674,7 +675,11 @@ def test_m5_ac1_ac5_create_ready_close_persists_and_audits(records):
         "mandatory_criteria": [{"name": "Purity 99%", "type": "mandatory"}],
         "preferred_criteria": [{"name": "Export experience", "type": "preferred"}],
     }
-    response = client.post(REQUIREMENTS, payload, format="json")
+
+
+def test_m5_ac1_ac5_create_ready_close_persists_and_audits(records):
+    client = client_for(records)
+    response = client.post(REQUIREMENTS, requirement_payload(), format="json")
     assert response.status_code == 201
     demand = BuyerRequirement.objects.get(pk=response.json()["id"])
     assert demand.mandatory_criteria != demand.preferred_criteria
@@ -734,7 +739,7 @@ def test_m4_m5_anonymous_read_denied(base):
 @pytest.mark.parametrize("role", ["reviewer", "admin"])
 @pytest.mark.parametrize("resource", ["assessment", "demand"])
 def test_m4_m5_current_policy_denies_source_edits(records, role, resource):
-    # Current policy characterization only: v2.2 admin/contributor matrix is Blocked D-22.
+    # APR-01/02: source edits are reserved for the Commercial Analyst.
     obj = getattr(records, resource)
     base = ASSESSMENTS if resource == "assessment" else REQUIREMENTS
     field = "submission_notes" if resource == "assessment" else "requirement_notes"
@@ -844,11 +849,274 @@ def test_sec02_explicit_evidence_condition_by_pilot_role(records, role, expected
     "reason",
     [
         "M4-AC4 AC-10: immutable submission/history API absent; counter increment is not snapshot evidence",
-        "M5-AC3 AC-18/21: immutable requirement history remains separate from the stored match-run version",
         "M4 v2.2 8.1: assignment/reassessment/archive action contracts absent",
         "M5-AC4 D-23: approved reference/criteria-version API absent",
-        "SEC-03: record ownership/access boundary needs an agreed contract; no invented ownership policy",
     ],
 )
 def test_week4_blocked_contracts(reason):
     pytest.skip("Blocked: " + reason)
+
+
+@pytest.mark.parametrize(
+    "level, declaration, expected",
+    [
+        ("presence", True, 200),
+        ("presence", False, 200),
+        ("source_check", False, 200),
+        ("source_check", True, 400),
+        (None, True, 400),
+        (None, False, 400),
+        ("presence", None, 400),
+    ],
+)
+def test_new34_ready_requires_independent_evidence_inputs(
+    records, level, declaration, expected
+):
+    criterion = {"evidence_type": "TEST_REPORT"}
+    if level is not None:
+        criterion["verification"] = level
+    if declaration is not None:
+        criterion["declaration_permitted"] = declaration
+    client = client_for(records)
+    created = client.post(
+        REQUIREMENTS,
+        {**requirement_payload(), "required_evidence": [criterion]},
+        format="json",
+    )
+    assert created.status_code == 201, created.content
+    item = BuyerRequirement.objects.get(pk=created.json()["id"])
+    response = client.post(f"{REQUIREMENTS}{item.pk}/mark-ready/")
+    assert response.status_code == expected, response.content
+    item.refresh_from_db()
+    assert item.required_evidence == [criterion]
+    if expected == 400:
+        assert "required_evidence" in str(response.json())
+        assert (item.requirement_status, item.version, item.versions.count()) == (
+            "draft",
+            1,
+            1,
+        )
+    else:
+        assert (item.requirement_status, item.version) == ("ready_for_matching", 2)
+
+
+def test_new35_only_latest_completed_review_per_active_product(records):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    now = timezone.now()
+    for offset, (state, outcome) in enumerate(
+        [
+            ("review_complete", "information_required"),
+            ("review_complete", "ready_for_matching"),
+            ("submitted", ""),
+        ]
+    ):
+        row = ReadinessAssessment.objects.create(
+            supplier=records.supplier,
+            created_by=records.users["analyst"],
+            workflow_state=state,
+            readiness_outcome=outcome,
+        )
+        row.linked_products.add(records.product)
+        ReadinessAssessment.objects.filter(pk=row.pk).update(
+            created_at=now - timedelta(days=3 - offset)
+        )
+    client = client_for(records, "reviewer")
+
+    def counts():
+        response = client.get("/api/v1/dashboard/summary/")
+        assert response.status_code == 200
+        return response.json()["readiness_outcomes"]
+
+    before = counts()
+    assert before["ready_for_matching"] == 1 and sum(before.values()) == 1
+    records.supplier.record_status = "archived"
+    records.supplier.save()
+    assert sum(counts().values()) == 0
+
+
+def report(records, ref):
+    return EvidenceItem.objects.create(
+        product=records.product,
+        document_type="TEST_REPORT",
+        document_name="Same report",
+        evidence_reference=ref,
+    )
+
+
+def test_new36_same_name_cannot_substitute_for_linked_record(records):
+    client = client_for(records)
+    first, other = report(records, "QA-A"), report(records, "QA-B")
+    assessment = records.assessment
+    link = client.post(
+        "/api/v1/assessment-evidence/",
+        {
+            "assessment": str(assessment.pk),
+            "criterion_id": "CR-13",
+            "evidence_item": str(first.pk),
+            "document_name": first.document_name,
+        },
+        format="json",
+    )
+    assert link.status_code == 201, link.content
+    url = f"{ASSESSMENTS}{assessment.pk}/"
+    for item, expected in [(other, 400), (first, 200)]:
+        answers = {
+            **assessment.answers,
+            "CR-13": {
+                "response": "Report available",
+                "evidence_id": str(item.pk),
+                "evidence_reference": item.document_name,
+            },
+        }
+        assert client.patch(url, {"answers": answers}, format="json").status_code == 200
+        response = client.post(url + "submit/")
+        assert response.status_code == expected, response.content
+        if expected == 400:
+            assert "CR-13" in str(response.json()["blocking_reasons"])
+            assessment.refresh_from_db()
+            assert assessment.workflow_state == "draft"
+
+
+@pytest.mark.parametrize("fields", [{}, {"condition": ""}, {"condition": None}])
+def test_new37_missing_condition_preserves_prior_review(records, fields):
+    item = report(records, "QA-C")
+    client = client_for(records)
+    url = f"/api/v1/evidence/{item.pk}/verify/"
+    valid = {"reason": "Synthetic review", "condition": "official_source_checked"}
+    assert client.post(url, valid, format="json").status_code == 200
+    event = event_for(item, "verify")
+    response = client.post(url, {"reason": "Second review", **fields}, format="json")
+    assert response.status_code == 400, response.content
+    assert "condition" in str(response.json()).lower()
+    item.refresh_from_db()
+    assert item.review_status == valid["condition"]
+    assert event_for(item, "verify").pk == event.pk
+
+
+def test_new39_confirmation_stays_with_named_requirement_and_record(records):
+    first, renewal = report(records, "QA-OLD"), report(records, "QA-NEW")
+    client = client_for(records, "reviewer")
+    url = f"/api/v1/evidence/{first.pk}/confirm-failure/"
+    payload = {
+        "criterion_id": "BUY-022",
+        "reason": "Synthetic issuer revoked this document",
+    }
+    assert client.post(url, payload, format="json").status_code == 400
+    assert (
+        client.post(
+            url, {**payload, "requirement_id": str(records.demand.pk)}, format="json"
+        ).status_code
+        == 400
+    )
+    assert not first.confirmed_failures.exists()
+    records.demand.required_evidence = [
+        {
+            "evidence_type": "TEST_REPORT",
+            "verification": "source_check",
+            "declaration_permitted": False,
+        }
+    ]
+    records.demand.save()
+    response = client.post(
+        url, {**payload, "requirement_id": str(records.demand.pk)}, format="json"
+    )
+    assert response.status_code == 201, response.content
+    other = BuyerRequirement.objects.create(
+        buyer_organisation_name="Second buyer",
+        required_evidence=records.demand.required_evidence,
+        product_category=records.demand.product_category,
+    )
+    for expiry in (date(2001, 1, 1), date(2099, 1, 1)):
+        first.expiry_date = expiry
+        first.save()
+        for requirement, count in [(records.demand, 1), (other, 0)]:
+            candidate = candidate_from_product(
+                records.product, requirement_id=requirement.pk
+            )
+            assert len(candidate.evidence) == 2
+            failures = [e for e in candidate.evidence if e.reviewer_confirmed_failure]
+            assert len(failures) == count
+            if count:
+                assert failures[0].expiry_date == expiry.isoformat()
+                assert (
+                    failures[0].reviewer_confirmed_failure.reason == payload["reason"]
+                )
+    assert not renewal.confirmed_failures.exists()
+
+
+@pytest.mark.parametrize("blank, expected", [("CR-05", 200), ("CR-11", 400)])
+def test_new43_submission_gate_distinguishes_optional_response(
+    records, blank, expected
+):
+    item = records.assessment
+    item.answers[blank] = {"response": "   "}
+    item.save()
+    response = client_for(records).post(f"{ASSESSMENTS}{item.pk}/submit/")
+    assert response.status_code == expected, response.content
+    item.refresh_from_db()
+    if expected == 400:
+        assert blank in str(response.json())
+        assert item.workflow_state == "draft"
+    else:
+        assert item.workflow_state == "submitted"
+
+
+def test_requirement_history_stale_edit_does_not_create_snapshot(records):
+    client = client_for(records)
+    created = client.post(REQUIREMENTS, requirement_payload(), format="json")
+    assert created.status_code == 201
+    item = BuyerRequirement.objects.get(pk=created.json()["id"])
+    url = f"{REQUIREMENTS}{item.pk}/"
+    assert client.post(url + "mark-ready/").status_code == 200
+    assert (
+        client.patch(
+            url, {"quantity_value": "101.00", "version": 2}, format="json"
+        ).status_code
+        == 200
+    )
+    stale = client.patch(url, {"quantity_value": "102.00", "version": 2}, format="json")
+    assert stale.status_code == 409
+    item.refresh_from_db()
+    assert (item.version, item.requirement_status, str(item.quantity_value)) == (
+        3,
+        "draft",
+        "101.00",
+    )
+    assert [
+        (v.version, v.content["requirement_status"], v.content["quantity_value"])
+        for v in item.versions.order_by("version")
+    ] == [
+        (1, "draft", "100.00"),
+        (2, "ready_for_matching", "100.00"),
+        (3, "draft", "101.00"),
+    ]
+
+
+@pytest.mark.parametrize("role", ["reviewer", "admin"])
+def test_sec03_readable_requirements_remain_read_only_for_non_writers(records, role):
+    # APR-02 applies by role across business records. There is no per-owner ACL.
+    analyst = client_for(records)
+    viewer = client_for(records, role)
+    for title in ("First QA request", "Second QA request"):
+        created = analyst.post(
+            REQUIREMENTS,
+            {**requirement_payload(), "requirement_title": title},
+            format="json",
+        )
+        assert created.status_code == 201
+        row = BuyerRequirement.objects.get(pk=created.json()["id"])
+        url = f"{REQUIREMENTS}{row.pk}/"
+        assert viewer.get(url).status_code == 200
+        denied = viewer.patch(url, {"requirement_title": "Changed"}, format="json")
+        assert (
+            denied.status_code == 403 and denied.json()["code"] == "permission_denied"
+        )
+        row.refresh_from_db()
+        assert (row.requirement_title, row.version, row.versions.count()) == (
+            title,
+            1,
+            1,
+        )
