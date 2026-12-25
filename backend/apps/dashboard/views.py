@@ -30,8 +30,9 @@ are not linked to suppliers and are unaffected.
 
 readiness_outcomes counts products: each product once, by its latest completed review (APR-17,
 BNCS, 23 Dec 2026; NEW-35). Earlier reviews are history: readiness_outcomes_history counts them
-apart, once per product and review, and they are never added to current status. What the history
-counts is UNAPPROVED (Adrika to confirm). Every other
+apart, once per product and review (review outcomes, not unique products), and they are never
+added to current status. UNAPPROVED: this is the team's proposed interpretation, agreed with
+Adrika on 25 Dec 2026; BNCS asked for history separately but did not define how to count it. Every other
 assessment figure counts records: a supplier with two assessments adds two. Excluded by SCR-01 scope (Adrika, 29 Nov 2026): numeric readiness
 averages, match percentages or counts, and opportunity counts (D-24).
 

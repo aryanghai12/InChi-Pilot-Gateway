@@ -36,8 +36,11 @@ def earlier_completed_reviews():
     """
     One row per product and Review Complete assessment, without each product's latest one.
 
-    This is the history that APR-17 asks to show apart from current status, so no review is
-    in both. UNAPPROVED: BNCS did not define what the history counts (Adrika to confirm).
+    This is the history that APR-17 asks to show apart from current status. It counts review
+    outcomes, not unique products: once per product and review.
+
+    UNAPPROVED: this is the team's proposed interpretation, agreed with Adrika on 25 Dec 2026.
+    BNCS asked for history separately but did not define how to count it.
     """
     latest = _latest_completed_review("product_id").values("pk")[:1]
     return (
