@@ -222,7 +222,7 @@ export interface paths {
         };
         /**
          * List Audit Events
-         * @description Newest first (ties broken by id), 25 per page. Platform Admin sees every event. Commercial Analyst and Reviewer see only business-record events (supplier, product, evidenceitem, readinessassessment, assessmentevidence, buyerrequirement, and the planned matching types); login, user and access_control events are Platform Admin only and are never returned to other roles. Role scoping is UNAPPROVED (D-09).
+         * @description Newest first (ties broken by id), 25 per page. Platform Admin sees every event. Commercial Analyst and Reviewer see only business-record events (supplier, product, evidenceitem, readinessassessment, assessmentevidence, buyerrequirement, and the planned matching types); login, user and access_control events are Platform Admin only and are never returned to other roles. Role scoping follows the approved matrix (APR-02).
          */
         get: operations["v1_audit_events_list"];
         put?: never;
@@ -444,7 +444,7 @@ export interface paths {
         };
         /**
          * Dashboard Summary
-         * @description Current-state counts and a bounded work queue built from live records (Baseline v2.2 SCR-01). Metric filters are UNAPPROVED pending D-08. No readiness score, match percentage, match count or opportunity count is returned.
+         * @description Current-state counts and a bounded work queue built from live records (Baseline v2.2 SCR-01). Metric definitions follow D-08 (SCR-01, APR-17). No readiness score, match percentage, match count or opportunity count is returned.
          */
         get: operations["v1_dashboard_summary_retrieve"];
         put?: never;
@@ -528,7 +528,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm an evidence failure
-         * @description NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory evidence for one buyer requirement and one structured evidence criterion, with a mandatory reason. It applies only to that requirement, while the evidence keeps the same supplier or product. It stays with the evidence record: it does not end on expiry or when the dates are corrected, and a renewed document is added as a new evidence record (APR-43). Reviewer only (UNAPPROVED, D-09). Free-text or non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit event and the record commit together; the record is append-only. Later match runs of that requirement send it to the engine, which then gives Fail instead of Unknown unless the evidence satisfies the criterion.
+         * @description NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory evidence for one buyer requirement and one structured evidence criterion, with a mandatory reason. It applies only to that requirement, while the evidence keeps the same supplier or product. It stays with the evidence record: it does not end on expiry or when the dates are corrected, and a renewed document is added as a new evidence record (APR-43). Reviewer only (APR-02). Free-text or non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit event and the record commit together; the record is append-only. Later match runs of that requirement send it to the engine: a document with a confirmed failure can no longer satisfy the criterion, and the result is Fail only when every document of that type has one in scope (APR-43, rules r4 and later).
          */
         post: operations["v1_evidence_confirm_failure_create"];
         delete?: never;
@@ -610,7 +610,7 @@ export interface paths {
         };
         /**
          * Read a disposition
-         * @description M7 dispositions (DEP-04). Policy resource "disposition" (UNAPPROVED, D-09): every role
+         * @description M7 dispositions (DEP-04). Policy resource "disposition" (APR-03): every role
          *     reads; only the Reviewer records (M7-AC1).
          */
         get: operations["v1_matching_dispositions_retrieve"];
@@ -831,7 +831,7 @@ export interface paths {
         put?: never;
         /**
          * Mark Requirement Ready for Matching
-         * @description Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when the full gate passes: the BUY-032 completeness checks plus the BNCS configuration v1.3 conditions (NEW-33). v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD) is active; a requirement in any other category is blocked, and the block is recorded as a denied audit event with its reason. A product type (CUMIN_SEEDS or BLACK_PEPPER, CFG-04) is also required. v1.3-C3 / APR-15 (NEW-34): every mandatory required_evidence entry states both 'verification' ('presence' or 'source_check'; no default) and 'declaration_permitted' (true or false). The declaration flag never replaces 'verification', and 'source_check' with true is refused (CFG-01). UNAPPROVED (DEP-13): assurance-level wording and the block reason text.
+         * @description Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when the full gate passes: the BUY-032 completeness checks plus the BNCS configuration v1.3 conditions (NEW-33). v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD) is active; a requirement in any other category is blocked with the approved reason "Category is not active for the MVP demonstration (Phase 2)." (APR-16), recorded as a denied audit event. A product type (CUMIN_SEEDS or BLACK_PEPPER, CFG-04) is also required. v1.3-C3 / APR-15 (NEW-34): every mandatory required_evidence entry states both 'verification' ('presence' or 'source_check'; no default) and 'declaration_permitted' (true or false). The declaration flag never replaces 'verification', and 'source_check' with true is refused (CFG-01). UNAPPROVED (DEP-13): the assurance-level message wording.
          */
         post: operations["v1_requirements_mark_ready_create"];
         delete?: never;
@@ -1250,6 +1250,7 @@ export interface components {
             assessments_needing_review: number;
             assessments_by_state: components["schemas"]["AssessmentsByState"];
             readiness_outcomes: components["schemas"]["ReadinessOutcomeCounts"];
+            readiness_outcomes_history: components["schemas"]["ReadinessOutcomeHistoryCounts"];
             /** @description Buyer requirements in draft or ready_for_matching. */
             open_requirements: number;
             requirements_by_status: components["schemas"]["RequirementsByStatus"];
@@ -1280,7 +1281,7 @@ export interface components {
          * @description Input for POST /api/v1/evidence/{id}/confirm-failure/ (NEW-28, CFG-01, CFG-02).
          *
          *     A Reviewer records an objective failure of this mandatory evidence for one structured
-         *     evidence criterion, with a mandatory reason. UNAPPROVED (D-09): Reviewer only.
+         *     evidence criterion, with a mandatory reason. Reviewer only (APR-02).
          */
         EvidenceConfirmFailureRequest: {
             /** @description Structured evidence criterion ID: letters, digits and _ . : - only, no spaces, at most 100 characters (e.g. BUY-022, CR-07, ISO_9001, REQUIRED_EVIDENCE:ISO_9001). Non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). */
@@ -1491,7 +1492,7 @@ export interface components {
              */
             match_result: string;
             /**
-             * @description Provisional D-06 values (UNAPPROVED).
+             * @description Decided D-06 outcome codes.
              *
              *     * `ACCEPT_FOR_FOLLOW_UP` - Accept for Follow-up
              *     * `HOLD_FOR_INFORMATION` - Hold for Information
@@ -2200,6 +2201,15 @@ export interface components {
          * @enum {string}
          */
         ReadinessOutcomeEnum: "ready_for_matching" | "information_required" | "not_currently_eligible";
+        /** @description History, not current status: earlier Review Complete assessments per outcome, counted once per product and review. Each product's latest review is left out (it is in readiness_outcomes), and so are products of archived suppliers. Show it in a separate, labelled section and never add it to readiness_outcomes. */
+        ReadinessOutcomeHistoryCounts: {
+            /** @description Count of 'Ready for matching'. */
+            ready_for_matching: number;
+            /** @description Count of 'Information required'. */
+            information_required: number;
+            /** @description Count of 'Not currently eligible'. */
+            not_currently_eligible: number;
+        };
         /**
          * @description * `draft` - Draft
          *     * `ready_for_matching` - Ready for matching
