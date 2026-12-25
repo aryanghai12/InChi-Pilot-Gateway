@@ -45,6 +45,14 @@ ReadinessOutcomesSerializer = _choice_count_serializer(
     "Complete assessment. Products of archived suppliers are excluded. "
     "Categorical counts only; no percentage or score.",
 )
+ReadinessOutcomesHistorySerializer = _choice_count_serializer(
+    "ReadinessOutcomeHistoryCounts",
+    ReadinessOutcome.choices,
+    "History, not current status: earlier Review Complete assessments per outcome, counted once "
+    "per product and review. Each product's latest review is left out (it is in "
+    "readiness_outcomes), and so are products of archived suppliers. Show it in a separate, "
+    "labelled section and never add it to readiness_outcomes.",
+)
 RequirementsByStatusSerializer = _choice_count_serializer(
     "RequirementsByStatus",
     RequirementStatus.choices,
@@ -109,6 +117,7 @@ class DashboardSummarySerializer(serializers.Serializer):
     )
     assessments_by_state = AssessmentsByStateSerializer()
     readiness_outcomes = ReadinessOutcomesSerializer()
+    readiness_outcomes_history = ReadinessOutcomesHistorySerializer()
     open_requirements = serializers.IntegerField(
         min_value=0, help_text="Buyer requirements in draft or ready_for_matching."
     )
