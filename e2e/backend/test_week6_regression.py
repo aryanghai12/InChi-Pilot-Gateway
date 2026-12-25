@@ -35,7 +35,7 @@ from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirement
 from apps.matching.integrations.ai_engine_client import AIEngineClient
-from apps.matching.models import MatchDisposition, MatchRun
+from apps.matching.models import MatchDisposition, MatchResult, MatchRun
 from apps.readiness.models import ReadinessAssessment
 from apps.registry.models import EvidenceItem, Product, Supplier
 
@@ -619,6 +619,12 @@ def test_w6_issue029_backend_seed_demo_runs_and_is_idempotent(db):
         BuyerRequirement.objects.count(),
     )
     assert counts[0] >= 3 and counts[1] >= 6 and counts[2] >= 3, counts
+    # AC-25 covers stored examples. These do not certify a live Eligible result.
+    assert set(MatchResult.objects.values_list("eligibility_result", flat=True)) == {
+        "ELIGIBLE",
+        "INFORMATION_REQUIRED",
+        "NOT_ELIGIBLE",
+    }
     call_command("seed_demo", verbosity=0)
     assert (
         Supplier.objects.count(),
@@ -877,13 +883,25 @@ def test_w6_r7_unmounted_routes_return_json_404(people, path):
     assert response["Content-Type"].startswith("application/json")
 
 
-@pytest.mark.parametrize(
-    "reason",
-    [
-        "M9 UI reconciliation against the seeded API: live browser assertions pending",
-        "M10 UI role-scoped history: live browser assertions pending",
-        "Seeded-volume reconciliation (>=15 suppliers, >=30 products): requires a live seeded dashboard run, separate from ISSUE-029 command idempotency",
-    ],
-)
-def test_w6_blocked_contracts(reason):
-    pytest.skip("Blocked: " + reason)
+def test_w6_dashboard_volume_reconciles_with_seed_and_extra_records(people):
+    """M9. Keep the larger M11 volume check separate from seed_demo minimums."""
+    from django.core.management import call_command
+
+    call_command("seed_demo", verbosity=0)
+    for number in range(15):
+        supplier = Supplier.objects.create(
+            legal_name=f"QA volume {number}", country_of_registration="IN"
+        )
+        for label in ("A", "B"):
+            Product.objects.create(
+                supplier=supplier,
+                product_name=f"QA {number} {label}",
+                product_category="AGRICULTURE_FOOD",
+            )
+    active = Supplier.objects.exclude(record_status="archived")
+    products = Product.objects.filter(supplier__in=active)
+    assert active.count() >= 15 and products.count() >= 30
+    response = as_user(people["reviewer"]).get(f"{API}/dashboard/summary/")
+    assert response.status_code == 200
+    assert response.json()["total_suppliers"] == active.count()
+    assert response.json()["total_products"] == products.count()
