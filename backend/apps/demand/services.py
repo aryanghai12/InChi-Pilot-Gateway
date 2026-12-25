@@ -38,13 +38,8 @@ ACTIVE_CATEGORY_TOKENS = frozenset(
 )
 _CATEGORY_SEPARATORS = re.compile(r"[\s\-/&]+")
 
-# UNAPPROVED (DEP-13, Adrika): reason text for an inactive-category block, pending the
-# BNCS-approved wording.
-INACTIVE_CATEGORY_REASON = (
-    "Product category '{category}' is not active for the MVP demonstration (Phase 2). Only "
-    "Agriculture & Food (AGRICULTURE_FOOD) can reach Ready for Matching (BNCS configuration "
-    "v1.3-C4, CFG-04)."
-)
+# APR-16 (BNCS, 23 Dec 2026): the approved reason text for an inactive-category block.
+INACTIVE_CATEGORY_REASON = "Category is not active for the MVP demonstration (Phase 2)."
 
 # ---------------------------------------------------------------------------------------
 # v1.3-C3 / CFG-01 / APR-15 (BNCS, 23 Dec 2026; NEW-34): every mandatory evidence criterion
@@ -90,7 +85,7 @@ def inactive_category_reason(category):
     """The recorded block reason for an inactive category, or None when the category is active."""
     if category_is_active(category):
         return None
-    return INACTIVE_CATEGORY_REASON.format(category=category)
+    return INACTIVE_CATEGORY_REASON
 
 
 def _normalised_verification(value):

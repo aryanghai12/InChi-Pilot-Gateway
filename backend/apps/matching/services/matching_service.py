@@ -159,8 +159,9 @@ def _check_ready(requirement) -> None:
         )
     if not category_is_active(requirement.product_category):
         raise InvalidMatchingPayloadError(
-            f"The requirement category '{requirement.product_category}' is not active for the MVP (Phase 2); "
-            "no match run is created."
+            # APR-16: the approved inactive-category text.
+            "Category is not active for the MVP demonstration (Phase 2). "
+            "No match run is created."
         )
 
 

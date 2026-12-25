@@ -5,7 +5,7 @@ GET /api/v1/evidence/{id}/confirmed-failures/.
 A Reviewer records an objective failure of mandatory evidence for one structured evidence
 criterion, with a mandatory reason and an audit event in the same transaction. Free text and
 non-evidence criteria are refused (CFG-02). Policy "evidence.confirm_failure" is Reviewer only
-and UNAPPROVED (D-09).
+(approved as built, APR-02).
 
 All users and records are synthetic.
 """

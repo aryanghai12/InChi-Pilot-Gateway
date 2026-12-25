@@ -5,12 +5,14 @@ Covers M7-AC1 (Reviewer only), M7-AC2 (actor, time, outcome, reason, run and res
 and audited), M7-AC4 (never set automatically), M7-AC5 (Accept only for ELIGIBLE), D-26 (no
 disposition on a failed run), append-only history (v2.2 AC-21: new versions supersede, PUT /
 PATCH / DELETE give 405), atomic audit (ISSUE-006), filters, ordering and query counts.
-Policy "disposition" is UNAPPROVED (D-09); outcome values are provisional (D-06).
+Policy "disposition" is Reviewer-only (APR-03); outcome codes are decided (D-06).
 
 All users and records are synthetic.
 """
 
+import itertools
 import uuid
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.db import IntegrityError, connection
@@ -81,7 +83,7 @@ class DispositionApiBase(MatchRunApiBase):
 
 
 class DispositionAccessTests(DispositionApiBase):
-    """M7-AC1 and the read matrix (policy "disposition", UNAPPROVED D-09)."""
+    """M7-AC1 and the read matrix (policy "disposition", APR-03)."""
 
     def test_anonymous_gets_401(self):
         disposition_id = self.decide().json()["id"]
@@ -300,9 +302,17 @@ class DispositionListTests(DispositionApiBase):
             pk=self.start(self.other_requirement).json()["id"]
         )
         self.other_result = other_run.results.get()
-        self.first = self.decide(outcome=HOLD, reason="First").json()
-        self.second = self.decide(outcome=ACCEPT, reason="Second").json()
-        self.third = self.decide(self.other_result, REJECT, "Third").json()
+        # Strictly increasing clock: three quick creations could otherwise share one
+        # created_at tick (coarse on Windows), and the -version tie-breaker would then put
+        # "second" (v2) before "third" (v1 on another result).
+        start, ticks = timezone.now(), itertools.count(1)
+        with patch(
+            "django.utils.timezone.now",
+            side_effect=lambda: start + timedelta(seconds=next(ticks)),
+        ):
+            self.first = self.decide(outcome=HOLD, reason="First").json()
+            self.second = self.decide(outcome=ACCEPT, reason="Second").json()
+            self.third = self.decide(self.other_result, REJECT, "Third").json()
 
     def ids(self, query=""):
         response = self.client_as(self.analyst).get(f"{DISPOSITIONS}{query}")

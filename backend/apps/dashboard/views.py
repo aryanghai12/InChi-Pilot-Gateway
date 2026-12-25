@@ -1,9 +1,9 @@
 """
 M9 Dashboard summary API (IF-07, Baseline v2.2 SCR-01).
 
-Metric definitions (M9-AC2). UNAPPROVED: filters pending formal confirmation of
-metric definitions (D-08) per AGENTS.md §B rule 9. Every figure is a live query
-on stored records; nothing is cached, estimated or hard-coded (M9-AC3).
+Metric definitions (M9-AC2): D-08 is decided (SCR-01; readiness count APR-17, 23 Dec 2026).
+Every figure is a live query on stored records; nothing is cached, estimated or hard-coded
+(M9-AC3).
 
 | Field                      | Source            | Filter / exclusion                                              |
 |----------------------------|-------------------|-----------------------------------------------------------------|
@@ -14,6 +14,8 @@ on stored records; nothing is cached, estimated or hard-coded (M9-AC3).
 | assessments_by_state       | ReadinessAssessment | grouped by workflow_state; supplier not archived              |
 | readiness_outcomes         | Product           | outcome of the product's latest review_complete assessment,     |
 |                            |                   | grouped; never-reviewed products and archived suppliers excluded |
+| readiness_outcomes_history | Product reviews   | outcome of every earlier review_complete assessment of a        |
+|                            |                   | product, grouped; its latest one and archived suppliers excluded |
 | open_requirements          | BuyerRequirement  | requirement_status in (draft, ready_for_matching)               |
 | requirements_by_status     | BuyerRequirement  | all records, grouped by requirement_status                      |
 | work_queue                 | both              | open assessments (submitted, under_review, information_required)|
@@ -27,7 +29,10 @@ suppliers_by_status reports archived suppliers (as its own "archived" count). Re
 are not linked to suppliers and are unaffected.
 
 readiness_outcomes counts products: each product once, by its latest completed review (APR-17,
-BNCS, 23 Dec 2026; NEW-35). Earlier reviews are history and are not counted. Every other
+BNCS, 23 Dec 2026; NEW-35). Earlier reviews are history: readiness_outcomes_history counts them
+apart, once per product and review (review outcomes, not unique products), and they are never
+added to current status. UNAPPROVED: this is the team's proposed interpretation, agreed with
+Adrika on 25 Dec 2026; BNCS asked for history separately but did not define how to count it. Every other
 assessment figure counts records: a supplier with two assessments adds two. Excluded by SCR-01 scope (Adrika, 29 Nov 2026): numeric readiness
 averages, match percentages or counts, and opportunity counts (D-24).
 
@@ -43,13 +48,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import RolePermission
-from apps.dashboard.queries import products_with_current_outcome
+from apps.dashboard.queries import (
+    earlier_completed_reviews,
+    products_with_current_outcome,
+)
 from apps.dashboard.serializers import DashboardSummarySerializer
 from apps.demand.models import BuyerRequirement, RequirementStatus
 from apps.readiness.models import ReadinessAssessment, ReadinessOutcome, WorkflowState
 from apps.registry.models import Product, Supplier, SupplierStatus
 
-WORK_QUEUE_LIMIT = 20  # UNAPPROVED (D-08): queue size pending SCR-01 confirmation
+WORK_QUEUE_LIMIT = 20  # D-08 / APR-17: 20 rows, newest first
 
 NEEDS_REVIEW_STATES = (WorkflowState.SUBMITTED, WorkflowState.UNDER_REVIEW)
 OPEN_ASSESSMENT_STATES = (*NEEDS_REVIEW_STATES, WorkflowState.INFORMATION_REQUIRED)
@@ -58,7 +66,7 @@ OPEN_REQUIREMENT_STATES = (
     RequirementStatus.READY_FOR_MATCHING,
 )
 
-# Suggested next step per state (SCR-01 "Action" column). UNAPPROVED (D-08).
+# Suggested next step per state (SCR-01 "Action" column; D-08).
 ASSESSMENT_ACTIONS = {
     WorkflowState.SUBMITTED: "start_review",
     WorkflowState.UNDER_REVIEW: "complete_review",
@@ -188,6 +196,11 @@ def build_dashboard_summary(now=None):
             "current_outcome",
             ReadinessOutcome.choices,
         ),
+        "readiness_outcomes_history": counts_by(
+            earlier_completed_reviews(),
+            "readinessassessment__readiness_outcome",
+            ReadinessOutcome.choices,
+        ),
         "open_requirements": requirements.filter(
             requirement_status__in=OPEN_REQUIREMENT_STATES
         ).count(),
@@ -210,7 +223,7 @@ class DashboardSummaryView(APIView):
         summary="Dashboard Summary",
         description=(
             "Current-state counts and a bounded work queue built from live records (Baseline v2.2 SCR-01). "
-            "Metric filters are UNAPPROVED pending D-08. No readiness score, match percentage, match count or "
+            "Metric definitions follow D-08 (SCR-01, APR-17). No readiness score, match percentage, match count or "
             "opportunity count is returned."
         ),
         responses={

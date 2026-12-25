@@ -9,6 +9,7 @@
     "test": "node scripts/preflight.mjs && playwright test",
     "preflight": "node scripts/preflight.mjs",
     "test:config": "node --test support/environment.test.mjs",
+    "test:seeded": "node scripts/preflight.mjs && playwright test -c seeded.config.ts",
     "test:list": "playwright test --list",
     "test:report": "playwright show-report"
   },

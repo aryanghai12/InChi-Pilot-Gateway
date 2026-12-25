@@ -8,7 +8,7 @@ INFORMATION_REQUIRED, NOT_ELIGIBLE and PASS / UNKNOWN / FAIL. There are no score
 
 M7 dispositions (DEP-04): a Reviewer's human decision on one evaluated candidate. History is
 append-only (v2.2 AC-21): a change is a new version that supersedes the previous one. The
-outcome choices are provisional D-06 values (UNAPPROVED).
+outcome codes are decided (D-06); only the Reviewer records one (APR-03).
 """
 
 from drf_spectacular.utils import extend_schema_field
@@ -253,7 +253,7 @@ class MatchDispositionCreateSerializer(serializers.Serializer):
     )
     outcome = serializers.ChoiceField(
         choices=MatchDisposition.Outcome.choices,
-        help_text="Provisional D-06 values (UNAPPROVED).",
+        help_text="Decided D-06 outcome codes.",
     )
     reason = serializers.CharField(
         allow_blank=False,

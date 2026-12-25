@@ -41,7 +41,7 @@ Tier 2 is Internal and Tier 3 is Confidential, as defined in [DATA_CLASSIFICATIO
 
 The other ten tables belong to Django and are listed under [Django tables](#django-tables). There are no opportunity tables, because M8 is Phase 2, and no embedding or vector columns.
 
-**How the main records connect**
+**How the main records connect** (full diagram: [ERD](erd.md))
 
 ```text
 Supplier ──< Product

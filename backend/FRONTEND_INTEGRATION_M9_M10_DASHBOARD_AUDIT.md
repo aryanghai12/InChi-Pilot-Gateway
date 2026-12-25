@@ -2,10 +2,10 @@
 
 **Author:** Abhishek Kumar (Backend & Access Control)  
 **Target:** Priyanka Singh (Frontend Web & Client Integration)  
-**Status:** Implemented in backend (`backend/apps/dashboard/`, `backend/apps/audit/`). Metric filters are **UNAPPROVED** pending D-08; role access is **UNAPPROVED** pending D-09.  
+**Status:** Implemented in backend (`backend/apps/dashboard/`, `backend/apps/audit/`). Metric definitions follow D-08 (SCR-01; readiness count APR-17); role access follows the approved matrix (D-09, APR-02).  
 **Base URLs:** `/api/v1/dashboard/summary/`, `/api/v1/audit/events/`  
 **Contract:** `docs/api/openapi.yaml` (regenerated 29 Nov 2026). Run `npm run generate-types` to refresh `src/lib/api/schema.d.ts`.  
-**Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (10) and `apps/audit/tests/test_audit_api.py` (18), both run in CI on PostgreSQL
+**Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (19) and `apps/audit/tests/test_audit_api.py` (18), both run in CI on PostgreSQL
 
 ---
 
@@ -24,7 +24,7 @@ The dashboard API **does not return**, and the UI must not show or compute:
 | `% Match`, `active_matches`, `recent_matches` scores | v2.2 §9.4: no confidence percentage; matching (M6) has no API yet. |
 | `open_opportunities` | Opportunities (M8) are pending D-24. |
 
-Show `readiness_outcomes` as three labelled counts instead.
+Show `readiness_outcomes` as three labelled counts instead. Show `readiness_outcomes_history` apart from them, with its own label (section 3B).
 
 ---
 
@@ -36,7 +36,7 @@ Show `readiness_outcomes` as three labelled counts instead.
 | `GET` | `/api/v1/audit/events/` | Paginated audit events, newest first | Admin (all events); Analyst and Reviewer (business-record events only) | 401 anonymous; 400 bad date |
 | `GET` | `/api/v1/audit/events/{id}/` | One audit event | Admin (any event); Analyst and Reviewer (business-record events only) | 401; 404 unknown id, or an auth event requested by a non-admin |
 
-Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_control` events are **Platform Admin only**: other roles never receive them, in the list or by id (section 4B). Role access is UNAPPROVED pending D-09.
+Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_control` events are **Platform Admin only**: other roles never receive them, in the list or by id (section 4B). Role access follows the approved matrix (D-09, APR-02).
 
 `POST`, `PUT`, `PATCH` and `DELETE` on any of these return **405** `method_not_allowed`. Errors use the standard shape `{code, message, field_errors, correlation_id}`.
 
@@ -58,6 +58,9 @@ Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_
   },
   "readiness_outcomes": {
     "ready_for_matching": 3, "information_required": 1, "not_currently_eligible": 1
+  },
+  "readiness_outcomes_history": {
+    "ready_for_matching": 0, "information_required": 2, "not_currently_eligible": 0
   },
   "open_requirements": 4,
   "requirements_by_status": { "draft": 2, "ready_for_matching": 2, "closed": 3 },
@@ -90,7 +93,7 @@ Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_
 }
 ```
 
-### B. Metric definitions (M9-AC2, UNAPPROVED pending D-08)
+### B. Metric definitions (M9-AC2, D-08)
 
 | Field | Definition |
 |---|---|
@@ -99,14 +102,19 @@ Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_
 | `total_products` | Products whose parent supplier is not archived. |
 | `assessments_needing_review` | Assessments in `submitted` or `under_review`, excluding archived suppliers. |
 | `assessments_by_state` | Assessments per `workflow_state`, excluding archived suppliers. |
-| `readiness_outcomes` | Assessments per reviewer-recorded `readiness_outcome`, excluding archived suppliers; assessments without an outcome are not counted. |
+| `readiness_outcomes` | Products per outcome of their latest Review Complete assessment, excluding archived suppliers. Products never reviewed are not counted. |
+| `readiness_outcomes_history` | Outcomes of each product's earlier Review Complete assessments, once per product and review, excluding archived suppliers. |
 | `open_requirements` | Requirements in `draft` or `ready_for_matching`. |
 | `requirements_by_status` | All requirements per `requirement_status`. |
 | `work_queue` | Assessments in `submitted`, `under_review`, `information_required` (archived suppliers excluded) and requirements in `draft`, `ready_for_matching`; most recently updated first; at most 20 rows. |
 
 Archived suppliers appear only as the `archived` count in `suppliers_by_status`. Every other supplier, product and assessment figure, and the work queue, leaves them out, so the numbers agree with each other.
 
-Counts are per record: a supplier with two assessments counts twice in assessment figures. **Open question (D-08, Adrika):** should `readiness_outcomes` count only the latest assessment per supplier? Until it is answered, it counts every assessment.
+`readiness_outcomes` counts **products**: each product once, by the outcome of its latest Review Complete assessment (APR-17, BNCS 23 Dec 2026; NEW-35, PR #182). Earlier reviews are not counted there; products never reviewed are left out. Other assessment figures count records.
+
+`readiness_outcomes_history` counts those earlier reviews (PR #189). It counts **review outcomes, not products**: a product reviewed three times adds two, and one earlier review of two products adds one for each. Do not add it to `readiness_outcomes`, and do not label it as a number of products.
+
+**UNAPPROVED:** this way of counting history is the team's proposed interpretation, agreed with Adrika on 25 Dec 2026. BNCS asked for history separately but did not define how to count it.
 
 ### C. Work queue columns (SCR-01: Record ID | Type | State | Owner | Age | Action)
 
@@ -145,7 +153,7 @@ A malformed date, or `date_to` earlier than `date_from`, returns 400 `validation
 
 Record History tab: `GET /api/v1/audit/events/?object_id=<record id>`. Results are ordered newest first, with ties broken by id, so paging is stable.
 
-### B. Role scoping (UNAPPROVED, D-09)
+### B. Role scoping (D-09, APR-02)
 
 | Role | Sees |
 |---|---|
@@ -222,6 +230,7 @@ export interface DashboardSummaryResponse {
   assessments_needing_review: number;
   assessments_by_state: Record<WorkflowState, number>;
   readiness_outcomes: Record<ReadinessOutcome, number>;
+  readiness_outcomes_history: Record<ReadinessOutcome, number>;
   open_requirements: number;
   requirements_by_status: Record<RequirementStatus, number>;
   work_queue: WorkQueueItem[];

@@ -114,13 +114,14 @@ class BuyerRequirementViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             "Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when the full gate passes: the "
             "BUY-032 completeness checks plus the BNCS configuration v1.3 conditions (NEW-33). "
             "v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD) is active; a requirement in any other "
-            "category is blocked, and the block is recorded as a denied audit event with its reason. "
+            'category is blocked with the approved reason "Category is not active for the MVP '
+            'demonstration (Phase 2)." (APR-16), recorded as a denied audit event. '
             "A product type (CUMIN_SEEDS or BLACK_PEPPER, CFG-04) is also required. "
             "v1.3-C3 / APR-15 (NEW-34): every mandatory required_evidence entry states both "
             "'verification' ('presence' or 'source_check'; no default) and 'declaration_permitted' "
             "(true or false). The declaration flag never replaces 'verification', and "
             "'source_check' with true is refused (CFG-01). "
-            "UNAPPROVED (DEP-13): assurance-level wording and the block reason text."
+            "UNAPPROVED (DEP-13): the assurance-level message wording."
         ),
         request=None,
         responses={

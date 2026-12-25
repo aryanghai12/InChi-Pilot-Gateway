@@ -2,7 +2,7 @@
 
 **Author:** Abhishek Kumar (Backend & Access Control)  
 **Target:** Priyanka Singh (Frontend Web & Client Integration)  
-**Status:** Implemented in backend (`backend/apps/matching/views.py`, `serializers.py`, `urls.py`). Role access is **UNAPPROVED** in `policy.py` (`match_run`, D-09).  
+**Status:** Implemented in backend (`backend/apps/matching/views.py`, `serializers.py`, `urls.py`). Role access follows the approved matrix in `policy.py` (`match_run`; D-09, APR-02).  
 **Base URL:** `/api/v1/matching/runs/`  
 **Contract:** `docs/api/openapi.yaml`. Run `npm run generate-types` to refresh `src/lib/api/schema.d.ts`.  
 **Automated tests:** `backend/apps/matching/tests/test_api.py`
@@ -20,7 +20,7 @@
 
 ## 2. Endpoints
 
-| Method | Path | Who (UNAPPROVED, D-09) | Success |
+| Method | Path | Who (D-09, APR-02) | Success |
 |---|---|---|---|
 | `GET` | `/api/v1/matching/runs/` | Platform Admin, Commercial Analyst, Reviewer | 200, paginated list, newest first |
 | `GET` | `/api/v1/matching/runs/{id}/` | all three roles | 200, one run |
@@ -71,7 +71,7 @@ X-CSRFToken: <token>
   "requirement_version": 2,
   "status": "completed",
   "engine": "deterministic_rules",
-  "rules_version": "v2.2-rules-r2",
+  "rules_version": "v2.2-rules-r5",
   "evaluation_date": "2026-12-18",
   "supplier_status_mapping_version": "mvp-supplier-status-v1",
   "actor": "user-uuid",

@@ -269,9 +269,8 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             "list_criteria": "list",
             "check_submission_gate": "retrieve",
             "complete_review": "review",
-            # UNAPPROVED (D-09): start-review is gated as a Reviewer action so the existing
-            # deny_self_review object rule applies. Baseline v2.2 §8.1 names the Analyst as
-            # the actor for Submitted -> Under Review; confirm with Adrika/BNCS.
+            # start-review is a Reviewer action, so the deny_self_review object rule applies
+            # (approved as built, APR-02).
             "start_review": "review",
             "request_information": "request_info",
         }

@@ -1,7 +1,7 @@
 """
 M10 Audit history read API tests (IF-06 read side, Baseline v2.2 SCR-07; M10-AC2 to M10-AC4).
 
-Role scoping (UNAPPROVED, D-09): Platform Admin sees every event; Commercial Analyst and
+Role scoping (D-09, approved as built, APR-02): Platform Admin sees every event; Commercial Analyst and
 Reviewer see only business-record events, never login / user / access_control events.
 
 All users and records are synthetic.
