@@ -131,6 +131,11 @@ class BuyerRequirementSpecificationTests(TestCase):
 # NEW-34 / APR-15 (23 Dec 2026): a mandatory entry states both "verification" and an explicit
 # boolean "declaration_permitted"; the flag never replaces the level.
 
+# APR-16 (BNCS, 23 Dec 2026): the approved inactive-category reason, word for word.
+APPROVED_INACTIVE_CATEGORY_REASON = (
+    "Category is not active for the MVP demonstration (Phase 2)."
+)
+
 PRESENCE = {
     "document_name": "Phytosanitary certificate",
     "is_mandatory": True,
@@ -368,13 +373,13 @@ class MarkReadyInactiveCategoryTests(ReadyGateV13Base):
                 )
                 body = response.json()
                 self.assertEqual(body["code"], "validation_error")
-                self.assertIn(
-                    "not active for the MVP",
-                    body["field_errors"]["product_category"][0],
+                self.assertEqual(
+                    body["field_errors"]["product_category"],
+                    [APPROVED_INACTIVE_CATEGORY_REASON],
                 )
                 self.assertIn(
-                    "not active for the MVP",
-                    " ".join(body["field_errors"]["blocking_reasons"]),
+                    APPROVED_INACTIVE_CATEGORY_REASON,
+                    body["field_errors"]["blocking_reasons"],
                 )
                 self.assert_unchanged(requirement)
 
@@ -385,8 +390,8 @@ class MarkReadyInactiveCategoryTests(ReadyGateV13Base):
                 self.assertEqual(
                     (event.outcome, event.object_type), ("denied", "buyerrequirement")
                 )
-                self.assertIn(category, event.reason)
-                self.assertIn("v1.3-C4", event.reason)
+                # APR-16 text as the reason; the category itself is kept in the changes.
+                self.assertEqual(event.reason, APPROVED_INACTIVE_CATEGORY_REASON)
                 self.assertEqual(event.actor, self.analyst)
                 self.assertEqual(event.changes["product_category"], category)
 
@@ -433,7 +438,7 @@ class MarkReadyInactiveCategoryTests(ReadyGateV13Base):
         data = self.client.get(f"{REQUIREMENTS}{requirement.pk}/").json()
         self.assertEqual(data["completeness_status"], "Incomplete")
         reasons = " ".join(data["blocking_reasons"])
-        self.assertIn("not active for the MVP", reasons)
+        self.assertIn(APPROVED_INACTIVE_CATEGORY_REASON, reasons)
         self.assertIn("assurance level", reasons)
 
 

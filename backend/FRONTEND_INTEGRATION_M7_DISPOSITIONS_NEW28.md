@@ -2,7 +2,7 @@
 
 **Author:** Abhishek Kumar (Backend & Access Control)  
 **Target:** Priyanka Singh (Frontend Web & Client Integration)  
-**Status:** Implemented in backend (`backend/apps/matching/views.py`, `serializers.py`, `urls.py`; `backend/apps/registry/views.py`, `serializers.py`). Role access is **UNAPPROVED** in `policy.py` (`disposition`, `evidence.confirm_failure`; D-09). Outcome values are provisional (D-06).  
+**Status:** Implemented in backend (`backend/apps/matching/views.py`, `serializers.py`, `urls.py`; `backend/apps/registry/views.py`, `serializers.py`). Role access follows the approved matrix in `policy.py` (D-09, APR-02; Reviewer-only disposition, APR-03). The outcome codes are decided (D-06).  
 **Base URLs:** `/api/v1/matching/dispositions/` and `/api/v1/evidence/{id}/confirm-failure/`  
 **Contract:** `docs/api/openapi.yaml`. Run `npm run generate-types` to refresh `src/lib/api/schema.d.ts`.  
 **Automated tests:** `backend/apps/matching/tests/test_dispositions_api.py`, `backend/apps/registry/tests/test_confirm_failure_api.py`, `backend/apps/matching/tests/test_confirmed_failure_flow.py`
@@ -22,14 +22,16 @@
 
 **Confirmed evidence failure (NEW-28, BNCS CFG-01 / CFG-02).** Missing, expired, discrepant or unverified mandatory evidence makes a match result **Unknown** (`INFORMATION_REQUIRED`), never Fail, unless a Reviewer records an objective confirmed failure.
 
-- Only a **Reviewer** can record one, on one evidence item, for one **structured** evidence criterion, with a mandatory reason.
-- The next match run sends it to the engine. That evidence criterion then gives **FAIL**, so the candidate becomes **`NOT_ELIGIBLE`**, and the finding shows the reason and the audit event ID. If the evidence later satisfies the criterion (for example after an official source check), it passes again.
+- Only a **Reviewer** can record one, on one evidence item, for **one named buyer requirement** (`requirement_id`) and one **structured** evidence criterion, with a mandatory reason (APR-43, NEW-39).
+- It applies **only to that requirement**. Another requirement needs its own confirmation.
+- **The failure stays with that evidence record** (APR-43, clarified 25 Dec 2026). It does not end on expiry, when the dates are corrected, or after an official source check: a document with a confirmed failure can no longer satisfy the criterion. A renewed or re-issued document must be added as a **new** evidence record, which is assessed on its own.
+- In the next match run of that requirement, the result for that evidence type is **FAIL** (so the candidate becomes **`NOT_ELIGIBLE`**) only when **every** document of that type has a confirmed failure in scope. If another document satisfies the criterion, it passes; otherwise it stays Unknown. The finding shows the reason and the audit event ID (rules `v2.2-rules-r4` and later).
 - Free text and non-evidence criteria are refused (CFG-02): something the engine cannot interpret never becomes a confirmed failure.
 - The record is append-only.
 
 ## 2. Endpoints
 
-| Method | Path | Who (UNAPPROVED, D-09) | Success |
+| Method | Path | Who (D-09, APR-02 / APR-03) | Success |
 |---|---|---|---|
 | `GET` | `/api/v1/matching/dispositions/` | Platform Admin, Commercial Analyst, Reviewer | 200, paginated list, newest first |
 | `GET` | `/api/v1/matching/dispositions/{id}/` | all three roles | 200, one disposition |
@@ -68,7 +70,7 @@ Content-Type: application/json
 | Field | Rules |
 |---|---|
 | `match_result` | Required. The `id` of a result in `GET /api/v1/matching/runs/{id}/` → `results[]`. |
-| `outcome` | Required. `ACCEPT_FOR_FOLLOW_UP` (label "Accept for Follow-up"), `HOLD_FOR_INFORMATION` ("Hold for Information") or `REJECT` ("Reject"). Provisional D-06 values. |
+| `outcome` | Required. `ACCEPT_FOR_FOLLOW_UP` (label "Accept for Follow-up"), `HOLD_FOR_INFORMATION` ("Hold for Information") or `REJECT` ("Reject"). Decided D-06 codes. |
 | `reason` | Required. Leading and trailing spaces are trimmed; blank or whitespace only is rejected. |
 
 **201 response**
@@ -146,6 +148,7 @@ X-CSRFToken: <csrftoken cookie>
 Content-Type: application/json
 
 {
+  "requirement_id": "requirement-uuid",
   "criterion_id": "BUY-022",
   "reason": "Issuing authority register shows this certificate number was revoked."
 }
@@ -154,6 +157,7 @@ Content-Type: application/json
 | Field | Rules |
 |---|---|
 | `criterion_id` | Required. A structured ID: letters, digits and `_ . : -` only, no spaces, starts and ends with a letter or digit, at most 100 characters. Valid: `BUY-022`, `CR-07`, `ISO_9001`, `REQUIRED_EVIDENCE:ISO_9001`. Refused: free text (`"certificate looks wrong"`), and the engine's non-evidence criteria `product_category`, `category_code`, `origin_country`, `supplier_country`, `moq`, `capacity`, `lead_time`, `price_min`, `price_max`, `requested_quantity_vs_capacity`, `requested_quantity_vs_moq`, `max_lead_time`, `target_price_max` and anything starting `spec.`, `export.` or `language.` (CFG-02). |
+| `requirement_id` | **Required** (APR-43, NEW-39). The buyer requirement the failure applies to. It must ask for this evidence's document type as **mandatory** evidence; otherwise 400 `field_errors.requirement_id`. Other requirements are not affected. |
 | `reason` | Required. Trimmed; blank is rejected; at most **255** characters (the engine's limit). |
 
 The evidence item must have a document type; otherwise 400 `field_errors.document_type`.
@@ -164,6 +168,11 @@ The evidence item must have a document type; otherwise 400 `field_errors.documen
 {
   "id": "failure-uuid",
   "evidence_item": "evidence-uuid",
+  "requirement": "requirement-uuid",
+  "subject_type": "product",
+  "subject_id": "product-uuid",
+  "issue_date": "2026-06-01",
+  "expiry_date": "2027-05-31",
   "criterion_id": "BUY-022",
   "reviewer": "user-uuid",
   "reviewer_email": "reviewer@example.test",
@@ -175,12 +184,16 @@ The evidence item must have a document type; otherwise 400 `field_errors.documen
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `validation_error` | `field_errors.criterion_id`, `field_errors.reason` or `field_errors.document_type` as above |
+| 400 | `validation_error` | `field_errors.requirement_id`, `field_errors.criterion_id`, `field_errors.reason` or `field_errors.document_type` as above |
 | 401 | `not_authenticated` | No session |
 | 403 | `permission_denied` | Commercial Analyst or Platform Admin |
 | 404 | `not_found` | Unknown evidence item |
 
-The confirmation does **not** change existing runs (they are snapshots). Start a new match run to see the candidate become `NOT_ELIGIBLE`; the evidence finding then reads "a Reviewer confirmed a failure (<reason>; audit event <id>)".
+`subject_type`, `subject_id`, `issue_date` and `expiry_date` record the evidence as it was when the failure was confirmed. The failure keeps applying to that requirement while the evidence stays linked to the same supplier or product; changing the dates does not end it. A failure stored before NEW-39 has `requirement: null` and no longer applies to any run.
+
+The confirmation does **not** change existing runs (they are snapshots). Start a new match run of that requirement to see the effect; the evidence finding then shows the Reviewer's reason and the audit event ID.
+
+**Screen text:** where a Reviewer confirms a failure or a user edits evidence dates, say that a renewed document is added as a new evidence record (APR-43).
 
 ## 6. Tips
 
@@ -191,7 +204,7 @@ The confirmation does **not** change existing runs (they are snapshots). Start a
 
 ## 7. Known limitations
 
-- **Roles and labels are UNAPPROVED.** The deciding role (D-09, five roles under D-22) and the outcome labels (D-06) may change.
-- **A confirmed failure applies to the evidence type, not one requirement.** The engine contract (0.4.0) attaches it to the evidence item, so any later run whose mandatory evidence criterion needs that document type gets Fail for that candidate, unless the evidence satisfies the criterion. `criterion_id` is stored for traceability; the engine does not use it.
-- A confirmed failure cannot be withdrawn through the API (append-only). Record new, satisfying evidence instead.
+- The three roles and the matrix are approved as built (D-22, D-09: APR-01, APR-02); the disposition `Superseded` state from D-06 is not built.
+- A confirmed failure cannot be withdrawn through the API (append-only). Add the renewed document as a new evidence record instead.
+- The tested lot in APR-43 is not built yet (NEW-40).
 - The opportunity created from an accepted disposition (M8) is not built (scope pending D-24).

@@ -893,7 +893,7 @@ class SecurityPostureTests(TestCase):
         ):
             self.assertEqual(denied_call.status_code, status.HTTP_403_FORBIDDEN)
 
-        # 4. Evidence verify (NEW-27, PR #118; still UNAPPROVED under D-09/D-22): Commercial Analyst
+        # 4. Evidence verify (NEW-27, PR #118; approved as built, APR-02): Commercial Analyst
         #    and Platform Admin are granted; Reviewer is denied above.
         for role_user in (self.analyst, self.admin):
             granted_evidence = EvidenceItem.objects.create(

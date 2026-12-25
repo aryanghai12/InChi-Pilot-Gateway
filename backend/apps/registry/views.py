@@ -437,11 +437,12 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             "same supplier or product. It stays with the evidence record: it does not end on "
             "expiry or when the dates are corrected, and a renewed document is added as a new "
             "evidence record (APR-43). Reviewer only "
-            "(UNAPPROVED, D-09). Free-text or non-evidence criteria (category, MOQ, capacity, lead "
+            "(APR-02). Free-text or non-evidence criteria (category, MOQ, capacity, lead "
             "time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit "
             "event and the record commit together; the record is append-only. Later match runs of "
-            "that requirement send it to the engine, which then gives Fail instead of Unknown "
-            "unless the evidence satisfies the criterion."
+            "that requirement send it to the engine: a document with a confirmed failure can no "
+            "longer satisfy the criterion, and the result is Fail only when every document of that "
+            "type has one in scope (APR-43, rules r4 and later)."
         ),
         request=EvidenceConfirmFailureSerializer,
         responses={
