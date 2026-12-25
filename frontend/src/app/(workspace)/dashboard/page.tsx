@@ -46,6 +46,16 @@ export default function DashboardPage() {
       ? readyAssessments + infoRequiredAssessments + notEligibleAssessments
       : undefined;
 
+  const historyReady = summaryData?.readiness_outcomes_history?.ready_for_matching;
+  const historyInfoRequired = summaryData?.readiness_outcomes_history?.information_required;
+  const historyNotEligible = summaryData?.readiness_outcomes_history?.not_currently_eligible;
+  const totalHistoryOutcomes =
+    historyReady !== undefined &&
+    historyInfoRequired !== undefined &&
+    historyNotEligible !== undefined
+      ? historyReady + historyInfoRequired + historyNotEligible
+      : undefined;
+
   const workQueue = summaryData?.work_queue || [];
 
   return (
@@ -221,6 +231,55 @@ export default function DashboardPage() {
                   : "No reviewed assessments recorded yet."}
             </span>
           </div>
+
+          {/* Separate Historical Completed Reviews (NEW-35 / APR-17) */}
+          <section
+            aria-label="Historical Readiness Outcomes"
+            style={{
+              marginTop: "0.75rem",
+              paddingTop: "0.75rem",
+              borderTop: "1px solid var(--color-border)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.45rem",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "0.5rem" }}>
+              <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--color-text-secondary)" }}>
+                Historical Readiness Outcomes (Earlier Reviews)
+              </span>
+              <span style={{ fontSize: "0.72rem", color: "var(--color-text-muted)" }}>
+                {totalHistoryOutcomes === undefined
+                  ? "Unavailable"
+                  : `${totalHistoryOutcomes} earlier review${totalHistoryOutcomes === 1 ? "" : "s"}`}
+              </span>
+            </div>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                gap: "0.5rem",
+                fontSize: "0.74rem",
+                color: "var(--color-text-muted)",
+              }}
+            >
+              <div>
+                <strong style={{ color: "var(--color-text-main)" }}>{formatMetric(historyReady)}</strong>{" "}
+                Ready for Matching
+              </div>
+              <div>
+                <strong style={{ color: "var(--color-text-main)" }}>{formatMetric(historyInfoRequired)}</strong>{" "}
+                Information Required
+              </div>
+              <div>
+                <strong style={{ color: "var(--color-text-main)" }}>{formatMetric(historyNotEligible)}</strong>{" "}
+                Not Currently Eligible
+              </div>
+            </div>
+            <span style={{ fontSize: "0.7rem", color: "var(--color-text-muted)" }}>
+              Earlier Review Complete assessments excluding each product&apos;s latest outcome. Kept separate from current counts above (APR-17).
+            </span>
+          </section>
         </div>
 
         {/* Right Card: SCR-01 Work Queue */}
