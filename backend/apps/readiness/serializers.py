@@ -76,8 +76,10 @@ class AssessmentEvidenceSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {
                     "evidence_item": [
-                        "This evidence is not about the assessment's supplier or one of its "
-                        "linked products."
+                        (
+                            "This evidence is not about the assessment's supplier or one of its "
+                            "linked products."
+                        )
                     ]
                 }
             )
