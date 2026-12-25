@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Governing Authority** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §4, §4.2 (Target 5-Role Standard); [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §5 & [`../../backend/apps/accounts/policy.py`](../../backend/apps/accounts/policy.py) (Active 3-Role Interim Implementation) |
-| **Status** | **Three roles approved as built** (D-22, D-09; APR-01, APR-02; difference from v2.2 approved as CRQ-002, APR-12), per the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recorded by Aryan in PR #143). Re-verified 24 Dec 2026 against `policy.py` on `main` `c54f264`. §4 is the approved model; §2 and §3 keep the v2.2 five-role standard for reference only. `policy.py` still carries its `UNAPPROVED` marker until Abhishek removes it (NEW-05). |
+| **Status** | **Three roles approved as built** (D-22, D-09; APR-01, APR-02; difference from v2.2 approved as CRQ-002, APR-12), per the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recorded by Aryan in PR #143). Re-verified 25 Dec 2026 against `policy.py` on `main` `14980b1`. §4 is the approved model; §2 and §3 keep the v2.2 five-role standard for reference only. The `UNAPPROVED` marker is removed and the `opportunity` entries are marked `INACTIVE: Phase 2 (D-24), no routes` (NEW-05, PR #179). |
 | **Enforcement Point** | `backend/apps/accounts/policy.py` (Abhishek Kumar) |
 | **Reviewers** | Adrika T Kumar (Product UX), Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
 
@@ -62,7 +62,7 @@ This matrix reflects **Baseline v2.2 §4.2 verbatim**. BNCS approved the three-r
 
 ## 4. Approved Model: Three Roles as Built (`backend/apps/accounts/policy.py`)
 
-As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`), the running application enforces **three roles**. BNCS approved them and the matrix as built on 23 Dec 2026 (D-22, D-09). The `UNAPPROVED = True` marker in `policy.py` is removed by Abhishek under NEW-05, and the `opportunity` entries are to be marked `INACTIVE: Phase 2 (D-24), no routes`:
+As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`), the running application enforces **three roles**. BNCS approved them and the matrix as built on 23 Dec 2026 (D-22, D-09). Under NEW-05 (PR #179) the `UNAPPROVED = True` marker is removed from `policy.py` and the `opportunity` entries are marked `INACTIVE: Phase 2 (D-24), no routes`. Checked 25 Dec on `14980b1`: the entries below match `policy.py`:
 * `Role.PLATFORM_ADMIN` (`platform_admin`)
 * `Role.COMMERCIAL_ANALYST` (`commercial_analyst`)
 * `Role.REVIEWER` (`reviewer`)
@@ -88,7 +88,7 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`), 
 | Baseline v2.2 Target Role | Current Interim Role in Code | Transition Gap & Reconciliation Note |
 |---|---|---|
 | **Administrator** | `platform_admin` | **Approved difference (D-22, 23 Dec):** `policy.py` restricts `platform_admin` to user administration and read-only commercial views (`MVP_FEATURES §5` least privilege), whereas v2.2 §4.2 grants operational `Yes` permissions. |
-| **Data Contributor** & **Analyst** | `commercial_analyst` (Combined) | Currently combines contributor drafting with commercial analysis (`NEW-05`). Additionally, `1d0bbe8` gates `assessments/{id}/start-review/` to `Role.REVIEWER` (`UNAPPROVED` note in `policy.py`, whereas v2.2 §8.1 names `Analyst`). |
+| **Data Contributor** & **Analyst** | `commercial_analyst` (Combined) | Currently combines contributor drafting with commercial analysis (`NEW-05`). Additionally, `1d0bbe8` gates `assessments/{id}/start-review/` to `Role.REVIEWER` (v2.2 §8.1 names `Analyst`; approved as built under APR-02). |
 | **Reviewer** | `reviewer` | Matches baseline for readiness outcomes and match dispositions (`test_sec_18`, `test_sec_26`). Since `NEW-27` the Reviewer no longer records registry evidence conditions (`verify` is Analyst + Administrator, v2.2 §4.2 / §7.1). |
 | **Viewer** | *No MVP role (D-22)* | Not part of the approved model. Unauthenticated callers return 401; `AC-22` and `SEC-01` are re-scoped to the three roles (NEW-05, Harish). |
 

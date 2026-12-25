@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Workstream Owner** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | **Week 8 Security Handover Pack** for Gate 5 (18 Dec 2026). Re-verified 16 Dec 2026 on `main` `379b814` (adds PRs #130, #133 to the 14 Dec sync on `339a6b4`). |
+| **Status** | **Week 8 Security Handover Pack** for Gate 5 (18 Dec 2026). Re-verified 16 Dec 2026 on `main` `379b814` (adds PRs #130, #133 to the 14 Dec sync on `339a6b4`). Follow-up retests of 25 Dec 2026 on `14980b1` (TD-13, NEW-39, NEW-05, R10) in `REMEDIATION_REGISTER.md` §7. |
 | **Authority & Governance** | [`../../AGENTS.md`](../../AGENTS.md) §C2, [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §8, M11, [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §1, §8 |
 | **Reviewers** | Aryan Ghai (Coordination), Abhishek Kumar (Backend), Vishal Chauhan (Data) |
 

@@ -111,7 +111,17 @@ Cybersecurity and DevSecOps Engineer. Area: `docs/security/`, security jobs in `
 
 No open issue as primary owner (NEW-06 closed 23 Dec).
 
-**Also co-owner of:** ISSUE-048 (review the engine token when it is built, TD-13), NEW-05 (access matrix). **Checked 24 Dec, register entries in open PR #170:** closure conditions 7 (embedding settings removed, verified) and 8 (four development-only npm findings, rated Low) in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §5. **To review or retest:** ISSUE-028 (CSP); the `main` ruleset (NEW-41); NEW-39 (permission and audit).
+**Also co-owner of:** ISSUE-048 (engine token, TD-13), NEW-05 (access matrix). **Checked 24 Dec (PR #170, merged):** closure conditions 7 (embedding settings removed, verified) and 8 (four development-only npm findings, rated Low) in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §5.
+
+**Retested 25 Dec on `main` at `14980b1`** ([register §7](docs/security/REMEDIATION_REGISTER.md#7-follow-up-retests-25-dec-2026-main-14980b1)):
+- ISSUE-048 / TD-13: engine token reviewed (PRs #180, #181); meets the TD-13 conditions. One Low note: the `.env.example` placeholder token must be replaced in any shared environment.
+- NEW-39: permission, scope and audit retested (PRs #182, #185); passed. One Low hardening note for Vishal: no database trigger on `registry_confirmedevidencefailure`.
+- NEW-05: access matrix aligned with `policy.py` (PR #179).
+- ISSUE-028: security review and browser CSP check complete (register §5, 21 Dec); the checkbox in Priyanka's section is for her or Aryan to tick.
+- Closure condition 9 / R10: PostgreSQL evidence (PRs #176, #190) reviewed; restore and post-restore triggers shown. Gap: the `F2` matching audit rollback test was not run on PostgreSQL. Closure is for BNCS.
+- ISSUE-042 step 3: `test_sec_32` and `test_sec_36` no longer depend on `database/`; removing it stays with Vishal and Harish.
+
+**Still to retest:** the `main` ruleset (NEW-41; still 0 approvals and no required checks on 25 Dec). **Then:** the security attestation on the final commit (closure step 13).
 
 ---
 
