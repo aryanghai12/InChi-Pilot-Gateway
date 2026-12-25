@@ -520,6 +520,47 @@ class CurrentReadinessPerProductTests(DashboardTestBase):
         self.review(None, self.b, state=WorkflowState.UNDER_REVIEW)
         self.assert_history(information_required=2)
 
+    def test_history_keeps_each_earlier_outcome_under_its_own_name(self):
+        for outcome in ReadinessOutcome.values:
+            with self.subTest(outcome=outcome):
+                product = Product.objects.create(
+                    supplier=self.supplier,
+                    product_name=f"Product {outcome}",
+                    product_category="AGRICULTURE_FOOD",
+                )
+                before = self.get_summary()["readiness_outcomes_history"]
+                self.review(outcome, product)
+                self.review(ReadinessOutcome.READY_FOR_MATCHING, product)
+                self.assert_history(**{**before, outcome: before[outcome] + 1})
+
+    def test_history_counts_a_mix_of_outcomes(self):
+        self.review(ReadinessOutcome.NOT_CURRENTLY_ELIGIBLE, self.a, self.b)
+        self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a, self.b)
+        self.review(ReadinessOutcome.NOT_CURRENTLY_ELIGIBLE, self.a)
+        self.assert_history(
+            ready_for_matching=1, information_required=1, not_currently_eligible=2
+        )
+        self.assert_outcomes(ready_for_matching=1, not_currently_eligible=1)
+
+    def test_an_older_review_edited_later_stays_in_history(self):
+        older = self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
+        older.reviewer_notes = "Edited later"
+        older.save()
+        self.assert_history(information_required=1)
+        self.assert_outcomes(ready_for_matching=1)
+
+    def test_the_higher_version_is_current_when_created_at_is_equal(self):
+        higher = self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
+        lower = self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        for assessment, version in ((higher, 3), (lower, 2)):
+            ReadinessAssessment.objects.filter(pk=assessment.pk).update(
+                created_at=higher.created_at, version=version
+            )
+        self.assert_history(information_required=1)
+        self.assert_outcomes(ready_for_matching=1)
+
     def test_history_excludes_archived_suppliers(self):
         self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
         self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
