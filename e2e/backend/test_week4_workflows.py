@@ -928,13 +928,17 @@ def test_new35_only_latest_completed_review_per_active_product(records):
     def counts():
         response = client.get("/api/v1/dashboard/summary/")
         assert response.status_code == 200
-        return response.json()["readiness_outcomes"]
+        body = response.json()
+        return body["readiness_outcomes"], body["readiness_outcomes_history"]
 
-    before = counts()
-    assert before["ready_for_matching"] == 1 and sum(before.values()) == 1
+    current, history = counts()
+    assert current["ready_for_matching"] == 1 and sum(current.values()) == 1
+    assert history["information_required"] == 1 and sum(history.values()) == 1
     records.supplier.record_status = "archived"
     records.supplier.save()
-    assert sum(counts().values()) == 0
+    current, history = counts()
+    assert sum(current.values()) == 0
+    assert sum(history.values()) == 0
 
 
 def report(records, ref):
