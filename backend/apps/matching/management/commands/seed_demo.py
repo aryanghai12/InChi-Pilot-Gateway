@@ -150,6 +150,9 @@ RUN_IDS = tuple(
     for index in range(7)
 )
 LEGACY_PHASE_TWO_RUN_ID = "50000000-0000-4000-8000-000000000006"
+PRODUCT_TYPE_RUN_ID = "50000000-0000-4000-8000-000000000007"
+# Stored by earlier versions of this command; the engine's rule code is PRODUCT_TYPE.
+OLD_PRODUCT_TYPE_RULE = "PRODUCT_TYPE_MISMATCH"
 
 DEMO_ACCOUNT_ROLES = (
     ("demo-platform-admin@bncs.local", Role.PLATFORM_ADMIN),
@@ -579,7 +582,7 @@ class Command(BaseCommand):
                 "product": "20000000-0000-4000-8000-000000000006",
                 "eligibility": "NOT_ELIGIBLE",
                 "finding": "FAIL",
-                "rule": "PRODUCT_TYPE_MISMATCH",
+                "rule": "PRODUCT_TYPE",
                 "detail": "Black pepper does not match the cumin seeds requirement.",
             },
         )
@@ -723,12 +726,33 @@ class Command(BaseCommand):
             )
             return existing, False
 
+        if run_matches and self._correct_old_product_type_rule(
+            existing, run_id, expected_results, stored_results
+        ):
+            return existing, False
+
         if not run_matches or stored_results != expected_results:
             raise CommandError(
                 f"Demo match run {run_id} already exists with different data; "
                 "resolve the existing fixture before reseeding."
             )
         return existing, False
+
+    def _correct_old_product_type_rule(
+        self, existing, run_id, expected_results, stored_results
+    ):
+        """Rename the old rule code on the demo mismatch result, if nothing else differs."""
+        if run_id != PRODUCT_TYPE_RUN_ID:
+            return False
+        [expected] = expected_results
+        old_findings = [
+            {**finding, "rule": OLD_PRODUCT_TYPE_RULE}
+            for finding in expected["mandatory_findings"]
+        ]
+        if stored_results != [{**expected, "mandatory_findings": old_findings}]:
+            return False
+        existing.results.update(mandatory_findings=expected["mandatory_findings"])
+        return True
 
     def _is_legacy_phase_two_run(
         self,
