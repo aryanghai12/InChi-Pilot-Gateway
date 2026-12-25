@@ -2,7 +2,7 @@
 
 **Author:** Abhishek Kumar (Backend & Access Control)  
 **Target:** Priyanka Singh (Frontend Web & Client Integration)  
-**Status:** Implemented in backend (`backend/apps/dashboard/`, `backend/apps/audit/`). Metric filters are **UNAPPROVED** pending D-08; role access is **UNAPPROVED** pending D-09.  
+**Status:** Implemented in backend (`backend/apps/dashboard/`, `backend/apps/audit/`). Metric definitions follow D-08 (SCR-01; readiness count APR-17); role access follows the approved matrix (D-09, APR-02).  
 **Base URLs:** `/api/v1/dashboard/summary/`, `/api/v1/audit/events/`  
 **Contract:** `docs/api/openapi.yaml` (regenerated 29 Nov 2026). Run `npm run generate-types` to refresh `src/lib/api/schema.d.ts`.  
 **Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (10) and `apps/audit/tests/test_audit_api.py` (18), both run in CI on PostgreSQL
@@ -36,7 +36,7 @@ Show `readiness_outcomes` as three labelled counts instead.
 | `GET` | `/api/v1/audit/events/` | Paginated audit events, newest first | Admin (all events); Analyst and Reviewer (business-record events only) | 401 anonymous; 400 bad date |
 | `GET` | `/api/v1/audit/events/{id}/` | One audit event | Admin (any event); Analyst and Reviewer (business-record events only) | 401; 404 unknown id, or an auth event requested by a non-admin |
 
-Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_control` events are **Platform Admin only**: other roles never receive them, in the list or by id (section 4B). Role access is UNAPPROVED pending D-09.
+Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_control` events are **Platform Admin only**: other roles never receive them, in the list or by id (section 4B). Role access follows the approved matrix (D-09, APR-02).
 
 `POST`, `PUT`, `PATCH` and `DELETE` on any of these return **405** `method_not_allowed`. Errors use the standard shape `{code, message, field_errors, correlation_id}`.
 
@@ -90,7 +90,7 @@ Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_
 }
 ```
 
-### B. Metric definitions (M9-AC2, UNAPPROVED pending D-08)
+### B. Metric definitions (M9-AC2, D-08)
 
 | Field | Definition |
 |---|---|
@@ -106,7 +106,7 @@ Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_
 
 Archived suppliers appear only as the `archived` count in `suppliers_by_status`. Every other supplier, product and assessment figure, and the work queue, leaves them out, so the numbers agree with each other.
 
-Counts are per record: a supplier with two assessments counts twice in assessment figures. **Open question (D-08, Adrika):** should `readiness_outcomes` count only the latest assessment per supplier? Until it is answered, it counts every assessment.
+`readiness_outcomes` counts **products**: each product once, by the outcome of its latest Review Complete assessment (APR-17, BNCS 23 Dec 2026; NEW-35, PR #182). Earlier reviews are history and are not counted; products never reviewed are left out. A separate, labelled history view is not built yet (NEW-35, still open). Other assessment figures count records.
 
 ### C. Work queue columns (SCR-01: Record ID | Type | State | Owner | Age | Action)
 
@@ -145,7 +145,7 @@ A malformed date, or `date_to` earlier than `date_from`, returns 400 `validation
 
 Record History tab: `GET /api/v1/audit/events/?object_id=<record id>`. Results are ordered newest first, with ties broken by id, so paging is stable.
 
-### B. Role scoping (UNAPPROVED, D-09)
+### B. Role scoping (D-09, APR-02)
 
 | Role | Sees |
 |---|---|
