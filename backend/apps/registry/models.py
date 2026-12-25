@@ -1,4 +1,5 @@
 import uuid
+from typing import ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -84,7 +85,9 @@ class Supplier(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     legal_name = models.CharField(max_length=255, blank=True, default="", db_index=True)
     trade_name = models.CharField(max_length=255, blank=True, default="")
-    country_of_registration = models.CharField(max_length=2, default="IN", db_index=True)
+    country_of_registration = models.CharField(
+        max_length=2, default="IN", db_index=True
+    )
     supplier_type = models.CharField(
         max_length=30,
         choices=SupplierType.choices,
@@ -123,7 +126,7 @@ class Supplier(models.Model):
     class Meta:
         verbose_name = "Supplier"
         verbose_name_plural = "Suppliers"
-        ordering = ["-created_at"]
+        ordering: ClassVar[list] = ["-created_at"]
 
     def __str__(self):
         name = self.legal_name or self.trade_name or "Unnamed Supplier"
@@ -173,24 +176,42 @@ class Product(models.Model):
     specifications = models.TextField(blank=True, default="")
 
     # Minimum Order Quantity (MOQ)
-    moq_value = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
-    moq_unit = models.CharField(max_length=30, choices=QuantityUnit.choices, blank=True, default="")
+    moq_value = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    moq_unit = models.CharField(
+        max_length=30, choices=QuantityUnit.choices, blank=True, default=""
+    )
 
     # Indicative Price Range
-    price_min = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
-    price_max = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
-    currency = models.CharField(max_length=3, choices=CurrencyCode.choices, default=CurrencyCode.USD)
+    price_min = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    price_max = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    currency = models.CharField(
+        max_length=3, choices=CurrencyCode.choices, default=CurrencyCode.USD
+    )
     price_basis = models.CharField(max_length=50, blank=True, default="")
     price_unit = models.CharField(max_length=30, blank=True, default="")
 
     # Capacity
-    capacity_quantity = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
-    capacity_unit = models.CharField(max_length=30, choices=QuantityUnit.choices, blank=True, default="")
-    capacity_period = models.CharField(max_length=30, choices=CapacityPeriod.choices, blank=True, default="")
+    capacity_quantity = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    capacity_unit = models.CharField(
+        max_length=30, choices=QuantityUnit.choices, blank=True, default=""
+    )
+    capacity_period = models.CharField(
+        max_length=30, choices=CapacityPeriod.choices, blank=True, default=""
+    )
 
     # Lead Time
     lead_time_value = models.PositiveIntegerField(null=True, blank=True)
-    lead_time_unit = models.CharField(max_length=30, choices=LeadTimeUnit.choices, blank=True, default="")
+    lead_time_unit = models.CharField(
+        max_length=30, choices=LeadTimeUnit.choices, blank=True, default=""
+    )
 
     version = models.PositiveIntegerField(
         default=1,
@@ -210,12 +231,10 @@ class Product(models.Model):
     class Meta:
         verbose_name = "Product"
         verbose_name_plural = "Products"
-        ordering = ["-created_at"]
-        constraints = [
+        ordering: ClassVar[list] = ["-created_at"]
+        constraints: ClassVar[list] = [
             models.CheckConstraint(
-                condition=models.Q(
-                    product_type_code__in=["", *ProductTypeCode.values]
-                ),
+                condition=models.Q(product_type_code__in=["", *ProductTypeCode.values]),
                 name="registry_product_type_code_valid",
             ),
         ]
@@ -265,8 +284,8 @@ class EvidenceItem(models.Model):
     class Meta:
         verbose_name = "Evidence Item"
         verbose_name_plural = "Evidence Items"
-        ordering = ["-created_at"]
-        constraints = [
+        ordering: ClassVar[list] = ["-created_at"]
+        constraints: ClassVar[list] = [
             models.CheckConstraint(
                 condition=(
                     models.Q(supplier__isnull=False, product__isnull=True)
@@ -299,7 +318,9 @@ class EvidenceItem(models.Model):
 
     def _sync_subject_fields(self):
         if self._state.adding:
-            subject_is_set = self.subject_type is not None and self.subject_id is not None
+            subject_is_set = (
+                self.subject_type is not None and self.subject_id is not None
+            )
             if subject_is_set:
                 self._sync_legacy_parent()
                 return True
@@ -308,9 +329,11 @@ class EvidenceItem(models.Model):
                 return True
             return False
 
-        previous = type(self).objects.only(
-            "subject_type", "subject_id", "supplier_id", "product_id"
-        ).get(pk=self.pk)
+        previous = (
+            type(self)
+            .objects.only("subject_type", "subject_id", "supplier_id", "product_id")
+            .get(pk=self.pk)
+        )
         subject_changed = (
             self.subject_type != previous.subject_type
             or self.subject_id != previous.subject_id
@@ -420,8 +443,8 @@ class ConfirmedEvidenceFailure(models.Model):
     confirmed_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-confirmed_at"]
-        constraints = [
+        ordering: ClassVar[list] = ["-confirmed_at"]
+        constraints: ClassVar[list] = [
             models.CheckConstraint(
                 condition=models.Q(criterion_id__regex=r"\S"),
                 name="registry_confirmed_failure_criterion_nonempty",

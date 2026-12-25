@@ -1,6 +1,8 @@
 import uuid
-from django.db import models
+from typing import ClassVar
+
 from django.conf import settings
+from django.db import models
 from django.utils import timezone
 
 
@@ -30,19 +32,25 @@ class AuditEvent(models.Model):
     class Meta:
         verbose_name = "Audit Event"
         verbose_name_plural = "Audit Events"
-        ordering = ["-timestamp"]
+        ordering: ClassVar[list] = ["-timestamp"]
 
     def save(self, *args, **kwargs):
         """Application-level immutability: Prevent updates to existing records (TD-03)."""
         if not self._state.adding and self.pk:
             from django.core.exceptions import PermissionDenied
-            raise PermissionDenied("AuditEvent records are append-only and cannot be updated.")
+
+            raise PermissionDenied(
+                "AuditEvent records are append-only and cannot be updated."
+            )
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         """Application-level immutability: Prevent deletion of audit records (TD-03)."""
         from django.core.exceptions import PermissionDenied
-        raise PermissionDenied("AuditEvent records are append-only and cannot be deleted.")
+
+        raise PermissionDenied(
+            "AuditEvent records are append-only and cannot be deleted."
+        )
 
     def __str__(self):
         actor_email = self.actor.email if self.actor else "system"
