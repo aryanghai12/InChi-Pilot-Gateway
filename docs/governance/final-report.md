@@ -61,7 +61,7 @@ The first four were run on Windows with SQLite; CI uses PostgreSQL. Harish also 
 ## What we learned
 
 - **Rules came late.** Most matching rules were approved after Gate 2, so finished work had to be changed. Next time, agree rules and attributes before integration starts.
-- **Changes that pass alone can fail together.** This broke `main` on 22 December. The merge rule now asks for tests on the combined code. GitHub still has to enforce it.
+- **Changes that pass alone can fail together.** This broke `main` on 22 December. The merge rule now asks for tests on the combined code. GitHub enforces it since 26 December.
 - **Stored examples can look like live results.** The interface labels them, and live evidence is recorded separately.
 - **Documents went out of date quickly.** Statuses now sit mainly in one place, `ISSUES.md`, and are checked against the code.
 

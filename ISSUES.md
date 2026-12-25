@@ -73,16 +73,17 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 ### [High] NEW-41: `main` can be merged without passing CI or an independent approval
 
-**Status:** Partly resolved. PR #121 now has an independent approval. Aryan changed the ruleset on 25 Dec, but **it does not enforce the rule yet**: it asks for 0 approvals, the list of required checks is empty, and the branch need not be up to date. Until these three are set, the rule is followed by hand. The exact settings are in the [integration plan §10](docs/governance/INTEGRATION_PLAN.md#10-main-branch-settings-to-apply-new-41).
+**Status:** Partly resolved; Aryan's part is done. Since 26 Dec GitHub requires one approval, nine passing checks and an up-to-date branch, with no bypass. PR #121 has an independent approval. Remaining: Ajendra confirms the ruleset with a test pull request. The settings are in the [integration plan §10](docs/governance/INTEGRATION_PLAN.md#10-main-branch-settings-new-41).
 **Labels:** `governance` `ci` `severity:high` `owner:aryan` · **Verifier:** Ajendra · **Refs:** APR-40, RSK-04, [record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §3
 
-**Description.** The ruleset on `main` requires a pull request and blocks force pushes and, since 25 Dec, deletion. It does not require an approval, passing CI or an up-to-date branch. On 22 Dec PRs #158 and #160 each passed alone and broke `main` together; PR #163 repaired it. PR #121 was merged by its author.
+**Description (as raised on 23 Dec, before the fix).** The ruleset on `main` required a pull request and blocked force pushes. It did not require an approval, passing CI or an up-to-date branch. On 22 Dec PRs #158 and #160 each passed alone and broke `main` together; PR #163 repaired it. PR #121 was merged by its author.
 
-**Fix.** Aryan sets the ruleset: at least one approval from someone other than the author, required CI checks, and the branch up to date with `main` before merge. Until then the person merging checks all three (AGENTS.md §B).
+**Fix.** Aryan sets the ruleset: at least one approval from someone other than the author, required CI checks, and the branch up to date with `main` before merge. Done 26 Dec.
 
 **Acceptance**
 - [x] The rule is written in AGENTS.md §B (23 Dec 2026).
-- [ ] The ruleset enforces the three conditions; Ajendra confirms it. Checked 26 Dec through the GitHub API (ruleset `26029548`, last changed 25 Dec 23:49 IST): the status-check rule is on but lists no checks, and 0 approvals are required.
+- [x] The ruleset enforces the three conditions. Checked 26 Dec through the GitHub API (ruleset `26029548`, changed 26 Dec 00:26 IST); GitHub blocks PR #184 until it is approved.
+- [ ] Ajendra confirms it with a test pull request.
 - [x] PR #121 has an independent review on record: approved by Aryan on 25 Dec 2026, after the merge.
 
 ---
@@ -121,13 +122,14 @@ No open issue as primary owner (NEW-06 closed 23 Dec).
 - NEW-39: permission, mandatory reason, scope and audit retested; passed. Low note for Vishal: `registry_confirmedevidencefailure` has no database trigger (optional hardening).
 - Role policy (PR #179): the access matrix matches `policy.py`.
 - Restore evidence (R10, ISSUE-032): restore and triggers after restore confirmed.
-- `main` ruleset (NEW-41): checked, not enforced.
+- `main` ruleset (NEW-41): checked before the change of 26 Dec, not enforced then.
 
 **To do now, no blocker:**
+- Confirm the `main` ruleset with a test pull request (NEW-41). It is set since 26 Dec.
 - Correct the R10 text in PR #195. It says that the audit rollback test for matching was not run on PostgreSQL. CI runs it on PostgreSQL 17, and it passes. The test that proves the rollback is `test_audit_failure_stores_neither_the_run_nor_its_link` in `apps/matching/tests/test_requirement_snapshot.py`.
 - In `ACCESS_CONTROL_MATRIX.md` §1 and §5, remove the text that still calls D-22 open. BNCS decided it on 23 Dec.
 
-**Later:** confirm the `main` ruleset after it is set (NEW-41); final scans and the security attestation on the final commit.
+**Later:** final scans and the security attestation on the final commit.
 
 ---
 

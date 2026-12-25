@@ -24,7 +24,7 @@ _The approved programme ended on 18 December. This report covers the closure wor
 
 **In progress**
 - BNCS answers still open - NEW-03.
-- `main` branch settings - NEW-41 - ruleset changed on 25 Dec; one approval, the list of checks and up-to-date branches are still to be set.
+- `main` branch settings - NEW-41 - one approval, nine required checks and up-to-date branches are set (26 Dec); waiting for Ajendra's confirmation.
 - Governance pack - M11-AC5, M11-AC11 - final versions follow the live demonstration and UAT.
 
 **Tests and validation**
@@ -39,7 +39,7 @@ _The approved programme ended on 18 December. This report covers the closure wor
 
 **Next week**
 - Send the decision request after Adrika's final yes to Annex A and to the question in item 4 - NEW-03, NEW-45.
-- Finish the `main` settings and have Ajendra confirm them - NEW-41.
+- Have Ajendra confirm the `main` settings - NEW-41.
 - Rehearse the runbook with Harish - M11-AC4.
 
 ## Week 8 - 14-18 December 2026

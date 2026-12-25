@@ -57,7 +57,7 @@ Position on **25 December 2026**, `main` at `14980b1`: the matching journey is b
 | **M8** Opportunities | Opportunity pipeline | **Not built.** Phase 2 (D-24, approved 23 Dec). A screen exists, but it has no API behind it and must not be presented as working. |
 | **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live.** Readiness status counts each product once, by its latest review. Earlier outcomes are in a separate section (PRs #189, #193). Open: BNCS confirms how they are counted (NEW-35). |
 | **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Live** (PRs #110, #113). |
-| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check and Playwright smoke (PR #121). Open: backend Ruff is clean (PR #192) but not in CI yet (ISSUE-045), and `main` does not require passing CI or an approval (NEW-41). |
+| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check and Playwright smoke (PR #121). Open: backend Ruff is clean (PR #192) but not in CI yet (ISSUE-045). `main` requires passing CI, an up-to-date branch and one approval since 26 Dec (NEW-41). |
 
 **Gates** (BNCS, 23 Dec). Gate 1: **Passed**. Gate 2: **Not Passed**. Gate 3: **Not Declared**. Gate 4: **Not Passed**. Gate 5: **Not accepted as a completed MVP**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
 

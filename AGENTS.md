@@ -115,7 +115,7 @@ The repository structure reflects the implemented multi-service architecture: `b
 
 - Branch names follow `<area>/<short-description>`, for example `frontend/supplier-list`, `backend/rbac-object-checks` or `docs/field-dictionary-v1`. Weekly-report branches are `reports/<first-name>-week-<n>` (see `docs/daily-reports/README.md`).
 - No direct pushes to `main`. Every change goes through a PR with at least one relevant peer review. Critical artefacts are never self-approved.
-- **Before a merge (BNCS decision, 23 Dec 2026, APR-40):** the PR is up to date with current `main`; CI has passed on that merged result; someone other than the author has approved it. GitHub does not enforce this yet (NEW-41), so the person merging checks it.
+- **Before a merge (BNCS decision, 23 Dec 2026, APR-40):** the PR is up to date with current `main`; CI has passed on that merged result; someone other than the author has approved it. GitHub enforces this since 26 Dec 2026 (NEW-41). Only a formal review counts (**Review changes → Approve**), and a new commit removes earlier approvals.
 - Every PR description contains:
 
 ```

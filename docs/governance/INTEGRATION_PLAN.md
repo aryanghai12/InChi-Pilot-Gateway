@@ -211,7 +211,8 @@ BNCS approved the **sequence only** on 23 Dec (APR-41). It does not extend the p
 | — | Done 25 Dec: independent tests of NEW-34 to NEW-39 and NEW-43, list check on Compose (ISSUE-043), automated rehearsal of the journey (PR #190); `database/` kept as a project record (TD-14) | Harish; Vishal, Aryan | — |
 | — | Done 25 Dec: backend Ruff clean (PR #192, NEW-19); security review of the engine token, role policy, NEW-39 and restore evidence; independent approval of PR #121 | Abhishek; Ajendra; Aryan | — |
 | — | Done 26 Dec: list of evidence requirements per criterion ([record](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md), NEW-45) | Adrika | — |
-| 1 | Require passing CI, an up-to-date branch and one independent approval on `main` (NEW-41, §10) | Aryan → Ajendra | — |
+| — | Done 26 Dec: `main` requires passing CI, an up-to-date branch and one independent approval (NEW-41, §10) | Aryan | — |
+| 1 | Confirm the `main` rules with a test pull request (NEW-41) | Ajendra | — |
 | 1 | Correct the R10 text in PR #195, then merge it | Ajendra, then Aryan | — |
 | 1 | Add backend Ruff to CI (ISSUE-045) | Harish | — |
 | 1 | Save an edit that breaks the Ready gate as Draft (NEW-46) | Abhishek; Harish tests | Confirmed by Adrika, 25 Dec |
@@ -230,29 +231,20 @@ Updated 26 December 2026 on `main` at `1311507`. Work in order from left to righ
 
 | Member | Now, no blocker | Waiting for someone else |
 |---|---|---|
-| **Aryan** | Finish the `main` settings in §10: one approval, the list of checks, and up-to-date branches (NEW-41). Merge PR #195 once its R10 text is corrected. Send the decision request after Adrika's final yes. Chase the missing weekly reports (NEW-08) | BNCS: extension, Sponsor, dictionary, readiness-history rule, records (NEW-03). Final versions of the governance pack, tag `v0.1-pilot` and the Final Closure Confirmation after UAT |
+| **Aryan** | Merge PR #195 once its R10 text is corrected. Send the decision request after Adrika's final yes. Chase the missing weekly reports (NEW-08) | BNCS: extension, Sponsor, dictionary, readiness-history rule, records (NEW-03). Final versions of the governance pack, tag `v0.1-pilot` and the Final Closure Confirmation after UAT |
 | **Adrika** | Give a final yes to Annex A of the decision request (NEW-15) and to the question in item 4 (NEW-45). File dictionary v0.9.2, its sheet and the BNCS message, and the controlled copy of v1.3 (NEW-32). Create `docs/product/` with the UX pack and user guide (ISSUE-021). Agree certificate storage with Alok (ISSUE-030). Reports for Weeks 5 to 8 | UAT with Harish on the final build |
 | **Abhishek** | Save an edit that breaks the Ready gate as Draft, with a test (NEW-46) | NEW-44 and NEW-45: BNCS. Criteria validation (ISSUE-046): APR-14 |
 | **Vishal** | No open build work: the `database/` folder stays as a project record. Optional: a database trigger on `registry_confirmedevidencefailure`, suggested by Ajendra | Test date and lot number (NEW-40): APR-14. Readiness-history rule (NEW-35): BNCS |
 | **Alok** | Use the approved APR-16 text for candidates left out (NEW-47). Correct `docs/ai/HANDOVER.md` §6 and §8. Confirm the four inactive category codes (NEW-04). Agree certificate storage with Adrika (ISSUE-030) | The attributes and the 90-day rule (NEW-40): APR-14. Final evaluation pack (NEW-42): APR-14 and the final commit |
 | **Priyanka** | Correct the evidence text and old labels (NEW-48). Live check of the disposition screen. Week 8 report, and Weeks 1 to 7 in the template | Structured criteria inputs (ISSUE-046): APR-14. npm upgrades: BNCS answer on R8 |
 | **Harish** | Check the dashboard history section with real history data and update the M9 row in `traceability.md` (NEW-35). Walk through the [runbook](demo-runbook.md) by hand on the screens. Add backend Ruff to CI (ISSUE-045) | Tests for NEW-46, NEW-45 and NEW-44: the build. Final regression, UAT record, QA report and attestation: final build |
-| **Ajendra** | Correct the R10 text in PR #195. Remove the old D-22 text from the access matrix | Confirm the `main` ruleset after it is set. Final scans, risk statement and attestation: final build |
+| **Ajendra** | Confirm the `main` rules with a test pull request (NEW-41). Correct the R10 text in PR #195. Remove the old D-22 text from the access matrix | Final scans, risk statement and attestation: final build |
 
 ---
 
-## 10. `main` branch settings to apply (NEW-41)
+## 10. `main` branch settings (NEW-41)
 
-BNCS approved the merge rule on 23 Dec 2026 (APR-40). **GitHub does not enforce it yet.** Aryan changed ruleset `26029548` on 25 December at 23:49 IST. Checked on 26 December:
-
-| Setting | Now | Needed |
-|---|---|---|
-| Ruleset active, no bypass | Yes | Yes |
-| Pull request required; force push and deletion blocked | Yes | Yes |
-| Required approvals | **0** | 1 |
-| Status checks | On, but **the list is empty**, so nothing is checked | The nine checks below |
-| Branch up to date before merging | **Off** | On |
-| Dismiss old approvals on new commits | **Off** | On |
+BNCS approved the merge rule on 23 Dec 2026 (APR-40). **GitHub enforces it since 26 December.** Aryan set ruleset `26029548`, and every value below was checked through the GitHub API. The ruleset is active with no bypass, and it also blocks force pushes and deletion.
 
 In GitHub: **Settings → Rules → Rulesets → the `main` ruleset**.
 
@@ -265,6 +257,6 @@ In GitHub: **Settings → Rules → Rulesets → the `main` ruleset**.
 | Required checks, CI | `qa-tooling`, `application-source`, `frontend`, `backend`, `e2e` |
 | Required checks, Security CI | `Secret Leak Detection (Gitleaks)`, `Frontend & E2E Audit (npm audit)`, `Backend Security (pip-audit, bandit & check --deploy)`, `Repository Hygiene & Synthetic Data Checks` |
 
-**Effect on reviews.** GitHub counts only a formal review (**Files changed → Review changes → Approve**). An approval written as a comment will no longer be enough. Do not require `external-api-regression`: it is skipped on normal pull requests.
+**Effect on reviews.** GitHub counts only a formal review (**Files changed → Review changes → Approve**). An approval written as a comment is not enough. Do not require `external-api-regression`: it is skipped on normal pull requests.
 
-After the change, Ajendra opens a test pull request, confirms that it cannot be merged without an approval and passing checks, and records the result in the security register.
+**Still to do:** Ajendra opens a test pull request, confirms that it cannot be merged without an approval and passing checks, and records the result in the security register.

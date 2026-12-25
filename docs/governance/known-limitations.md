@@ -43,6 +43,5 @@ BNCS accepted R1, R2, R3, R4, R6 and R11 for the supervised pilot on 23 December
 
 ## Process limits
 
-- GitHub does not enforce the merge rule yet: no approval and no passing checks are required (NEW-41).
 - Backend formatting checks are clean on `main` since PR #192, but CI does not run them yet (ISSUE-045).
 - The `database/` folder is an early prototype, kept as a project record. The application does not use it (TD-14).

@@ -434,7 +434,7 @@ gitleaks detect --source . --verbose        # needs gitleaks installed
 
 ### 6.6 What CI runs
 
-On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, all of `pytest apps`, the engine suite and the QA suites in `e2e/backend/` on PostgreSQL; an OpenAPI drift check; the `database/` demand tests; Ruff on `e2e/` only; and Playwright smoke (PR #121). `security.yml` runs gitleaks, npm audit, pip-audit, bandit and `check --deploy`. Ruff on `backend/` is not in CI (ISSUE-045), and GitHub does not yet block a merge when CI fails (NEW-41).
+On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, all of `pytest apps`, the engine suite and the QA suites in `e2e/backend/` on PostgreSQL; an OpenAPI drift check; the `database/` demand tests; Ruff on `e2e/` only; and Playwright smoke (PR #121). `security.yml` runs gitleaks, npm audit, pip-audit, bandit and `check --deploy`. Ruff on `backend/` is not in CI (ISSUE-045). Since 26 Dec GitHub blocks a merge when a required check fails (NEW-41).
 
 ---
 

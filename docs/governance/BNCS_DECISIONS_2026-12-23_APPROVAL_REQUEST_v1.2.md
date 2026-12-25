@@ -160,7 +160,7 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 **Update, 25 December** (`main` at `14980b1`; Aryan's reading, not a verification by the named verifiers):
 
 - **Condition 1:** PR #143 merged on 24 December. Adrika still has to verify the record.
-- **Condition 2:** not enforced. The settings are in [INTEGRATION_PLAN §10](INTEGRATION_PLAN.md#10-main-branch-settings-to-apply-new-41).
+- **Condition 2:** not enforced. The settings are in [INTEGRATION_PLAN §10](INTEGRATION_PLAN.md#10-main-branch-settings-new-41).
 - **Condition 3:** the APR-20 wording is drafted, not approved. The dictionary is not approved.
 - **Condition 5:** APR-15, 18, 19 and 43 are built (PRs #178, #179, #182, #183, #185, #186), and APR-07 for submission (PR #167). APR-17 is built (PRs #182, #189, #193), but BNCS still has to confirm how history is counted (NEW-35). Still missing: the review-stage rule (NEW-44) and the tested lot (NEW-40).
 - **Conditions 7 and 8:** the register entries are on `main` (PR #170). R8 still needs a BNCS answer.
@@ -169,7 +169,7 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 
 **Update, 26 December** (`main` at `1311507`):
 
-- **Condition 2:** still not enforced. Aryan changed the ruleset on 25 December, but it asks for 0 approvals and its list of required checks is empty.
+- **Condition 2:** set. GitHub now requires one approval, nine passing checks and an up-to-date branch. Ajendra still has to verify it.
 - **Condition 9:** Ajendra reviewed the evidence on 25 December and confirmed the restore and the triggers after restore ([PR #184](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184), register entry in PR #195). Ajendra named one gap, a rollback test not run on PostgreSQL. CI does run it on PostgreSQL 17, so the register text needs a correction. BNCS decides whether R10 closes.
 
 What each member does next is in [INTEGRATION_PLAN §9](INTEGRATION_PLAN.md#9-what-each-member-does-next).
