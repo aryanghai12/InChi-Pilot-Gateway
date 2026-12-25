@@ -759,7 +759,7 @@ Full reasoning and status are in [ARCHITECTURE.md §9](ARCHITECTURE.md#9-technic
 | D-18 | Tracking tool | GitHub Issues + Projects | Resolved |
 | D-20 | LLM provider and model | None in v0.1: no LLM SDK, configuration, prompts or keys. BNCS (8 Dec 2026, D-28): the only proposed AI experiment is draft Mandarin translation, kept separate, labelled a suggestion and human-confirmed; it would need a new decision, a §9 entry, Ajendra's review and BNCS approval. | **Decided: none in v0.1** (APR-09, BNCS, 23 Dec 2026) |
 | TD-11 | FastAPI engine runtime | Separate `matching` Compose service (previously mislabelled D-15) | Implemented; approved with D-01 (BNCS, 30 Nov 2026) |
-| TD-13 | Engine authentication | Django sends a shared token to the engine; the engine rejects calls without it | Recorded 23 Dec 2026 from the 21 Dec draft; built in PRs #180 and #181 (merged 25 Dec); written security review still to be added |
+| TD-13 | Engine authentication | Django sends a shared token to the engine; the engine rejects calls without it | Recorded 23 Dec 2026 from the 21 Dec draft; built in PRs #180 and #181 (merged 25 Dec); reviewed by Ajendra, 25 Dec |
 | TD-14 | Requirement schema and the `database/` project | Keep the live `demand` model with append-only version history; keep `database/` as a project record that the application does not use (ISSUE-042, closed) | Decided 24 Dec 2026; amended 25 Dec to keep `database/` |
 
 ---

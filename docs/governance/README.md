@@ -15,6 +15,7 @@
 | [`known-limitations.md`](known-limitations.md) | Known limitations of the pilot. **Not reviewed by BNCS.** | 25 Dec 2026 |
 | [`phase-2-backlog.md`](phase-2-backlog.md) | Work left for Phase 2. **Proposed.** | 25 Dec 2026 |
 | [`final-report.md`](final-report.md) | Final report, **interim version**. | 25 Dec 2026 |
+| [`EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md`](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) | Adrika's list of what Baseline v2.2 asks for in CR-01 to CR-18, with a check against the baseline and the question still open (NEW-45). Not a new BNCS decision. | 26 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md`](BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md) | Three clarifications of APR-43 (reach of a Reviewer-confirmed evidence failure), **approved** by Mohan Das: several documents of one type, the meaning of "validity period", and one requirement per confirmation. Request and reply text, and build status. | 25 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md`](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) | BNCS response to approval request v1.2, **approved with targeted mandatory corrections** (Mohan Das). Message text, the final record, status and basis of every APR item with build status, items still open, Gates 2 to 5, closure sequence, and the check of `main` at `d3f38d5`. Not final acceptance. | 23 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md`](BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md) | BNCS reviews received 21 Dec: evaluation pack (**changes required**; interim evidence only) and attribute dictionary (**not approved**; Q5 to Q7 decided). Message text and state of each correction. | 23 Dec 2026 |
@@ -24,7 +25,7 @@
 | [`BNCS_DECISIONS_2026-12-08_MATCHING.md`](BNCS_DECISIONS_2026-12-08_MATCHING.md) | BNCS response on AI matching, recorded 8 Dec 2026: D-04 (Reviewer-confirmed failure), D-05 (neutral ordering), D-21/D-26 reconfirmed, AI boundary (D-28), attribute configuration (D-29). **Amended 11 Dec 2026.** Message text, changes against the earlier record, verification against the code and actions. | 8 Dec 2026 |
 | [`AUDIT_2026-11-21.md`](AUDIT_2026-11-21.md) | End-of-Week-4 repository and documentation audit: checks run, Baseline v2.2 gap analysis, findings AUD-01 to AUD-15, document-by-document status, weekly-report verification. **Historical:** its open findings were re-verified on 30 Nov 2026 and now live in the root [`ISSUES.md`](../../ISSUES.md). | 21 Nov 2026 |
 | [`../daily-reports/README.md`](../daily-reports/README.md) | Weekly-report process, template and missing-report rules. | 30 Nov 2026 |
-| [`../../ISSUES.md`](../../ISSUES.md) | Verified open issues, grouped by member, with the fix-and-mark workflow for agents (AGENTS.md §G). Re-audited 25 Dec 2026 (`main` at `14980b1`). | 25 Dec 2026 |
+| [`../../ISSUES.md`](../../ISSUES.md) | Verified open issues, grouped by member, with the fix-and-mark workflow for agents (AGENTS.md §G). Re-audited 25 Dec 2026 (`main` at `14980b1`), updated 26 Dec (`1311507`). | 26 Dec 2026 |
 
 ## How decisions are recorded
 

@@ -18,15 +18,17 @@ _The approved programme ended on 18 December. This report covers the closure wor
 - Prepared the next [decision request](../governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) - drafted, not sent. Applied Adrika's comments and added the counting rule for readiness history.
 
 **Meetings, reviews and coordination**
-- Reviewed team PRs from #158 (22 Dec) to #193 (25 Dec); all are merged except #192, which is approved and waits for Vishal's approval and CI - evidence: review comments on each PR. Changes were requested on #168, #178, #183 and #190 before approval.
+- Reviewed team PRs from #158 (22 Dec) to #193 (25 Dec); all are merged - evidence: review comments on each PR. Changes were requested on #168, #178, #183 and #190 before approval.
+- Reviewed PR #195 (security retests) on 25 Dec and asked for a correction of its R10 text - still open.
+- Approved PR #121 on 25 Dec, after its merge, so that it has an independent review - NEW-41.
 
 **In progress**
 - BNCS answers still open - NEW-03.
-- `main` branch settings - NEW-41 - the settings are written down, not applied.
+- `main` branch settings - NEW-41 - ruleset changed on 25 Dec; one approval, the list of checks and up-to-date branches are still to be set.
 - Governance pack - M11-AC5, M11-AC11 - final versions follow the live demonstration and UAT.
 
 **Tests and validation**
-- 25 Dec, `main` at `14980b1` (SQLite, `REQUIRE_ENGINE_TESTS=1`): backend apps -> 518 passed, 14 skipped; `pytest ai_matching/tests` -> 204 passed; QA suites in `e2e/backend` -> 306 passed, 7 skipped; `vitest run` -> 108 passed; typecheck and lint -> clean; `ruff check .` -> 92 errors (fixed in open PR #192); `makemigrations --check --dry-run` -> no changes.
+- 25 Dec, `main` at `14980b1` (SQLite, `REQUIRE_ENGINE_TESTS=1`): backend apps -> 518 passed, 14 skipped; `pytest ai_matching/tests` -> 204 passed; QA suites in `e2e/backend` -> 306 passed, 7 skipped; `vitest run` -> 108 passed; typecheck and lint -> clean; `makemigrations --check --dry-run` -> no changes.
 - Test run on `complete-review/` -> accepts Ready for Matching with CR-05 blank and with expired or disputed evidence (NEW-44, NEW-45).
 - Docker Compose stack, Playwright and live screens not run.
 
@@ -36,8 +38,8 @@ _The approved programme ended on 18 December. This report covers the closure wor
 - Weekly reports: Adrika Weeks 5 to 8, Priyanka Week 8 - NEW-08.
 
 **Next week**
-- Send the decision request after Adrika's final yes to Annex A and the list for NEW-45 - NEW-03.
-- Apply the `main` settings and have Ajendra confirm them - NEW-41.
+- Send the decision request after Adrika's final yes to Annex A and to the question in item 4 - NEW-03, NEW-45.
+- Finish the `main` settings and have Ajendra confirm them - NEW-41.
 - Rehearse the runbook with Harish - M11-AC4.
 
 ## Week 8 - 14-18 December 2026

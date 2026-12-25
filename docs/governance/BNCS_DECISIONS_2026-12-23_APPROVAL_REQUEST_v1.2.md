@@ -167,6 +167,11 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 - **Condition 9:** Vishal recorded a passed restore and concurrency test on 24 December (PR #176). Harish verified it on PostgreSQL on 25 December (PR #190). Ajendra still has to verify it.
 - **Condition 12:** drafts of the governance pack are filed ([handover index](handover-index.md)).
 
+**Update, 26 December** (`main` at `1311507`):
+
+- **Condition 2:** still not enforced. Aryan changed the ruleset on 25 December, but it asks for 0 approvals and its list of required checks is empty.
+- **Condition 9:** Ajendra reviewed the evidence on 25 December and confirmed the restore and the triggers after restore ([PR #184](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184), register entry in PR #195). Ajendra named one gap, a rollback test not run on PostgreSQL. CI does run it on PostgreSQL 17, so the register text needs a correction. BNCS decides whether R10 closes.
+
 What each member does next is in [INTEGRATION_PLAN §9](INTEGRATION_PLAN.md#9-what-each-member-does-next).
 
 ## 6. Verification for this record

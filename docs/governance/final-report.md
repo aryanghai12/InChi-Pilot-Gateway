@@ -31,7 +31,7 @@ BNCS needs to decide three things first: the extension and its end date, the att
 
 - **Live Eligible results.** They need the approved dictionary (APR-14).
 - **Rules still to settle:** checks before Ready for Matching (NEW-44, NEW-45), and how earlier readiness outcomes are counted (NEW-35).
-- **Evidence:** live demonstration by hand, UAT, the final regression and the security retests.
+- **Evidence:** live demonstration by hand, UAT, the final regression and the final security scans.
 - **Documents:** the Product and UX pack with the user guide, the final evaluation pack, the final security and QA reports.
 
 The full lists are in the [known limitations](known-limitations.md), [ISSUES.md](../../ISSUES.md) and the [handover index](handover-index.md).

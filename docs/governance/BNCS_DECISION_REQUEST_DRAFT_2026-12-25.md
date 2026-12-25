@@ -9,7 +9,7 @@
 | **Code** | `main` at `14980b1`, 25 December 2026 |
 | **Sent separately** | Attribute dictionary v0.9.2 and its approval sheet (APR-14) |
 
-**Before sending:** Adrika gives a final yes to Annex A and supplies the list in item 4. Then remove this line and the word "draft".
+**Before sending:** Adrika gives a final yes to Annex A and to the question in item 4. Then remove this line and the word "draft".
 
 ## 1. What we need
 
@@ -75,7 +75,14 @@ Comments: ____________________
 - **Option B:** no system check for CR-05. The user guide tells the Reviewer to check it. Points 2 and 3 are still built, because v2.2 requires them.
 - **Unchanged:** an assessment can still be submitted with CR-05 blank (APR-07).
 - **When evidence is mandatory:** not every criterion needs a document. Baseline v2.2 §6 sets the condition for each one. For example, CR-02 depends on the supplier status, CR-03 on whether a GSTIN is legally required, and CR-04 needs an IEC when export is proposed. CR-05 accepts a self-declaration.
-- **Criteria with mandatory evidence:** ____________________ *(list from Adrika, based on v2.2 §§6 and 7. Anything beyond v2.2 is marked, because it needs your approval.)*
+- **List per criterion:** Adrika's [list](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) of 26 December covers CR-01 to CR-18. It adds nothing to v2.2, and it names no document that every assessment needs.
+- **Question for points 2 and 3:** v2.2 does not say when a document counts as mandatory. Which documents stop Ready for Matching when they are expired or disputed?
+
+[ ] Every document linked to the assessment, including optional ones
+
+[ ] Only documents that the Reviewer marks as required for that assessment (needs a new field)
+
+[ ] Other: __________
 
 [ ] Option A [ ] Option B
 

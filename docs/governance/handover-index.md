@@ -24,7 +24,7 @@
 | Performance check, with script | [performance-check](../data/performance-check.md) | Filed. Pilot size is fast; no index added |
 | Early database prototype | [database/](../../database/README.md) | Kept as a project record; not used by the application (TD-14) |
 | Migration notes | [docs/data](../data/) | Filed |
-| Backup and restore guide, with evidence | [guide](../data/backup-and-restore.md), [evidence](../data/application-restore-evidence.md) | Filed. Harish verified it on 25 December; Ajendra still has to (R10) |
+| Backup and restore guide, with evidence | [guide](../data/backup-and-restore.md), [evidence](../data/application-restore-evidence.md) | Filed. Harish and Ajendra checked it on 25 December. BNCS decides on R10 |
 | Seed data | `python manage.py seed_demo` ([IMPLEMENTATION §3.8](../IMPLEMENTATION.md#38-seed-the-synthetic-issue-029-demo-dataset)) | Filed |
 | Dependency inventory | `backend/requirements*.txt`, `frontend/package-lock.json`, `e2e/package-lock.json` | Filed as lists; no licence summary |
 | Staging guide | [STAGING_CHECKLIST](../security/STAGING_CHECKLIST.md) | Filed. No hosted staging (D-16) |
@@ -58,8 +58,8 @@
 | Threat model and data flow | [THREAT_MODEL](../security/THREAT_MODEL.md) | Filed |
 | Data classification | [DATA_CLASSIFICATION](../security/DATA_CLASSIFICATION.md) | Filed |
 | Access matrix | [ACCESS_CONTROL_MATRIX](../security/ACCESS_CONTROL_MATRIX.md) | Update: some text still calls D-22 open |
-| Remediation register | [REMEDIATION_REGISTER](../security/REMEDIATION_REGISTER.md) | Update: engine token is built |
-| Residual-risk statement | [RESIDUAL_RISK_STATEMENT](../security/RESIDUAL_RISK_STATEMENT.md) | Update: R6 and R10; not signed |
+| Remediation register | [REMEDIATION_REGISTER](../security/REMEDIATION_REGISTER.md) | Update for the engine token is in PR #195 |
+| Residual-risk statement | [RESIDUAL_RISK_STATEMENT](../security/RESIDUAL_RISK_STATEMENT.md) | R6 and R10 updates are in PR #195; the R10 text needs a correction. Not signed |
 | Final scans and attestation | — | Missing: wait for the final commit |
 
 ## Pack 5. QA and UAT (Harish; verified by Aryan and Adrika)

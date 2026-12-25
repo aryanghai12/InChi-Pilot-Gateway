@@ -59,6 +59,6 @@ Checked on 25 December 2026 on `main` at `da3e179`, and again at `14980b1`.
 | 2 | A renewed document is a new evidence record | PR #182; the screen says so (PR #178) | `test_a_renewed_document_is_a_new_record_judged_on_its_own` passed |
 | 3 | One confirmation applies to the one requirement the Reviewer names | PR #182; the screen sends the requirement (PR #178) | `test_another_requirement_for_the_same_evidence_type_is_not_affected` passed |
 
-**Remaining:** the tested lot, which waits for NEW-40 and the dictionary (APR-14), and Ajendra's retest. Harish's independent tests passed (PR #190).
+**Remaining:** the tested lot, which waits for NEW-40 and the dictionary (APR-14). Harish's independent tests passed (PR #190), and Ajendra's retest passed on 25 December.
 
 When this record was first written, on 25 December from `main` at `feb4c57`, the engine rule and the scope were not on `main`. The Git history has that version.

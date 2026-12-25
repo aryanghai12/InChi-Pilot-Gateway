@@ -33,7 +33,7 @@
 
 BNCS accepted R1, R2, R3, R4, R6 and R11 for the supervised pilot on 23 December 2026. Details are in the [residual-risk statement](../security/RESIDUAL_RISK_STATEMENT.md). In short: no HTTPS on the local stack, a content policy that allows inline scripts, a short sign-in lock, and no limit on how often a signed-in user starts a run.
 
-**Not accepted yet:** four findings in development tools (R8) and the restore evidence (R10). Harish verified it on 25 December; Ajendra still has to.
+**Not accepted yet:** four findings in development tools (R8) and the restore evidence (R10). Harish and Ajendra checked it on 25 December. BNCS decides whether it closes.
 
 ## Not shown yet
 
@@ -43,6 +43,6 @@ BNCS accepted R1, R2, R3, R4, R6 and R11 for the supervised pilot on 23 December
 
 ## Process limits
 
-- GitHub does not enforce the merge rule yet (NEW-41).
-- Backend formatting checks are not clean on `main` and not enforced. The fix is in open PR #192 (NEW-19, ISSUE-045).
+- GitHub does not enforce the merge rule yet: no approval and no passing checks are required (NEW-41).
+- Backend formatting checks are clean on `main` since PR #192, but CI does not run them yet (ISSUE-045).
 - The `database/` folder is an early prototype, kept as a project record. The application does not use it (TD-14).

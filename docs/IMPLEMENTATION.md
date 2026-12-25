@@ -399,7 +399,7 @@ Other checks:
 ```bash
 python manage.py check                                # no issues
 python manage.py makemigrations --check --dry-run     # "No changes detected"
-ruff check .                                          # 25 Dec: 92 errors (NEW-19); fixed in PR #192, open; CI checks only ../e2e
+ruff check .                                          # 26 Dec: clean (PR #192, Ruff 0.17.3); CI checks only ../e2e
 ```
 
 ### 6.2 Matching engine
@@ -434,7 +434,7 @@ gitleaks detect --source . --verbose        # needs gitleaks installed
 
 ### 6.6 What CI runs
 
-On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, all of `pytest apps`, the engine suite and the QA suites in `e2e/backend/` on PostgreSQL; an OpenAPI drift check; the `database/` demand tests; Ruff on `e2e/` only; and Playwright smoke (PR #121). `security.yml` runs gitleaks, npm audit, pip-audit, bandit and `check --deploy`. Ruff on `backend/` is not in CI (ISSUE-045, NEW-19), and GitHub does not yet block a merge when CI fails (NEW-41).
+On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, all of `pytest apps`, the engine suite and the QA suites in `e2e/backend/` on PostgreSQL; an OpenAPI drift check; the `database/` demand tests; Ruff on `e2e/` only; and Playwright smoke (PR #121). `security.yml` runs gitleaks, npm audit, pip-audit, bandit and `check --deploy`. Ruff on `backend/` is not in CI (ISSUE-045), and GitHub does not yet block a merge when CI fails (NEW-41).
 
 ---
 

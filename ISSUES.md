@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Re-verified on** | **25 December 2026**, `main` at `14980b1` (after PRs #188 to #191 and #193): every open issue checked against the code. Closed today: NEW-05, NEW-36, NEW-37, NEW-43, ISSUE-008, ISSUE-031, ISSUE-042, ISSUE-043 and ISSUE-048. Added: NEW-45 to NEW-48. **PR #192 (NEW-19) is open:** approved, with the requested fixes made; it waits for Vishal's approval and CI. Merge dates use Indian time. Earlier audits: 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
+| **Re-verified on** | **25 December 2026**, `main` at `14980b1` (after PRs #188 to #191 and #193): every open issue checked against the code. Closed today: NEW-05, NEW-36, NEW-37, NEW-43, ISSUE-008, ISSUE-031, ISSUE-042, ISSUE-043 and ISSUE-048. Added: NEW-45 to NEW-48. **Updated 26 December** for `main` at `1311507`: PR #192 merged. Closed: NEW-19, ISSUE-028 and ISSUE-032. NEW-45, NEW-41 and NEW-39 updated. Merge dates use Indian time. Earlier audits: 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
-| **How verified** | Run on 25 December on `14980b1` (Windows, SQLite, Python 3.14, `REQUIRE_ENGINE_TESTS=1`): every backend app → **518 passed, 14 skipped**; `ai_matching` → **204 passed**; QA suites → **306 passed, 7 skipped**; Vitest → **108 passed**; frontend typecheck and lint → clean; `manage.py check` → no issues; `makemigrations --check --dry-run` → no changes; `ruff check .` in `backend/` (0.17.3) → **92 errors**; `ruff format --check .` → **27 files** (both fixed in PR #192). CI and Security CI passed on `14980b1`, including PostgreSQL. **Not run by Aryan:** the Docker Compose stack, Playwright and the live screens. Harish ran the first two on `da3e179` ([QA record](docs/qa/closure-2026-12-25.md)). |
+| **How verified** | Run on 25 December on `14980b1` (Windows, SQLite, Python 3.14, `REQUIRE_ENGINE_TESTS=1`): every backend app → **518 passed, 14 skipped**; `ai_matching` → **204 passed**; QA suites → **306 passed, 7 skipped**; Vitest → **108 passed**; frontend typecheck and lint → clean; `manage.py check` → no issues; `makemigrations --check --dry-run` → no changes; CI and Security CI passed on `14980b1`. **26 December, `1311507`:** `ruff check .` and `ruff format --check .` in `backend/` (0.17.3) → clean. CI on that commit (PostgreSQL 17): backend apps → **532 passed**, `ai_matching` → **204 passed**, QA suites → **308 passed, 5 skipped**. **Not run by Aryan:** the Docker Compose stack, Playwright and the live screens. Harish ran the first two on `da3e179` ([QA record](docs/qa/closure-2026-12-25.md)). |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
 | **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) with the dated BNCS decisions of 30 Nov and 8, 11 and 14 Dec 2026, and the BNCS decisions of 23 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). BNCS approved request v1.2 on 23 Dec, so the APR items in it are decided, except APR-14, APR-21 and APR-44. The three clarifications of APR-43 were approved on 25 Dec ([25 Dec record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)). See the [decision register](docs/governance/REGISTERS.md#11-business-decisions). |
 | **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs and confirmed in the code. Open PRs are noted on their issues but not counted as fixes. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
@@ -25,15 +25,15 @@
 | [Aryan Ghai](#aryan-ghai) | NEW-03, NEW-41 (High), NEW-08 (Low) |
 | [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | None as primary owner; reviews and retests listed in the section |
 | [Adrika T Kumar](#adrika-t-kumar) | NEW-32, **NEW-45** (High), ISSUE-021, ISSUE-046, NEW-15, NEW-44 (Medium) |
-| [Priyanka Singh](#priyanka-singh) | **NEW-48** (Medium), ISSUE-028 (Low) |
-| [Abhishek Kumar](#abhishek-kumar) | NEW-39 (High), NEW-34, NEW-35, **NEW-46** (Medium), NEW-19, **NEW-47** (Low) |
-| [Vishal Chauhan](#vishal-chauhan) | NEW-40, ISSUE-030, NEW-04 (Medium), ISSUE-032 (Low) |
+| [Priyanka Singh](#priyanka-singh) | **NEW-48** (Medium) |
+| [Abhishek Kumar](#abhishek-kumar) | NEW-39 (High), NEW-34, NEW-35, **NEW-46** (Medium), **NEW-47** (Low) |
+| [Vishal Chauhan](#vishal-chauhan) | NEW-40, ISSUE-030, NEW-04 (Medium) |
 | [Alok Tiwari](#alok-tiwari) | NEW-42 (Medium) |
 | [Harish Pal](#harish-pal) | ISSUE-045 (Low) |
 
 **Bold** marks issues added on 25 December. No Critical issue is open.
 
-**Blocked by BNCS:** NEW-32, NEW-40, NEW-42 and ISSUE-046 wait for the attribute dictionary (APR-14). NEW-03 waits for the extension, the Programme Sponsor and the missing records. NEW-15, NEW-44 and the counting rule in NEW-35 need a BNCS answer. NEW-45 waits for Adrika's list. Everything else can be done now. The order of work per member is in [INTEGRATION_PLAN §9](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next).
+**Blocked by BNCS:** NEW-32, NEW-40, NEW-42 and ISSUE-046 wait for the attribute dictionary (APR-14). NEW-03 waits for the extension, the Programme Sponsor and the missing records. NEW-15, NEW-44, NEW-45 and the counting rule in NEW-35 need a BNCS answer. Everything else can be done now. The order of work per member is in [INTEGRATION_PLAN §9](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next).
 
 ---
 
@@ -51,7 +51,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 **Fix**
 - Done 23 Dec: the six corrections in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §2 (APR-07, APR-43, APR-44, APR-40, the cover wording, and the request for the Programme Sponsor and end date). APR-43 is added to the closure conditions.
 - Done 23 Dec: final record filed and the registers updated. No signature is required, as reported by the coordinator.
-- Send the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) once Adrika gives a final yes to Annex A and sends the list for NEW-45. Done 25 Dec: Adrika's comments on item 4 and Annex A are applied, and the readiness-history counting rule is added as item 9.
+- Send the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) once Adrika gives a final yes to Annex A and to the NEW-45 question in item 4. Done 26 Dec: Adrika's list for NEW-45 is recorded. Done 25 Dec: Adrika's comments on item 4 and Annex A are applied, and the readiness-history counting rule is added as item 9.
 - Ask BNCS for a written decision on the extension (D-30).
 - File the original D-02/CRQ-001 approval message of 19 Nov (v1.3-C7).
 
@@ -73,17 +73,17 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 ### [High] NEW-41: `main` can be merged without passing CI or an independent approval
 
-**Status:** Open. The rule is followed by hand. GitHub does not enforce it. The exact settings are in the [integration plan §10](docs/governance/INTEGRATION_PLAN.md#10-main-branch-settings-to-apply-new-41).
+**Status:** Partly resolved. PR #121 now has an independent approval. Aryan changed the ruleset on 25 Dec, but **it does not enforce the rule yet**: it asks for 0 approvals, the list of required checks is empty, and the branch need not be up to date. Until these three are set, the rule is followed by hand. The exact settings are in the [integration plan §10](docs/governance/INTEGRATION_PLAN.md#10-main-branch-settings-to-apply-new-41).
 **Labels:** `governance` `ci` `severity:high` `owner:aryan` · **Verifier:** Ajendra · **Refs:** APR-40, RSK-04, [record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §3
 
-**Description.** The ruleset on `main` requires a pull request and blocks force pushes. It does not require an approval, passing CI or an up-to-date branch. On 22 Dec PRs #158 and #160 each passed alone and broke `main` together; PR #163 repaired it. PR #121 was merged by its author.
+**Description.** The ruleset on `main` requires a pull request and blocks force pushes and, since 25 Dec, deletion. It does not require an approval, passing CI or an up-to-date branch. On 22 Dec PRs #158 and #160 each passed alone and broke `main` together; PR #163 repaired it. PR #121 was merged by its author.
 
-**Fix.** Aryan sets the ruleset: at least one approval from someone other than the author, required CI checks, and the branch up to date with `main` before merge. Until then the person merging checks all three (AGENTS.md §B). Someone other than Harish reviews PR #121 after the fact.
+**Fix.** Aryan sets the ruleset: at least one approval from someone other than the author, required CI checks, and the branch up to date with `main` before merge. Until then the person merging checks all three (AGENTS.md §B).
 
 **Acceptance**
 - [x] The rule is written in AGENTS.md §B (23 Dec 2026).
-- [ ] The ruleset enforces the three conditions; Ajendra confirms it. Checked 25 Dec: not enforced (0 approvals required, no required checks).
-- [ ] PR #121 has an independent review on record.
+- [ ] The ruleset enforces the three conditions; Ajendra confirms it. Checked 26 Dec through the GitHub API (ruleset `26029548`, last changed 25 Dec 23:49 IST): the status-check rule is on but lists no checks, and 0 approvals are required.
+- [x] PR #121 has an independent review on record: approved by Aryan on 25 Dec 2026, after the merge.
 
 ---
 
@@ -116,13 +116,16 @@ No open issue as primary owner (NEW-06 closed 23 Dec).
 
 **Done:** three-role access matrix, closure conditions 7 and 8 (PR #170, 24 Dec); reviews of PRs #172, #173 and #174.
 
+**Done 25 Dec** ([comment on PR #184](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184#issuecomment-8067882598); register entries in PR #195, open on 26 Dec):
+- Engine token (PRs #180, #181): meets every TD-13 condition. Low note: replace the placeholder token in any shared environment.
+- NEW-39: permission, mandatory reason, scope and audit retested; passed. Low note for Vishal: `registry_confirmedevidencefailure` has no database trigger (optional hardening).
+- Role policy (PR #179): the access matrix matches `policy.py`.
+- Restore evidence (R10, ISSUE-032): restore and triggers after restore confirmed.
+- `main` ruleset (NEW-41): checked, not enforced.
+
 **To do now, no blocker:**
-- Verify Vishal's [restore evidence](docs/data/application-restore-evidence.md) (R10, ISSUE-032). Harish's part passed on 25 Dec ([QA record](docs/qa/closure-2026-12-25.md)); yours is the last check.
-- Post a written review of the engine token (PRs #180 and #181, TD-13) and of the `policy.py` change (PR #179). Alok reports that you have reviewed the token, but no note from you is on GitHub.
-- Update R6, F3 and SEC-14 in `docs/security/`: the engine token is built (PRs #180, #181).
-- Retest NEW-39 on `main`: permission, mandatory reason, stored scope and audit event.
+- Correct the R10 text in PR #195. It says that the audit rollback test for matching was not run on PostgreSQL. CI runs it on PostgreSQL 17, and it passes. The test that proves the rollback is `test_audit_failure_stores_neither_the_run_nor_its_link` in `apps/matching/tests/test_requirement_snapshot.py`.
 - In `ACCESS_CONTROL_MATRIX.md` §1 and §5, remove the text that still calls D-22 open. BNCS decided it on 23 Dec.
-- Review the CSP (ISSUE-028).
 
 **Later:** confirm the `main` ruleset after it is set (NEW-41); final scans and the security attestation on the final commit.
 
@@ -246,10 +249,10 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 ### [High] NEW-45: Expired or disputed evidence does not stop Ready for Matching (AC-07, AC-08)
 
-**Status:** Open (raised 25 Dec 2026). **25 Dec:** Adrika will supply the list from v2.2 §§6 and 7 (comment on PR #184). It separates three kinds: required declarations, documents required under a condition, and evidence that only has to be recorded.
+**Status:** Partly resolved. **26 Dec:** Adrika's list for CR-01 to CR-18 is recorded ([evidence list](docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md)) and agrees with v2.2 §§6 and 7. No criterion needs a document in every case, and the list adds no blocking rule. **Still open:** when an expired or disputed document counts as mandatory. This is now a question in item 4 of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md). Abhishek's check waits for the answer.
 **Labels:** `product` `api` `M4` `v2.2` `severity:high` `owner:adrika` · **Co-owner:** Abhishek (backend check) · **Tester:** Harish (W4-04) · **Refs:** v2.2 AC-07, AC-08, §7; NEW-44; `docs/qa/traceability.md`
 
-**Description.** Baseline v2.2 AC-07 says an expired mandatory document blocks Ready for Matching. AC-08 says a discrepancy is carried into the outcome or resolved with a reason. A test run on 25 Dec (SQLite) showed that `complete-review/` accepts `READY_FOR_MATCHING` when the linked evidence is `expired` or has a `discrepancy`. QA lists both criteria as Blocked (W4-04), because no document says which criteria have **mandatory** evidence.
+**Description.** Baseline v2.2 AC-07 says an expired mandatory document blocks Ready for Matching. AC-08 says a discrepancy is carried into the outcome or resolved with a reason. A test run on 25 Dec (SQLite) showed that `complete-review/` accepts `READY_FOR_MATCHING` when the linked evidence is `expired` or has a `discrepancy`. QA lists both criteria as Blocked (W4-04), because no document said which criteria have **mandatory** evidence.
 
 **Adrika's guidance (25 Dec).** Do not treat every criterion as needing a document:
 - CR-02 depends on the supplier status.
@@ -257,10 +260,11 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 - CR-04 needs an IEC when export is proposed.
 - CR-05 accepts a self-declaration.
 
-**Fix.** Adrika lists the readiness criteria whose evidence is mandatory, and when. Anything beyond v2.2 needs BNCS approval before it is built. Abhishek then adds the check, together with NEW-44. The Reviewer can still choose Information Required.
+**Fix.** Adrika's list is done. BNCS answers the question in item 4. Anything beyond v2.2 needs BNCS approval before it is built. Abhishek then adds the check, together with NEW-44. The Reviewer can still choose Information Required.
 
 **Acceptance**
-- [ ] The list of criteria is recorded, with who decided and the date.
+- [x] The list of criteria is recorded, with its author and date (Adrika, 26 Dec 2026).
+- [ ] BNCS says when an expired or disputed document counts as mandatory.
 - [ ] Ready for Matching is refused, with a clear reason, while mandatory evidence is expired or has an unresolved discrepancy.
 - [ ] A discrepancy resolved with a recorded reason does not block. Tests cover all three cases.
 
@@ -286,16 +290,6 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 ---
 
-### [Low] ISSUE-028: Content-Security-Policy header needs security review
-
-**Status:** Partly resolved in PR #113 (2026-12-08): `next.config.ts` sets a Content-Security-Policy (`script-src 'self' 'unsafe-inline'`, plus `'unsafe-eval'` outside production), `Cross-Origin-Opener-Policy` and `X-DNS-Prefetch-Control`. Remaining: Ajendra's review and a console check on the main pages (not run: no browser session).
-**Labels:** `security` `frontend` `severity:low` `owner:priyanka` · **Reviewer:** Ajendra
-
-**Description.** `next.config.ts` sets four security headers but no CSP. ARCHITECTURE §7 requires one in Week 6.
-
-**Acceptance**
-- [ ] CSP added and reviewed by Ajendra; no console CSP errors on the main pages.
-
 **Also co-owner of:** ISSUE-046 (structured criteria inputs, after APR-14). Done: the readiness history section on the dashboard (NEW-35, PR #193); the two assurance inputs, evidence picker, confirmed-failure scope and approved code pickers (PRs #178, #187). **To do now:** a live check of the disposition screen on the Compose stack (closure condition 6). **Later:** the four development-only npm findings, if BNCS does not accept them (R8).
 
 ---
@@ -306,7 +300,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [High] NEW-39: A Reviewer-confirmed evidence failure reaches too many requirements
 
-**Status:** Partly resolved. Built and on `main`: each confirmation applies to the one requirement the Reviewer names, and the failure stays when dates change (PR #182); a document with a confirmed failure never satisfies, and the result is Fail only when every document of that type has one (PR #185, rules r4); the screen asks for the requirement (PR #178). Harish's independent tests passed (PR #190). Remaining: Ajendra's retest now; the tested lot with NEW-40, after APR-14.
+**Status:** Partly resolved. Built and on `main`: each confirmation applies to the one requirement the Reviewer names, and the failure stays when dates change (PR #182); a document with a confirmed failure never satisfies, and the result is Fail only when every document of that type has one (PR #185, rules r4); the screen asks for the requirement (PR #178). Harish's independent tests passed (PR #190). Ajendra's retest passed on 25 Dec. Remaining: only the tested lot, with NEW-40, after APR-14.
 **Labels:** `api` `ai-matching` `M6` `M7` `severity:high` `owner:abhishek` · **Co-owners:** Alok (selector, contract), Vishal (stored scope), Priyanka (UI) · **Tester:** Harish · **Refs:** APR-43, CFG-01, RSK-16
 
 **Description (as raised on 23 Dec, before the fix).** The latest confirmed failure of an evidence item applied to every requirement that asks for that evidence type. A failure confirmed for one buyer's need can therefore make the supplier `NOT_ELIGIBLE` for another. BNCS amended the rule on 23 Dec: it applies to the specific evidence record, the relevant supplier or product, the tested lot where applicable, the validity period, and the requirements that rely on that evidence.
@@ -368,23 +362,9 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-### [Low] NEW-19: Backend lint and format are not clean; Django range allows 5.1
-
-**Status:** Fixed in PR #192 (approved by Aryan and Harish on 25 Dec; still open when this was written). At `9875f9b` the requested fixes are in: `backend/manage.py` is executable, the test result is in the description, and `main` at `14980b1` is merged. Checked there on 25 Dec: `ruff check .` and `ruff format --check .` → clean (0.17.3); backend apps → 518 passed, 14 skipped. Waiting for Vishal's approval and CI on the new commit. It pins Ruff `0.17.3` and leaves migrations out. Without it, `main` has 92 errors and 27 files to format. `Django>=5.2,<5.3` was pinned in PR #156 (21 Dec).
-**Labels:** `tooling` `severity:low` `owner:abhishek` · **Co-owner:** Alok (`ai_matching`, `apps/matching`: 7 errors) · **Refs:** AGENTS §C5 evidence, ARCHITECTURE §1
-
-**Description.** On 30 Nov `ruff check .` in `backend/` reported **138 errors** (registry 39, accounts 33, demand 21, readiness 18, config 9, audit 8, matching and engine 7, others 3) and `ruff format --check .` would reformat **86 files**. Re-run on 2 Dec after PR #110 (Ruff 0.17.5): **146 errors, 93 files**. CI does not run Ruff (ISSUE-045). `requirements.txt` pins `Django>=5.1,<5.3`, while the stack is Django 5.2 LTS.
-
-**Fix.** Run `ruff check --fix` and `ruff format` in a **separate formatting-only PR** (AGENTS.md §G exception; §B rule 5), after the logic fixes in this section merge, fix the rest by hand, and pin `Django>=5.2,<5.3`.
-
-**Acceptance**
-- [ ] `ruff check .` and `ruff format --check .` are clean in `backend/`.
-
----
-
 ### [Low] NEW-47: Old wording and labels in the backend
 
-**Status:** Partly resolved in PR #188 (25 Dec): approved text in both Django messages, old labels removed, the two settings in the template, `BACKEND_HANDOVER.md` updated. Remaining: the engine still says "Product category … is not active for the MVP (Phase 2); not evaluated." for a candidate left out (`ai_matching/services/matching_pipeline.py`, line 211; Alok).
+**Status:** Partly resolved in PR #188 (25 Dec): approved text in both Django messages, old labels removed, the two settings in the template, `BACKEND_HANDOVER.md` updated. Remaining: the engine still says "Product category … is not active for the MVP (Phase 2); not evaluated." for a candidate left out (`ai_matching/services/matching_pipeline.py`, line 211), and `ai_matching/core/exceptions.py`, line 60, has other old wording for an inactive requirement category. Alok changes both (comment on PR #184, 25 Dec).
 **Labels:** `api` `docs` `severity:low` `owner:abhishek` · **Co-owner:** Alok (engine text) · **Refs:** APR-16, APR-01, APR-02, D-06, D-08
 
 **Description (as raised, before PR #188)**
@@ -461,16 +441,6 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ---
 
-### [Low] ISSUE-032: Database integration and backup notes are stale
-
-**Status:** Partly resolved in PR #176 (2026-12-24). `docs/data/backup-and-restore.md` was followed command by command and works. The older notes in `database/docs/` are kept as a record. The [data dictionary](docs/data/data-dictionary.md) for the application database is filed. Harish verified the restore and concurrency evidence on PostgreSQL on 25 Dec ([QA record](docs/qa/closure-2026-12-25.md)). Remaining: Ajendra's check. No blocker.
-**Labels:** `docs` `severity:low` `owner:vishal`
-
-**Description.** `database/docs/backend-integration-notes.md` refers to `database_backup_temp/` and `DB_PORT=5433`; `backup-recovery.md` and `test-evidence.md` also cite port 5433. The package is `database/` and Compose uses 5432.
-
-**Acceptance**
-- [ ] The notes work when followed literally.
-
 **Also co-owner of:** NEW-35 (counting rule, waits for BNCS), NEW-39 (tested lot, with NEW-40).
 
 **The `database/` folder is kept as a project record** of the database work (TD-14, changed on 25 Dec at Vishal's request). The application does not use it, its [README](database/README.md) says so, and CI still runs its buyer-requirement tests. Nothing needs to be removed.
@@ -485,7 +455,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `backend/ai_matching/`, `docs/ai/`.
 
-> **25 Dec (Aryan).** Your engine parts of NEW-34 and NEW-39 are on `main` (PRs #185, #186; contract `0.5.0`, rules `v2.2-rules-r5`), and ISSUE-048 is closed. **To do now, no blocker:** update `docs/ai/HANDOVER.md` §6 and §8, which still say a confirmed failure reaches too far; use the approved APR-16 text for candidates left out (`matching_pipeline.py`, line 211; NEW-47); confirm the codes of the four inactive categories (NEW-04); agree certificate storage with Adrika (ISSUE-030). The notes below are kept as evidence.
+> **25 Dec (Aryan).** Your engine parts of NEW-34 and NEW-39 are on `main` (PRs #185, #186; contract `0.5.0`, rules `v2.2-rules-r5`), and ISSUE-048 is closed. **To do now, no blocker:** update `docs/ai/HANDOVER.md` §6 and §8, which still say a confirmed failure reaches too far; use the approved APR-16 text for candidates left out (`matching_pipeline.py`, line 211, and `core/exceptions.py`, line 60; NEW-47); confirm the codes of the four inactive categories (NEW-04); agree certificate storage with Adrika (ISSUE-030). The notes below are kept as evidence.
 
 ### [Medium] NEW-42: Evaluation pack must be corrected and resubmitted
 
@@ -558,7 +528,7 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 
 ### [Low] ISSUE-045: Backend Ruff is not checked in CI
 
-**Status:** Partly resolved in PR #121 (merged 18 Dec 2026). CI runs `pytest apps`, the engine suite, the QA suites and an OpenAPI drift check on every PR. Severity lowered from Medium. Remaining: Ruff on `backend/`. Harish adds it as soon as PR #192 (NEW-19) merges.
+**Status:** Partly resolved in PR #121 (merged 18 Dec 2026). CI runs `pytest apps`, the engine suite, the QA suites and an OpenAPI drift check on every PR. Severity lowered from Medium. Remaining: Ruff on `backend/`. No blocker: PR #192 merged on 25 Dec, and `backend/` is clean.
 **Labels:** `ci` `severity:low` `owner:harish` · **Co-owner:** Abhishek · **Refs:** AUD-05, ARCHITECTURE §8
 
 **Acceptance**
@@ -574,7 +544,7 @@ QA and Test Automation Engineer. Area: `docs/qa/`, `e2e/`, test jobs in `.github
 **To do now, no blocker:**
 - Check the dashboard history section with real history data, and update the M9 row in `docs/qa/traceability.md`. It still records the screen as FAIL, from before PR #193 (NEW-35).
 - Walk through the [runbook](docs/governance/demo-runbook.md) by hand on the screens and report defects.
-- Add backend Ruff to CI after PR #192 merges (ISSUE-045).
+- Add backend Ruff to CI (ISSUE-045). PR #192 is merged.
 
 **After the build:** tests for NEW-46 (behaviour confirmed), NEW-44 and NEW-45. **After APR-14:** NEW-40, full regression on the final commit with PostgreSQL and Compose, then UAT with Adrika.
 
@@ -586,9 +556,12 @@ Resolved issues, newest first. Each was re-verified on the date shown.
 
 | ID | Owner | Issue | Resolved in | Verified |
 |---|---|---|---|---|
+| NEW-19 | Abhishek | Backend lint and format not clean; Django range allowed 5.1 | PRs #156 (Django pin), #192 (25 Dec) | 26 Dec, `main` at `1311507`: `ruff check .` and `ruff format --check .` in `backend/` are clean (0.17.3, 163 files). Adding them to CI is ISSUE-045 |
+| ISSUE-028 | Priyanka | Content-Security-Policy needed a security review | PRs #113, #155 | 26 Dec: Ajendra's review of 21 Dec found no CSP errors on the main pages in Chromium and Firefox ([register §5](docs/security/REMEDIATION_REGISTER.md)). Inline scripts stay as accepted risk R3 |
+| ISSUE-032 | Vishal | Backup and database notes were stale | PR #176 (24 Dec) | 26 Dec: Vishal followed the new guide step by step, Harish repeated the restore on PostgreSQL (PR #190), and Ajendra reviewed the evidence on 25 Dec. BNCS decides whether risk R10 closes |
 | ISSUE-042 | Vishal | Two divergent buyer-requirement schemas; `database/` not integrated | PRs #172, #174, #177, #182; TD-14 | 25 Dec: `backend/apps/demand` holds the one schema, with version history and tests in CI. `database/` is **kept as a project record** (TD-14, changed at Vishal's request); its README says the application does not use it |
 | ISSUE-043 | Priyanka, Harish | List pages hid records beyond the first 25 | PR #126 (11 Dec); check in PR #190 | 25 Dec, by Harish on the Compose stack: all 90 records in three lists of 30 were shown, each once ([QA record](docs/qa/closure-2026-12-25.md)) |
-| ISSUE-048 | Alok, Abhishek | No engine service authentication; model named in defaults | PRs #116, #180, #181 (25 Dec) | 25 Dec: `X-Engine-Token` checked on `POST /match`; missing or wrong token gives 401 and a Failed run; tests in the 204 and 510 runs. Closed for the code; Ajendra's written review is still to be added |
+| ISSUE-048 | Alok, Abhishek | No engine service authentication; model named in defaults | PRs #116, #180, #181 (25 Dec) | 25 Dec: `X-Engine-Token` checked on `POST /match`; missing or wrong token gives 401 and a Failed run; tests in the 204 and 510 runs. Reviewed by Ajendra on 25 Dec: meets every TD-13 condition |
 | NEW-37 | Abhishek | The verify action had a default evidence condition | PR #179 (25 Dec) | 25 Dec: `test_condition_is_required_with_no_default` passes |
 | NEW-05 | Abhishek | `UNAPPROVED` marker in the role policy | PR #179 (25 Dec); access matrix PR #170 | 25 Dec: `policy.py` has no marker on an approved entry; `opportunity` is marked inactive. Old notes in other files: NEW-47, NEW-48 |
 | NEW-36 | Vishal | Readiness evidence matched by document name | PRs #182, #178 (25 Dec) | 25 Dec: `test_evidence_links.py` passes (each of the four IDs refused when different; renaming changes nothing); the screen picks a stored record |

@@ -57,7 +57,7 @@ Position on **25 December 2026**, `main` at `14980b1`: the matching journey is b
 | **M8** Opportunities | Opportunity pipeline | **Not built.** Phase 2 (D-24, approved 23 Dec). A screen exists, but it has no API behind it and must not be presented as working. |
 | **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live.** Readiness status counts each product once, by its latest review. Earlier outcomes are in a separate section (PRs #189, #193). Open: BNCS confirms how they are counted (NEW-35). |
 | **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Live** (PRs #110, #113). |
-| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check and Playwright smoke (PR #121). Open: backend Ruff clean-up is in PR #192 (NEW-19) and is not in CI yet (ISSUE-045), and `main` does not require passing CI or an approval (NEW-41). |
+| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check and Playwright smoke (PR #121). Open: backend Ruff is clean (PR #192) but not in CI yet (ISSUE-045), and `main` does not require passing CI or an approval (NEW-41). |
 
 **Gates** (BNCS, 23 Dec). Gate 1: **Passed**. Gate 2: **Not Passed**. Gate 3: **Not Declared**. Gate 4: **Not Passed**. Gate 5: **Not accepted as a completed MVP**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
 
@@ -153,7 +153,7 @@ Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository
 | Migrations | `cd backend && SECRET_KEY=local USE_SQLITE=True python manage.py makemigrations --check --dry-run` | no changes |
 | Matching engine | `cd backend && python -m pytest ai_matching/tests` | 204 passed |
 | Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 108 passed |
-| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **92 errors; 27 files need formatting** (NEW-19). Fixed in PR #192, open |
+| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **Clean** (26 Dec, PR #192) |
 | End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | CI runs the smoke set. The seeded suite passed on Compose (Harish, [QA record](docs/qa/closure-2026-12-25.md)) |
 
 Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEMENTATION.md#6-running-tests-and-quality-checks).
