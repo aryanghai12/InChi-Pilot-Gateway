@@ -5,7 +5,7 @@
 **Status:** Implemented in backend (`backend/apps/dashboard/`, `backend/apps/audit/`). Metric definitions follow D-08 (SCR-01; readiness count APR-17); role access follows the approved matrix (D-09, APR-02).  
 **Base URLs:** `/api/v1/dashboard/summary/`, `/api/v1/audit/events/`  
 **Contract:** `docs/api/openapi.yaml` (regenerated 29 Nov 2026). Run `npm run generate-types` to refresh `src/lib/api/schema.d.ts`.  
-**Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (10) and `apps/audit/tests/test_audit_api.py` (18), both run in CI on PostgreSQL
+**Automated Tests:** `apps/dashboard/tests/test_dashboard.py` (17) and `apps/audit/tests/test_audit_api.py` (18), both run in CI on PostgreSQL
 
 ---
 
@@ -24,7 +24,7 @@ The dashboard API **does not return**, and the UI must not show or compute:
 | `% Match`, `active_matches`, `recent_matches` scores | v2.2 §9.4: no confidence percentage; matching (M6) has no API yet. |
 | `open_opportunities` | Opportunities (M8) are pending D-24. |
 
-Show `readiness_outcomes` as three labelled counts instead.
+Show `readiness_outcomes` as three labelled counts instead. Show `readiness_outcomes_history` apart from them, with its own label (section 3B).
 
 ---
 
@@ -58,6 +58,9 @@ Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_
   },
   "readiness_outcomes": {
     "ready_for_matching": 3, "information_required": 1, "not_currently_eligible": 1
+  },
+  "readiness_outcomes_history": {
+    "ready_for_matching": 0, "information_required": 2, "not_currently_eligible": 0
   },
   "open_requirements": 4,
   "requirements_by_status": { "draft": 2, "ready_for_matching": 2, "closed": 3 },
@@ -99,14 +102,19 @@ Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_
 | `total_products` | Products whose parent supplier is not archived. |
 | `assessments_needing_review` | Assessments in `submitted` or `under_review`, excluding archived suppliers. |
 | `assessments_by_state` | Assessments per `workflow_state`, excluding archived suppliers. |
-| `readiness_outcomes` | Assessments per reviewer-recorded `readiness_outcome`, excluding archived suppliers; assessments without an outcome are not counted. |
+| `readiness_outcomes` | Products per outcome of their latest Review Complete assessment, excluding archived suppliers. Products never reviewed are not counted. |
+| `readiness_outcomes_history` | Outcomes of each product's earlier Review Complete assessments, once per product and review, excluding archived suppliers. |
 | `open_requirements` | Requirements in `draft` or `ready_for_matching`. |
 | `requirements_by_status` | All requirements per `requirement_status`. |
 | `work_queue` | Assessments in `submitted`, `under_review`, `information_required` (archived suppliers excluded) and requirements in `draft`, `ready_for_matching`; most recently updated first; at most 20 rows. |
 
 Archived suppliers appear only as the `archived` count in `suppliers_by_status`. Every other supplier, product and assessment figure, and the work queue, leaves them out, so the numbers agree with each other.
 
-`readiness_outcomes` counts **products**: each product once, by the outcome of its latest Review Complete assessment (APR-17, BNCS 23 Dec 2026; NEW-35, PR #182). Earlier reviews are history and are not counted; products never reviewed are left out. A separate, labelled history view is not built yet (NEW-35, still open). Other assessment figures count records.
+`readiness_outcomes` counts **products**: each product once, by the outcome of its latest Review Complete assessment (APR-17, BNCS 23 Dec 2026; NEW-35, PR #182). Earlier reviews are not counted there; products never reviewed are left out. Other assessment figures count records.
+
+`readiness_outcomes_history` counts those earlier reviews (PR #189). It counts **review outcomes, not products**: a product reviewed three times adds two, and one earlier review of two products adds one for each. Do not add it to `readiness_outcomes`, and do not label it as a number of products.
+
+**UNAPPROVED:** this way of counting history is the team's proposed interpretation, agreed with Adrika on 25 Dec 2026. BNCS asked for history separately but did not define how to count it.
 
 ### C. Work queue columns (SCR-01: Record ID | Type | State | Owner | Age | Action)
 
@@ -222,6 +230,7 @@ export interface DashboardSummaryResponse {
   assessments_needing_review: number;
   assessments_by_state: Record<WorkflowState, number>;
   readiness_outcomes: Record<ReadinessOutcome, number>;
+  readiness_outcomes_history: Record<ReadinessOutcome, number>;
   open_requirements: number;
   requirements_by_status: Record<RequirementStatus, number>;
   work_queue: WorkQueueItem[];
