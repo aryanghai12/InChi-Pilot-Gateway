@@ -278,6 +278,10 @@ function normalizeApiAssessment(rawInput: SupplierAssessment | Record<string, un
     questionnaire_version: String(raw.questionnaire_version || QUESTION_SET_VERSION),
     status,
     outcome,
+    information_request_notes:
+      typeof raw.information_request_notes === "string"
+        ? raw.information_request_notes
+        : undefined,
     completeness: (raw.completeness as CompletenessStatus) || comp.completeness,
     missing_items: Array.isArray(raw.missing_items) ? (raw.missing_items as string[]) : comp.missingItems,
     answers,
@@ -549,10 +553,16 @@ export default function ReadinessPage() {
       });
     },
     onError: (err) => {
+      const submissionReasons =
+        err instanceof ApiError && Array.isArray(err.fieldErrors?.submission)
+          ? err.fieldErrors.submission.filter(Boolean).join(" ")
+          : "";
+      const baseMessage =
+        err instanceof ApiError ? err.message : "Server rejected this workflow transition.";
       setNotification({
         type: "error",
         title: "Assessment Action Failed",
-        message: err instanceof ApiError ? err.message : "Server rejected this workflow transition.",
+        message: submissionReasons ? `${baseMessage} ${submissionReasons}` : baseMessage,
       });
     },
   });
@@ -1286,13 +1296,14 @@ export default function ReadinessPage() {
                   )}
 
                   {/* Clarification Note if More Info Required */}
-                  {activeAssessment.status === "Information Required" && activeAssessment.outcome_reason && (
+                  {activeAssessment.status === "Information Required" &&
+                    (activeAssessment.information_request_notes || activeAssessment.outcome_reason) && (
                     <div className={`${styles.bannerBox} ${styles.bannerWarning}`}>
                       <div className={styles.bannerTitle}>
                         Clarification Requested by Reviewer:
                       </div>
                       <p style={{ margin: 0, fontSize: "0.8125rem" }}>
-                        {activeAssessment.outcome_reason}
+                        {activeAssessment.information_request_notes || activeAssessment.outcome_reason}
                       </p>
                     </div>
                   )}

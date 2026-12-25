@@ -528,7 +528,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm an evidence failure
-         * @description NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory evidence for one structured evidence criterion, with a mandatory reason. Reviewer only (UNAPPROVED, D-09). Free-text or non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit event and the record commit together; the record is append-only. Later match runs send it to the engine, which then gives Fail instead of Unknown for that evidence type unless the evidence satisfies the criterion.
+         * @description NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory evidence for one buyer requirement and one structured evidence criterion, with a mandatory reason. It applies only to that requirement, while the evidence keeps the same supplier or product. It stays with the evidence record: it does not end on expiry or when the dates are corrected, and a renewed document is added as a new evidence record (APR-43). Reviewer only (UNAPPROVED, D-09). Free-text or non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit event and the record commit together; the record is append-only. Later match runs of that requirement send it to the engine, which then gives Fail instead of Unknown unless the evidence satisfies the criterion.
          */
         post: operations["v1_evidence_confirm_failure_create"];
         delete?: never;
@@ -568,7 +568,7 @@ export interface paths {
         put?: never;
         /**
          * Verify Evidence Item
-         * @description Records an evidence condition (default Official Source Checked) with a mandatory reason. Commercial Analyst and Platform Admin only (v2.2 §4.2, §7.1; UNAPPROVED, D-09); Reviewers are denied. The status change and its audit event commit together.
+         * @description Records an evidence condition with a mandatory reason. The condition must always be stated in condition (or evidence_condition); there is no default (APR-19, NEW-37). Commercial Analyst and Platform Admin only (v2.2 §4.2, §7.1; APR-02); Reviewers are denied. The status change and its audit event commit together.
          */
         post: operations["v1_evidence_verify_create"];
         delete?: never;
@@ -831,7 +831,7 @@ export interface paths {
         put?: never;
         /**
          * Mark Requirement Ready for Matching
-         * @description Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when the full gate passes: the BUY-032 completeness checks plus the BNCS configuration v1.3 conditions (NEW-33). v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD) is active; a requirement in any other category is blocked, and the block is recorded as a denied audit event with its reason. v1.3-C3: every mandatory required_evidence entry must state its accepted assurance level, 'verification' ('presence' or 'source_check') or 'declaration_permitted': true, and a source check cannot also permit a declaration (CFG-01). No default level is assumed. UNAPPROVED (DEP-13): assurance-level wording and the block reason text.
+         * @description Moves a Draft requirement to Ready for Matching (v2.2 §8.2) when the full gate passes: the BUY-032 completeness checks plus the BNCS configuration v1.3 conditions (NEW-33). v1.3-C4: only Agriculture & Food (AGRICULTURE_FOOD) is active; a requirement in any other category is blocked, and the block is recorded as a denied audit event with its reason. A product type (CUMIN_SEEDS or BLACK_PEPPER, CFG-04) is also required. v1.3-C3 / APR-15 (NEW-34): every mandatory required_evidence entry states both 'verification' ('presence' or 'source_check'; no default) and 'declaration_permitted' (true or false). The declaration flag never replaces 'verification', and 'source_check' with true is refused (CFG-01). UNAPPROVED (DEP-13): assurance-level wording and the block reason text.
          */
         post: operations["v1_requirements_mark_ready_create"];
         delete?: never;
@@ -962,6 +962,18 @@ export interface components {
             assessment: string;
             /** @description Criterion code, e.g. CR-06, CR-08, CR-10. */
             criterion_id: string;
+            /** Format: uuid */
+            evidence_item?: string | null;
+            /**
+             * @description Copied from the linked evidence record. Blank when none is linked.
+             *
+             *     * `supplier` - Supplier
+             *     * `product` - Product
+             */
+            readonly subject_type: components["schemas"]["SubjectTypeEnum"] | components["schemas"]["BlankEnum"];
+            /** Format: uuid */
+            readonly subject_id: string | null;
+            /** @description A label only. Never used to find evidence. */
             document_name: string;
             evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
             readonly condition_display: string;
@@ -982,6 +994,9 @@ export interface components {
             assessment: string;
             /** @description Criterion code, e.g. CR-06, CR-08, CR-10. */
             criterion_id: string;
+            /** Format: uuid */
+            evidence_item?: string | null;
+            /** @description A label only. Never used to find evidence. */
             document_name: string;
             evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
             issuer_source?: string;
@@ -1182,12 +1197,24 @@ export interface components {
          * @enum {string}
          */
         CapacityUnitEnum: "PIECE" | "KILOGRAM" | "METRIC_TONNE" | "LITRE" | "CARTON" | "BOXES" | "CONTAINERS";
-        /** @description A stored Reviewer-confirmed evidence failure (append-only; NEW-28). */
+        /**
+         * @description A stored Reviewer-confirmed evidence failure (append-only; NEW-28) with its scope (NEW-39).
+         *     A null requirement means it was confirmed before NEW-39 and no longer applies.
+         */
         ConfirmedEvidenceFailure: {
             /** Format: uuid */
             readonly id: string;
             /** Format: uuid */
             readonly evidence_item: string;
+            /** Format: uuid */
+            readonly requirement: string | null;
+            readonly subject_type: components["schemas"]["SubjectTypeEnum"] | components["schemas"]["BlankEnum"];
+            /** Format: uuid */
+            readonly subject_id: string | null;
+            /** Format: date */
+            readonly issue_date: string | null;
+            /** Format: date */
+            readonly expiry_date: string | null;
             readonly criterion_id: string;
             /** Format: uuid */
             readonly reviewer: string;
@@ -1258,6 +1285,11 @@ export interface components {
         EvidenceConfirmFailureRequest: {
             /** @description Structured evidence criterion ID: letters, digits and _ . : - only, no spaces, at most 100 characters (e.g. BUY-022, CR-07, ISO_9001, REQUIRED_EVIDENCE:ISO_9001). Non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). */
             criterion_id: string;
+            /**
+             * Format: uuid
+             * @description The buyer requirement this failure applies to (APR-43). It must ask for this evidence type as mandatory. Other requirements are not affected.
+             */
+            requirement_id: string;
             /** @description Mandatory objective reason, at most 255 characters. */
             reason: string;
         };
@@ -1341,13 +1373,39 @@ export interface components {
         /**
          * @description Input for POST /api/v1/evidence/{id}/verify/ (v2.2 §7.1, AC-06).
          *
-         *     UNAPPROVED: provisional condition choices aligned with the v2.2 EvidenceCondition
-         *     codes, pending formal EVD matrix confirmation (AGENTS.md §B rule 9, D-09). The default
-         *     of OFFICIAL_SOURCE_CHECKED replaces the old free-text "verified" placeholder.
+         *     The condition must always be stated (APR-19, BNCS 23 Dec 2026; NEW-37): there is no
+         *     default. Send one of the v2.2 EvidenceCondition codes in ``condition`` (or its alias
+         *     ``evidence_condition``); when both are sent, ``condition`` wins.
          */
         EvidenceVerifyRequest: {
             reason: string;
+            /**
+             * @description Required (or evidence_condition): the v2.2 evidence condition. No default.
+             *
+             *     * `not_provided` - Not Provided
+             *     * `self_declared` - Self Declared
+             *     * `document_received_unverified` - Document Received (Unverified)
+             *     * `official_source_checked` - Official Source Checked
+             *     * `third_party_report_received_unverified` - Third Party Report Received (Unverified)
+             *     * `third_party_report_source_checked` - Third Party Report Source Checked
+             *     * `expired` - Expired
+             *     * `discrepancy` - Discrepancy
+             *     * `not_applicable` - Not Applicable
+             */
             condition?: components["schemas"]["EvidenceConditionEnum"];
+            /**
+             * @description Alias of condition; used only when condition is not sent.
+             *
+             *     * `not_provided` - Not Provided
+             *     * `self_declared` - Self Declared
+             *     * `document_received_unverified` - Document Received (Unverified)
+             *     * `official_source_checked` - Official Source Checked
+             *     * `third_party_report_received_unverified` - Third Party Report Received (Unverified)
+             *     * `third_party_report_source_checked` - Third Party Report Source Checked
+             *     * `expired` - Expired
+             *     * `discrepancy` - Discrepancy
+             *     * `not_applicable` - Not Applicable
+             */
             evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
         };
         /** @description A candidate that was not evaluated, with the reason (CFG-05 prefilter, v1.3-C4; NEW-31). */
@@ -1715,6 +1773,9 @@ export interface components {
             assessment?: string;
             /** @description Criterion code, e.g. CR-06, CR-08, CR-10. */
             criterion_id?: string;
+            /** Format: uuid */
+            evidence_item?: string | null;
+            /** @description A label only. Never used to find evidence. */
             document_name?: string;
             evidence_condition?: components["schemas"]["EvidenceConditionEnum"];
             issuer_source?: string;
@@ -1887,6 +1948,7 @@ export interface components {
         PatchedSupplierRequest: {
             legal_name?: string;
             trade_name?: string;
+            /** @description ISO 3166-1 alpha-2 code, e.g. IN or CN (CFG-12). Lower case is accepted. */
             country_of_registration?: string;
             supplier_type?: components["schemas"]["SupplierTypeEnum"] | components["schemas"]["BlankEnum"];
             address?: string;
@@ -2122,7 +2184,7 @@ export interface components {
             /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
-        /** @description Assessments per reviewer-recorded readiness_outcome, excluding archived suppliers. Categorical counts only; no percentage or score. */
+        /** @description Products per current readiness outcome: each product counts once, by its latest Review Complete assessment. Products of archived suppliers are excluded. Categorical counts only; no percentage or score. */
         ReadinessOutcomeCounts: {
             /** @description Count of 'Ready for matching'. */
             ready_for_matching: number;
@@ -2197,6 +2259,7 @@ export interface components {
             readonly supplier_id: string;
             legal_name?: string;
             trade_name?: string;
+            /** @description ISO 3166-1 alpha-2 code, e.g. IN or CN (CFG-12). Lower case is accepted. */
             country_of_registration?: string;
             supplier_type?: components["schemas"]["SupplierTypeEnum"] | components["schemas"]["BlankEnum"];
             address?: string;
@@ -2229,6 +2292,7 @@ export interface components {
         SupplierRequest: {
             legal_name?: string;
             trade_name?: string;
+            /** @description ISO 3166-1 alpha-2 code, e.g. IN or CN (CFG-12). Lower case is accepted. */
             country_of_registration?: string;
             supplier_type?: components["schemas"]["SupplierTypeEnum"] | components["schemas"]["BlankEnum"];
             address?: string;
@@ -3422,7 +3486,7 @@ export interface operations {
                     "application/json": components["schemas"]["ConfirmedEvidenceFailure"];
                 };
             };
-            /** @description validation_error: blank or free-text criterion_id, a non-evidence criterion, blank or over-long reason, or evidence without a usable document type. */
+            /** @description validation_error: blank or free-text criterion_id, a non-evidence criterion, blank or over-long reason, evidence without a usable document type, or a requirement that is unknown or does not ask for this evidence. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3482,7 +3546,7 @@ export interface operations {
                     "application/json": components["schemas"]["EvidenceItem"];
                 };
             };
-            /** @description Validation error. */
+            /** @description validation_error: missing or blank reason, missing condition, or an unknown condition. Nothing is stored. */
             400: {
                 headers: {
                     [name: string]: unknown;
