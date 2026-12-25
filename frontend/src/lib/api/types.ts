@@ -811,6 +811,7 @@ export interface DashboardSummaryResponse {
   assessments_needing_review: number;
   assessments_by_state: Record<DashboardWorkflowState, number>;
   readiness_outcomes: Record<DashboardReadinessOutcome, number>;
+  readiness_outcomes_history?: Record<DashboardReadinessOutcome, number>;
   open_requirements: number;
   requirements_by_status: Record<DashboardRequirementStatus, number>;
   work_queue: WorkQueueItem[];

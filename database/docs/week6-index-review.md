@@ -142,6 +142,13 @@ data; this review does not prescribe a speculative index for that query.
 - The active commercial opportunity metric and M8 `Opportunity` model are
   deferred pending BNCS decisions D-24 and D-07.
 
+## Follow-up: live application checked (25 December 2026)
+
+Step 2 below is done for the live application. The four suggested indexes were
+tested with up to 10,000 products and 100,000 audit events. Three were not used
+and the audit date index helped only the last audit page, so no index was added
+to `backend/`. Results: [performance check](../../docs/data/performance-check.md).
+
 ## Next validation
 
 1. Backend owners implement approved index/model changes in `backend/apps/`
