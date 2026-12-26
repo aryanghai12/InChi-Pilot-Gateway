@@ -205,6 +205,10 @@ ACTIVE_CATEGORY_CODES = frozenset({"AGRICULTURE_FOOD"})
 
 # Reason code for a candidate the engine did not evaluate (v1.3 inactive category).
 NOT_INCLUDED_CATEGORY_NOT_ACTIVE = "category_not_active"
+# APR-16 (BNCS Decision and Approval Record v1.2 FINAL, 23 Dec 2026): the approved text for an
+# inactive category, used for a candidate left out and for a refused requirement. Never a
+# category failure. Django's Ready gate and run block use the same text (NEW-47).
+INACTIVE_CATEGORY_TEXT = "Category is not active for the MVP demonstration (Phase 2)."
 
 # BNCS Q5 (Mohan Das review comments, December 2026): product_type_code is a mandatory,
 # dedicated registry field, separate from the category and declared attributes, with the

@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Governing Authority** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §4, §4.2 (Target 5-Role Standard); [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §5 & [`../../backend/apps/accounts/policy.py`](../../backend/apps/accounts/policy.py) (Active 3-Role Interim Implementation) |
+| **Governing Authority** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §4, §4.2 (5-role reference, not adopted: CRQ-002); [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §5 & [`../../backend/apps/accounts/policy.py`](../../backend/apps/accounts/policy.py) (approved 3-role model, D-22) |
 | **Status** | **Three roles approved as built** (D-22, D-09; APR-01, APR-02; difference from v2.2 approved as CRQ-002, APR-12), per the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recorded by Aryan in PR #143). Re-verified 25 Dec 2026 against `policy.py` on `main` `14980b1`. §4 is the approved model; §2 and §3 keep the v2.2 five-role standard for reference only. The `UNAPPROVED` marker is removed and the `opportunity` entries are marked `INACTIVE: Phase 2 (D-24), no routes` (NEW-05, PR #179). |
 | **Enforcement Point** | `backend/apps/accounts/policy.py` (Abhishek Kumar) |
 | **Reviewers** | Adrika T Kumar (Product UX), Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
@@ -19,10 +19,10 @@ The InChi Pilot Gateway enforces access control strictly according to these foun
 4. **Least Privilege**: Users are granted access only to data and operations strictly required for their role.
 5. **Separation of Assessment Submission and Review (`AC-06`)**: A user who submitted an assessment cannot review or approve that same assessment (`submitted_by != reviewed_by`).
 
-> **Important Distinction (`D-22` Open Reconciliation):**
+> **Important Distinction (`D-22` decided by BNCS, 23 Dec 2026):**
 > * **Sections 2–3** describe the **Target Baseline v2.2 Five-Role Model**, where `Administrator` is defined as a full supervisory/configuration role that also holds `Yes` fallback permissions across workflow actions in v2.2 §4.2 (bounded only from mutating historical results or self-approving configuration changes).
-> * **Section 4** documents the **Currently Implemented Three-Role Model** (`backend/apps/accounts/policy.py` + `MVP_FEATURES.md §5`), which enforces strict **commercial write isolation** on `platform_admin` for least privilege.
-> * Reconciling whether Target `Administrator` keeps `policy.py` commercial isolation or adopts v2.2 §4.2 operational `Yes` permissions is part of **Decision D-22** awaiting BNCS Product Authority (VBD + CPO) confirmation.
+> * **Section 4** documents the **approved Three-Role Model as built** (`backend/apps/accounts/policy.py` + `MVP_FEATURES.md §5`), which enforces strict **commercial write isolation** on `platform_admin` for least privilege.
+> * **D-22 is decided:** BNCS approved the three roles as built, including the Administrator's commercial write isolation in `policy.py`, instead of the v2.2 §4.2 operational `Yes` permissions (APR-01, APR-02; difference approved as CRQ-002, APR-12; BNCS response of 23 Dec 2026, recorded by Aryan in PR #143).
 
 ---
 
@@ -85,7 +85,7 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`), 
 
 ### 4.2 Mapping to the v2.2 Roles (Approved Difference, CRQ-002)
 
-| Baseline v2.2 Target Role | Current Interim Role in Code | Transition Gap & Reconciliation Note |
+| Baseline v2.2 Role (reference) | Approved Role in Code (D-22) | Difference and Approval Note |
 |---|---|---|
 | **Administrator** | `platform_admin` | **Approved difference (D-22, 23 Dec):** `policy.py` restricts `platform_admin` to user administration and read-only commercial views (`MVP_FEATURES §5` least privilege), whereas v2.2 §4.2 grants operational `Yes` permissions. |
 | **Data Contributor** & **Analyst** | `commercial_analyst` (Combined) | Currently combines contributor drafting with commercial analysis (`NEW-05`). Additionally, `1d0bbe8` gates `assessments/{id}/start-review/` to `Role.REVIEWER` (v2.2 §8.1 names `Analyst`; approved as built under APR-02). |
@@ -96,17 +96,17 @@ As verified in the repository (`backend/apps/accounts/models.py`, `policy.py`), 
 
 ## 5. Separation of Duties & Conflict-of-Interest Guardrails
 
-1. **Separation of Assessment Submission and Review (`AC-06` / `SEC-TEST-06` — Target v2.2 + Active Interim)**:
+1. **Separation of Assessment Submission and Review (`AC-06` / `SEC-TEST-06` — v2.2 and the approved 3-role model)**:
    - A Reviewer who submitted a China-readiness assessment is blocked from starting review or approving/completing that same assessment (`submitted_by != reviewed_by`, verified by `test_sec_11`, `test_sec_23`, `test_sec_26`).
-2. **Commercial Write Isolation of `platform_admin` (Active Interim 3-Role Policy in `policy.py` / `MVP_FEATURES §5` — Subject to `D-22` Reconciliation)**:
+2. **Commercial Write Isolation of `platform_admin` (Approved 3-Role Policy in `policy.py` / `MVP_FEATURES §5` — `D-22` decided 23 Dec 2026)**:
    - In the currently implemented 3-role backend, `Role.PLATFORM_ADMIN` has **read-only (`list`/`retrieve`)** access to commercial workflows and **zero create, edit or disposition permissions** on suppliers, products, evidence, readiness assessments, buyer requirements, or match dispositions (verified by `test_sec_06`, `test_sec_13`, `test_sec_18`, `test_sec_25`). The one exception is registry evidence `verify` (`NEW-27`), which v2.2 §4.2 gives to the Administrator and Analyst; it needs a reason and writes an audit event (`test_sec_25`).
    - Administrators are also blocked from changing their own role or deactivating themselves (`test_sec_07`, `PR109ReviewFollowUpTests`), and cannot grant `is_superuser` via Django Admin (`test_sec_15`).
-   - *Reconciliation under `D-22`*: If BNCS/Product Authority adopts Baseline v2.2 §4.2's broader operational `Yes` permissions for `Administrator` rather than keeping `MVP_FEATURES §5` least-privilege commercial isolation, `policy.py` and this guardrail will be updated accordingly alongside a recorded `D-22`/`CRQ` decision.
+   - *`D-22` decided (BNCS, 23 Dec 2026)*: BNCS kept this least-privilege commercial isolation as built (APR-01, APR-02, CRQ-002). Any later change to the Administrator's permissions needs a new BNCS decision and a change request.
 3. **Disposition & Evidence Verification Exclusivity (`AC-19` / `PR #86` / `NEW-25` / `NEW-27`)**:
-   - Under `NEW-27` (PR #118, flagged `UNAPPROVED D-09/D-22`), `commercial_analyst` and `platform_admin` record registry `EvidenceItem` conditions via `/verify/` with mandatory justification (`reason`), while `reviewer` is blocked (`test_issue_86_*`, `test_sec_25`). On readiness assessments (`NEW-25`, PR #118), modifying `evidence_condition` via `PATCH /api/v1/assessment-evidence/{id}/` requires `change_reason`, emits an atomic `AuditEvent`, and `DELETE` is blocked with `405` (`test_sec_34`). Match dispositions remain exclusive to `reviewer` (`test_sec_18`) in the 3-role backend.
+   - Under `NEW-27` (PR #118; approved as built with D-09 and D-22 on 23 Dec 2026, APR-02), `commercial_analyst` and `platform_admin` record registry `EvidenceItem` conditions via `/verify/` with mandatory justification (`reason`), while `reviewer` is blocked (`test_issue_86_*`, `test_sec_25`). On readiness assessments (`NEW-25`, PR #118), modifying `evidence_condition` via `PATCH /api/v1/assessment-evidence/{id}/` requires `change_reason`, emits an atomic `AuditEvent`, and `DELETE` is blocked with `405` (`test_sec_34`). Match dispositions remain exclusive to `reviewer` (`test_sec_18`) in the 3-role backend.
 4. **Audit History Role Scoping Confirmation (`AUDIT_FULL_VISIBILITY_ROLES`, PR #110 — Confirmed by Security 14 Dec 2026)**:
    - `backend/apps/accounts/policy.py` restricts full audit access (`AUDIT_FULL_VISIBILITY_ROLES = [Role.PLATFORM_ADMIN]`) so `commercial_analyst` and `reviewer` view `BUSINESS_AUDIT_OBJECT_TYPES` (`test_sec_31`, `test_sec_37`), while authentication (`login`), user provisioning (`user`), and access-denial (`access_control`) logs return HTTP 404 to non-admins. Security formally confirms this least-privilege narrowing (protecting attempted emails and denial telemetry while keeping business record History mandatory under M10) subject to BNCS final sign-off under `D-09` / `D-22`.
-5. **Append-Only Audit Immutability (`AC-23` / `SEC-06` / `TD-03` — Target v2.2 + Active Interim)**:
+5. **Append-Only Audit Immutability (`AC-23` / `SEC-06` / `TD-03` — v2.2 and the approved 3-role model)**:
    - No role (including `platform_admin`) can update or delete `AuditEvent` records. The PostgreSQL database trigger rejects SQL `UPDATE` and `DELETE` (`test_sec_09`, `test_m10_ac2`).
 6. **No Self-Registration or Role Elevation (`AUD-01` Closed)**:
    - Public registration routes removed in PR #83; `/api/v1/auth/users/` strictly enforces `IsPlatformAdmin` (`test_sec_16`, `test_issue_83_*`).

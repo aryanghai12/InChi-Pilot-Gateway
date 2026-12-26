@@ -165,6 +165,8 @@ Details about a document. The document itself is never stored (D-10).
 
 **Database rules:** exactly one of `supplier_id` and `product_id` is filled, and it must agree with `subject_type` and `subject_id`.
 
+**Product certificates** (ISSUE-030, agreed by Adrika and Alok on 25 December 2026): each certificate is one row here, linked to its product (`subject_type` = `product`). `document_type` says which certificate it is, `review_status` holds its condition, `issue_date` and `expiry_date` hold its dates, and `id` is the evidence ID. The product has no certificate field of its own. Matching already reads certificates from here.
+
 ### `registry_confirmedevidencefailure`
 
 Records that a Reviewer confirmed that a piece of evidence fails a mandatory criterion of one buyer requirement (CFG-01, APR-43). It counts only for that requirement, and only while the evidence keeps the subject stored here. It does not end on expiry or when the document's dates are corrected; a renewed document is a new evidence record (BNCS, 25 Dec 2026).
@@ -415,7 +417,7 @@ Defined in `backend/apps/registry/controlled_values.py`. The API turns other spe
 | Quantity unit (CFG-03) | `PIECE`, `KILOGRAM`, `METRIC_TONNE`, `LITRE`, `CARTON` | `BOXES`, `CONTAINERS` |
 | Lead-time unit (CFG-09) | `DAYS` | `WEEKS`, `MONTHS` |
 | Country (CFG-12) | Two-letter ISO 3166-1 alpha-2 codes such as `IN` and `CN` | Country names such as `China` |
-| Category (D-02, CFG-04) | `AGRICULTURE_FOOD` is the only active category. `MINERALS_METALS`, `MARINE_PRODUCTS`, `CHEMICALS` and `PETROLEUM_PRODUCTS` can be stored but are never matched. **Open:** Alok to confirm the spelling of these four codes | `Agriculture and Food`, `Textiles`, `Engineering Goods`, `Electronic Goods`, `Chemicals`, `Minerals & Metals`, `Marine Products` |
+| Category (D-02, CFG-04) | `AGRICULTURE_FOOD` is the only active category. `MINERALS_METALS`, `MARINE_PRODUCTS`, `CHEMICALS` and `PETROLEUM_PRODUCTS` can be stored but are never matched. Alok confirmed these four codes on 25 December 2026 | `Agriculture and Food`, `Textiles`, `Engineering Goods`, `Electronic Goods`, `Chemicals`, `Minerals & Metals`, `Marine Products` |
 
 ## JSON fields
 

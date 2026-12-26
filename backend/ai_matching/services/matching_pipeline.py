@@ -32,6 +32,7 @@ from __future__ import annotations
 from ai_matching.core.constants import (
     ACTIVE_CATEGORY_CODES,
     CONTRACT_VERSION,
+    INACTIVE_CATEGORY_TEXT,
     NOT_INCLUDED_CATEGORY_NOT_ACTIVE,
     READY_FOR_MATCHING,
     RULES_VERSION,
@@ -208,7 +209,7 @@ def run_pipeline(
                         candidate_id=source.candidate_id,
                         supplier_id=source.supplier_id,
                         reason_code=NOT_INCLUDED_CATEGORY_NOT_ACTIVE,
-                        detail=f"Product category {category} is not active for the MVP (Phase 2); not evaluated.",
+                        detail=INACTIVE_CATEGORY_TEXT,  # APR-16
                     )
                 )
                 continue

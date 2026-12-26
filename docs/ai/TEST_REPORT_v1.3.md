@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Purpose** | The "referenced test report" for the Configuration Request v1.3 closure package ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) §1A), for the C7 matching code. |
-| **Runs** | §1–§3: 14 December 2026, PR #130 branch **before merge**. **§4: 16 December 2026, after PR #130 merged:** on `main` at `379b814`, then with the versions finalised (v1.3-C8). **§5: 22 December 2026, integration** on `main` at `6f81990`, after the storage and API merged, then with the last semantic files removed (NEW-29). **§6: 24 December 2026, post-merge regression of contract `0.5.0`** on `main` at `c54f264`, after PR #165 merged (contract O-10). |
-| **Versions under test** | Pre-merge and on `main`: rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Finalised: rules `v2.2-rules-r2`, contract `0.4.0`. §6: contract `0.5.0`, rules `v2.2-rules-r3`. |
+| **Runs** | §1–§3: 14 December 2026, PR #130 branch **before merge**. **§4: 16 December 2026, after PR #130 merged:** on `main` at `379b814`, then with the versions finalised (v1.3-C8). **§5: 22 December 2026, integration** on `main` at `6f81990`, after the storage and API merged, then with the last semantic files removed (NEW-29). **§6: 24 December 2026, post-merge regression of contract `0.5.0`** on `main` at `c54f264`, after PR #165 merged (contract O-10). **§7: 25 December 2026, final regression** on `main` at `1311507` and with the follow-up branch `fix/alok-issues-2026-12-25`. |
+| **Versions under test** | Pre-merge and on `main`: rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Finalised: rules `v2.2-rules-r2`, contract `0.4.0`. §6: contract `0.5.0`, rules `v2.2-rules-r3`. §7: contract `0.5.0`, rules `v2.2-rules-r5`. |
 | **Environment** | Local Windows, Python 3.12 virtual environment with `backend/requirements-dev.txt` and `backend/ai_matching/requirements-dev.txt`; Django on SQLite (`USE_SQLITE=True`); `REQUIRE_ENGINE_TESTS=1`. |
 | **Not run** | PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright E2E. |
 
@@ -148,3 +148,39 @@ PR #165 (the BNCS Q5 product type gate and APR-19, no default evidence condition
 | All earlier behaviour unchanged: PASS, FAIL, UNKNOWN, D-26 failed run and retry, prefilter, dispositions | the suites in §4 and §5, all passing in §6.1 |
 
 Not run: PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright, the UI.
+
+## 7. Final regression on `main`, 25 December 2026
+
+After the last matching and co-owner PRs merged: PR #182 (NEW-36, NEW-39 scope, NEW-35), #183 (NEW-34 Ready gate), #185 (rules `v2.2-rules-r4`, APR-43 clarification 1), #186 (rules `v2.2-rules-r5`, APR-15), and #187 to #193. Two runs: **A** on `main` at `1311507` with no local change, and **B** on branch `fix/alok-issues-2026-12-25` (APR-16 text and NEW-04 category codes; no rule result changes). Contract `0.5.0`, rules `v2.2-rules-r5`. Python 3.12.8, Ruff 0.17.8, SQLite, `REQUIRE_ENGINE_TESTS=1`, from `backend/`. Aryan's PR #184 (documentation only) was still open.
+
+### 7.1 Commands and results
+
+| Command | A: `main` at `1311507` | B: with this branch |
+|---|---|---|
+| `python -m pytest ai_matching/tests -q` | 204 passed | 206 passed (2 new: APR-16 text, D-02 codes) |
+| `python -m pytest ai_matching/tests/test_evaluation_pack.py -q` | 19 passed, 73 subtests | 19 passed, 73 subtests |
+| `python -m pytest --ds=config.settings apps/matching/tests/test_evaluation_pack_api.py -q` | 10 passed | 10 passed |
+| `python -m pytest --ds=config.settings apps/matching -q` | 207 passed | `test_contract.py` 31 passed (2 new: registry and demand categories agree with the engine); the rest is in the `apps` run |
+| `python -m pytest --ds=config.settings apps -q` | 516 passed, 14 skipped, 2 failed (§7.2) | 519 passed, 14 skipped, 3 failed (§7.2) |
+| QA suites run by CI (`e2e/backend` controls, week 4–6) | 306 passed, 7 skipped, 0 failed | 306 passed, 7 skipped, 0 failed |
+| `python manage.py check` | No issues | No issues |
+| `python manage.py makemigrations --check --dry-run` | No changes detected | No changes detected |
+| `python -m ruff check ai_matching apps/matching`; `ruff format --check` | All checks passed; 70 files already formatted | All checks passed; 70 files already formatted |
+
+The `[unreachable]` QA case that failed on Windows in §6.2 passes in both runs.
+
+### 7.2 The failures: Vishal's dashboard tests, intermittent on Windows
+
+Every failure is in `apps/dashboard/tests/test_dashboard.py` (Vishal's NEW-35 readiness counts), and a different subset fails on each run: `apps/dashboard` alone, run three times on `main` with no change, gave 1, 2 and 1 failures in different tests (for example `test_populated_counts_match_direct_queries`, `test_an_older_review_edited_later_stays_in_history`, `test_history_excludes_archived_suppliers`). The tests create two reviews one after the other, which can get the same `created_at` on this machine's clock, and `dashboard/queries.py` orders by `-created_at, -version` with both at version 1, so the "latest" review is not fixed. They do not use the matching code and fail the same way without this branch. The tests and the query are Vishal's; recorded here for him. CI on Linux is the reference run. No matching test failed.
+
+### 7.3 What this run shows
+
+| Behaviour | Tests |
+|---|---|
+| APR-43: a document with a confirmed failure never satisfies; FAIL only when every document of the type has one; the failure applies only to the named requirement and the evidence's subject, and stays after a date change | `test_eligibility.py` → `ConfirmedFailureAmongSeveralDocumentsTests`; `test_confirmed_failure_flow.py`; Vishal's and Abhishek's scope tests in `apps/registry` |
+| APR-15: a declaration permission never sets the assurance level; the Ready gate refuses a criterion without one | `test_pipeline.py` → `test_declaration_permitted_alone_is_not_an_assurance_level`; `test_eligibility.py`; `apps/demand` Ready gate tests |
+| APR-16: the approved inactive-category text, for a candidate left out and a refused requirement (B only) | `test_pipeline.py` → `test_inactive_category_uses_the_approved_apr16_text` |
+| NEW-04: the five D-02 codes are the registry's codes in the engine; older demand values are recognised (B only) | `test_contract.py` → `test_registry_category_codes_are_the_engine_codes`, `test_older_demand_categories_are_recognised_by_the_engine`; `test_preprocessing.py` → `test_d02_category_codes_are_the_registry_codes` |
+| The evaluation pack, D-26 failed run and retry, the engine token, the requirement version link, product type gate | the evaluation pack suites; `test_engine_token*.py`; `test_requirement_snapshot.py`; all passing in §7.1 |
+
+Not run: PostgreSQL, Docker Compose, Playwright, the UI. The final acceptance run of the evaluation pack waits for the dictionary (APR-14; [EVALUATION_PACK.md](EVALUATION_PACK.md) P-06).

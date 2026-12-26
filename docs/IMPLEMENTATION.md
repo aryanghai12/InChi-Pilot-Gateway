@@ -4,13 +4,13 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 
 | | |
 |---|---|
-| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). |
-| **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run on 23 December. In November the full stack built and all four services became healthy. Test results are in §6. |
+| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for `main` at `14980b1`: the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181), rules `v2.2-rules-r5` and new test results. **Updated 26 December 2026** for `main` at `6a9f4a4`: backend Ruff in CI (PR #197) and new test results. |
+| **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run by Aryan in December. In November the full stack built and all four services became healthy. Test results are in §6. |
 | **Owner** | Aryan Ghai (integration and setup guide). Reviewers: Abhishek, Priyanka, Alok, Harish. |
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
 
 > [!WARNING]
-> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Failed logins are throttled since PR #108 (9 Dec 2026): five a minute per email, then 429 `throttled`. The limit is shared by all workers through the database cache (TD-04, PR #150). The matching engine does not yet authenticate its caller (ISSUE-048); see [ISSUES.md](../ISSUES.md). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
+> **Local use only.** The Critical anonymous sign-up defect (AUD-01) was fixed on 29 Nov 2026 (PR #83). Settings defaults, CORS and the public schema were fixed in PR #118 (8 Dec 2026). Failed logins are throttled since PR #108 (9 Dec 2026): five a minute per email, then 429 `throttled`. The limit is shared by all workers through the database cache (TD-04, PR #150). The matching engine accepts only calls that carry the shared token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181, merged 25 Dec 2026). Keep the frontend bound to `127.0.0.1` (the default) and do not expose this environment on a shared network.
 
 **Contents**
 
@@ -119,11 +119,13 @@ Open `.env` in any text editor and change these values:
 |---|---|---|
 | `POSTGRES_PASSWORD` | A new password using **only letters, digits, `-` and `_`** | It is inserted into a database URL; other characters break it. |
 | `DJANGO_SECRET_KEY` | A long random string. Generate one with `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` | Signs sessions and CSRF tokens. |
+| `MATCHING_INTERNAL_TOKEN` | A different long random string. Generate one with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` | Django sends it to the matching engine, which refuses calls without it. The value in `.env.example` is public, so do not keep it. |
 | `INITIAL_ADMIN_EMAIL` | A synthetic address, e.g. `admin@inchi.local` | If this and the next value are set, the first administrator is created automatically on first start. |
 | `INITIAL_ADMIN_PASSWORD` | At least 8 characters, not all digits, not a common password, not similar to the email | Must pass Django's password validators or the account is not created. |
 
 Leave everything else as it is. Notes:
 
+- **If your `.env` is from before 25 December 2026**, it has no `MATCHING_INTERNAL_TOKEN`, and Docker Compose stops with `Set MATCHING_INTERNAL_TOKEN in .env`. Add the line `MATCHING_INTERNAL_TOKEN=<your random value>`, then run `docker compose up --build -d`. Compose gives the same value to the backend and the engine.
 - The `DATABASE_URL` line in the root `.env` is **not used** by Docker Compose. Compose builds the database URL itself from `POSTGRES_*`.
 - Do not use real personal data or real passwords anywhere. This pilot runs on synthetic data only.
 
@@ -201,7 +203,7 @@ The three roles implemented today are `platform_admin`, `commercial_analyst` and
 
 ### 3.8 Seed the synthetic ISSUE-029 demo dataset
 
-The backend provides an idempotent `seed_demo` command for the synthetic dataset. It creates three suppliers with six Agriculture & Food products, three buyer requirements, six stored match runs/results, evidence examples, and one account for each of the three roles currently implemented. One product has no Review Complete assessment while another product from the same supplier does. The seed contains no inactive-category products; matching tests cover the `category_not_active` exclusion separately. One requirement intentionally has a mandatory evidence criterion without an assurance level and remains Draft.
+The backend provides an idempotent `seed_demo` command for the synthetic dataset. It creates three suppliers with six Agriculture & Food products, three buyer requirements, seven stored match runs, evidence examples, and one account for each of the three roles currently implemented. One product has no Review Complete assessment while another product from the same supplier does. The seed contains no inactive-category products; matching tests cover the `category_not_active` exclusion separately. One requirement intentionally has a mandatory evidence criterion without an assurance level and remains Draft.
 
 For Docker Compose, set `DEMO_USER_PASSWORD` in the ignored repository-root `.env` before starting/recreating the backend. Do not commit the password or use a real credential. If it is omitted, the command still seeds the fixture but creates the role accounts with unusable passwords and prints a warning; set the variable and rerun to enable login.
 
@@ -266,7 +268,11 @@ DEBUG=True                                     # defaults to False when unset
 DATABASE_URL=postgres://inchi_user:<POSTGRES_PASSWORD>@127.0.0.1:5432/inchi_pilot
 # Needed to run a match:
 FASTAPI_MATCHING_URL=http://127.0.0.1:8001
+# Shared with the engine: use exactly the same value in §4.3
+MATCHING_INTERNAL_TOKEN=<a long random value>
 ```
+
+Generate the token with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. `backend/.env.example` lists both lines since PR #188. Replace its token placeholder, which is public. If your `backend/.env` is older, add both lines.
 
 Since PR #118 there is **no silent SQLite fallback**: with `DATABASE_URL` empty Django stops with `ImproperlyConfigured` unless you set `USE_SQLITE=True`, which uses a local file (`backend/db.sqlite3`). SQLite is fine for quick experiments and unit tests, but it is not the reference database and has no audit-immutability trigger (TD-03).
 
@@ -280,16 +286,28 @@ python manage.py runserver 8000
 
 ### 4.3 Terminal 2 — matching engine
 
-Run from the `backend/` directory (the engine is imported as the `ai_matching` package):
+Run from the `backend/` directory (the engine is imported as the `ai_matching` package). **The engine does not read `backend/.env`**, so set the token in this terminal before you start it, with the same value as in `backend/.env`:
 
 ```bash
+# macOS / Linux / WSL / Git Bash
 cd backend
-source .venv/bin/activate
+source .venv/bin/activate                # Git Bash on Windows: source .venv/Scripts/activate
 pip install -r ai_matching/requirements-dev.txt
+export MATCHING_INTERNAL_TOKEN='<the value from backend/.env>'
+uvicorn ai_matching.main:app --host 127.0.0.1 --port 8001 --reload
+```
+```powershell
+# Windows PowerShell
+cd backend
+.\.venv\Scripts\Activate.ps1
+pip install -r ai_matching/requirements-dev.txt
+$env:MATCHING_INTERNAL_TOKEN = '<the value from backend/.env>'
 uvicorn ai_matching.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
-Check http://127.0.0.1:8001/health. Running a match needs this terminal; without the engine a run is stored as `Failed` (D-26). The rest of the workspace works without it.
+The variable lasts only as long as the terminal, so set it again in each new one. If you change the token, restart both Django and the engine.
+
+Check http://127.0.0.1:8001/health. This page works without the token, so it does not show whether the token is right. Running a match needs this terminal; without the engine, or with a missing or different token, a run is stored as `Failed` (D-26). The rest of the workspace works without it.
 
 ### 4.4 Terminal 3 — Next.js frontend
 
@@ -312,7 +330,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | Path | What it does | Module | Status |
 |---|---|---|---|
 | `config/` | Settings from environment variables, URL routes, structured error handler (`{code, message, field_errors, correlation_id}`), JSON 404 for unknown `/api/` paths | — | Live |
-| `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, approved 23 Dec; `UNAPPROVED` marker to be removed, NEW-05), `create_platform_admin`, restricted Django admin | M1 | Live. AUD-01 fixed (anonymous `register/` and `verify/` routes removed, PR #83) |
+| `apps/accounts/` | Custom `User` (UUID, email login, `role`), session login/logout, CSRF bootstrap, `/me`, `policy.py` (whole role matrix, approved 23 Dec), `create_platform_admin`, restricted Django admin | M1 | Live. AUD-01 fixed (anonymous `register/` and `verify/` routes removed, PR #83) |
 | `apps/registry/` | Suppliers (draft → complete → archived), products linked to suppliers, evidence metadata; `version` field for 409-on-conflict edits | M2, M3 | Live. Also product type, price unit, `verify/` and `confirm-failure/` |
 | `apps/readiness/` | China-readiness assessments: 18 questions (CR-01–CR-18), submission gate, six workflow states, three outcomes, nine evidence conditions, reviewer cannot review own submission | M4 | Live; v2.2 §6 question text (PR #118) |
 | `apps/demand/` | Buyer requirements: draft → ready_for_matching → closed, `mark-ready` completeness gate, mandatory vs preferred criteria | M5 | Live; the gate also checks category, product type and evidence setting (PRs #138, #160) |
@@ -320,7 +338,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | `apps/dashboard/` | SCR-01 summary: supplier, product, assessments-needing-review and open-requirement counts, plus the work queue | M9 | API live (PR #110); tests in `tests/` |
 | `apps/matching/` | Django side of matching: `supplier_selector.py`, `request_builder.py`, `integrations/ai_engine_client.py`, `result_handler.py`, `persister.py`, `weekly_summary.py`; models, views and URLs for runs, results and dispositions; `seed_demo` | M6, M7 | Live (PRs #141, #148, #151, #153); 170 tests |
 | `apps/opportunities/` | Empty app shell | M8 | Not started (Phase 2, D-24) |
-| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r3`, contract `0.5.0`; 180 tests |
+| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r5`, contract `0.5.0`; 204 tests |
 | `Dockerfile` | Two targets: `django` (gunicorn) and `matching` (uvicorn) | — | Live |
 | `docker-entrypoint.sh` | Waits for DB, migrates, collects static, bootstraps admin | — | Live |
 
@@ -355,7 +373,7 @@ Every page except `opportunities` calls a live endpoint. `opportunities` has no 
 | Path | What it is |
 |---|---|
 | `e2e/` | Playwright suite (Harish). See [`e2e/README.md`](../e2e/README.md). |
-| `database/` | A separate Django project used by the data workstream for schema and seed prototyping (Vishal). It is **not** part of the running stack; CI uses its buyer-requirement tests. |
+| `database/` | The early data prototype (Vishal), kept as a project record (TD-14). It is **not** part of the running stack; CI still runs its buyer-requirement tests. Its [README](../database/README.md) links to the live database documents. |
 | `.github/workflows/` | `ci.yml` (tests) and `security.yml` (gitleaks, npm audit, pip-audit, bandit) |
 | `docs/` | All documentation. Start at the [README documentation map](../README.md#documentation-map). |
 
@@ -363,7 +381,7 @@ Every page except `opportunities` calls a live endpoint. `opportunities` has no 
 
 ## 6. Running tests and quality checks
 
-Results recorded on 24 Dec 2026 (`main` at `c54f264`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
+Results recorded on 26 Dec 2026 (`main` at `6a9f4a4`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
 
 ### 6.1 Backend (Django apps)
 
@@ -371,7 +389,7 @@ From `backend/` with the virtual environment active. To use SQLite, set `USE_SQL
 
 ```bash
 SECRET_KEY=local-test USE_SQLITE=True python -m pytest --ds=config.settings apps
-# 24 Dec: 425 passed, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
+# 26 Dec: 521 passed, 14 skipped, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
 ```
 
 PowerShell: `$env:SECRET_KEY="local-test"; $env:USE_SQLITE="True"; python -m pytest --ds=config.settings apps`
@@ -381,14 +399,15 @@ Other checks:
 ```bash
 python manage.py check                                # no issues
 python manage.py makemigrations --check --dry-run     # "No changes detected"
-ruff check .                                          # 24 Dec: 67 errors (NEW-19); CI checks only ../e2e
+ruff check .                                          # 26 Dec: clean (Ruff 0.17.3)
+ruff format --check .                                 # 26 Dec: clean; CI runs both (PR #197)
 ```
 
 ### 6.2 Matching engine
 
 ```bash
 python -m pytest ai_matching/tests
-# 24 Dec: 180 passed
+# 26 Dec: 206 passed
 ```
 
 ### 6.3 Frontend
@@ -396,15 +415,15 @@ python -m pytest ai_matching/tests
 From `frontend/`:
 
 ```bash
-npm run lint        # 23 Dec: clean (PR #155 head)
-npm run typecheck   # 23 Dec: clean
-npm test            # 23 Dec: 98 passed
+npm run lint        # 25 Dec: clean
+npm run typecheck   # 25 Dec: clean
+npm test            # 25 Dec: 108 passed
 npm run build       # production build
 ```
 
 ### 6.4 End-to-end (Playwright)
 
-Owned by Harish. Follow [`e2e/README.md`](../e2e/README.md): `cd e2e && npm ci && npm run preflight && npx playwright install chromium && npm test`. API tests need a running stack and synthetic users per role passed as environment variables (`E2E_BASE_URL`, `E2E_BACKEND=1`, `E2E_*_EMAIL`/`PASSWORD`). Not run locally on 23 Dec; CI runs the smoke set.
+Owned by Harish. Follow [`e2e/README.md`](../e2e/README.md): `cd e2e && npm ci && npm run preflight && npx playwright install chromium && npm test`. API tests need a running stack and synthetic users per role passed as environment variables (`E2E_BASE_URL`, `E2E_BACKEND=1`, `E2E_*_EMAIL`/`PASSWORD`). CI runs the smoke set. The seeded suite (`npm run test:seeded`) passed on the Compose stack on 25 Dec (Harish, [QA record](qa/closure-2026-12-25.md)).
 
 ### 6.5 Security checks
 
@@ -416,7 +435,7 @@ gitleaks detect --source . --verbose        # needs gitleaks installed
 
 ### 6.6 What CI runs
 
-On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, all of `pytest apps`, the engine suite and the QA suites in `e2e/backend/` on PostgreSQL; an OpenAPI drift check; the `database/` demand tests; Ruff on `e2e/` only; and Playwright smoke (PR #121). `security.yml` runs gitleaks, npm audit, pip-audit, bandit and `check --deploy`. Ruff on `backend/` is not in CI (ISSUE-045, NEW-19), and GitHub does not yet block a merge when CI fails (NEW-41).
+On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, all of `pytest apps`, the engine suite and the QA suites in `e2e/backend/` on PostgreSQL; an OpenAPI drift check; the `database/` demand tests; Ruff on `e2e/`; Ruff lint and format on `backend/` (PR #197); and Playwright smoke (PR #121). `security.yml` runs gitleaks, npm audit, pip-audit, bandit and `check --deploy`. Since 26 Dec GitHub blocks a merge when a required check fails (NEW-41).
 
 ---
 
@@ -425,11 +444,12 @@ On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build;
 Be clear about what is and is not working, so nobody demos something that cannot run:
 
 - **Working on `main`:** a user starts a run for a requirement that is Ready for Matching. Django selects the candidates, stores the ones left out with a reason, calls the engine and stores the results. A Reviewer records a disposition with a reason. All of it is audited.
-- **Rules:** Baseline v2.2, deterministic (contract `0.5.0`, rules `v2.2-rules-r3`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
+- **Rules:** Baseline v2.2, deterministic (contract `0.5.0`, rules `v2.2-rules-r5`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
 - **Failure (D-26):** the run is stored as `Failed` with its versions and an error reference, an audit event is written, and an authorised user can retry. There is no fallback engine.
 - **Scope:** Agriculture & Food (`AGRICULTURE_FOOD`) only, with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`).
 - **Limitation:** no product attribute is approved yet (D-29, APR-14), so every specification comes out as Unknown, and live results are *Information Required* or *Not Eligible*. The *Eligible* example in `seed_demo` is a stored fixture, not a live result.
-- **Changes BNCS asked for on 23 Dec, not on `main` yet** ([record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): a narrower reach for a confirmed evidence failure (NEW-39), and the assurance-level and evidence-reference corrections (NEW-34 to NEW-37).
+- **Evidence:** a Reviewer-confirmed failure applies to the one requirement the Reviewer names. A document with a confirmed failure never satisfies a criterion; another document of that type is judged on its own (APR-43, [25 Dec record](governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)).
+- **Not built:** the 90-day limit and tested lot for laboratory reports (NEW-40, after APR-14), and the checks before Ready for Matching (NEW-44, NEW-49, after BNCS decides APR-47).
 - **Not shown yet:** a live demonstration of the full journey on the Compose stack.
 
 ---
@@ -442,6 +462,8 @@ Be clear about what is and is not working, so nobody demos something that cannot
 git pull
 docker compose up --build -d     # migrations run automatically on backend start
 ```
+
+If Compose stops with `Set … in .env`, a new required variable was added: see [§3.2](#32-create-your-env-file).
 
 ### Regenerate the API schema and frontend types
 
@@ -487,13 +509,16 @@ Root `.env` (used by Docker Compose). Compose passes each service only the varia
 | `DJANGO_SESSION_COOKIE_AGE` | `28800` (8 h) | backend | |
 | `ADMIN_URL_PATH`, `DJANGO_STATIC_PREFIX` | `admin`, `static` | backend, frontend build | Rebuild after changing. |
 | `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD` | empty | backend entrypoint | Both set and no admin exists → admin created on start. |
+| `MATCHING_INTERNAL_TOKEN` | public placeholder | backend, matching | **Required; replace the placeholder.** Shared secret that Django sends to the engine (TD-13). Generate it as in §3.2. After changing it, run `docker compose up -d`. |
 | `MATCHING_ENGINE_TIMEOUT_SECONDS` | `30` | backend | |
 | `DEMO_USER_PASSWORD` | empty | backend (`seed_demo`) | Password for the three demo accounts. If empty, they cannot sign in. |
 | `FRONTEND_HOST_PORT`, `FRONTEND_BIND` | `3000`, `127.0.0.1` | frontend | `FRONTEND_BIND=0.0.0.0` exposes it on your network. Do not do this while the security items in ISSUES.md are open. |
 | `DB_HOST_PORT` | `5432` | db | Always bound to `127.0.0.1`. |
 | `GUNICORN_WORKERS` | `3` | backend | |
 
-Native backend (`backend/.env`, read by `config/settings.py`): `SECRET_KEY` (required), `DEBUG` (default False), `ALLOWED_HOSTS`, `DATABASE_URL` (required unless `USE_SQLITE=True`), `USE_SQLITE`, `CSRF_TRUSTED_ORIGINS`, `SESSION_COOKIE_AGE`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `ADMIN_URL_PATH`, `FASTAPI_MATCHING_URL`, `MATCHING_ENGINE_TIMEOUT_SECONDS`.
+Native backend (`backend/.env`, read by `config/settings.py`): `SECRET_KEY` (required), `DEBUG` (default False), `ALLOWED_HOSTS`, `DATABASE_URL` (required unless `USE_SQLITE=True`), `USE_SQLITE`, `CSRF_TRUSTED_ORIGINS`, `SESSION_COOKIE_AGE`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `ADMIN_URL_PATH`, `FASTAPI_MATCHING_URL`, `MATCHING_INTERNAL_TOKEN` (needed to run a match), `MATCHING_ENGINE_TIMEOUT_SECONDS`.
+
+Native matching engine (set in its terminal; it reads no `.env` file): `MATCHING_INTERNAL_TOKEN`, the same value as in `backend/.env` (§4.3).
 
 Native frontend (`frontend/.env.local`, optional): `BACKEND_ORIGIN` (default `http://localhost:8000`), `ADMIN_URL_PATH`, `DJANGO_STATIC_PREFIX`.
 
@@ -503,7 +528,7 @@ Native frontend (`frontend/.env.local`, optional): `BACKEND_ORIGIN` (default `ht
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `Set POSTGRES_PASSWORD in .env` or `Set DJANGO_SECRET_KEY in .env` | No `.env`, or the value is empty | §3.2 |
+| `Set POSTGRES_PASSWORD in .env`, `Set DJANGO_SECRET_KEY in .env` or `Set MATCHING_INTERNAL_TOKEN in .env` | No `.env`, the value is empty, or your `.env` is older than the variable | §3.2 |
 | `docker: 'compose' is not a docker command` | Compose v1 or no plugin | Install Docker Desktop, or the `docker-compose-plugin` package on Linux. Use `docker compose` (space). |
 | `bind: address already in use` on 3000 or 5432 | Another app uses the port | Set `FRONTEND_HOST_PORT=3001` or `DB_HOST_PORT=5433` in `.env`, then `docker compose up -d`. Add the new origin (e.g. `http://localhost:3001`) to `DJANGO_CSRF_TRUSTED_ORIGINS`. |
 | Backend restarts with `exec /app/docker-entrypoint.sh: no such file or directory` | Windows line endings | `git config --global core.autocrlf input`, delete the clone, clone again, rebuild. |
@@ -514,7 +539,7 @@ Native frontend (`frontend/.env.local`, optional): `BACKEND_ORIGIN` (default `ht
 | Redirect loop to `/login` | Stale `sessionid` cookie | Clear cookies for `localhost` and sign in again. |
 | Admin page has no styling | Static prefix mismatch after changing `DJANGO_STATIC_PREFIX` | Rebuild both images. |
 | `/opportunities` is empty | It has no API (M8, Phase 2) | Expected (§5.2). |
-| A match run shows `Failed` | The engine is not running or not reachable | `docker compose ps matching`; natively, start §4.3. Then retry the run. |
+| A match run shows `Failed` | The engine is not running or not reachable, or `MATCHING_INTERNAL_TOKEN` is missing or different on the two sides | Docker: `docker compose ps matching`; if you changed the token, `docker compose up -d`. Natively: start §4.3 and set the same token in `backend/.env` and in the engine's terminal, then restart both. A token problem shows as `engine_token_rejected` in the engine log. Then retry the run. |
 | Swagger at `/api/schema/swagger-ui/` is 404 | Wrong path | Use `/api/docs/`. |
 | `npm ci` fails with an engine error | Node older than 20 | Install Node 20 or 22. |
 | Native backend: `ModuleNotFoundError: django` | Virtual environment not active | `source .venv/bin/activate` (Windows: `.\.venv\Scripts\Activate.ps1`). If PowerShell blocks scripts: `Set-ExecutionPolicy -Scope Process Bypass`. |
