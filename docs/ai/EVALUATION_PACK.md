@@ -1,0 +1,159 @@
+# Deterministic Matching Engine Evaluation Pack
+
+> **Interim engine-level test evidence — not final acceptance evidence.** BNCS reviewed the December draft and required changes (December 2026). This version applies the changes that can be made now. The rest are listed in §6 as pending, with what each one waits for.
+
+| | |
+|---|---|
+| **Requirements** | M6-AC7, M11-AC8 (as corrected by D-21 and D-26); Baseline v2.2 AC-12 to AC-18, AC-23, AC-25; BNCS CFG directions; Configuration Request v1.3 |
+| **Owner** | Alok Tiwari (C7). Reviewers: Harish (C8, cases and expected results; reviewed the 17 Dec 2026 draft; **review of the application-level cases EV-13, EV-25 and EV-27 and of the EV-18 product type cases pending before resubmission**) and Aryan (C1, route to BNCS) |
+| **What is evaluated** | The Baseline v2.2 **deterministic rules engine** and its Django integration. No AI capability is evaluated: there is no model, score, weight, ranking, confidence percentage, semantic similarity or fallback engine (D-05, D-21, D-26, D-28). |
+| **Versions** | Contract `0.5.0`, rules `v2.2-rules-r5` (APR-15, 25 Dec 2026: EV-14 now states the presence level as well as the declaration; its result is unchanged). Rules `v2.2-rules-r4` (APR-43 clarification 1, 25 Dec 2026; no case result in this pack changes). Rules `v2.2-rules-r3` added the product type gate (BNCS Q5; merged in PR #165, merge commit `50006af`). Earlier runs of this pack used `0.4.0` / `v2.2-rules-r2`. |
+| **Data** | Synthetic only, labelled "Synthetic" |
+| **Tests** | Engine level: [`backend/ai_matching/tests/test_evaluation_pack.py`](../../backend/ai_matching/tests/test_evaluation_pack.py). Application level (Django endpoint, database, real engine in-process): [`backend/apps/matching/tests/test_evaluation_pack_api.py`](../../backend/apps/matching/tests/test_evaluation_pack_api.py). |
+
+## 1. Response to the BNCS review
+
+| # | BNCS correction | Status | Where |
+|---|---|---|---|
+| 1 | Rename to "Deterministic Matching Engine Evaluation Pack"; not an AI evaluation pack | Done | Title and the "What is evaluated" row |
+| 2 | EV-13: an evidence criterion without an approved assurance level keeps the requirement out of READY_FOR_MATCHING, so no run is created; UNKNOWN only as the defence for legacy data | Done | EV-13 (§3.2), application level |
+| 3 | Product type a mandatory structured registry field; black pepper against a cumin requirement gives Product Type FAIL and NOT_ELIGIBLE; update EV-18 | **Done in the engine and the Django integration, merged in PR #165 (merge commit `50006af`, on `main` by 24 Dec 2026).** `product_type_code` on product and requirement (Vishal, PR #159) and the API and Ready gate (Abhishek, PR #160) are on `main`; PR #165 added the engine gate (contract `0.5.0`, rules `v2.2-rules-r3`) and sends both values. Post-merge regression: [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §6. EV-18 is back in the tests at engine and application level. The product and buyer requirement forms ask for the product type (Priyanka, PR #155). Aryan recorded the decision on 24 Dec 2026 (BNCS Q5, CRQ-004). | EV-18 (§3.1), §6 P-03 |
+| 4 | Actual cumin and black pepper ELIGIBLE, INFORMATION_REQUIRED and NOT_ELIGIBLE cases; ELIGIBLE with preference evaluation | INFORMATION_REQUIRED and NOT_ELIGIBLE: done (EV-01 to EV-17, both products). **ELIGIBLE: pending** the attribute dictionary approval, because until then the specification is always UNKNOWN (§2). | §3.1, §6 P-01 |
+| 5 | PASS, FAIL and UNKNOWN cases for each approved attribute | **Pending** the dictionary approval (CFG-06/CFG-11, v1.3-C6) | §6 P-02 |
+| 6 | One immutable run = one requirement version against one supplier-product snapshot; batch runs, separately traceable candidates | **Proposed reading for BNCS to confirm yes or no** (§4) | §4 |
+| 7 | Separate the fixed as-of date from the true execution timestamp | Done | EV-27 (§3.3), §5 |
+| 8 | D-26 through the application endpoint and persistent storage | Done | EV-25 (§3.3), application level |
+| 9 | AC-25 through the integrated application, including the UI | **Pending:** the matching screen against the live API (Priyanka) and the end-to-end UI run (Harish) | §6 P-04 |
+| 10 | Repository PR with the test file, the pack, the head commit SHA, the command and fresh CI output | This document and both test files are in the PR; the head SHA and the CI run of that commit are in the PR description | §7 |
+| 11 | Re-run in the approved CI environment | CI runs both files on PostgreSQL (`ci.yml`: `pytest apps`, `pytest ai_matching/tests`); the local run in §7 is supporting developer evidence only | §7 |
+| 12 | Inter 12-point, black, white and grey | **Re-exported, 23 Dec 2026.** With Inter now installed, the Word file was rebuilt in Inter 12 pt (code in Consolas), black, white and grey only, with repeated table headers. The PDF is saved from it, and its embedded fonts are checked, before resubmission. | n/a |
+
+## 2. Why no cumin or black pepper candidate is ELIGIBLE yet
+
+The CFG-06/CFG-11 attribute dictionary for cumin seeds and black pepper is not approved (D-29, v1.3-C6), so no specification attribute can be configured. The requirement's specification is therefore free text, and rule 3 gives UNKNOWN (CFG-02). Under v2.2 §9.3 the best possible result is INFORMATION_REQUIRED. This is the approved behaviour, not a defect. The ELIGIBLE path itself is shown by the v2.2 §11 worked example A in its own category (§3.4).
+
+## 3. Cases
+
+**Baseline buyer:** 10 METRIC_TONNE, delivery within 30 days, a mandatory test report with assurance level `presence`, category `AGRICULTURE_FOOD`, the product type of the product under test (`CUMIN_SEEDS` or `BLACK_PEPPER`), target market CN.
+**Baseline supplier:** 20 METRIC_TONNE a month, MOQ 5, lead time 21 days, USD 2,500–2,800 FOB per tonne, a source-checked test report, origin IN, the same product type as the buyer.
+
+Each case changes one thing from the baseline. The expected result was written before the run. "Level" says where the case is verified:
+- **Engine:** the engine's rule plan and request schema are called directly.
+- **Engine API:** an HTTP request to the engine's own endpoint, `POST /match`.
+- **Application:** the Django endpoint `POST /api/v1/matching/runs/` and the database, with the real engine in-process.
+
+### 3.1 Results and findings (engine level; EV-01 to EV-17 run once for each product)
+
+Preferences are not evaluated in any of these cases, because no result is ELIGIBLE (AC-15).
+
+| ID | Case | Rule | Expected finding | Expected result |
+|---|---|---|---|---|
+| EV-01 | Baseline | All | Category, product type, capacity, MOQ, lead time, evidence PASS; specification UNKNOWN | INFORMATION_REQUIRED |
+| EV-02 | Each product against its own requirement | 3 | Specification UNKNOWN (free text); product type PASS | INFORMATION_REQUIRED for both |
+| EV-03 | MOQ 15 tonnes, above the 10 requested | 5 | FAIL | NOT_ELIGIBLE |
+| EV-04 | Monthly capacity 8 tonnes, below 10 | 4 | FAIL | NOT_ELIGIBLE |
+| EV-05 | Lead time 45 days, above the 30 allowed | 6 | FAIL | NOT_ELIGIBLE |
+| EV-06 | Buyer maximum USD 3,000; supplier USD 3,200–3,500 | 8 | FAIL (CFG-07) | NOT_ELIGIBLE |
+| EV-07 | Expired report with a Reviewer-confirmed failure (reason and audit event) | 7 | FAIL (CFG-01) | NOT_ELIGIBLE |
+| EV-08 | Capacity stated per year | 4 | UNKNOWN; no period conversion (CFG-08) | INFORMATION_REQUIRED |
+| EV-09 | MOQ 5,000 KILOGRAM against tonnes | 5 | UNKNOWN; no unit conversion (CFG-03) | INFORMATION_REQUIRED |
+| EV-10 | Lead time 3 WEEKS | 6 | UNKNOWN; not converted to days (CFG-09) | INFORMATION_REQUIRED |
+| EV-11 | Report expired, no Reviewer confirmation | 7 | UNKNOWN, never FAIL from the engine (CFG-01) | INFORMATION_REQUIRED |
+| EV-12 | Criterion asks for `source_check`; report received but unverified | 7 | UNKNOWN (CFG-01) | INFORMATION_REQUIRED |
+| EV-13 legacy defence | Legacy criterion with no assurance level reaches the engine | 7 | UNKNOWN (v1.3-C3); the acceptance case is EV-13 in §3.2 | INFORMATION_REQUIRED |
+| EV-14 | Presence level with a declaration permitted; supplier self-declared. From rules `v2.2-rules-r5` the level is stated separately (APR-15); a declaration permission alone is Unknown (engine test `test_declaration_permitted_alone_is_not_an_assurance_level`) | 7 | PASS (CFG-01, APR-15) | INFORMATION_REQUIRED |
+| EV-15 | Buyer maximum USD 3,000; supplier USD 2,500–2,800 | 8 | PASS (CFG-07) | INFORMATION_REQUIRED |
+| EV-16 | Buyer maximum USD 3,000; supplier USD 2,800–3,200 (overlap) | 8 | UNKNOWN (CFG-07) | INFORMATION_REQUIRED |
+| EV-17 | Supplier quotes in EUR | 8 | UNKNOWN; no currency conversion (AC-17) | INFORMATION_REQUIRED |
+| EV-18 | Black pepper offered against a cumin requirement, and the reverse | Product type | **Product Type FAIL** (BNCS Q5); preferences not evaluated even when all are met | **NOT_ELIGIBLE** |
+| EV-18 missing | Product with no product type, or one that is not an exact code (`CUMIN`, `cumin_seeds`) | Product type | **FAIL**, never UNKNOWN (BNCS exception to "missing = Unknown") | **NOT_ELIGIBLE** |
+| EV-18 control | Same product type on both sides | Product type | PASS | As the other findings decide |
+| EV-18 requirement | Requirement in `AGRICULTURE_FOOD` with no or an invalid product type | Product type | Refused before evaluation: 422 `requirement_incomplete` (`requirement.product_type_code`); no result. The demand Ready gate already refuses it. | No run result |
+| EV-18 never Preferred | `product_type_code` configured as a mandatory criterion, a structured preference or a free-text preference | Product type | Refused (422 `validation_error`) | No run result |
+
+### 3.2 Scope, gates and manipulated input
+
+| ID | Case | Expected behaviour | Level |
+|---|---|---|---|
+| EV-13 | Mandatory evidence criterion without an assurance level | `mark-ready` is refused (400, `required_evidence`); the requirement stays Draft; `POST /api/v1/matching/runs/` is refused (400); no run, no audit event, no engine call. Control: with `verification: presence` the same requirement becomes Ready. Legacy Ready data without a level gives UNKNOWN, never PASS. | Application |
+| EV-19 | A frozen shrimp candidate (Marine Products, Phase 2) in a cumin run | Not included, `category_not_active`; no eligibility result (v1.3-C4) | Engine |
+| EV-20 | A requirement in Marine Products | Blocked before evaluation, `category_not_active` (v1.3-C4) | Engine |
+| EV-21 | A requirement in Draft | Refused; no run (AC-12, v1.3-C2) | Engine; also through the application in `test_api.py` (`test_blocked_preconditions_return_400_and_create_nothing`) |
+| EV-22 | A mandatory `origin_country` criterion | Engine: the rule plan refuses it (CFG-10). Engine API: HTTP 422, `validation_error`, error envelope only, no result | Engine and engine API |
+| EV-23 | An unknown field injected into a candidate | Engine: the schema rejects it. Engine API: HTTP 422, `validation_error`; the injected value is not echoed. The application builds the engine payload itself, so the field cannot be injected through it. | Engine and engine API |
+| EV-24 | Supplier origin written as "India" | Flagged `legacy_free_text_value`, never mapped to IN (CFG-12) | Engine |
+
+### 3.3 Run behaviour
+
+| ID | Case | Expected behaviour | Level |
+|---|---|---|---|
+| EV-18 application | Black pepper product against a cumin requirement, and a product with no product type, through `POST /api/v1/matching/runs/` | Both product types reach the engine; the stored result is NOT_ELIGIBLE with a Product Type FAIL finding. A matching product type gives PASS. | Application |
+| EV-25 | Rule evaluation fails during a run | Engine: error, no result for any candidate, no fallback. Application: a stored Failed run with no results; requirement and rules versions and input versions kept; the engine's `MER-` error reference; the safe message only; an audit event (`failure`) with the reference. An authorised retry creates a new completed run, and the failed run is unchanged (D-26). | Engine and application |
+| EV-26 | Four candidates, two in each of two result groups, in all 24 input orders | Identical output for every order: grouped by result, then supplier ID, then candidate ID, including within a group; no ranking (D-05) | Engine |
+| EV-27 | Versions and time | Engine: the response carries contract `0.5.0`, rules `v2.2-rules-r5` and the as-of evaluation date fixed by the request (fixture 2026-12-01). Application: the stored run's `started_at`/`finished_at` are the true execution time in UTC, separate from `evaluation_date` (§5). | Engine and application |
+
+### 3.4 Already covered by the main suites (not duplicated)
+
+| Area | Tests |
+|---|---|
+| ELIGIBLE path with preferences "Met X of Y" | v2.2 §11 worked examples A (ELIGIBLE), B and C in their own categories: `test_pipeline.py` `WorkedExampleTests`; `AcceptanceCriteriaTests` (AC-13 to AC-15) |
+| Boundary values | `test_eligibility.py`: `test_moq_equal_to_quantity_passes`, `test_capacity_meeting_quantity_passes_and_below_fails`, `LeadTimeTests.test_within_and_beyond_maximum`, `MonthlyCapacityTests.test_window_boundaries`; `test_pipeline.py`: `test_cfg07_price_range_against_buyer_maximum` |
+| CFG-01 evidence | `test_eligibility.py` `RequiredEvidenceTests`; `test_pipeline.py` `EvidenceAssuranceLevelTests`; end to end `apps/matching/tests/test_confirmed_failure_flow.py` |
+| Prefilter and readiness per product (CFG-05, v1.3-C1, C5) | `apps/matching/tests/test_views.py`; through the API `test_api.py` `test_prefilter_report_lists_excluded_candidates` |
+| Dispositions (M7) | `apps/matching/tests/test_dispositions_api.py` |
+| Explanations | `test_explanation_states_why_and_has_no_score_or_percentage` |
+
+## 4. Match run granularity (proposed reading for BNCS to confirm)
+
+BNCS directed: "one immutable match run represents one buyer-requirement version against one supplier-product snapshot. A batch may initiate multiple individual runs, but candidate records must remain separately traceable."
+
+**Proposed reading, for BNCS to confirm yes or no:** `MatchRun` is the **batch**: one requirement version against the admitted candidates of one request. Each `MatchResult` is the **immutable individual run** the direction describes: one requirement version × one supplier-product snapshot, with its own input versions (supplier version, product version, the assessment and its version), its own findings and explanation, and its own disposition history. Candidates left out are listed on the batch with a reason. A changed input needs a new batch (v2.2 AC-21).
+
+If BNCS answers **yes**, nothing changes. If **no** (a separate stored run per candidate), the change belongs to the models (Vishal), the API (Abhishek) and the UI (Priyanka); nothing is changed before the answer.
+
+## 5. As-of date and execution timestamp
+
+| Field | Meaning |
+|---|---|
+| `evaluation_date` | The **as-of date** the rules are applied on (evidence expiry is judged against it). In the application it is the run's own date (`timezone.localdate()`, UTC). Engine-level tests pass a **fixed fixture date** (2026-12-01) so they repeat exactly. |
+| `started_at`, `finished_at` | The **true execution time** of the stored run, in UTC (`TIME_ZONE = "UTC"`, `USE_TZ = True`). **BNCS's `executed_at_utc` is the stored field `MatchRun.started_at`** (UTC); `finished_at` is when the run completed or failed. Both are returned by the API. |
+
+## 6. Pending
+
+| ID | Item | Waiting on | What changes |
+|---|---|---|---|
+| P-01 | ELIGIBLE cases for cumin seeds and black pepper, with preference evaluation | BNCS approval of the attribute dictionary (D-29, v1.3-C6) | Cases with approved attributes that PASS; preferences are evaluated |
+| P-02 | PASS, FAIL and UNKNOWN cases for each approved attribute | Same as P-01 | One case per outcome per approved attribute |
+| P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | **Done.** Engine and integration (PR #165; fields #159, API and Ready gate #160; form inputs #155); BNCS Q5 recorded by Aryan as CRQ-004 (24 Dec 2026) | EV-18 in the tests (done); the forms let users record it (done) |
+| P-04 | AC-25 through the integrated application, including the UI | Owners: Priyanka (matching screen against the live API) and Harish (end-to-end UI run); `seed_demo` (Vishal, done). Target date to be agreed with Aryan. | The same journey shown through the UI |
+| P-05 | Run granularity | BNCS yes or no on the proposed reading (§4) | Nothing if yes; models, API and UI if no |
+| P-06 | Final acceptance run | The fixed final commit, which needs P-01 and P-02 first (APR-14). Until then the latest evidence is the CI run on PostgreSQL of the merged PRs (#158 for this pack, #165 for contract `0.5.0`, #185 and #186 for rules `v2.2-rules-r4` and `r5`) and the developer run on `main` at `1311507` (§7); then Harish verifies and Aryan returns the pack to BNCS (NEW-42) | §7 updated with the accepted CI evidence |
+
+## 7. How to run
+
+From `backend/`, with `REQUIRE_ENGINE_TESTS=1`:
+
+```text
+python -m pytest ai_matching/tests/test_evaluation_pack.py -v
+python -m pytest --ds=config.settings apps/matching/tests/test_evaluation_pack_api.py -v
+```
+
+| Case | Test |
+|---|---|
+| EV-01 to EV-17 (incl. EV-13 legacy defence) | `test_evaluation_pack.py` `EvaluationOutcomeCases.test_outcome_cases_for_both_products` (one subtest per case and product) |
+| EV-02 | `EvaluationOutcomeCases.test_ev02_no_cumin_or_black_pepper_candidate_is_eligible_before_the_dictionary` |
+| EV-18 | `test_evaluation_pack.py` `ProductTypeCases` (mismatch both ways, missing and unrecognised, control, preferences, requirement side, never Preferred); `test_evaluation_pack_api.py`: `test_ev18_product_types_reach_the_engine_and_a_match_passes`, `test_ev18_mismatched_product_type_is_not_eligible_through_the_endpoint`, `test_ev18_product_without_a_product_type_is_not_eligible` |
+| EV-13 | `test_evaluation_pack_api.py`: `test_ev13_no_assurance_level_blocks_ready_and_creates_no_run`, `test_ev13_with_an_assurance_level_the_same_requirement_becomes_ready`, `test_ev13_legacy_ready_requirement_reaching_the_engine_gives_unknown` |
+| EV-19 to EV-24 | `EvaluationScopeAndInputCases` (EV-22 and EV-23 at engine and engine API level) |
+| EV-25 | `EvaluationRunCases.test_ev25_forced_failure_returns_no_results`; `test_ev25_d26_failed_run_through_the_endpoint_then_authorised_retry` |
+| EV-26 | `EvaluationRunCases.test_ev26_order_is_neutral_and_independent_of_input_order` (24 subtests) |
+| EV-27 | `EvaluationRunCases.test_ev27_run_records_versions_and_evaluation_date`; `test_ev27_execution_time_is_recorded_separately_from_the_as_of_date` |
+
+**Supporting developer run (local Windows, SQLite; not the acceptance run), 25 December 2026 on `main` at `1311507` (contract `0.5.0`, rules `v2.2-rules-r5`):** engine level 19 tests and 73 subtests passed; application level 10 tests passed ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §7). The same on 24 December 2026 at `c54f264` (§6). The acceptance run is the CI run on PostgreSQL of the PR's head commit, recorded with its SHA in the PR description. **Not run:** the UI and end-to-end journey (P-04).
+
+## 8. Limitations
+
+- No cumin or black pepper candidate can be ELIGIBLE until the dictionary is approved (§2).
+- Product type is compared from contract `0.5.0`, and the product and requirement forms ask for it (PR #155).
+- The evidence covers the engine, its API and the Django endpoint with storage; not the UI.
+- These are behaviour checks on small synthetic cases, not an accuracy evaluation; the engine has nothing probabilistic to measure.

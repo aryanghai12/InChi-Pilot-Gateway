@@ -1,0 +1,40 @@
+{
+  "recorded_for": "30 November 2026 retest after PR #105 review",
+  "head_sha": "e7dfceed0fd4bad9d4e4c0becd9e09b58b2fce3a",
+  "main_merged": "61d99aead71afa9e2bc4515395a0b3d219d58cde",
+  "python": "3.12.0",
+  "packages": {
+    "Django": "5.2.19",
+    "djangorestframework": "3.18.3",
+    "drf-spectacular": "0.30.0",
+    "pytest": "9.2.0",
+    "pytest-django": "4.14.0",
+    "ruff": "0.17.6",
+    "psycopg": "3.3.9"
+  },
+  "databases": {
+    "sqlite": "pytest-django in-memory test database",
+    "postgresql": "pgvector/pgvector:pg17 (PostgreSQL 17.12), disposable local container, same image as the CI backend job"
+  },
+  "sha256_note": "sha256 of the committed git blobs at head_sha (LF line endings), reproducible with: git show <head_sha>:<path> | sha256sum",
+  "sha256": {
+    ".github/workflows/ci.yml": "e1bb68408b1aa553d9d5d6383c9f14d05633ca71683bc586eadc828d5e6ce557",
+    "e2e/backend/test_week4_workflows.py": "ac85b4eeaec47ee98e22b1b9fa975565a46c0c329b9e63e7412aa955013dd04f",
+    "e2e/scripts/week4-qa.py": "a6e18948c23cc147fad56cddeb4aadb77569dc236b509163cfd8c6c5c5583655",
+    "e2e/scripts/local-qa.py": "ca97029f2b4a5cea5d5688cd74dcb8dd9b85487347ed1a7aa57fba6416997865"
+  },
+  "results": {
+    "sqlite": "179 passed / 6 failed / 10 Blocked / 0 errors, exit 1",
+    "postgresql": "181 passed / 6 failed / 8 Blocked / 0 errors, exit 1",
+    "failures": "all 6 map to W4-06"
+  },
+  "issue_states_checked_utc": "2026-11-30",
+  "issue_states": {
+    "#86": "closed",
+    "#87": "closed",
+    "#101": "closed",
+    "#102": "closed",
+    "#103": "closed",
+    "#104": "closed"
+  }
+}

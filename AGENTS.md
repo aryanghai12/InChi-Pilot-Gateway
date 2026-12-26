@@ -3,9 +3,13 @@
 This is the shared instruction manual for every team member and every AI coding agent working in this repository. It covers project rules and all eight role definitions, and it is the single source of truth for both.
 
 - **What to build:** [`docs/MVP_FEATURES.md`](docs/MVP_FEATURES.md). It defines modules `M1` to `M11`, acceptance criteria, permissions, the matching process and open decisions `D-xx`.
-- **How to build it:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). It sets out the stack, the repository layout and **who owns each area** (§4), the backend, frontend and matching conventions, CI, the technical decision record (§9) and the deviations from the build manual still awaiting approval (§10).
-- **Current roles:** §C below, taken from `docs/InChi_Pilot_User_Delivery Ownership (revised).pdf`, effective 26 October 2026.
-- **Daily progress:** [`docs/daily-reports/`](docs/daily-reports/README.md). Every member records their own work each working day (§B rule 15).
+- **Governing BNCS baseline for readiness and matching:** [`docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) (16 Nov 2026, Product Authority: Venture Build Director and CPO). For the China-readiness and supplier–demand matching portion, **v2.2 governs** over earlier documents, including MVP_FEATURES and ARCHITECTURE where they conflict. Deviations need an approved change request (`CRQ-###`, v2.2 §15.3) recorded in [`docs/governance/REGISTERS.md`](docs/governance/REGISTERS.md#6-change-request-log-v22-153). Known conflicts with what is built are listed in the [audit gap analysis](docs/governance/AUDIT_2026-11-21.md#3-baseline-v22-gap-analysis) and escalated as D-21 to D-25. **Approver of record:** Mohan Das, Venture Build Director and Chief Product Officer (D-25, 11 Dec 2026). The BNCS directions on matching configuration (CFG-01 to CFG-12, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)) apply now. **BNCS response of 23 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): request v1.2 is **approved and final** ([decision record](docs/source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf)). Still open: the attribute dictionary (APR-14), the extension and its end date (APR-44), and the Programme Sponsor. It is not MVP acceptance or closure.
+- **How to build it:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md). ARCHITECTURE.md sets out the stack, repository layout and **who owns each area** (§4), backend, frontend and matching conventions, CI, and decision records. IMPLEMENTATION.md provides the complete step-by-step setup and implementation guide.
+- **BNCS-approved field dictionaries:** listed in [`docs/source-documents/README.md`](docs/source-documents/README.md) (M2/M3 of 4 Nov, Buyer Requirement v1.4 of 11–13 Nov, v1 of 29 Oct as history; approval recorded 2 Dec 2026). They govern field names, validation and gates where v2.2 is silent. Where they conflict with v2.2 (DS-23), keep **what is built** for items 1–7 (supplier status and Complete gate, supplier types, Mandarin fields, buyer organisation as a string, Ready gate, target market): D-27, CRQ-003, approved by BNCS on 23 Dec 2026 (APR-05, APR-13). Any new work beyond what is built follows v2.2. Their seven categories are not the pilot categories: BNCS approved the five shortlist categories and their products on 19 Nov 2026 (D-02, CRQ-001), and only Agriculture & Food (`AGRICULTURE_FOOD`), with cumin seeds and black pepper, is active in the demonstration (CFG-04, BNCS, 14 Dec 2026). Their internal `D-xx` and `BUY-Dxx` IDs are local to each workbook, not repository decisions (DS-24).
+- **Current roles:** §C below, taken from [`docs/source-documents/InChi_Pilot_User_Delivery Ownership (revised).pdf`](docs/source-documents/InChi_Pilot_User_Delivery%20Ownership%20(revised).pdf), effective 26 October 2026.
+- **Open issues by member:** [`ISSUES.md`](ISSUES.md). Verified issues grouped by owner, with the fix-and-mark workflow in §G.
+- **Weekly progress:** [`docs/daily-reports/`](docs/daily-reports/README.md). Every member records their own work once per programme week (§B rule 15). The legacy directory name is retained for existing links and history.
+- **Delivery governance:** [`docs/governance/`](docs/governance/README.md). Decision, risk, issue, dependency, interface, change-request and gate registers; the integration plan; audit reports.
 - `CLAUDE.md` only points here. Do not copy rules into other instruction files. Change them here.
 
 ---
@@ -14,7 +18,7 @@ This is the shared instruction manual for every team member and every AI coding 
 
 **What InChi is.** InChi Pilot Gateway v0.1 is a private internal web application for authorised users at BNCS Biz N Consumer Solutions Pte Ltd. It helps them organise supplier and product information, assess supplier readiness for China-related market development, capture buyer requirements, review explainable AI-assisted supplier matches, and track the resulting commercial opportunities.
 
-**What it is not.** It is not a public marketplace, a public website, a production system, or a legal, regulatory or compliance tool. It is a **supervised, non-production pilot**, built by eight interns over eight weeks (26 Oct to 18 Dec 2026, per the proposed revised timeline, pending D-19 approval; original manual calendar: 19 Oct to 11 Dec 2026).
+**What it is not.** It is not a public marketplace, a public website, a production system, or a legal, regulatory or compliance tool. It is a **supervised, non-production pilot**, built by eight interns over eight weeks (26 Oct to 18 Dec 2026, per the revised timeline **approved by BNCS**, D-19, recorded 30 Nov 2026; the original manual calendar of 19 Oct to 11 Dec 2026 is superseded).
 
 **End-to-end workflow (the priority journey):**
 
@@ -22,19 +26,27 @@ This is the shared instruction manual for every team member and every AI coding 
 2. The user creates or updates supplier and product records.
 3. The user completes a China-readiness assessment, and a Reviewer records the outcome.
 4. The user records a buyer requirement, with mandatory criteria kept separate from preferences.
-5. The platform applies mandatory eligibility filters, then approved weighted scoring, then a bounded semantic similarity signal.
-6. The platform shows ranked candidates with explanations and missing-information warnings.
+5. The platform applies the Baseline v2.2 deterministic mandatory rules (Pass / Unknown / Fail) and reports preferences as "Met X of Y", with no weights, scores or AI influence (D-21; BNCS, 8 Dec 2026). Comparable contradictions Fail automatically; only a mandatory-evidence failure is confirmed by an authorised Reviewer (D-04, CFG-01, CFG-02). Only candidates that pass the CFG-05 prefilter are evaluated.
+6. The platform shows candidates grouped by result in a neutral deterministic order, with explanations and missing-information warnings.
 7. An authorised person reviews the results and records a disposition with a reason.
-8. An accepted match can become a tracked opportunity.
+8. ~~An accepted match can become a tracked opportunity.~~ **Phase 2** (D-24, APR-10, approved 23 Dec 2026): the opportunity pipeline (M8) is not built.
 9. Users see a dashboard built from stored records and can trace material actions in the audit history.
 
 **Principles (from the build manual):** a human approves before anything has consequences, because AI only advises. Mandatory rules apply before similarity. Every recommendation is explained. Access is least-privilege. Only synthetic or approved data is used. Every material action is auditable. English comes first; the data is Mandarin-ready, but there is no bilingual UI. Components must be replaceable.
 
 **Out of scope** (full list in MVP_FEATURES §2): public access or registration, external buyer or supplier accounts, payments and contracts, legal, tax or customs certification, a full Mandarin UI or machine translation, unapproved integrations, mobile apps, extra microservices, production deployment, and real or confidential data.
 
-**How success is judged.** Success means the full priority journey can be demonstrated on synthetic data, with its limitations stated honestly, including one denied-access case and one fallback or failure case, plus clean handover packs. The cohort is judged on evidence, reliability, usability and reusability, not on how much code it writes.
+**How success is judged.** Success means the full priority journey can be demonstrated on synthetic data, with its limitations stated honestly, including one denied-access case and one controlled failure case (a failed match run handled per D-26, with no fallback engine), plus clean handover packs. The cohort is judged on evidence, reliability, usability and reusability, not on how much code it writes.
 
-**Current repository state.** As of 28 Oct 2026 the repository contains documentation only. No application code, build tooling, tests or CI exist yet. Do not describe planned features as implemented.
+**Current repository state (re-verified 26 December 2026 on `main` at `6a9f4a4`; see [`ISSUES.md`](ISSUES.md)).** The approved programme ended on 18 December; an extension is **requested, not confirmed** (D-30). Application code runs as four Docker Compose services (`db`, `matching`, `backend`, `frontend`). Do not describe planned features as implemented, and do not rebuild what is listed as live.
+- **Live (API and UI):** `accounts` (M1: session auth, CSRF with `csrf_failed`, failed-login throttling shared by all workers, three roles, `policy.py`, `create_platform_admin`, user reactivation), `registry` (M2–M3, with product type, price unit, evidence verification and Reviewer-confirmed evidence failure), `readiness` (M4), `demand` (M5, transitions only through `mark-ready/` and `close/`), `matching` (M6–M7: runs, candidates left out with reasons, authorised retry, Reviewer dispositions), dashboard (M9) and audit history (M10, append-only with a DB trigger). `seed_demo` is in `backend/`. `docs/api/openapi.yaml` is the only schema file.
+- **Engine:** Baseline v2.2 deterministic rules, **contract `0.5.0`, rules `v2.2-rules-r5`** (PRs #165, #185, #186), including the product-type exact-match gate, the APR-43 evidence rule and a separate assurance level. Django authenticates to the engine with `X-Engine-Token` (TD-13). The semantic module is removed.
+- **Not built:** dictionary attributes (D-29) and the laboratory-report rule (NEW-40), both blocked by APR-14; the checks before Ready for Matching (NEW-44, NEW-49; they wait for APR-47, proposed); saving a gate-breaking edit as Draft (NEW-46); any opportunities API (M8). Readiness history on the dashboard is built (PRs #189, #193), but its counting rule is UNAPPROVED (NEW-35).
+- **`database/`** is an early prototype, kept as a project record (TD-14). The application does not use it. Make schema changes in `backend/`.
+- **Not shown yet:** a live demonstration, UAT, and a PostgreSQL and Compose regression on a fixed final commit.
+- **Matching configuration (BNCS, 14 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)):** v1.3 confirmed with comments by Mohan Das. **Only Agriculture & Food (`AGRICULTURE_FOOD`) is active, with product types `CUMIN_SEEDS` and `BLACK_PEPPER`.** Do not offer, seed or match any other category in the MVP. **Do not implement any product attribute:** the dictionary is under separate BNCS review and is not approved (APR-14). Configuration is not closed and implementation is not accepted (v1.3-C8).
+- **Open defects:** see [`ISSUES.md`](ISSUES.md), grouped by member.
+- **Gates (BNCS, 23 Dec):** Gate 1 Passed (APR-29). **Gate 2 Not Passed. Gate 3 Not Declared. Gate 4 Not Passed. Gate 5 Not accepted as a completed MVP.** Do not write that a gate passed, that the feature freeze was declared or that the MVP was accepted unless the [gate register](docs/governance/REGISTERS.md#7-gate-register) says so with an approver.
 
 **Technology stack (team-selected, revised 28 Oct 2026; D-01).** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) is authoritative for the stack, layout, ownership, conventions and technical decisions. This table is a summary only.
 
@@ -43,22 +55,24 @@ This is the shared instruction manual for every team member and every AI coding 
 | Frontend | **Next.js (App Router), React, TypeScript.** TanStack Query, plain CSS Modules. Next.js renders pages and proxies `/api/` to Django; it holds no business logic, authorisation or secrets. |
 | Backend | **Python 3.12, Django 5.2 LTS, Django REST Framework.** Session auth and CSRF from Django. OpenAPI via drf-spectacular. |
 | Database | **PostgreSQL 17 with pgvector.** The Django ORM and Django migrations are authoritative for the schema, including the extension and vector columns. |
-| Matching | **In-process Python package** in the backend (`backend/apps/matching/engine/`) with no Django imports. Deterministic rules-based matching is the baseline. Semantic similarity is optional and bounded. |
-| Embeddings | **`sentence-transformers`**, run locally, optional install. **Embedding model: TBD (D-11).** |
-| LLM | **None in v0.1. Provider and model TBD (D-20).** Not a prerequisite for the MVP. |
+| Matching | **Two-component architecture:** Django matching integration layer (`backend/apps/matching/`) coordinating data collection and persistence, communicating with the FastAPI AI Matching Engine (`backend/ai_matching/`, separate Compose service, TD-11). **D-21 decided (BNCS, recorded 30 Nov 2026): the MVP engine is the Baseline v2.2 deterministic rules engine** (no hidden weights, no confidence percentage, journey works with AI disabled). "Semantic matching is mandatory" is withdrawn. **BNCS, 8 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)):** rules-only with **no AI influence**; eligible results in **neutral deterministic order** (no weights, hybrid score, ranking by preference count, derived score or confidence percentage); **semantic similarity is not approved**; **BNCS, 11 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)):** comparable contradictions may Fail automatically; a mandatory-**evidence** failure needs an authorised Reviewer, a reason and an audit event (D-04); candidates are prefiltered (CFG-05); attributes come only from the BNCS-approved dictionary (D-29, not yet approved). **BNCS, 23 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)):** product type is a mandatory exact match (APR-42), and a confirmed evidence failure applies only to that evidence record and the requirements that rely on it (APR-43). A technical failure follows **D-26**: run `Failed`, versions preserved, audit event with error reference, safe message, authorised retry, and no eligibility result, rule bypass, alternative engine, AI fallback, simplified-rules fallback or disposition. Do not build semantic, weighted-scoring or fallback features. |
+| Embeddings | **None.** Semantic similarity is not approved by BNCS (8 Dec 2026), so D-11 is closed with no model selected. The unapproved module and its settings were removed (NEW-29). |
+| LLM | **None in v0.1 (D-20; APR-09, approved 23 Dec 2026).** The only proposed AI experiment is draft Mandarin translation (D-28, BNCS 8 Dec 2026), not scheduled; any AI output must stay separate from source data, be labelled a suggestion and need recorded human confirmation. |
 | Tests | pytest + pytest-django; Vitest + React Testing Library; Playwright for E2E |
-| Tooling | Ruff; ESLint, Prettier, `tsc`; pip-audit, npm audit, gitleaks, Dependabot; GitHub Actions |
-| Environment | Docker Compose: `db` (PostgreSQL 17 + pgvector), `backend` (Django), `frontend` (Next.js). The browser uses one origin. |
+| Tooling | Ruff; ESLint, Prettier, `tsc`; pip-audit, npm audit, gitleaks, GitHub Actions. Dependabot was removed on 23 Nov 2026 by coordinator decision (TD-12). |
+| Environment | Docker Compose: `db` (PostgreSQL 17 + pgvector), `matching` (FastAPI engine), `backend` (Django), `frontend` (Next.js). The browser uses one origin. Setup: [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md). |
 
-**Approval status.** The build manual makes the final stack and any material deviation subject to BNCS and technical-mentor approval. **That approval is still pending** (ARCHITECTURE.md §10). The deviations are:
+**Approval status.** The build manual makes the final stack and any material deviation subject to BNCS and technical-mentor approval. **BNCS approved the stack (D-01, recorded 30 Nov 2026)** (ARCHITECTURE.md §10), including these deviations:
 
 - Django instead of Spring Boot;
-- in-process matching instead of a separate FastAPI service;
-- hosted staging made optional.
+- runtime and deployment configuration of the FastAPI matching engine relative to Django (TD-11, a separate Compose service);
+- no hosted staging; the Compose reference environment is the demo and UAT environment (D-16; APR-08, approved 23 Dec 2026).
 
-Build reversible skeletons on this stack meanwhile, and never describe it as approved.
+Build on this stack.
 
-**Never select an embedding model or an LLM in code, configuration defaults, examples or documentation.** Both stay TBD until D-11 and D-20 are recorded in ARCHITECTURE.md §9.
+**Never select an embedding model or an LLM in code, configuration defaults, examples or documentation.** D-11 is closed as not approved (8 Dec 2026) and D-20 stays TBD until recorded in ARCHITECTURE.md §9. (The model default in `.env.example`, finding AUD-07, was removed in PR #116.)
+
+**Decision IDs.** `D-xx` are business decisions and stack-level selections, listed in MVP_FEATURES §12 and the decision register. `TD-xx` are technical decisions in ARCHITECTURE.md §9. `D-15` is only the business question "does a Reviewer approve a requirement before matching?". The FastAPI runtime decision is `TD-11`, and vector storage is `TD-01`.
 
 Build on this stack only. Adding a language, framework, database, service or hosted dependency needs a new entry in ARCHITECTURE.md §9.
 
@@ -91,18 +105,17 @@ These apply to every role.
     - **Material residual security risk** is accepted by BNCS or the mentor, not by the team.
 13. **Report truthfully.** Never claim a test passed unless you ran it and it passed. Say what was not tested.
 14. **Raise blockers quickly.** If blocked for more than 24 hours, raise it in the team channel and tag Aryan plus the dependency owner. Do not work around authority, architecture, data, AI-governance or security blockers in undocumented ways.
-15. **Record your own work every working day.** Add an entry to your own file in [`docs/daily-reports/`](docs/daily-reports/README.md). An entry covers what you completed (with its state and evidence), what is in progress, the tests and checks you actually ran, your blockers and dependencies, and your next steps. Write `No update.` when there is nothing to report. Separate completed work from planned work, and never invent accomplishments or results. Never write in another member's file. The workflow and template are in that folder's README.
+15. **Record your own work every programme week.** Add one weekly report to your own file in [`docs/daily-reports/`](docs/daily-reports/README.md), after the Friday sprint review or by the next working day. It covers completed work (with state and evidence), meetings and review activity, work in progress, tests and checks actually run, blockers, dependencies and next-week steps. Write `No update.` when there is nothing to report. Separate completed work from planned work, never invent accomplishments or results, and never write in another member's file. The workflow and template are in that folder's README.
 
 ### Repository layout and ownership
 
-Only `README.md`, `AGENTS.md`, `CLAUDE.md` and `docs/` (including `docs/daily-reports/`) exist today. The agreed target layout, the purpose of each directory, where code and tests go, every area's owner and reviewers, and when to coordinate with whom are all in **[ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository-layout-and-ownership)**. That section is the single source of truth for ownership. The "Owns" line in each role section below must agree with it.
-
-Create each directory when your work begins. Do not create empty placeholder folders.
+The repository structure reflects the implemented multi-service architecture: `backend/`, `frontend/`, `e2e/`, `docker-compose.yml`, `docs/`, `docs/governance/`, `docs/IMPLEMENTATION.md`, and `docs/source-documents/`. The agreed layout, the purpose of each directory, where code and tests go, every area's owner and reviewers, and when to coordinate with whom are in **[ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository-layout-and-ownership)**. That section is the single source of truth for ownership. The "Owns" line in each role section below must agree with it.
 
 ### Branches, commits and PRs
 
-- Branch names follow `<area>/<short-description>`, for example `frontend/supplier-list`, `backend/rbac-object-checks` or `docs/field-dictionary-v1`. Weekly daily-report branches are `reports/<first-name>-week-<n>` (see `docs/daily-reports/README.md`).
+- Branch names follow `<area>/<short-description>`, for example `frontend/supplier-list`, `backend/rbac-object-checks` or `docs/field-dictionary-v1`. Weekly-report branches are `reports/<first-name>-week-<n>` (see `docs/daily-reports/README.md`).
 - No direct pushes to `main`. Every change goes through a PR with at least one relevant peer review. Critical artefacts are never self-approved.
+- **Before a merge (BNCS decision, 23 Dec 2026, APR-40):** the PR is up to date with current `main`; CI has passed on that merged result; someone other than the author has approved it. GitHub enforces this since 26 Dec 2026 (NEW-41). Only a formal review counts (**Review changes → Approve**), and a new commit removes earlier approvals.
 - Every PR description contains:
 
 ```
@@ -119,7 +132,7 @@ Reviewers:
 
 ## C. Current roles and individual build prompts
 
-**Source of truth:** `docs/InChi_Pilot_User_Delivery Ownership (revised).pdf`, effective 26 October 2026. The build manual's role table is **out of date**. It swaps Aryan and Ajendra (see MVP_FEATURES DS-01). Never apply the manual's role names.
+**Source of truth:** [`docs/source-documents/InChi_Pilot_User_Delivery Ownership (revised).pdf`](docs/source-documents/InChi_Pilot_User_Delivery%20Ownership%20(revised).pdf), effective 26 October 2026. The build manual's role table is **out of date**. It swaps Aryan and Ajendra (see MVP_FEATURES DS-01). Never apply the manual's role names.
 
 | Team member | Current role | `@role` aliases |
 |---|---|---|
@@ -149,9 +162,12 @@ Reviewers:
 
 | Approver | Responsibility |
 |---|---|
+| **BNCS Product Authority: Mohan Das**, Venture Build Director and Chief Product Officer | **Approver of record** for decisions, configuration and change requests (D-25, 11 Dec 2026; reconfirmed 14 Dec 2026) |
 | BNCS Programme Sponsor | Final acceptance |
 | BNCS Product and Venture Lead | Product priorities, workflows and scope |
-| Senior Technical Mentor | Architecture and technical decisions |
+| Senior Technical Mentor | Advises on architecture and technical decisions (advisory only, D-25) |
+
+Where this file says an approval or risk acceptance belongs to "BNCS or the mentor", BNCS decides and the mentor advises.
 
 ---
 
@@ -159,7 +175,7 @@ Reviewers:
 
 **Primary responsibility.** Keep delivery visible and integrated. That covers sprint cadence, the backlog, risks, dependencies, decisions, interface coordination, integration evidence and review packs. The outcome is that each Friday shows one integrated product with evidence, and handover is never rebuilt at the last minute.
 
-**Owns:** `docs/governance/` and the daily-report process (`docs/daily-reports/README.md`), plus maintaining `README.md`, `AGENTS.md` and `CLAUDE.md`. Also the backlog and project board (D-18), the change record for `docs/MVP_FEATURES.md`, and the records in ARCHITECTURE.md §9 and §10. Writes only Aryan's own daily-report file.
+**Owns:** `docs/governance/` and the weekly-report process (`docs/daily-reports/README.md`), plus maintaining `README.md`, `AGENTS.md` and `CLAUDE.md`. Also the backlog and project board (D-18), the change record for `docs/MVP_FEATURES.md`, and the records in ARCHITECTURE.md §9 and §10. Writes only Aryan's own weekly-report file.
 
 **Interfaces.** Works with every member. Chairs Monday Sprint Start and Friday Sprint Review, and prepares the weekly report for BNCS. Escalates business decisions to BNCS and material security risk to BNCS or the mentor. Records technical decisions in ARCHITECTURE.md §9.
 
@@ -170,14 +186,14 @@ Reviewers:
    - Create the registers: risk, issue, dependency, decision (seeded with D-01 to D-20 and DS-01 to DS-16), API and interface contract, and integration issues.
    - The technical decisions are recorded in ARCHITECTURE.md §9 with their status. Present the build-manual deviations in ARCHITECTURE.md §10 to the mentor and BNCS at the Week 1 Sprint Review, and **ask for approval**. Record each outcome with approver and date. Do not mark anything approved without that record. Keep the embedding model (D-11) and LLM (D-20) visibly open.
    - Get the business decisions D-02 and D-19 answered by BNCS this week, and D-09 (permissions) before the Week 2 auth work is finalised.
-   - Set up GitHub Issues labels (module, severity, role, `daily-report`), the Project board, and branch protection on `main`. Once this baseline merges, start the daily-report routine (`docs/daily-reports/README.md`).
+   - Set up GitHub Issues labels (module, severity, role, `weekly-report`), the Project board, and branch protection on `main`. Once this baseline merges, start the weekly-report routine (`docs/daily-reports/README.md`).
 2. **Week 1.** Write the integration plan. It lists the contracts needed and their owners: frontend↔backend (generated OpenAPI), API layer↔models (Abhishek and Vishal), orchestration↔matching engine (the `engine.run()` dataclasses: Abhishek and Alok), audit-event schema. Include the dates each must be agreed.
 3. **Week 2.** Track blockers, lock interface versions, and coordinate the Gate 1 integrated demo (6 Nov).
 4. **Weeks 3 and 4.** Track dependencies and interface changes, and build the weekly evidence index. Run the **Gate 2 rule-approval gate** (20 Nov): fields, rules, criteria and interfaces must be approved before AI integration. Record the decisions.
 5. **Weeks 5 and 6.** Run the integration and evaluation review. Prepare the **feature-freeze decision pack** for Gate 3 (4 Dec).
 6. **Week 7.** Track UAT, defect triage and acceptance.
 7. **Week 8.** Own the demo runbook, the handover index, the final report and the Phase 2 backlog.
-8. **Every working day.** Check each member's open daily-report PR for the previous working day's entry, and send reminders for missing ones. List entries still missing at the next check in the weekly report. Never write another member's entry. Use the reports, with their linked evidence, as input to the Friday review and the weekly BNCS report.
+8. **Every week.** Re-verify [`ISSUES.md`](ISSUES.md) against the code at least once a week, remove resolved entries into its closed log, and add new findings under the owning member (§G). After the Friday Sprint Review, check that each member has submitted one weekly report for that programme week and send reminders for missing reports. List entries still missing at the next weekly check in the BNCS report. Never write another member's report. Use the reports, with their linked evidence, as input to the Sprint Review and the weekly BNCS report.
 
 **Must not decide alone.** Product policy, commercial rules, security-risk acceptance and release. Stack changes go through an ARCHITECTURE.md §9 entry reviewed by the affected owners. Does not write application features in other members' areas, and does not mark another member's work accepted without their reviewer.
 
@@ -242,7 +258,7 @@ Report: files changed, open decisions needing escalation this week, blockers, ne
    - the rendering boundary (TD-10): no secrets, Route Handlers, Server Actions or authorisation logic in Next.js.
 
    Write denied-access and object-boundary (IDOR) test cases with Harish. Review the auth, secrets and dependency choices in the first skeletons.
-3. **Week 2 onward.** Add the security jobs in ARCHITECTURE.md §8 to CI: `pip-audit`, `npm audit --audit-level=high`, gitleaks, and `manage.py check --deploy` against the non-dev settings. Add `.github/dependabot.yml` for pip, npm and GitHub Actions. Review the Django security settings in `backend/config/` (cookies, CSRF, `DEBUG`, `ALLOWED_HOSTS`, the admin path). Decide on login throttling (TD-04).
+3. **Week 2 onward.** Add the security jobs in ARCHITECTURE.md §8 to CI: `pip-audit`, `npm audit --audit-level=high`, gitleaks, and `manage.py check --deploy` against the non-dev settings. (Dependabot was removed on 23 Nov 2026 by coordinator decision, TD-12.) Review the Django security settings in `backend/config/` (cookies, CSRF, `DEBUG`, `ALLOWED_HOSTS`, the admin path). Decide on login throttling (TD-04).
 4. **Week 3.** Review the registry and evidence-metadata handling. Evidence is metadata only (D-10, resolved).
 5. **Week 4.** Review data flow, access and permissions for readiness and requirement workflows, including unauthorised review and status changes.
 6. **Week 5.** Matching threat review: manipulated inputs, unsafe logging and match-review permissions. Also cover the embedding model proposal (D-11, model TBD): licence, `trust_remote_code` never enabled, only model weights downloaded, Hub telemetry off, no pilot data leaving the machine. Review the size and licences of the `sentence-transformers` and PyTorch dependencies. Confirm that no LLM dependency or configuration has been added (D-20).
@@ -445,7 +461,7 @@ Report: files changed, tests run with results, contract questions, limitations, 
 
 - **Priyanka:** API contract.
 - **Vishal:** schema, repositories, migrations, audit storage.
-- **Alok:** the `engine.run()` interface, provider selection, fallback and failure handling.
+- **Alok:** matching integration interface contract, provider selection, failure handling.
 - **Ajendra:** auth design review, remediation.
 - **Harish:** integration and contract tests.
 - **Adrika:** transitions and permissions.
@@ -460,11 +476,11 @@ Report: files changed, tests run with results, contract questions, limitations, 
    - The URLconf: `/api/v1/` with JSON 404s for unmatched `/api/` paths, the admin path, admin static files and the health endpoint. There is no frontend catch-all, because Next.js serves the UI (TD-09, which supersedes TD-07).
    - Proxy-aware settings from environment variables: `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and `SECURE_PROXY_SSL_HEADER` only behind a trusted HTTPS proxy. Ajendra reviews them.
    - `backend/Dockerfile` and a `docker-compose.yml` (`db`, `backend`, `frontend`) with Vishal and Priyanka.
-   - `.env.example`. It includes `SEMANTIC_PROVIDER=none` and an **empty** `EMBEDDING_MODEL` marked "TBD (D-11)", and has no LLM variables (D-20).
+   - `.env.example`. It includes `EMBEDDING_PROVIDER` (default `none` until D-11 is recorded) and an **empty** `EMBEDDING_MODEL_NAME` marked "TBD (D-11)", and has no LLM variables (D-20).
 2. **Week 2.** The `csrf` (with `ensure_csrf_cookie`), `login` (explicit `csrf_protect`; TD-05), `logout` and `me` endpoints. The `create_platform_admin` management command (TD-08). role and object-level authorisation, the restricted Django admin for user management (`platform_admin` only, `User` model only, path from environment), and validated supplier and product APIs that emit audit events. Generate `docs/api/openapi.yaml`. Gate 1.
 3. **Week 3.** Registry search and filter APIs (using Vishal's queries) and the readiness assessment services with transitions.
 4. **Week 4.** Readiness review and buyer-requirement APIs: completeness gate, versioning, workflow transitions, reviewer actions.
-5. **Week 5.** Match orchestration in `matching/services.py`, following ARCHITECTURE.md §6. It checks the requirement gate, selects the provider from `SEMANTIC_PROVIDER`, and embeds the requirement text when a provider is available. It then loads candidates through Vishal's query, with pgvector similarity when a vector is available, and calls `engine.run()`. It persists the run, results and audit event in one transaction. If the engine raises, the run is stored as `failed` with no results. Disposition API with permissions and traceability. The API rejects `Accepted` for any candidate that is not eligible under the run's criteria version (M7-AC5).
+5. **Week 5.** Match orchestration in `matching/services.py`, following ARCHITECTURE.md §6. It checks the requirement gate, selects the provider from `EMBEDDING_PROVIDER`, and embeds the requirement text when a provider is available. It then loads candidates through Vishal's query, with pgvector similarity when a vector is available, and calls `engine.run()`. It persists the run, results and audit event in one transaction. If the engine raises, the run is stored as `failed` with no results. Disposition API with permissions and traceability. The API rejects `Accepted` for any candidate that is not eligible under the run's criteria version (M7-AC5).
 6. **Week 6.** Opportunity APIs (create only from an accepted disposition, one opportunity per accepted disposition, with transitions), dashboard and audit APIs with access scoping. Feature freeze.
 7. **Week 7.** Fix approved API, authorisation, validation and stability defects.
 8. **Week 8.** API documentation, auth and RBAC notes, environment variables, backend setup and integration notes.
@@ -496,11 +512,10 @@ Do the following:
    structured error format (no stack traces).
    Use DRF SessionAuthentication, IsAuthenticated plus an explicit role permission
    class on every view, and object scoping in get_queryset()/has_object_permission().
-   No permission is BNCS-approved yet (D-09). Put the whole MVP_FEATURES §5 matrix in
-   accounts/policy.py marked UNAPPROVED; never hard-code role checks elsewhere.
-   Implement unmarked entries as recommended and [OPEN] entries in the most
-   restrictive reasonable way; list every policy entry you add or change in the PR.
-   Do not remove UNAPPROVED until D-09 is recorded.
+   BNCS approved the three-role matrix as built (D-09, APR-02, 23 Dec 2026). It lives
+   in accounts/policy.py; never hard-code role checks elsewhere. The old UNAPPROVED
+   marker is removed (PR #179). A new or changed entry needs BNCS approval: mark it UNAPPROVED,
+   choose the most restrictive reasonable option and list it in the PR.
    Auth specifics (ARCHITECTURE.md §5): login view uses csrf_protect; NotAuthenticated
    → 401 not_authenticated; permission denial → 403 permission_denied.
    The backend enforces the rules regardless of what the frontend shows.
@@ -591,40 +606,51 @@ questions for Adrika, next step.
 
 ### C7. Alok Tiwari — AI Matching and Data Intelligence Engineer
 
-**Primary responsibility.** Owns the matching engine: eligibility filters, approved weighted scoring, semantic comparison, explanations, evaluation cases, the rules-only fallback and documented model limitations. The outcome is an explainable, evaluated, replaceable matching pipeline. **AI recommends. Authorised users make every material decision.**
+**Primary responsibility.** Owns the AI matching workstream across both defined layers: the Django matching integration layer (`backend/apps/matching/`) and the FastAPI AI matching engine (`backend/ai_matching/`). C7 owns matching workflow services, request preparation, FastAPI communication, AI matching algorithms, schemas, and AI engine tests, subject to agreed integration contracts. That covers data preprocessing and normalisation, mandatory eligibility evaluation, embedding generation, semantic matching, cosine similarity, approved hybrid scoring, supplier ranking, Python-based explainability, structured API responses, and matching result integration with the existing human-review workflow. **Under D-21 (recorded 30 Nov 2026) the MVP engine is the Baseline v2.2 deterministic rules engine; the embedding, semantic, cosine-similarity and hybrid-scoring parts are not in the MVP and stay switched off.** **BNCS, 8 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)): semantic similarity is not approved (module removed, NEW-29); eligible results are in neutral deterministic order; BNCS, 11 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)): the engine may return Fail for structured, comparable contradictions (CFG-02); missing, expired or discrepant mandatory evidence stays Unknown unless an authorised Reviewer confirms a failure (CFG-01; since APR-43 it applies to one evidence record and the one requirement the Reviewer names); product type is an exact-match gate (built, PR #165); attributes come only from the BNCS-approved dictionary (D-29, NEW-32).** Failures follow D-26 and M6-AC5: the run fails explicitly and no fallback engine of any kind, including a secondary "rules-only fallback", is invoked. **AI recommends. Authorised users make all material decisions (AI must never autonomously approve or reject suppliers).**
 
-**Owns:** the in-process matching package (ARCHITECTURE.md §4, §6):
-
-- `backend/apps/matching/engine/`, pure Python with no Django imports
-- `matching/providers/` (`NullProvider`, `SentenceTransformerProvider`)
-- `matching/criteria/`, the versioned criteria JSON
-- `requirements-semantic.txt` (`sentence-transformers` with CPU-only PyTorch, optional)
-- `docs/ai/`: engine interface, criteria configuration notes, the embedding-model proposal (D-11), evaluation dataset and pack, limitations
+**Owns:**
+- `backend/apps/matching/` (Django integration services and selectors):
+  - `services/`: matching workflow coordination (`matching_client.py` for FastAPI communication, `request_builder.py` for payload assembly, and `result_handler.py` for FastAPI response processing and persistence coordination; it does not independently own or modify database models, migrations, or schema)
+  - `selectors/`: matching selector workflow and integration (`supplier_selector.py`; database query design, candidate queries, query optimization, and schema implementation remain Vishal's responsibility, coordinated with Vishal)
+  - `tests/`: Django-side matching integration and workflow tests (`test_views.py`, `test_services.py`, `test_request_builder.py`, `test_integration.py`)
+  *(Note: All Django models, migrations, database schemas, PostgreSQL tables, pgvector extensions/vector columns, and database-level candidate queries and query optimization remain strictly owned by Vishal. Application DRF endpoints, serializers, and permissions remain owned by Abhishek).*
+- `backend/ai_matching/` (FastAPI AI Matching Engine):
+  - `main.py`: application entry point and lifecycle
+  - `api/`: API routes (`routes/health.py`, `routes/matching.py`) and dependencies (`dependencies.py`)
+  - `schemas/`: structured Pydantic request and response schemas (`supplier.py`, `requirement.py`, `matching_request.py`, `matching_response.py`)
+  - `core/`: application config, constants, domain exceptions (`config.py`, `constants.py`, `exceptions.py`)
+  - `engine/`: core matching algorithms (`eligibility/` for mandatory checks, `semantic/` for similarity logic, `scoring/` for hybrid score calculation, `ranking/` for supplier sorting, `explainability/` for transparent Python-based explanations)
+  - `embeddings/`: embedding generation and preprocessing
+  - `providers/`: local embedding provider abstraction
+  - `tests/`: AI matching algorithm and component unit tests (`test_eligibility.py`, `test_semantic.py`, `test_embeddings.py`, `test_scoring.py`, `test_ranking.py`, `test_explainability.py`)
+- `docs/ai/`: proposed target architecture, API schemas, criteria configuration notes, embedding-model proposal (D-11), evaluation dataset and pack, limitations
 
 **Interfaces.**
 
-- **Abhishek:** the `engine.run()` interface, orchestration, fallback and failure signalling.
-- **Vishal:** candidate data, embedding storage, run and result persistence.
-- **Adrika:** criteria drafts, explanation wording.
-- **Harish:** evaluation and failure tests.
-- **Ajendra:** AI-service threats, data handling.
+- **Abhishek:** Django matching integration, data querysets, human review (M8) and opportunity (M9) hooks, request/response schema alignment.
+- **Vishal:** candidate queries and query optimization, vector column storage (TD-01), `MatchRun` / `MatchResult` database models, migrations, and database schema implementation.
+- **Adrika:** requirement criteria schema (mandatory vs preference distinction), matching UX flow, explanation display requirements.
+- **Priyanka:** matching API consumption, explanation rendering, match-trigger UI.
+- **Harish:** matching test strategy, negative and boundary tests, integration tests across both layers.
+- **Ajendra:** AI-service threat review, input manipulation risks, embedding model vetting (D-11), no LLM check (D-20).
+- **Aryan:** decision tracking (D-03, D-05, D-06, D-11, D-21, TD-11), sprint review coordination.
 
 **MVP tasks, in order:**
 
-1. **Week 1.** Define the `engine.run()` input and output dataclasses, the decision boundary, the evaluation approach and the fallback design (MVP_FEATURES §7, ARCHITECTURE.md §6). Document them in `docs/ai/`.
-2. **Week 2.** Commit the engine package with the dataclasses, `NullProvider` and a stub `run()` that returns fixed example output, plus synthetic test examples. This lets Abhishek and Priyanka integrate early.
-3. **Week 3.** Normalisation of approved fields, quality flags and embedding-ready records. Readiness-rule inputs, supporting Adrika. Start the embedding-model shortlist for D-11, against the criteria in ARCHITECTURE.md §6.
-4. **Week 4.** **Deterministic baseline**: mandatory filters with pass, fail and unknown, plus weighted scoring from versioned criteria JSON. Use `v0-UNAPPROVED.json` placeholder weights until BNCS approves them at Gate 2. Per-criterion explanation output. pytest unit tests that need no database. Write the D-11 model proposal in `docs/ai/` for Ajendra's review, ideally by Gate 2. Aryan records the decision in ARCHITECTURE.md §9.
-5. **Week 5.** **Hybrid matching**, once D-11 is recorded. Add `SentenceTransformerProvider`, which loads the model named by `EMBEDDING_MODEL` locally, with no external API and `trust_remote_code` never enabled. Pass the database-computed pgvector similarity into the engine as a bounded signal. Keep `SEMANTIC_PROVIDER=none` as the default until the evaluation supports turning it on. If D-11 is still open, deliver the provider against a test double and keep the run rules-only. Implement and label the rules-only fallback. Run the evaluation set: expected, false, missed, missing-data, manipulated-input, service-failure and fallback cases. Record the results.
-6. **Week 6.** Final integration, fallback telemetry, match metrics. Lock the configuration. Stop feature expansion.
-7. **Week 7.** Rerun the evaluation, analyse errors, document limitations, freeze rules, weights and model settings.
-8. **Week 8.** AI evaluation pack: rules, weights and model configuration with versions, the dataset with expected outcomes, failure evidence, limitations and recommendations.
+1. **Week 1.** Define API and schema contracts between the Django matching layer (`apps/matching/`) and the FastAPI AI engine (`ai_matching/`). Document the 9-step matching pipeline and component boundaries in `docs/ai/`.
+2. **Week 2.** Scaffolding of both layers: Django `apps/matching/` (workflow services and selector skeletons) and FastAPI `ai_matching/` (FastAPI app, routes, health endpoint, Pydantic schemas). Early contract tests to verify mock communication.
+3. **Week 3.** Data preprocessing and normalisation. Selection logic (`selectors/supplier_selector.py`) and request builder (`services/request_builder.py`). Embedding-ready data formats. Embedding model shortlist for D-11.
+4. **Week 4.** Mandatory eligibility evaluation engine (`engine/eligibility/`) with hard gates (fail = excluded, unknown != pass; criteria examples such as category, MOQ, certifications, capacity are illustrative pending formal BNCS approval under D-03). Weighted scoring engine (`engine/scoring/`) with `v0-UNAPPROVED.json` placeholder weights (pending BNCS approval under D-05/D-06). Unit tests for eligibility and scoring. Propose embedding model (D-11) in `docs/ai/`.
+5. **Week 5 (replanned into Week 6 by D-21).** Re-base the engine on the v2.2 §9.2 rule sequence and §9.3 result logic: per-criterion Pass / Unknown / Fail, ELIGIBLE / INFORMATION_REQUIRED / NOT_ELIGIBLE, preferences as Met X of Y, no weights or percentages, category fit always evaluated. Deterministic Python explainability (v2.2 §9.4). D-26 failure behaviour: raise an error with a reference, never partial results, never a fallback engine. Bump the contract version and integrate with Django `services/matching_client.py`. Semantic code paths stay off.
+6. **Week 6.** Telemetry, configuration lock, evaluation dataset execution. Feature freeze.
+7. **Week 7.** Evaluation analysis, edge-case and failure testing, documented limitations, UAT defect fixes.
+8. **Week 8.** AI evaluation pack, limitations brief, handover documentation, demo runbook.
 
-**Must not decide alone.** Criteria, weights, the semantic weight, readiness rules or regulatory interpretation (BNCS approves). The embedding model: propose it, but it is recorded only through a §9 entry with Ajendra's review (D-11). Until then, **never write a model name into code, defaults or examples.** Do not switch to an external AI or embedding API, another embedding library, or a vector store other than pgvector without an ARCHITECTURE.md §9 entry. Do not add an LLM, LLM SDK or prompt (D-20 is TBD and needs BNCS approval). Pilot data must never leave the environment. Never let semantic similarity override a mandatory failure, auto-approve suppliers, create opportunities, or present scores as certainty or accuracy beyond the evaluation evidence. Explanations are deterministic templates built from criterion results.
+**Must not decide alone.** Criteria, weights, the semantic weight, readiness rules or regulatory interpretation (BNCS approves under D-03, D-05, D-06; criteria examples are illustrative until approved). Category-specific technical attributes (D-29: propose them with Adrika, BNCS approves, implement nothing unspecified). Candidate-inclusion rules (decided: CFG-05). The embedding model is **TBD / pending confirmation** (D-11; propose it with Ajendra's review, but never hardcode a model name). Vector storage design is **proposed / pending confirmation** with Vishal (TD-01). Runtime and deployment configuration of FastAPI relative to Django is **a separate Compose service, approved with the stack** (TD-11, D-01). D-21 is decided: semantic matching and weighted scoring are **not** in the MVP; the v2.2 rules engine is. M6-AC5 prohibits a secondary "rules-only fallback"; it does not prohibit the rules-only engine. Do not assign database model, migration, or table ownership away from Vishal. Do not switch to an external AI or embedding API, another embedding library, or a vector store other than pgvector without an ARCHITECTURE.md §9 entry. Do not add an LLM, LLM SDK or prompt (D-20 is TBD and needs BNCS approval). Pilot data must never leave the environment. Never let semantic similarity override a mandatory failure, auto-approve suppliers, create opportunities, or present scores as certainty. **AI must never autonomously approve or reject suppliers.** Explanations are deterministic Python-based breakdowns built from actual criterion results.
 
-**Evidence before done.** Unit tests cover each filter outcome (pass, fail, unknown), scoring, ordering ties, empty candidates, fallback and malformed input. The evaluation results file records model and configuration versions. The contract matches what Abhishek calls.
+**Evidence before done.** Unit tests in `ai_matching/tests/` cover eligibility filters (pass, fail, unknown as insufficient data), the v2.2 worked examples A–C, ordering ties, empty candidates, and engine failure without partial output (D-26). Integration tests in `apps/matching/tests/` verify Django-to-FastAPI request building, client communication, response validation, and persistence coordination. The evaluation results file records model and configuration versions.
 
-**Definition of Done.** Shared DoD, plus: every change to rules, weights, model or prompts is recorded in `docs/ai/` with its version, and reviewed by Adrika, Harish and Ajendra (manual §6).
+**Definition of Done.** Shared DoD, plus: the M6 acceptance criteria (M6-AC1 to M6-AC7, as corrected by D-21 and D-26) and v2.2 AC-13 to AC-18 satisfied; architecture and contracts documented in `docs/ai/`; reviews completed with Abhishek, Adrika, Harish and Ajendra (manual §6).
 
 **Build prompt:**
 
@@ -633,34 +659,43 @@ Role: Alok Tiwari | AI Matching and Data Intelligence Engineer
 
 Read AGENTS.md, docs/MVP_FEATURES.md (§7 matching process, M6, M7) and
 docs/ARCHITECTURE.md (§6) first.
-I own backend/apps/matching/engine/, providers/, criteria/ and docs/ai/. AI recommends; authorised humans decide.
-Rules, weights and criteria require BNCS approval.
+I own backend/apps/matching/ matching workflow services and selectors (supplier_selector.py
+integration; query optimization by Vishal), backend/ai_matching/ (FastAPI AI matching engine),
+and docs/ai/. AI recommends; authorised humans decide. AI must never autonomously approve or reject suppliers.
+All database models, migrations, PostgreSQL tables, pgvector columns and candidate query optimization
+are strictly owned by Vishal; DRF endpoints coordinate with Abhishek.
+Rules, weights and criteria require BNCS approval (criteria examples are illustrative until D-03 approval).
 
-Task: <describe, e.g. "implement the deterministic eligibility filter and weighted score baseline">
+Task: <describe, e.g. "implement the mandatory eligibility evaluation and hybrid scoring in ai_matching">
 
 Do the following:
-1. Inspect matching/engine/, docs/ai/ and Vishal's models first. The engine is pure
-   Python (dataclasses in, dataclasses out); it must not import Django or touch the DB.
-2. Pipeline order is fixed: gate → mandatory filters (pass/fail/unknown; unknown is not
-   a pass) → approved weighted score → optional bounded semantic signal → explanation +
-   warnings. Rules-based matching is the baseline and must work on its own.
-   Semantic similarity can never override a mandatory failure.
-3. Load criteria/weights from versioned configuration; mark placeholders UNAPPROVED and
-   include the config version in every output.
-4. Always support rules-only mode; label it in the output. Return explicit errors for
-   invalid input or internal failure — never partial results presented as complete.
-5. Explanations are deterministic templates from criterion results (no LLM; D-20 is
-   TBD). Semantic similarity uses the provider interface only: NullProvider or
-   SentenceTransformerProvider (sentence-transformers, local). The embedding model is
-   TBD (D-11): read it from EMBEDDING_MODEL and never hard-code or default a model name.
-   Any provider error or unset model → rules-only, labelled.
-6. Add unit tests and evaluation cases (expected, false, missed, missing-data,
-   manipulated input, failure, fallback); run them and report actual results without
-   overstating accuracy.
+1. Respect the two-component boundary: backend/apps/matching/ coordinates Django data
+   retrieval, persistence and workflow; backend/ai_matching/ handles AI matching logic,
+   embeddings, similarity, scoring, ranking and explainability.
+2. Pipeline (D-21, Baseline v2.2 §9.2): requirement gate → category → specification →
+   quantity/capacity → MOQ → lead time → evidence → commercial → export/language. Any
+   confirmed Fail → NOT_ELIGIBLE; else any Unknown → INFORMATION_REQUIRED; else ELIGIBLE.
+   Preferences only as Met X of Y. No weights, scores or confidence percentages.
+3. Failure (D-26, M6-AC5): if deterministic rule evaluation cannot complete, return an
+   error with a reference and no results; Django marks the run Failed, keeps the input and
+   rules versions, audits it and allows an authorised retry. Never invoke a fallback or
+   alternative engine, never bypass a rule, never produce an eligibility result or disposition.
+4. Load rules from versioned configuration and include the rules version in every output.
+   Semantic similarity is not approved (BNCS, 8 Dec 2026; D-28) and D-11 is closed: add no
+   embedding, similarity or vector code. Order eligible results neutrally (never by
+   preference count). Apply the BNCS directions CFG-01 to CFG-12
+   (docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md): Fail only for structured,
+   comparable contradictions; a mandatory-evidence failure needs a Reviewer and reaches one requirement (APR-43);
+   never convert units, periods or countries; evaluate only prefiltered candidates (CFG-05).
+   Attribute keys come only from the BNCS-approved dictionary (D-29).
+5. Explanations are deterministic Python logic from criterion results (no LLM; D-20 is
+   TBD). Never hard-code or default an embedding or LLM model name.
+6. Add unit tests in ai_matching/tests/ and integration tests in apps/matching/tests/; run
+   them and report actual results without overstating accuracy.
 7. Keep the model replaceable behind the provider interface; no LLM or LLM framework
    (e.g. LangChain), no vector store other than pgvector, no external API, never
-   trust_remote_code. Run `pytest` for the engine and report actual results.
-Report: files changed, contract changes (notify Abhishek/Vishal), tests and evaluation
+   trust_remote_code.
+Report: files changed, schema/contract changes (notify Abhishek/Vishal), tests and evaluation
 results, limitations, next step.
 ```
 
@@ -687,7 +722,7 @@ results, limitations, next step.
 2. **Week 2.** Set up the CI test jobs (ARCHITECTURE.md §8) and the `e2e/` Playwright project. Automate smoke, authentication, CRUD, permission, validation and API tests. Include: login without a CSRF token is rejected; an expired or absent session returns 401 `not_authenticated`; a role denial returns 403 and the UI keeps the session; a refresh on a deep route loads the page from the Next.js server; an unknown `/api/` path returns Django's JSON 404 through the Next.js rewrite, not a Next.js page. Log defects. Gate 1 evidence.
 3. **Week 3.** Expand functional, API, permission and regression tests for the registry and readiness.
 4. **Week 4.** Boundary, workflow-transition, permission and deterministic-scoring tests.
-5. **Week 5.** Matching tests: expected, false, missed, missing-data, manipulated-input, service-failure and fallback cases (with Alok and Ajendra). Include the rules-only run with `SEMANTIC_PROVIDER=sentence_transformers` and no usable model.
+5. **Week 5.** Matching tests: expected, false, missed, missing-data, manipulated-input, service-failure and fallback cases (with Alok and Ajendra). Under D-21 and D-26 the MVP path is the v2.2 rules engine: test the worked examples A–C and a controlled engine failure (run `Failed`, versions kept, audit event with error reference, safe message, authorised retry, no results, no fallback engine, no disposition).
 6. **Week 6.** Automate the full priority journey E2E and publish the **feature-freeze quality baseline**.
 7. **Week 7.** Lead UAT with Adrika, run regression and retests, prepare the QA recommendation.
 8. **Week 8.** Final QA report, traceability, defect status, UAT record and the repeatable demo script.
@@ -745,7 +780,7 @@ Role: Priyanka Singh | Frontend Web and Client-Side Integration Engineer
 3. **Never infers a role** from a Git username, email, commit author, machine name or file being edited. If no role is given and the task changes files, it asks once which role applies. Read-only questions about the project need no role.
 4. If a task crosses workstreams, it names the other owners and interfaces involved, limits its changes to the active role's area, and writes down what each other owner needs to do. It does not quietly implement their part.
 5. Takes on one role per session. To switch, the user states a new role explicitly.
-6. Writes daily-report entries only in the active member's own file in `docs/daily-reports/`, and only from verifiable facts (`docs/daily-reports/README.md`, *Using an AI coding agent*).
+6. Writes weekly reports only in the active member's own file in `docs/daily-reports/`, and only from verifiable facts (`docs/daily-reports/README.md`, *Using an AI coding agent*).
 
 ---
 
@@ -761,7 +796,7 @@ Every agent follows these steps for every task:
 6. **Add or update** the tests and documentation affected.
 7. **Run** the available checks (lint, type-check, tests, migrations) and record the **actual** results.
 8. **Summarise** what changed, what was tested and its result, what is incomplete or assumed, and the next integration step and who owns it.
-9. **Record** the day's outcome in the member's own daily report (§B rule 15), when the member asks for it. Separate completed work from planned work, and do not claim anything that step 7 did not actually show.
+9. **Record** the week's outcome in the member's own weekly report (§B rule 15), when the member asks for it. Separate completed work from planned work, and do not claim anything that step 7 did not actually show.
 
 ---
 
@@ -787,3 +822,43 @@ A task is done only when **all** of these are true. Writing the code is not enou
 | Critical | Must be closed before acceptance. |
 | High | Must be closed, or have an approved, documented workaround. |
 | Medium / Low | Must stay visible in the defect or limitation register. |
+
+---
+
+## G. Fixing a member's issues from ISSUES.md
+
+[`ISSUES.md`](ISSUES.md) lists every verified open issue, grouped under one section per member (`## Aryan Ghai`, `## Abhishek Kumar`, and so on). Each issue has an ID, a severity, a **Status** line and checkbox acceptance criteria. Aryan maintains the file and re-verifies it weekly (§C1 task 8).
+
+**Trigger.** Any of these asks the agent to work through one member's list:
+
+```
+Role: <Name> | <Role>
+Fix my issues in ISSUES.md
+```
+```
+@role: <alias>
+@issues: fix
+```
+```
+Fix the ISSUES.md issues for <member>   (only together with that member's Role: line)
+```
+
+**What the agent does:**
+
+1. **Activates the member's role** under §D. The `Role:` line or alias must be given explicitly; the agent never picks the member from a Git identity. Fixing issues does not widen the role: §B, §C limits and "must not decide alone" still apply.
+2. **Syncs and branches.** Fetches `origin`, branches from the latest `origin/main` as `<area>/issues-<first-name>-<yyyy-mm-dd>`, and reads that member's whole section in `ISSUES.md`.
+3. **Re-verifies before fixing.** Checks each issue against current code. An issue already fixed elsewhere is marked `Resolved` with the PR or commit that fixed it; it is not "fixed" twice.
+4. **Fixes in severity order** (Critical → High → Medium → Low). For each issue it implements the smallest change inside the member's own area, adds or updates the tests named in its acceptance criteria, and runs them.
+   - **Blocked** issues (a `D-xx` still open, or work owned by someone else) are skipped. The agent notes what it needs and from whom.
+   - **Shared** issues: the agent does only this member's part and writes down what the co-owners still have to do.
+   - Business decisions are never made to unblock an issue (§B rule 12).
+5. **Updates `ISSUES.md` in the same PR, only in this member's section.** For each issue it changes the `**Status:**` line to one of:
+   - `Resolved in PR #<n> (<yyyy-mm-dd>)`, with every acceptance checkbox ticked and evidence noted (command → result);
+   - `Partly resolved in PR #<n> (<yyyy-mm-dd>)`, naming what remains;
+   - `Open — <reason it was not fixed>` or `Blocked — <decision or owner>`.
+   It never edits another member's section. If it finds a new problem elsewhere, it lists it in the PR description for Aryan to add.
+6. **Raises one PR** titled `fix(<area>): resolve ISSUES.md items for <Full Name> (<IDs>)`. The description uses the §B template and adds an **Issues** table (ID, outcome, evidence). The reviewer is the reviewer named on each issue (Ajendra for security issues). Critical issues are never self-approved.
+   - **Exception: formatting-only and tooling-only issues** (for example NEW-19: `ruff check --fix`, `ruff format`, version pins) go in a **separate PR** titled `chore(<area>): <issue ID> formatting only`, containing no logic change, so that §B rule 5 holds and the logic PR stays reviewable. Raise the logic PR first if both touch the same files, then rebase the formatting PR on it. Each PR updates the `ISSUES.md` status of its own issues.
+7. **Reports truthfully** (§B rule 13). An issue is `Resolved` only if its acceptance checks were run and passed in this session. Anything untested stays `Partly resolved` or `Open`.
+
+**After merge.** At the weekly re-audit Aryan moves `Resolved` entries into the closed log at the end of `ISSUES.md` (one line each, with the PR) and updates the summary table, the [issue register](docs/governance/REGISTERS.md#3-issue-register) and any linked risk or decision.
