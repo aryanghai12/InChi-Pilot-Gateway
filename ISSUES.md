@@ -107,7 +107,7 @@ No open issue as primary owner (NEW-06 closed 23 Dec).
 - Restore evidence (R10, ISSUE-032; PRs #176, #190): restore and triggers after restore confirmed. `F2` rollback shown on PostgreSQL in CI (`test_requirement_snapshot.py::test_audit_failure_stores_neither_the_run_nor_its_link`; corrected 26 Dec after Aryan's review). Closure is for BNCS.
 - TD-14: `database/` is kept. `test_sec_36` now checks the live application restore evidence in `docs/data/`; `database/requirements.txt` stays in the `pip-audit` loop.
 - ISSUE-028: security review and browser CSP check complete (register §5, 21 Dec); the checkbox in Priyanka's section is for her or Aryan to tick.
-- `main` ruleset (NEW-41): retested 26 Dec, enforced (1 approval, stale approvals dismissed, branch up to date, nine required CI and security checks, no force push or deletion). The bypass list is not visible through the public API; Aryan to confirm.
+- `main` ruleset (NEW-41): retested 26 Dec, enforced (1 approval, stale approvals dismissed, branch up to date, nine required CI and security checks, no force push or deletion). Bypass list empty (confirmed by Aryan, 26 Dec).
 
 **To do now:** get PR #195 merged (updated with `main` on 26 Dec; needs Aryan's new review).
 
