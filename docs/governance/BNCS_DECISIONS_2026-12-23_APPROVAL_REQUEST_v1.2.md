@@ -172,6 +172,12 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 - **Condition 2:** set. GitHub now requires one approval, nine passing checks and an up-to-date branch. Ajendra still has to verify it.
 - **Condition 9:** Ajendra reviewed the evidence on 25 December and confirmed the restore and the triggers after restore ([PR #184](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184), register entry in PR #195). Ajendra named one gap, a rollback test not run on PostgreSQL. CI does run it on PostgreSQL 17, so the register text needs a correction. BNCS decides whether R10 closes.
 
+**Update later on 26 December** (`main` at `6a9f4a4`):
+
+- **Condition 2:** Ajendra retested the ruleset: enforced (NEW-41 closed).
+- **Condition 3:** Adrika confirmed the APR-20 wording. BNCS has not approved it yet.
+- **Condition 9:** Ajendra corrected the register text in PR #195, which is still open.
+
 What each member does next is in [INTEGRATION_PLAN §9](INTEGRATION_PLAN.md#9-what-each-member-does-next).
 
 ## 6. Verification for this record

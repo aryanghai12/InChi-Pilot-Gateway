@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai, Technical Project Coordinator |
-| **State** | **Interim, 25 December 2026**, `main` at `14980b1`. No pack is complete or accepted. |
+| **State** | **Interim, 26 December 2026**, `main` at `6a9f4a4`. No pack is complete or accepted. |
 | **Requirement** | M11-AC6 to M11-AC11; closure conditions 12 and 14 ([23 Dec record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §5) |
 | **Final version** | After the final commit, the live demonstration and UAT. The build is then tagged `v0.1-pilot`. The tag does not exist yet. |
 
@@ -47,7 +47,7 @@
 | Matching contract | [MATCHING_CONTRACT](../ai/MATCHING_CONTRACT.md) | Filed |
 | Evaluation pack | [EVALUATION_PACK](../ai/EVALUATION_PACK.md) | Interim. Final version waits for APR-14 and the final commit (NEW-42) |
 | Test report | [TEST_REPORT_v1.3](../ai/TEST_REPORT_v1.3.md) | Filed |
-| Handover notes and limitations | [HANDOVER](../ai/HANDOVER.md) | Update: §6 and §8 describe the APR-43 rule before it was built |
+| Handover notes and limitations | [HANDOVER](../ai/HANDOVER.md) | Filed (updated in PR #196) |
 | Attribute dictionary | [v0.9](../source-documents/InChi_Attribute_Dictionary_v0.9_REVISED.pdf), [v0.9.2 technical sign-off](../ai/TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md) | Not approved (APR-14). The v0.9.2 file is missing |
 
 ## Pack 4. Security (Ajendra; verified by Abhishek, Vishal and Aryan)
@@ -59,7 +59,7 @@
 | Data classification | [DATA_CLASSIFICATION](../security/DATA_CLASSIFICATION.md) | Filed |
 | Access matrix | [ACCESS_CONTROL_MATRIX](../security/ACCESS_CONTROL_MATRIX.md) | Update: some text still calls D-22 open |
 | Remediation register | [REMEDIATION_REGISTER](../security/REMEDIATION_REGISTER.md) | Update for the engine token is in PR #195 |
-| Residual-risk statement | [RESIDUAL_RISK_STATEMENT](../security/RESIDUAL_RISK_STATEMENT.md) | R6 and R10 updates are in PR #195; the R10 text needs a correction. Not signed |
+| Residual-risk statement | [RESIDUAL_RISK_STATEMENT](../security/RESIDUAL_RISK_STATEMENT.md) | R6 and corrected R10 updates are in PR #195. Not signed |
 | Final scans and attestation | — | Missing: wait for the final commit |
 
 ## Pack 5. QA and UAT (Harish; verified by Aryan and Adrika)

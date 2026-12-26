@@ -40,7 +40,7 @@ The seeded runs, including the Eligible example, are **stored examples**, not li
 | 2 | Analyst | Create a supplier, complete it, and add a cumin seeds product | Both saved |
 | 3 | Analyst | Add evidence to the product and record its condition | The condition is shown. No "Verified" badge |
 | 4 | Analyst | Create a readiness assessment for that product. Try to submit it with a required answer missing | Submit is blocked and the missing item is named |
-| 5 | Analyst | Complete the answers and submit. **Answer CR-05** and check that no linked evidence is expired or disputed | State is Submitted. The system does not check these two points at review (NEW-44, NEW-45) |
+| 5 | Analyst | Complete the answers and submit. **Answer CR-05** and check that no linked evidence is expired or disputed | State is Submitted. The system does not check these two points at review (NEW-44, NEW-45; decision APR-47) |
 | 6 | Reviewer | Review it and record *Ready for Matching* with a reason | Review Complete |
 | 7 | Analyst | Create a cumin seeds requirement. Add a mandatory evidence item with its level and the declaration answer. Mark it ready | Ready for Matching |
 | 8 | Analyst | Run matching | A completed run. Results are grouped, with a reason for each finding. A black pepper product is *Not Eligible* because the product type differs |

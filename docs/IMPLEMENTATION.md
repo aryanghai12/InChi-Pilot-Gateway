@@ -4,7 +4,7 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 
 | | |
 |---|---|
-| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for `main` at `14980b1`: the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181), rules `v2.2-rules-r5` and new test results. |
+| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for `main` at `14980b1`: the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181), rules `v2.2-rules-r5` and new test results. **Updated 26 December 2026** for `main` at `6a9f4a4`: backend Ruff in CI (PR #197) and new test results. |
 | **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run by Aryan in December. In November the full stack built and all four services became healthy. Test results are in §6. |
 | **Owner** | Aryan Ghai (integration and setup guide). Reviewers: Abhishek, Priyanka, Alok, Harish. |
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
@@ -381,7 +381,7 @@ Every page except `opportunities` calls a live endpoint. `opportunities` has no 
 
 ## 6. Running tests and quality checks
 
-Results recorded on 25 Dec 2026 (`main` at `14980b1`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
+Results recorded on 26 Dec 2026 (`main` at `6a9f4a4`, SQLite) are shown, unless a line gives another date, so you can tell whether your run matches.
 
 ### 6.1 Backend (Django apps)
 
@@ -389,7 +389,7 @@ From `backend/` with the virtual environment active. To use SQLite, set `USE_SQL
 
 ```bash
 SECRET_KEY=local-test USE_SQLITE=True python -m pytest --ds=config.settings apps
-# 25 Dec: 518 passed, 14 skipped, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
+# 26 Dec: 521 passed, 14 skipped, with REQUIRE_ENGINE_TESTS=1 set (without it, tests that need the engine package may be skipped)
 ```
 
 PowerShell: `$env:SECRET_KEY="local-test"; $env:USE_SQLITE="True"; python -m pytest --ds=config.settings apps`
@@ -399,14 +399,15 @@ Other checks:
 ```bash
 python manage.py check                                # no issues
 python manage.py makemigrations --check --dry-run     # "No changes detected"
-ruff check .                                          # 26 Dec: clean (PR #192, Ruff 0.17.3); CI checks only ../e2e
+ruff check .                                          # 26 Dec: clean (Ruff 0.17.3)
+ruff format --check .                                 # 26 Dec: clean; CI runs both (PR #197)
 ```
 
 ### 6.2 Matching engine
 
 ```bash
 python -m pytest ai_matching/tests
-# 25 Dec: 204 passed
+# 26 Dec: 206 passed
 ```
 
 ### 6.3 Frontend
@@ -434,7 +435,7 @@ gitleaks detect --source . --verbose        # needs gitleaks installed
 
 ### 6.6 What CI runs
 
-On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, all of `pytest apps`, the engine suite and the QA suites in `e2e/backend/` on PostgreSQL; an OpenAPI drift check; the `database/` demand tests; Ruff on `e2e/` only; and Playwright smoke (PR #121). `security.yml` runs gitleaks, npm audit, pip-audit, bandit and `check --deploy`. Ruff on `backend/` is not in CI (ISSUE-045). Since 26 Dec GitHub blocks a merge when a required check fails (NEW-41).
+On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build; backend `check`, `makemigrations --check`, all of `pytest apps`, the engine suite and the QA suites in `e2e/backend/` on PostgreSQL; an OpenAPI drift check; the `database/` demand tests; Ruff on `e2e/`; Ruff lint and format on `backend/` (PR #197); and Playwright smoke (PR #121). `security.yml` runs gitleaks, npm audit, pip-audit, bandit and `check --deploy`. Since 26 Dec GitHub blocks a merge when a required check fails (NEW-41).
 
 ---
 
@@ -448,7 +449,7 @@ Be clear about what is and is not working, so nobody demos something that cannot
 - **Scope:** Agriculture & Food (`AGRICULTURE_FOOD`) only, with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`).
 - **Limitation:** no product attribute is approved yet (D-29, APR-14), so every specification comes out as Unknown, and live results are *Information Required* or *Not Eligible*. The *Eligible* example in `seed_demo` is a stored fixture, not a live result.
 - **Evidence:** a Reviewer-confirmed failure applies to the one requirement the Reviewer names. A document with a confirmed failure never satisfies a criterion; another document of that type is judged on its own (APR-43, [25 Dec record](governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)).
-- **Not built:** the 90-day limit and tested lot for laboratory reports (NEW-40, after APR-14), and the checks before Ready for Matching (NEW-44, NEW-45).
+- **Not built:** the 90-day limit and tested lot for laboratory reports (NEW-40, after APR-14), and the checks before Ready for Matching (NEW-44, NEW-45, after APR-47).
 - **Not shown yet:** a live demonstration of the full journey on the Compose stack.
 
 ---

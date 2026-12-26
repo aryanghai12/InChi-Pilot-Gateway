@@ -13,22 +13,23 @@ _The approved programme ended on 18 December. This report covers the closure wor
 **Completed**
 - Recorded the BNCS responses of 21 and 23 December, filed the final decision record v1.2, and brought the registers, plan and main documents up to date - merged 24 Dec - evidence: PR #143, [23 Dec record](../governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md).
 - Recorded the three APR-43 clarifications approved on 25 December, decision TD-14 (amended on 25 December to keep `database/` as a project record) and the engine-token setup steps - in review - evidence: PR #184, [25 Dec record](../governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md).
-- Re-checked every open issue on `main`, last at `14980b1`: closed nine, added NEW-45 to NEW-48 - in review - evidence: PR #184, [ISSUES.md](../../ISSUES.md).
+- Re-checked every open issue on `main`, last at `6a9f4a4` on 26 Dec: closed 15, added NEW-45 to NEW-48 - in review - evidence: PR #184, [ISSUES.md](../../ISSUES.md).
 - Wrote the [handover index](../governance/handover-index.md), [runbook](../governance/demo-runbook.md), [known limitations](../governance/known-limitations.md), [Phase 2 backlog](../governance/phase-2-backlog.md) and interim [final report](../governance/final-report.md) - drafted, in review - evidence: PR #184.
-- Prepared the next [decision request](../governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) - drafted, not sent. Applied Adrika's comments and added the counting rule for readiness history.
+- Prepared the next [decision request](../governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) - ready, not sent. Applied Adrika's comments and added the counting rule for readiness history. On 26 Dec Adrika confirmed Annex A and gave the wording for item 4.
 
 **Meetings, reviews and coordination**
 - Reviewed team PRs from #158 (22 Dec) to #193 (25 Dec); all are merged - evidence: review comments on each PR. Changes were requested on #168, #178, #183 and #190 before approval.
-- Reviewed PR #195 (security retests) on 25 Dec and asked for a correction of its R10 text - still open.
-- Approved PR #121 on 25 Dec, after its merge, so that it has an independent review - NEW-41.
+- Reviewed PR #195 (security retests) on 25 Dec and asked for a correction of its R10 text. Ajendra corrected it on 26 Dec; my second review is still to do.
+- Approved and merged PRs #196, #197 and #198 on 26 Dec.
+- Approved PR #121 on 25 Dec, after its merge, so that it has an independent review. Set the `main` rules on 26 Dec: one approval, nine required checks and an up-to-date branch. Ajendra retested them the same day - NEW-41, closed.
 
 **In progress**
 - BNCS answers still open - NEW-03.
-- `main` branch settings - NEW-41 - one approval, nine required checks and up-to-date branches are set (26 Dec); waiting for Ajendra's confirmation.
 - Governance pack - M11-AC5, M11-AC11 - final versions follow the live demonstration and UAT.
 
 **Tests and validation**
 - 25 Dec, `main` at `14980b1` (SQLite, `REQUIRE_ENGINE_TESTS=1`): backend apps -> 518 passed, 14 skipped; `pytest ai_matching/tests` -> 204 passed; QA suites in `e2e/backend` -> 306 passed, 7 skipped; `vitest run` -> 108 passed; typecheck and lint -> clean; `makemigrations --check --dry-run` -> no changes.
+- 26 Dec, `main` at `6a9f4a4`, CI on PostgreSQL: backend apps -> 535 passed; engine -> 206 passed; QA suites -> 308 passed, 5 skipped; Vitest -> 108 passed; backend Ruff -> clean.
 - Test run on `complete-review/` -> accepts Ready for Matching with CR-05 blank and with expired or disputed evidence (NEW-44, NEW-45).
 - Docker Compose stack, Playwright and live screens not run.
 
@@ -38,8 +39,8 @@ _The approved programme ended on 18 December. This report covers the closure wor
 - Weekly reports: Adrika Weeks 5 to 8, Priyanka Week 8 - NEW-08.
 
 **Next week**
-- Send the decision request after Adrika's final yes to Annex A and to the question in item 4 - NEW-03, NEW-45.
-- Have Ajendra confirm the `main` settings - NEW-41.
+- Send the decision request to BNCS - NEW-03.
+- Review PR #195 again.
 - Rehearse the runbook with Harish - M11-AC4.
 
 ## Week 8 - 14-18 December 2026

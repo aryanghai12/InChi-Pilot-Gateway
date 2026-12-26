@@ -5,8 +5,8 @@
 | **From** | Adrika T Kumar, Product UX and Commercial Workflow Analyst |
 | **Received** | 26 December 2026, recorded by Aryan Ghai |
 | **Basis** | [Baseline v2.2](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §§6 and 7 |
-| **Status** | Clarification of the approved baseline. **Not a new BNCS decision.** It adds no blocking rule. |
-| **Used by** | [ISSUES.md](../../ISSUES.md) NEW-45, item 4 of the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) |
+| **Status** | **Complete.** Clarification of the approved baseline, confirmed by Adrika on 26 December 2026 (§4). **Not a new BNCS decision**, and it needs none. It adds no blocking rule. |
+| **Used by** | [ISSUES.md](../../ISSUES.md) NEW-45, item 4 (APR-47, proposed) of the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) |
 
 ## 1. Text as received
 
@@ -80,8 +80,20 @@ Read by Aryan on 26 December. The 18 rows and the nine conditions agree with §�
 | CR-17 | Unknown is allowed, but may block a requirement with mandatory delivery terms |
 | CR-18 | Submission is blocked until the contributor confirms it |
 
-## 3. What this settles, and what is still open
+## 3. What this settles, and what is a separate decision
 
 **Settled:** no criterion needs a document in every case. CR-02, CR-03, CR-04 and CR-11 depend on a condition. The document for CR-05 is optional.
 
-**Still open:** when an expired or disputed document stops Ready for Matching. AC-07 speaks of "an expired mandatory document", and §6.2 of an "unresolved mandatory discrepancy". The list names no document that is always mandatory, and it does not say when one becomes mandatory. The backend check cannot be built until this is answered. The question is in item 4 of the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md). Until then the Reviewer checks expiry dates and discrepancies by hand.
+**Separate decision (APR-47, proposed):** when an expired or disputed document stops Ready for Matching. AC-07 speaks of "an expired mandatory document", and §6.2 of an "unresolved mandatory discrepancy", but v2.2 does not say when a document is mandatory. This is a policy question for BNCS, not a gap in this list. Adrika's proposed wording is in item 4 of the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md). The backend check waits for the answer. Until then the Reviewer checks expiry dates and discrepancies by hand.
+
+## 4. Confirmation by Adrika, 26 December 2026
+
+Received by Aryan. Text as received; the recommendation for item 4 is quoted in full in the decision request.
+
+> I confirm the revised Annex A wording for APR-20. It reflects the approved matching direction, including deterministic mandatory checks, neutral ordering, no scoring or ranking, and human Reviewer authority.
+>
+> I also confirm that the NEW-45 criterion-wise evidence list recorded in the repository accurately represents my Product/UX clarification based on Baseline v2.2.
+>
+> For Item 4 (APR-47), please use my recommendation above as the proposed decision wording for BNCS confirmation.
+>
+> My confirmation covers the wording and evidence clarification, not acceptance of the implemented build or UAT.

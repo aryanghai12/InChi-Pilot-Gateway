@@ -4,7 +4,7 @@
 |---|---|
 | **For** | BNCS Product Authority and Programme Sponsor (to be named) |
 | **Prepared by** | Aryan Ghai, Technical Project Coordinator |
-| **Date** | 25 December 2026, `main` at `14980b1` |
+| **Date** | 26 December 2026, `main` at `6a9f4a4` |
 | **State** | **Interim.** The final version follows the live demonstration, UAT and the BNCS decision. |
 
 ## Summary
@@ -30,23 +30,23 @@ BNCS needs to decide three things first: the extension and its end date, the att
 ## What is missing
 
 - **Live Eligible results.** They need the approved dictionary (APR-14).
-- **Rules still to settle:** checks before Ready for Matching (NEW-44, NEW-45), and how earlier readiness outcomes are counted (NEW-35).
+- **Rules still to settle:** checks before Ready for Matching (APR-47, proposed; NEW-44, NEW-45), and how earlier readiness outcomes are counted (NEW-35).
 - **Evidence:** live demonstration by hand, UAT, the final regression and the final security scans.
 - **Documents:** the Product and UX pack with the user guide, the final evaluation pack, the final security and QA reports.
 
 The full lists are in the [known limitations](known-limitations.md), [ISSUES.md](../../ISSUES.md) and the [handover index](handover-index.md).
 
-## Test results, 25 December 2026
+## Test results, 26 December 2026
 
 | Check | Result |
 |---|---|
-| Backend | 518 passed, 14 skipped |
-| Matching engine | 204 passed |
-| QA suites across components | 306 passed, 7 skipped |
+| Backend | 535 passed |
+| Matching engine | 206 passed |
+| QA suites across components | 308 passed, 5 skipped |
 | Frontend | 108 passed; type check and lint clean |
 | CI and Security CI on `main` | Passed |
 
-The first four were run on Windows with SQLite; CI uses PostgreSQL. Harish also ran the stack with Docker Compose on `da3e179`: PostgreSQL QA tests, browser tests and an automated rehearsal of the journey passed ([QA record](../qa/closure-2026-12-25.md)). Nobody has yet done the full journey by hand on the screens.
+These are the CI results on `main`, with PostgreSQL. Harish also ran the stack with Docker Compose on `da3e179`: PostgreSQL QA tests, browser tests and an automated rehearsal of the journey passed ([QA record](../qa/closure-2026-12-25.md)). Nobody has yet done the full journey by hand on the screens.
 
 ## Gates
 

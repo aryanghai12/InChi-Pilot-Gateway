@@ -39,7 +39,7 @@ Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
 ## Current status
 
-Position on **25 December 2026**, `main` at `14980b1`: the matching journey is built end to end in code and covered by automated tests, but it has **not been demonstrated live, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
+Position on **26 December 2026**, `main` at `6a9f4a4`: the matching journey is built end to end in code and covered by automated tests, but it has **not been demonstrated live, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
 
 - **BNCS response, 23 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): approval request v1.2 is approved, and the [final decision record](docs/source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) contains the six corrections. Still open: the attribute dictionary (APR-14), an extension with a new end date (APR-44) and the name of the Programme Sponsor.
 - **Demonstration scope:** Agriculture & Food only (`AGRICULTURE_FOOD`), with cumin seeds and black pepper.
@@ -49,15 +49,15 @@ Position on **25 December 2026**, `main` at `14980b1`: the matching journey is b
 | Module | What it covers | State on 25 Dec 2026 |
 |---|---|---|
 | **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** Five failed logins a minute, counted across all workers, then 429 (TD-04). Three roles and the permission matrix are approved (D-22, D-09). |
-| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Product type and price unit stored; evidence needs exactly one parent; a Reviewer can confirm an evidence failure for one requirement. Approved unit, country and category codes; older values are flagged. Open: how certificates are stored (ISSUE-030). |
-| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live.** Questions served verbatim; locked after submission. Evidence is linked by record ID. Open: Ready for Matching is accepted with CR-05 blank (NEW-44) and with expired or disputed evidence (NEW-45). |
+| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Product type and price unit stored; evidence needs exactly one parent; a Reviewer can confirm an evidence failure for one requirement. Approved unit, country and category codes; older values are flagged. A certificate is an evidence item linked to its product. Open: end-to-end check on the screens (NEW-04, ISSUE-030). |
+| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live.** Questions served verbatim; locked after submission. Evidence is linked by record ID. Open: Ready for Matching is accepted with CR-05 blank (NEW-44) and with expired or disputed evidence (NEW-45). Both checks wait for APR-47. |
 | **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live.** The Ready gate checks category, product type and evidence setting (PRs #138, #160, #183). Every edit saves a version. Open: an edit that breaks the gate is refused; it will be saved as Draft (NEW-46, behaviour confirmed). |
 | **M6** Matching | Baseline v2.2 deterministic rules engine, candidate prefilter, stored runs, authorised retry | **Live on `main`** (contract `0.5.0`, rules `v2.2-rules-r5`), with product type as an exact-match gate. Django authenticates to the engine with a shared token (TD-13). No AI influence, weights or scores. Open: attribute dictionary (D-29) and laboratory-report validity (NEW-40). |
 | **M7** Disposition | ACCEPT_FOR_FOLLOW_UP / HOLD_FOR_INFORMATION / REJECT, with reason | **Live on `main`**, Reviewer only (PRs #151, #153, #155). Not yet demonstrated live. |
 | **M8** Opportunities | Opportunity pipeline | **Not built.** Phase 2 (D-24, approved 23 Dec). A screen exists, but it has no API behind it and must not be presented as working. |
 | **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live.** Readiness status counts each product once, by its latest review. Earlier outcomes are in a separate section (PRs #189, #193). Open: BNCS confirms how they are counted (NEW-35). |
 | **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Live** (PRs #110, #113). |
-| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check and Playwright smoke (PR #121). Open: backend Ruff is clean (PR #192) but not in CI yet (ISSUE-045). `main` requires passing CI, an up-to-date branch and one approval since 26 Dec (NEW-41). |
+| **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check, Playwright smoke (PR #121) and backend Ruff (PR #197). `main` requires passing CI, an up-to-date branch and one approval since 26 Dec (NEW-41). |
 
 **Gates** (BNCS, 23 Dec). Gate 1: **Passed**. Gate 2: **Not Passed**. Gate 3: **Not Declared**. Gate 4: **Not Passed**. Gate 5: **Not accepted as a completed MVP**. See the [gate register](docs/governance/REGISTERS.md#7-gate-register).
 
@@ -147,13 +147,13 @@ Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository
 
 ## Tests
 
-| Suite | Command | Result on 25 Dec 2026 |
+| Suite | Command | Result on 26 Dec 2026 |
 |---|---|---|
-| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 518 passed, 14 skipped (SQLite) |
+| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 521 passed, 14 skipped (SQLite); CI on PostgreSQL: 535 passed |
 | Migrations | `cd backend && SECRET_KEY=local USE_SQLITE=True python manage.py makemigrations --check --dry-run` | no changes |
-| Matching engine | `cd backend && python -m pytest ai_matching/tests` | 204 passed |
-| Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 108 passed |
-| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **Clean** (26 Dec, PR #192) |
+| Matching engine | `cd backend && python -m pytest ai_matching/tests` | 206 passed |
+| Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 108 passed (CI) |
+| Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **Clean**; also in CI (PR #197) |
 | End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | CI runs the smoke set. The seeded suite passed on Compose (Harish, [QA record](docs/qa/closure-2026-12-25.md)) |
 
 Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEMENTATION.md#6-running-tests-and-quality-checks).

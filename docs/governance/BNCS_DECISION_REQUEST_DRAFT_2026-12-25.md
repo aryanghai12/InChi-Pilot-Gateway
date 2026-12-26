@@ -1,15 +1,15 @@
-# BNCS decision request — draft of 25 December 2026
+# BNCS decision request — 25 December 2026, updated 26 December 2026
 
 | | |
 |---|---|
 | **To** | Mohan Das, Venture Build Director and Chief Product Officer, approver of record (D-25) |
 | **From** | Aryan Ghai, Technical Project Coordinator |
-| **Status** | **Draft. Not sent. Nothing in it is approved.** |
+| **Status** | **Ready to send. Not sent yet. Nothing in it is approved.** |
 | **Follows** | [Decision record v1.2 (final)](../source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) of 23 December and the [APR-43 clarifications](BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md) of 25 December 2026. Earlier decisions stay as they are, except the reason codes in item 5. |
-| **Code** | `main` at `14980b1`, 25 December 2026 |
+| **Code** | `main` at `6a9f4a4`, 26 December 2026 |
 | **Sent separately** | Attribute dictionary v0.9.2 and its approval sheet (APR-14) |
 
-**Before sending:** Adrika gives a final yes to Annex A and to the question in item 4. Then remove this line and the word "draft".
+**Product review:** on 26 December Adrika confirmed the wording of Annex A and gave the proposed wording for item 4. This covers the wording only, not acceptance of the build or UAT.
 
 ## 1. What we need
 
@@ -74,17 +74,23 @@ Comments: ____________________
   The Reviewer can still choose Information Required.
 - **Option B:** no system check for CR-05. The user guide tells the Reviewer to check it. Points 2 and 3 are still built, because v2.2 requires them.
 - **Unchanged:** an assessment can still be submitted with CR-05 blank (APR-07).
-- **When evidence is mandatory:** not every criterion needs a document. Baseline v2.2 §6 sets the condition for each one. For example, CR-02 depends on the supplier status, CR-03 on whether a GSTIN is legally required, and CR-04 needs an IEC when export is proposed. CR-05 accepts a self-declaration.
-- **List per criterion:** Adrika's [list](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) of 26 December covers CR-01 to CR-18. It adds nothing to v2.2, and it names no document that every assessment needs.
-- **Question for points 2 and 3:** v2.2 does not say when a document counts as mandatory. Which documents stop Ready for Matching when they are expired or disputed?
+- **Baseline conditions:** not every criterion needs a document. Baseline v2.2 §6 sets the condition for each one. For example, CR-02 depends on the supplier status, CR-03 on whether a GSTIN is legally required, and CR-04 needs an IEC when export is proposed. CR-05 accepts a self-declaration.
+- **List per criterion:** Adrika's [list](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) of 26 December covers CR-01 to CR-18. It is a clarification of v2.2 and needs no approval.
+- **Decision for points 2 and 3:** v2.2 does not say when a document counts as mandatory. Please confirm this wording, proposed by Adrika on 26 December:
 
-[ ] Every document linked to the assessment, including optional ones
+> Only documents explicitly required for the particular assessment under the applicable Baseline v2.2 criterion or an approved buyer requirement should block Ready for Matching when expired or when an unresolved discrepancy exists.
+>
+> Optional documents, acceptable self-declarations and documents marked NOT_APPLICABLE must not block readiness solely because they are absent, expired or disputed.
+>
+> The mandatory status should be traceable to the applicable criterion or approved requirement, rather than being assigned arbitrarily by a Reviewer. If the system cannot determine this from the existing requirement configuration, the case should be referred for review rather than applying a blanket blocking rule.
+>
+> This preserves the existing baseline conditions without making every linked EvidenceItem mandatory.
 
-[ ] Only documents that the Reviewer marks as required for that assessment (needs a new field)
+- **Effect:** the conditions in v2.2 stay as they are, and a linked document is not mandatory just because it is linked. Today the system does not store which documents an assessment requires, so the build must add that link to the criterion or requirement.
 
-[ ] Other: __________
+CR-05: [ ] Option A [ ] Option B
 
-[ ] Option A [ ] Option B
+Expired or disputed documents: [ ] Confirm the proposed wording [ ] Every linked document blocks, including optional ones [ ] Other: __________
 
 Comments: ____________________
 
