@@ -4,6 +4,7 @@ M9 Dashboard summary API tests (IF-07, Baseline v2.2 SCR-01; M9-AC1 to M9-AC4).
 All users and records are synthetic.
 """
 
+import uuid
 from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
@@ -55,6 +56,7 @@ class DashboardTestBase(TestCase):
         }
         self.analyst = self.users[Role.COMMERCIAL_ANALYST]
         self.reviewer = self.users[Role.REVIEWER]
+        self.last_created_at = timezone.now() - timedelta(days=1)
 
     def get_summary(self, role=Role.COMMERCIAL_ANALYST):
         client = APIClient()
@@ -69,13 +71,20 @@ class DashboardTestBase(TestCase):
         )
 
     def make_assessment(self, supplier, state, outcome=None, **kwargs):
-        return ReadinessAssessment.objects.create(
+        assessment = ReadinessAssessment.objects.create(
             supplier=supplier,
             workflow_state=state,
             readiness_outcome=outcome,
             created_by=self.analyst,
             **kwargs,
         )
+        # Some clocks give two records made in a row the same time, so set the order here.
+        self.last_created_at += timedelta(minutes=1)
+        assessment.created_at = self.last_created_at
+        ReadinessAssessment.objects.filter(pk=assessment.pk).update(
+            created_at=assessment.created_at
+        )
+        return assessment
 
     def make_requirement(self, title, requirement_status):
         return BuyerRequirement.objects.create(
@@ -560,6 +569,26 @@ class CurrentReadinessPerProductTests(DashboardTestBase):
             )
         self.assert_history(information_required=1)
         self.assert_outcomes(ready_for_matching=1)
+
+    def test_a_full_tie_gives_the_same_answer_whatever_was_saved_first(self):
+        low, high = uuid.UUID(int=1), uuid.UUID(int=2)
+        outcomes = {
+            low: ReadinessOutcome.INFORMATION_REQUIRED,
+            high: ReadinessOutcome.READY_FOR_MATCHING,
+        }
+        for saved_first, saved_second in ((low, high), (high, low)):
+            with self.subTest(saved_first=saved_first):
+                ReadinessAssessment.objects.all().delete()
+                for pk in (saved_first, saved_second):
+                    self.make_assessment(
+                        self.supplier,
+                        WorkflowState.REVIEW_COMPLETE,
+                        outcomes[pk],
+                        id=pk,
+                    ).linked_products.add(self.a)
+                ReadinessAssessment.objects.update(created_at=timezone.now(), version=1)
+                self.assert_outcomes(ready_for_matching=1)
+                self.assert_history(information_required=1)
 
     def test_history_excludes_archived_suppliers(self):
         self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)

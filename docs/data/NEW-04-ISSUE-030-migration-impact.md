@@ -44,8 +44,13 @@
 | Show `legacy_fields` to users | Priyanka |
 | Stop converting `India` to `IN` and `China` to `CN` for the supplier's country (CFG-12) | Abhishek |
 | Reject older values for new entries, once the pickers are live | Abhishek |
-| Confirm the codes `MINERALS_METALS`, `MARINE_PRODUCTS`, `CHEMICALS` and `PETROLEUM_PRODUCTS` | Alok |
 | `BuyerRequirement.target_market` still defaults to `China`, and is flagged. A blank default would stop requirements that omit it from reaching Ready | Adrika, Abhishek |
-| How to record product certifications (ISSUE-030) | Adrika, Alok |
 
 There is no database constraint on these fields yet, because the older values must stay storable.
+
+## Settled after the migration (25 December 2026)
+
+| Item | Decision | Agreed by |
+|---|---|---|
+| Codes `MINERALS_METALS`, `MARINE_PRODUCTS`, `CHEMICALS` and `PETROLEUM_PRODUCTS` (NEW-04) | Confirmed as stored | Alok |
+| How to record product certificates (ISSUE-030) | As evidence linked to the product, with no separate product field. See [`registry_evidenceitem`](data-dictionary.md#registry_evidenceitem). No migration is needed | Adrika, Alok |
