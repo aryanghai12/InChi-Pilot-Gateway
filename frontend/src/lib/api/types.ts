@@ -453,9 +453,10 @@ export interface RequirementCriterion {
 }
 
 /**
- * UNAPPROVED – DEP-13 (v1.3-C3 / CFG-01):
- * Mandatory evidence items must specify `verification` (`"presence"` | `"source_check"`)
- * OR `declaration_permitted: true` (never `"source_check"` + `declaration_permitted: true`).
+ * APR-15 / NEW-34 (v1.3-C3 / CFG-01):
+ * Mandatory evidence items must specify both:
+ * - `verification`: `"presence"` or `"source_check"` (two levels; no default)
+ * - `declaration_permitted`: separate explicit boolean (`true` or `false`; never `"source_check"` + `true`)
  */
 export type EvidenceAssuranceVerification = "presence" | "source_check";
 
