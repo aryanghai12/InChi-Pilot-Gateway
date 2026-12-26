@@ -3,6 +3,49 @@
 Data and Platform Services Engineer
 
 
+## Week 9 - 21 December-25 December 2026
+
+_This week follows the approved eight-week programme. The extension is requested, not confirmed. Some items finish live-application work planned for Weeks 4 to 6._
+
+**Completed** (all merged)
+- Reviewer-decision and confirmed-evidence storage, merged Saturday 19 December, after the Week 8 report - [PR #151](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/151)
+- Product type codes, and evidence linked to its supplier or product - [PR #159](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/159)
+- ISSUE-008: append-only version history for buyer requirements; a material edit of a Ready requirement returns it to Draft - [PR #172](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/172), [PR #174](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/174)
+- NEW-04 and ISSUE-030, database part: approved unit, day, country and category codes; a blank origin stays blank - [PR #173](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/173)
+- ISSUE-032: tested backup and restore guide, live data dictionary, and a fix for simultaneous edits overwriting each other - [PR #176](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/176)
+- NEW-36, NEW-39, NEW-35 and ISSUE-031: evidence linked by ID, limited scope for confirmed failures, corrected readiness count, and a rules-engine test on the seed data - [PR #182](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/182)
+- NEW-35: separate history counts in the dashboard API, and the corrected seed rule code - [PR #189](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/189)
+- Performance check, database diagram and more history tests; no new index is needed at pilot size - [PR #191](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/191)
+
+**Meetings, reviews and coordination**
+- Coordinated the week's work with the team through messages and pull requests; there are no meeting minutes to link.
+- Adrika: agreed when an edited requirement returns to Draft (24 December), and the proposed way to count readiness history (25 December) - PRs #174, #189
+- Priyanka: checked the screens against the API and agreed the merge order with #182 - reviews on [PR #178](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/178); approved [PR #193](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/193)
+- Alok: approved the match-run version link - [PR #177](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/177); applied the BNCS clarification on confirmed failures (APR-43) in #182
+- Harish: approved the QA closure checks - [PR #190](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/190); made the changes from his reviews of #176 and #191
+- Abhishek: reviewed the Ruff clean-up and asked for two fixes - [PR #192](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/192); he approved #182 and #191
+- Aryan: updated my `ISSUES.md` section, and followed his review and merge conditions on my PRs
+
+**In progress**
+- None. I have no open pull requests.
+
+**Tests and validation** (PostgreSQL 17)
+- PR #189: `pytest apps` -> 528 passed; `pytest ai_matching/tests` -> 204 passed; `pytest e2e/backend` -> 279 passed, 10 skipped; `database/` tests -> 11 passed; `makemigrations --check` -> no changes
+- PR #191: dashboard tests -> 19 passed; audit API tests -> 18 passed; `docs/data/check_performance.py` run at three data sizes. The slowest list took about 21 ms at pilot size
+- `docs/data/check-backup-restore.sh` -> passed (PR #176)
+- Not run by me: browser tests
+
+**Blocked, dependencies and decisions needed**
+- NEW-40 (laboratory test date and lot number) - waiting on BNCS approval of the attribute dictionary (APR-14) - since 2026-12-23 - raised in `ISSUES.md`
+- Readiness history counting rule is UNAPPROVED - waiting on BNCS - since 2026-12-25 - raised in PR #189
+- ISSUE-042: record the decision on the `database/` folder - waiting on Aryan - since 2026-12-24 - raised in `ISSUES.md`
+- ISSUE-030: how certificates are stored - waiting on Adrika and Alok - since 2026-12-24 - raised in `ISSUES.md`
+- NEW-04: codes of the four inactive categories - waiting on Alok - since 2026-12-24 - raised in `ISSUES.md`
+
+**Next week**
+- Recheck PR #192 after Abhishek's fixes - NEW-19
+- Update the status of my remaining issues in `ISSUES.md` - NEW-04, NEW-36, ISSUE-030, ISSUE-032
+
 ## Week 8 - 14 December-18 December 2026
 
 **Completed**
@@ -20,6 +63,8 @@ Data and Platform Services Engineer
 **Next**
 - Review the documentation changes and decide when to commit and push the `DATABASE` branch; no push was made as part of this work.
 
+_Correction 2026-12-25: this report left out the week's main delivery. The backend demo seed (ISSUE-029) and the storage for match runs and results were merged on 18 December in [PR #141](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/141). The two documentation items above are no longer drafts: they were merged on 18 December in [PR #147](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/147)._
+
 ## Week 7 - 07 December-11 December 2026
 
 **Completed**
@@ -33,6 +78,8 @@ Data and Platform Services Engineer
 
 **Next**
 - Week 8: finalize the data dictionary and backup/recovery guide, keeping unresolved live-backend contract items clearly marked as pending.
+
+_Correction 2026-12-25: two checks listed above as not evidenced were done later, for the live application. Performance was checked in [PR #191](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/191), and a database built from empty was compared with the data dictionary in [PR #176](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/176). A schema freeze has not been declared._
 
 ## Week 6 - 30 November-04 December 2026
 
@@ -95,6 +142,8 @@ Data and Platform Services Engineer
 **Next**
 - Week 5: support matching with candidate queries and storage for matching inputs, versions and human outcomes, subject to the shared matching contract and backend integration.
 
+_Correction 2026-12-25: the main buyer-demand tables were built in Week 3 ([PR #46](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/46)). The gate, append-only protection, role accounts and categories were committed on Saturday 21 November and merged on 26 November in [PR #80](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/80). The test results above are from 21 November._
+
 ## Week 3 - 09 November-13 November 2026
 
 **Completed**
@@ -115,6 +164,8 @@ Data and Platform Services Engineer
 
 **Next**
 - Week 4: complete buyer-demand rules and Ready-for-Matching validation - M5-AC1/M5-AC2 - [buyer-requirement schema mapping](../../database/docs/buyer-requirement-schema-mapping.md)
+
+_Correction 2026-12-25: this report left out the buyer-requirement tables, 20 synthetic requirements, 5 passing database tests and a first backup and restore check. They were committed on 12 November and merged on 14 November in [PR #46](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/46). The readiness and evidence work above was committed, and its tests run, on 21 November, after this week; it was merged on 26 November in [PR #80](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/80)._
 
 ## Week 2 - 02 November-06 November 2026
 
@@ -137,6 +188,8 @@ Data and Platform Services Engineer
 **Next**
 - Week 3: complete indexes, integrity rules, search services, migrations and data dictionary.
 
+_Correction 2026-12-25: the database configuration was submitted on 6 November and merged on 8 November in [PR #19](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/19). The supplier and product tables, seed data and tests above were committed, and their tests run, on 21 November, after this week; they were merged on 26 November in [PR #80](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/80)._
+
 ## Week 1 - 26 October-30 October 2026
 
 **Completed**
@@ -153,3 +206,5 @@ Data and Platform Services Engineer
 
 **Next**
 - Week 2: prepare the database migrations, tables, constraints, seed data, queries and audit events for the supplier-product vertical slice.
+
+_Correction 2026-12-25: this report left out two proposals submitted this week: the data workflow ([PR #1](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/1), 28 October) and the supplier and product schema ([PR #5](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/5), 29 October). Both were closed without merging. The documents linked above were committed later: the buyer-requirement mapping and data dictionary on 12 November, and the gap analysis on 21 November._
