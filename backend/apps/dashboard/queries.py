@@ -11,12 +11,14 @@ def _latest_completed_review(product):
     The Review Complete assessment that gives a product its current outcome.
 
     "Latest" is chosen as in matching (supplier_selector.latest_review_complete_assessment):
-    the newest created, then the highest version. The two must stay the same.
+    the newest created, then the highest version, then the highest ID. The ID says nothing about
+    which is newer; it only makes a tie give the same answer every time. The two must stay the
+    same.
     """
     return ReadinessAssessment.objects.filter(
         linked_products=OuterRef(product),
         workflow_state=WorkflowState.REVIEW_COMPLETE,
-    ).order_by("-created_at", "-version")
+    ).order_by("-created_at", "-version", "-id")
 
 
 def products_with_current_outcome():

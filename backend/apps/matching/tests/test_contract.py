@@ -112,6 +112,54 @@ class DjangoEngineContractTests(SimpleTestCase):
                     matching_request.ACTIVE_CATEGORY_CODE,
                 )
 
+    def test_registry_category_codes_are_the_engine_codes(self):
+        """NEW-04 (D-02): every approved registry category code is the engine's own code, so
+        a product in one of the four inactive categories is left out as category_not_active,
+        never a Category Fail; AGRICULTURE_FOOD is the only active one (v1.3-C4)."""
+        from ai_matching.services.preprocessing import normalise_category
+        from apps.registry.controlled_values import ProductCategoryCode
+
+        for code in ProductCategoryCode.values:
+            with self.subTest(code=code):
+                self.assertEqual(normalise_category(code).code, code)
+        self.assertEqual(
+            {c for c in ProductCategoryCode.values}
+            & set(engine_constants.ACTIVE_CATEGORY_CODES),
+            {"AGRICULTURE_FOOD"},
+        )
+        self.assertEqual(
+            sorted(ProductCategoryCode.values),
+            sorted(
+                [
+                    "AGRICULTURE_FOOD",
+                    "CHEMICALS",
+                    "MARINE_PRODUCTS",
+                    "MINERALS_METALS",
+                    "PETROLEUM_PRODUCTS",
+                ]
+            ),
+        )
+
+    def test_older_demand_categories_are_recognised_by_the_engine(self):
+        """NEW-04: the older v1.4 values a requirement may still hold are recognised (so an inactive
+        one is blocked with its reason), never left unrecognised or mapped to another category."""
+        from ai_matching.services.preprocessing import normalise_category
+        from apps.demand.models import ProductCategory
+
+        expected = {
+            "Agriculture and Food": "AGRICULTURE_FOOD",
+            "Textiles": "TEXTILES",
+            "Engineering Goods": "ENGINEERING",
+            "Electronic Goods": "ELECTRONICS",
+            "Chemicals": "CHEMICALS",
+            "Minerals & Metals": "MINERALS_METALS",
+            "Marine Products": "MARINE_PRODUCTS",
+        }
+        self.assertEqual(set(ProductCategory.values), set(expected))
+        for value, code in expected.items():
+            with self.subTest(value=value):
+                self.assertEqual(normalise_category(value).code, code)
+
     def test_django_request_validates_against_engine_schema(self):
         validated = MatchRequest.model_validate(self._request_body())
         self.assertEqual(len(validated.candidates), 2)

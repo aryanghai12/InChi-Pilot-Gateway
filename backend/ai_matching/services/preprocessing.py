@@ -132,9 +132,11 @@ V22_CATEGORY_CODES = frozenset(
 )
 # "Field Dictionary v1.4" categories used by apps.demand, plus PETROLEUM_PRODUCTS, the one
 # D-02 shortlist category (BNCS, 19 Nov) that v1.4 does not list. The five D-02 categories
-# are AGRICULTURE_FOOD, MINERALS, MARINE, CHEMICALS and PETROLEUM_PRODUCTS. AGRICULTURE_FOOD
-# is the BNCS code confirmed in configuration v1.3 and the only active one; every other
-# code is Phase 2 for the MVP, so it must be recognised to be excluded with a reason (v1.3-C4).
+# use the registry's codes (apps.registry.controlled_values.ProductCategoryCode; NEW-04,
+# confirmed 25 Dec 2026, checked by test_contract.py): AGRICULTURE_FOOD, MINERALS_METALS,
+# MARINE_PRODUCTS, CHEMICALS and PETROLEUM_PRODUCTS. AGRICULTURE_FOOD is the BNCS code
+# confirmed in configuration v1.3 and the only active one; every other code is Phase 2 for
+# the MVP, so it must be recognised to be excluded with a reason (v1.3-C4).
 V14_CATEGORY_CODES = frozenset(
     {
         "AGRICULTURE_FOOD",
@@ -142,8 +144,8 @@ V14_CATEGORY_CODES = frozenset(
         "ENGINEERING",
         "ELECTRONICS",
         "CHEMICALS",
-        "MINERALS",
-        "MARINE",
+        "MINERALS_METALS",
+        "MARINE_PRODUCTS",
         "PETROLEUM_PRODUCTS",
     }
 )
@@ -170,11 +172,12 @@ CATEGORY_ALIASES: dict[str, str] = {
     "ELECTRONIC_GOODS": "ELECTRONICS",
     "CHEMICALS": "CHEMICALS",
     # Seed display name is "Minerals and Metals"; frontend type uses "Minerals & Metals".
-    "MINERALS": "MINERALS",
-    "MINERALS_AND_METALS": "MINERALS",
-    "MINERALS_METALS": "MINERALS",
-    "MARINE": "MARINE",
-    "MARINE_PRODUCTS": "MARINE",
+    # Canonical codes are the registry's (NEW-04); the shorter names stay accepted.
+    "MINERALS_METALS": "MINERALS_METALS",
+    "MINERALS": "MINERALS_METALS",
+    "MINERALS_AND_METALS": "MINERALS_METALS",
+    "MARINE_PRODUCTS": "MARINE_PRODUCTS",
+    "MARINE": "MARINE_PRODUCTS",
     # D-02 shortlist category not in the v1.4 dictionary (Phase 2 for the MVP)
     "PETROLEUM_PRODUCTS": "PETROLEUM_PRODUCTS",
     "PETROLEUM_PRODUCT": "PETROLEUM_PRODUCTS",
