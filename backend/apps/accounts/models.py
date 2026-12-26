@@ -1,10 +1,12 @@
 import uuid
-from django.db import models
+from typing import ClassVar
+
 from django.contrib.auth.models import (
     AbstractBaseUser,
-    PermissionsMixin,
     BaseUserManager,
+    PermissionsMixin,
 )
+from django.db import models
 from django.utils import timezone
 
 
@@ -17,7 +19,9 @@ class Role(models.TextChoices):
 class CustomUserManager(BaseUserManager):
     """Custom user manager supporting UUID PKs and email as primary identifier."""
 
-    def create_user(self, email, password=None, role=Role.COMMERCIAL_ANALYST, **extra_fields):
+    def create_user(
+        self, email, password=None, role=Role.COMMERCIAL_ANALYST, **extra_fields
+    ):
         if not email:
             raise ValueError("The Email field must be set.")
         email = self.normalize_email(email).lower()
@@ -109,12 +113,12 @@ class User(AbstractBaseUser, PermissionsMixin):
     objects = CustomUserManager()
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = []
+    REQUIRED_FIELDS: ClassVar[list] = []
 
     class Meta:
         verbose_name = "User"
         verbose_name_plural = "Users"
-        ordering = ["-date_joined"]
+        ordering: ClassVar[list] = ["-date_joined"]
 
     def __str__(self):
         return f"{self.email} ({self.get_role_display()})"

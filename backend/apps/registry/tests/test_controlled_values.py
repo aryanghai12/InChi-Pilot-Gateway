@@ -1,6 +1,7 @@
 """NEW-04 and ISSUE-030: approved codes are stored, older values are kept and flagged."""
 
 import unittest
+from typing import ClassVar
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -196,11 +197,11 @@ class ApiTests(TestCase):
 
 
 class ControlledValuesMigrationTests(TransactionTestCase):
-    before = [
+    before: ClassVar[list] = [
         ("registry", "0004_evidence_subject_and_product_type_code"),
         ("demand", "0003_buyerrequirement_product_type_code"),
     ]
-    after = [
+    after: ClassVar[list] = [
         ("registry", "0005_controlled_values"),
         ("demand", "0004_controlled_values"),
     ]

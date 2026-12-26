@@ -21,7 +21,6 @@ from apps.registry.controlled_values import (
 from apps.registry.models import ProductTypeCode
 from config.exceptions import InvalidTransition, ensure_version_current
 
-
 REQUIREMENT_CONTROLLED_FIELDS = {
     "product_category": "category",
     "target_market": "country",
