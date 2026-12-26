@@ -1842,7 +1842,7 @@ export default function SuppliersPage() {
               className={styles.modalBody}
               style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}
             >
-              <FormField label="Evidence Condition (UNAPPROVED – D-09)" htmlFor="evd_condition" required>
+              <FormField label="Evidence Condition" htmlFor="evd_condition" required>
                 <p style={{ margin: "0 0 0.35rem", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
                   Current condition: <strong>{selectedEvidenceForVerify.review_status || "Pending Review"}</strong>
                 </p>
