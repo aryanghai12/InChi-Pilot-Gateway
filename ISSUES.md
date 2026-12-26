@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Re-verified on** | **25 December 2026**, `main` at `14980b1` (after PRs #188 to #191 and #193): every open issue checked against the code. Closed today: NEW-05, NEW-36, NEW-37, NEW-43, ISSUE-008, ISSUE-031, ISSUE-042, ISSUE-043 and ISSUE-048. Added: NEW-45 to NEW-48. **Updated 26 December** for `main` at `1311507`: PR #192 merged. Closed: NEW-19, ISSUE-028 and ISSUE-032. NEW-45, NEW-41 and NEW-39 updated. **Updated again 26 December** for `main` at `6a9f4a4`: PRs #196, #197 and #198 merged. Closed: NEW-41, NEW-47 and ISSUE-045. NEW-04, NEW-15, NEW-45 and ISSUE-030 updated. Merge dates use Indian time. Earlier audits: 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
+| **Re-verified on** | **25 December 2026**, `main` at `14980b1` (after PRs #188 to #191 and #193): every open issue checked against the code. Closed today: NEW-05, NEW-36, NEW-37, NEW-43, ISSUE-008, ISSUE-031, ISSUE-042, ISSUE-043 and ISSUE-048. Added: NEW-45 to NEW-48. **Updated 26 December** for `main` at `1311507`: PR #192 merged. Closed: NEW-19, ISSUE-028 and ISSUE-032. NEW-45, NEW-41 and NEW-39 updated. **Updated again 26 December** for `main` at `6a9f4a4`: PRs #196, #197 and #198 merged. Closed: NEW-41, NEW-47 and ISSUE-045. NEW-04, NEW-15 and ISSUE-030 updated. NEW-45 (evidence clarification) closed after Adrika's review of PR #184; the policy question it contained is now NEW-49. Merge dates use Indian time. Earlier audits: 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
 | **How verified** | Run on 25 December on `14980b1` (Windows, SQLite, Python 3.14, `REQUIRE_ENGINE_TESTS=1`): every backend app → **518 passed, 14 skipped**; `ai_matching` → **204 passed**; QA suites → **306 passed, 7 skipped**; Vitest → **108 passed**; frontend typecheck and lint → clean; `manage.py check` → no issues; `makemigrations --check --dry-run` → no changes; CI and Security CI passed on `14980b1`. **26 December, `1311507`:** `ruff check .` and `ruff format --check .` in `backend/` (0.17.3) → clean. CI on that commit (PostgreSQL 17): backend apps → **532 passed**, `ai_matching` → **204 passed**, QA suites → **308 passed, 5 skipped**. **26 December, `6a9f4a4`:** CI (PostgreSQL 17) → backend apps **535 passed**, `ai_matching` **206 passed**, QA suites **308 passed, 5 skipped**, Vitest **108 passed**, backend Ruff clean. The same backend code on Windows with SQLite → **521 passed, 14 skipped**; **206 passed**; **306 passed, 7 skipped**. **Not run by Aryan:** the Docker Compose stack, Playwright and the live screens. Harish ran the first two on `da3e179` ([QA record](docs/qa/closure-2026-12-25.md)). |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
@@ -24,16 +24,16 @@
 |---|---|
 | [Aryan Ghai](#aryan-ghai) | NEW-03 (High), NEW-08 (Low) |
 | [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | None as primary owner; reviews and retests listed in the section |
-| [Adrika T Kumar](#adrika-t-kumar) | NEW-32, **NEW-45** (High), ISSUE-021, ISSUE-046, NEW-15, NEW-44 (Medium) |
+| [Adrika T Kumar](#adrika-t-kumar) | NEW-32 (High), ISSUE-021, ISSUE-046, NEW-15, NEW-44 (Medium) |
 | [Priyanka Singh](#priyanka-singh) | **NEW-48** (Medium) |
-| [Abhishek Kumar](#abhishek-kumar) | NEW-39 (High), NEW-34, NEW-35, **NEW-46** (Medium) |
+| [Abhishek Kumar](#abhishek-kumar) | NEW-39, **NEW-49** (High), NEW-34, NEW-35, **NEW-46** (Medium) |
 | [Vishal Chauhan](#vishal-chauhan) | NEW-40, ISSUE-030, NEW-04 (Medium) |
 | [Alok Tiwari](#alok-tiwari) | NEW-42 (Medium) |
 | [Harish Pal](#harish-pal) | None as primary owner; checks listed in the section |
 
-**Bold** marks issues added on 25 December. No Critical issue is open.
+**Bold** marks issues added on 25 and 26 December. No Critical issue is open.
 
-**Blocked by BNCS:** NEW-32, NEW-40, NEW-42 and ISSUE-046 wait for the attribute dictionary (APR-14). NEW-03 waits for the extension, the Programme Sponsor and the missing records. NEW-15 needs approval of its wording (APR-20). NEW-44 and the backend check in NEW-45 wait for APR-47. The counting rule in NEW-35 waits for APR-49. The evidence list in NEW-45 is complete and needs no BNCS answer. Everything else can be done now. The order of work per member is in [INTEGRATION_PLAN §9](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next).
+**Blocked by BNCS:** NEW-32, NEW-40, NEW-42 and ISSUE-046 wait for the attribute dictionary (APR-14). NEW-03 waits for the extension, the Programme Sponsor and the missing records. NEW-15 needs approval of its wording (APR-20). NEW-44 and NEW-49 wait for APR-47 (proposed). The counting rule in NEW-35 waits for APR-49. Everything else can be done now. The order of work per member is in [INTEGRATION_PLAN §9](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next).
 
 ---
 
@@ -51,7 +51,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 **Fix**
 - Done 23 Dec: the six corrections in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §2 (APR-07, APR-43, APR-44, APR-40, the cover wording, and the request for the Programme Sponsor and end date). APR-43 is added to the closure conditions.
 - Done 23 Dec: final record filed and the registers updated. No signature is required, as reported by the coordinator.
-- **To do now:** send the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md). Done 26 Dec: Adrika's list for NEW-45 is recorded, and Adrika confirmed Annex A and the wording of item 4. Done 25 Dec: Adrika's comments on item 4 and Annex A are applied, and the readiness-history counting rule is added as item 9.
+- **To do now:** send the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md). Done 26 Dec: Adrika's evidence list is recorded (NEW-45, closed), and Adrika confirmed Annex A and the wording of item 4. Done 25 Dec: Adrika's comments on item 4 and Annex A are applied, and the readiness-history counting rule is added as item 9.
 - Ask BNCS for a written decision on the extension (D-30).
 - File the original D-02/CRQ-001 approval message of 19 Nov (v1.3-C7).
 
@@ -207,12 +207,12 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 ### [Medium] NEW-44: No rule for complete answers before Ready for Matching
 
-**Status:** Open. It is the CR-05 part of item 4 (APR-47, proposed) of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md), which recommends option (a). Confirmed by a test run on 25 Dec: `complete-review/` returns 200 with CR-05 blank.
-**Labels:** `product` `api` `M4` `severity:medium` `owner:adrika` · **Co-owner:** Abhishek (if it becomes a backend check) · **Tester:** Harish · **Refs:** APR-07, v2.2 §6, §6.1, §6.2, D-03, NEW-43
+**Status:** Blocked — APR-47 (proposed), not approved. This is the CR-05 part of item 4 of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md), which recommends option (a). Confirmed by a test run on 25 Dec: `complete-review/` returns 200 with CR-05 blank.
+**Labels:** `product` `api` `M4` `severity:medium` `owner:adrika` · **Co-owner:** Abhishek (if it becomes a backend check) · **Tester:** Harish · **Refs:** APR-07, APR-47 (proposed), v2.2 §6, §6.1, §6.2, D-03, NEW-43, NEW-49
 
-**Description.** NEW-43 covers submission only. APR-07 also says that v2.2 §6.2 expects complete answers for Ready for Matching, that the system does not enforce this, and that the Reviewer should obtain a missing CR-05 answer during review. On `main`, `complete-review/` accepts `READY_FOR_MATCHING` with CR-05 blank (`complete_review` in `backend/apps/readiness/views.py`; read in the code, not run). No document tells the Reviewer what to do.
+**Description.** NEW-43 covers submission only. APR-07 also says that v2.2 §6.2 expects complete answers for Ready for Matching, that the system does not enforce this, and that the Reviewer should obtain a missing CR-05 answer during review. On `main`, `complete-review/` accepts `READY_FOR_MATCHING` with CR-05 blank (`complete_review` in `backend/apps/readiness/views.py`; shown by the test run of 25 Dec). No document tells the Reviewer what to do.
 
-**Fix.** Adrika chooses and records one of these. If the choice goes beyond APR-07, BNCS approves it first.
+**Fix.** BNCS chooses one of these in item 4 of the decision request. Nothing is built before that.
 - **(a) Backend check:** `complete-review/` refuses `READY_FOR_MATCHING` while a required answer is blank (Abhishek).
 - **(b) Reviewer procedure:** a written step in the user guide: check CR-05, and request information if it is blank. The API stays as it is.
 
@@ -225,32 +225,9 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 | Readiness approval, option (b) | The API accepts it; a manual test shows the Reviewer following the written step and requesting the answer | `READY_FOR_MATCHING` is allowed |
 
 **Acceptance**
-- [ ] Option (a) or (b) is recorded, with who decided and the date.
+- [ ] The BNCS choice of (a) or (b) is recorded, with approver and date.
 - [ ] The backend check or the written procedure exists.
 - [ ] Submission and readiness approval have separate tests or manual checks with recorded results.
-
----
-
-### [High] NEW-45: Expired or disputed evidence does not stop Ready for Matching (AC-07, AC-08)
-
-**Status:** Partly resolved. **The baseline clarification is complete and needs no BNCS answer:** Adrika's list for CR-01 to CR-18 is recorded and confirmed (26 Dec, [evidence list](docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md)). It agrees with v2.2 §§6 and 7 and adds no blocking rule. **Remaining: the backend check (Abhishek).** It waits for a separate policy decision, APR-47 (proposed): when an expired or disputed document blocks Ready for Matching. Adrika's wording for it is in item 4 of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md).
-**Labels:** `product` `api` `M4` `v2.2` `severity:high` `owner:adrika` · **Co-owner:** Abhishek (backend check) · **Tester:** Harish (W4-04) · **Refs:** v2.2 AC-07, AC-08, §7; NEW-44; `docs/qa/traceability.md`
-
-**Description.** Baseline v2.2 AC-07 says an expired mandatory document blocks Ready for Matching. AC-08 says a discrepancy is carried into the outcome or resolved with a reason. A test run on 25 Dec (SQLite) showed that `complete-review/` accepts `READY_FOR_MATCHING` when the linked evidence is `expired` or has a `discrepancy`. QA lists both criteria as Blocked (W4-04), because no document said which criteria have **mandatory** evidence.
-
-**Adrika's guidance (25 Dec).** Do not treat every criterion as needing a document:
-- CR-02 depends on the supplier status.
-- CR-03 depends on whether a GSTIN is legally required.
-- CR-04 needs an IEC when export is proposed.
-- CR-05 accepts a self-declaration.
-
-**Fix.** Adrika's part is done. After BNCS decides APR-47, Abhishek adds the check, together with NEW-44. Anything beyond v2.2 needs BNCS approval before it is built. The Reviewer can still choose Information Required.
-
-**Acceptance**
-- [x] The list of criteria is recorded and confirmed, with its author and date (Adrika, 26 Dec 2026).
-- [ ] APR-47 is decided: when an expired or disputed document blocks Ready for Matching.
-- [ ] Ready for Matching is refused, with a clear reason, while mandatory evidence is expired or has an unresolved discrepancy.
-- [ ] A discrepancy resolved with a recorded reason does not block. Tests cover all three cases.
 
 ---
 
@@ -301,6 +278,24 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
+### [High] NEW-49: Expired or disputed evidence does not stop Ready for Matching (AC-07, AC-08)
+
+**Status:** Blocked — APR-47 (proposed), a BNCS policy decision that is not approved. Split from NEW-45 on 26 Dec, because the evidence clarification is complete and only this part is left. Build nothing before BNCS answers. Until then the Reviewer checks expiry dates and discrepancies by hand (RSK-17).
+**Labels:** `api` `M4` `v2.2` `severity:high` `blocked` `owner:abhishek` · **Co-owner:** Aryan (BNCS decision) · **Tester:** Harish (W4-04) · **Refs:** v2.2 AC-07, AC-08, §6.2, §7; NEW-44; [evidence list](docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md); `docs/qa/traceability.md`
+
+**Description.** Baseline v2.2 AC-07 says an expired mandatory document blocks Ready for Matching. AC-08 says a discrepancy is carried into the outcome or resolved with a reason. A test run on 25 Dec (SQLite) showed that `complete-review/` accepts `READY_FOR_MATCHING` when the linked evidence is `expired` or has a `discrepancy`. v2.2 does not say when a document counts as mandatory, so BNCS has to decide that.
+
+**Proposed rule, not approved.** Only a document required by the applicable v2.2 criterion or an approved buyer requirement blocks. The full wording from Adrika is in item 4 of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md).
+
+**Fix.** After BNCS decides, Abhishek builds the check as decided, together with NEW-44. The Reviewer can still choose Information Required.
+
+**Acceptance** (the last two follow the BNCS answer and change if it differs from the proposal)
+- [ ] APR-47 is decided and recorded, with approver and date.
+- [ ] Ready for Matching is refused, with a clear reason, while evidence that is mandatory under that decision is expired or has an unresolved discrepancy.
+- [ ] A discrepancy resolved with a recorded reason does not block, and optional evidence does not block. Tests cover all cases.
+
+---
+
 ### [Medium] NEW-34: Assurance level and self-declaration are one setting
 
 **Status:** Partly resolved. The Ready gate needs a level and an explicit Yes or No (PR #183), the engine no longer reads the permission as a level (PR #186, rules r5), and the form has two inputs (PR #178). The stored key stays `verification`; a rename waits for the dictionary. Harish's independent tests passed (PR #190). Remaining: one wrong sentence on the form (NEW-48, Priyanka).
@@ -333,7 +328,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [Medium] NEW-46: An edit that breaks the Ready gate is refused instead of returning to Draft
 
-**Status:** Open. **Adrika confirmed the behaviour on 25 Dec** (comment on PR #184): save the edit and return the requirement to Draft. Abhishek can build it now; no blocker.
+**Status:** Open. **Decided behaviour** (Adrika, 25 Dec, comment on PR #184): save the edit and return the requirement to Draft. `main` still refuses the edit. Abhishek can build it now; no blocker.
 **Labels:** `api` `M5` `severity:medium` `owner:abhishek` · **Co-owner:** Adrika (confirms the behaviour) · **Tester:** Harish · **Refs:** TD-14, ISSUE-008
 
 **Description.** TD-14 says that a material edit of a Ready requirement returns it to Draft. `BuyerRequirementSerializer.validate()` runs the full Ready gate on the edit first. An edit that no longer meets the gate, for example removing the delivery location, gets 400 and is not saved.
@@ -346,7 +341,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-**Also co-owner of:** NEW-45 and NEW-44 (review-stage check, after BNCS decides APR-47), ISSUE-046 (criteria validation, after APR-14), NEW-04 (serializers).
+**Also co-owner of:** NEW-44 (review-stage check, after BNCS decides APR-47), ISSUE-046 (criteria validation, after APR-14), NEW-04 (serializers).
 
 ---
 
@@ -506,9 +501,9 @@ No open issue as primary owner (ISSUE-045 closed 26 Dec).
 - Check the dashboard history section with real history data, and update the M9 row in `docs/qa/traceability.md`. It still records the screen as FAIL, from before PR #193 (NEW-35).
 - Walk through the [runbook](docs/governance/demo-runbook.md) by hand on the screens and report defects.
 - Check approved codes, a blank origin and a product certificate end to end on the screens (NEW-04, ISSUE-030).
-- Update the AC-07 and AC-08 row in `traceability.md`: Adrika's list is complete, and the check waits for APR-47.
+- Update the AC-07 and AC-08 row in `traceability.md`: Adrika's list is complete (NEW-45, closed), and the check waits for APR-47 (NEW-49). In the M5 row, NEW-46 is no longer a separate decision: Adrika confirmed the behaviour on 25 Dec.
 
-**After the build:** tests for NEW-46 (behaviour confirmed), NEW-44 and NEW-45. **After APR-14:** NEW-40, full regression on the final commit with PostgreSQL and Compose, then UAT with Adrika.
+**After the build:** tests for NEW-46 (behaviour confirmed), NEW-44 and NEW-49. **After APR-14:** NEW-40, full regression on the final commit with PostgreSQL and Compose, then UAT with Adrika.
 
 ---
 
@@ -518,6 +513,7 @@ Resolved issues, newest first. Each was re-verified on the date shown.
 
 | ID | Owner | Issue | Resolved in | Verified |
 |---|---|---|---|---|
+| NEW-45 | Adrika | No document said which readiness criteria need evidence | [Evidence list](docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) for CR-01 to CR-18 (26 Dec) | 26 Dec: confirmed by Adrika and checked against v2.2 §§6 and 7. It clarifies the approved baseline and adds no blocking rule. When an expired or disputed document blocks Ready for Matching is a separate BNCS decision: NEW-49, APR-47 (proposed) |
 | NEW-41 | Aryan | `main` could be merged without passing CI or an independent approval | Ruleset `26029548`, set 26 Dec | 26 Dec: active, one approval, nine required checks, up-to-date branch, stale approvals dismissed, empty bypass list (GitHub API). Ajendra retested it the same day: enforced ([comment](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184), register entry in PR #195). No separate test pull request was opened; PRs #196 to #198 merged under the rule, each with an approval on its last commit. PR #121 has an independent approval |
 | NEW-47 | Abhishek, Alok | Old wording and labels in the backend | PRs #188 (25 Dec), #196 (26 Dec) | 26 Dec: the approved APR-16 text is used in Django and in both engine places; `test_inactive_category_uses_the_approved_apr16_text` passes |
 | ISSUE-045 | Harish | Backend Ruff was not checked in CI | PRs #121 (18 Dec), #197 (26 Dec) | 26 Dec: `ruff check .` and `ruff format --check .` run and pass in the `backend` job on `main` at `6a9f4a4`; an unused import or a badly formatted file makes them fail |

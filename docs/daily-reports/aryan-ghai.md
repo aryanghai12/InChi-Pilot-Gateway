@@ -13,9 +13,9 @@ _The approved programme ended on 18 December. This report covers the closure wor
 **Completed**
 - Recorded the BNCS responses of 21 and 23 December, filed the final decision record v1.2, and brought the registers, plan and main documents up to date - merged 24 Dec - evidence: PR #143, [23 Dec record](../governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md).
 - Recorded the three APR-43 clarifications approved on 25 December, decision TD-14 (amended on 25 December to keep `database/` as a project record) and the engine-token setup steps - in review - evidence: PR #184, [25 Dec record](../governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md).
-- Re-checked every open issue on `main`, last at `6a9f4a4` on 26 Dec: closed 15, added NEW-45 to NEW-48 - in review - evidence: PR #184, [ISSUES.md](../../ISSUES.md).
+- Re-checked every open issue on `main`, last at `6a9f4a4` on 26 Dec: closed 16, added NEW-45 to NEW-49 (NEW-45 is also closed) - in review - evidence: PR #184, [ISSUES.md](../../ISSUES.md).
 - Wrote the [handover index](../governance/handover-index.md), [runbook](../governance/demo-runbook.md), [known limitations](../governance/known-limitations.md), [Phase 2 backlog](../governance/phase-2-backlog.md) and interim [final report](../governance/final-report.md) - drafted, in review - evidence: PR #184.
-- Prepared the next [decision request](../governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) - ready, not sent. Applied Adrika's comments and added the counting rule for readiness history. On 26 Dec Adrika confirmed Annex A and gave the wording for item 4.
+- Prepared the next [decision request](../governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) - ready, not sent. Applied Adrika's comments and added the counting rule for readiness history. On 26 Dec Adrika confirmed Annex A and gave the wording for item 4. After Adrika's review of PR #184, separated the completed evidence clarification (NEW-45) from the pending policy decision (NEW-49, APR-47). Applied three of Harish's four review points; R10 joins the request after PR #195 merges.
 
 **Meetings, reviews and coordination**
 - Reviewed team PRs from #158 (22 Dec) to #193 (25 Dec); all are merged - evidence: review comments on each PR. Changes were requested on #168, #178, #183 and #190 before approval.
@@ -30,7 +30,7 @@ _The approved programme ended on 18 December. This report covers the closure wor
 **Tests and validation**
 - 25 Dec, `main` at `14980b1` (SQLite, `REQUIRE_ENGINE_TESTS=1`): backend apps -> 518 passed, 14 skipped; `pytest ai_matching/tests` -> 204 passed; QA suites in `e2e/backend` -> 306 passed, 7 skipped; `vitest run` -> 108 passed; typecheck and lint -> clean; `makemigrations --check --dry-run` -> no changes.
 - 26 Dec, `main` at `6a9f4a4`, CI on PostgreSQL: backend apps -> 535 passed; engine -> 206 passed; QA suites -> 308 passed, 5 skipped; Vitest -> 108 passed; backend Ruff -> clean.
-- Test run on `complete-review/` -> accepts Ready for Matching with CR-05 blank and with expired or disputed evidence (NEW-44, NEW-45).
+- Test run on `complete-review/` -> accepts Ready for Matching with CR-05 blank and with expired or disputed evidence (NEW-44, NEW-49).
 - Docker Compose stack, Playwright and live screens not run.
 
 **Blocked, dependencies and decisions needed**

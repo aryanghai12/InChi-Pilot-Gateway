@@ -6,7 +6,7 @@
 | **Received** | 26 December 2026, recorded by Aryan Ghai |
 | **Basis** | [Baseline v2.2](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §§6 and 7 |
 | **Status** | **Complete.** Clarification of the approved baseline, confirmed by Adrika on 26 December 2026 (§4). **Not a new BNCS decision**, and it needs none. It adds no blocking rule. |
-| **Used by** | [ISSUES.md](../../ISSUES.md) NEW-45, item 4 (APR-47, proposed) of the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) |
+| **Used by** | [ISSUES.md](../../ISSUES.md) NEW-45 (closed) and NEW-49 (waits for BNCS), item 4 (APR-47, proposed) of the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) |
 
 ## 1. Text as received
 
@@ -84,7 +84,7 @@ Read by Aryan on 26 December. The 18 rows and the nine conditions agree with §�
 
 **Settled:** no criterion needs a document in every case. CR-02, CR-03, CR-04 and CR-11 depend on a condition. The document for CR-05 is optional.
 
-**Separate decision (APR-47, proposed):** when an expired or disputed document stops Ready for Matching. AC-07 speaks of "an expired mandatory document", and §6.2 of an "unresolved mandatory discrepancy", but v2.2 does not say when a document is mandatory. This is a policy question for BNCS, not a gap in this list. Adrika's proposed wording is in item 4 of the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md). The backend check waits for the answer. Until then the Reviewer checks expiry dates and discrepancies by hand.
+**Separate decision (APR-47, proposed):** when an expired or disputed document stops Ready for Matching. AC-07 speaks of "an expired mandatory document", and §6.2 of an "unresolved mandatory discrepancy", but v2.2 does not say when a document is mandatory. This is a policy question for BNCS, not a gap in this list. Adrika's proposed wording is in item 4 of the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md). It is a proposal, not an approved implementation requirement. The backend check waits for the answer (NEW-49). Until then the Reviewer checks expiry dates and discrepancies by hand.
 
 ## 4. Confirmation by Adrika, 26 December 2026
 

@@ -449,7 +449,7 @@ Be clear about what is and is not working, so nobody demos something that cannot
 - **Scope:** Agriculture & Food (`AGRICULTURE_FOOD`) only, with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`).
 - **Limitation:** no product attribute is approved yet (D-29, APR-14), so every specification comes out as Unknown, and live results are *Information Required* or *Not Eligible*. The *Eligible* example in `seed_demo` is a stored fixture, not a live result.
 - **Evidence:** a Reviewer-confirmed failure applies to the one requirement the Reviewer names. A document with a confirmed failure never satisfies a criterion; another document of that type is judged on its own (APR-43, [25 Dec record](governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)).
-- **Not built:** the 90-day limit and tested lot for laboratory reports (NEW-40, after APR-14), and the checks before Ready for Matching (NEW-44, NEW-45, after APR-47).
+- **Not built:** the 90-day limit and tested lot for laboratory reports (NEW-40, after APR-14), and the checks before Ready for Matching (NEW-44, NEW-49, after BNCS decides APR-47).
 - **Not shown yet:** a live demonstration of the full journey on the Compose stack.
 
 ---

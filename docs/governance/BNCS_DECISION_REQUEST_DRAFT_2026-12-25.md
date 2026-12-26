@@ -66,16 +66,17 @@ Comments: ____________________
 
 - **Today:** a Reviewer can record Ready for Matching while CR-05 (export countries in the last three years) is blank, or while linked evidence is expired or disputed. A test on 25 December confirmed all three.
 - **Baseline v2.2:** §6.2 expects complete answers. AC-07 says an expired mandatory document blocks Ready for Matching. AC-08 says a discrepancy appears in the outcome or is resolved with a reason.
+- **Status of this item:** a proposal. None of it is an approved implementation requirement, and nothing is built before BNCS answers.
 - **Option A, recommended:** the system refuses Ready for Matching while
   1. CR-05 is blank ("None" is a valid answer);
   2. evidence that is mandatory for that assessment is expired; or
   3. evidence that is mandatory for that assessment has a discrepancy without a recorded resolution.
 
   The Reviewer can still choose Information Required.
-- **Option B:** no system check for CR-05. The user guide tells the Reviewer to check it. Points 2 and 3 are still built, because v2.2 requires them.
+- **Option B:** no system check for CR-05. The user guide tells the Reviewer to check it. This choice covers CR-05 only. Points 2 and 3 come from AC-07 and AC-08 and are decided separately below.
 - **Unchanged:** an assessment can still be submitted with CR-05 blank (APR-07).
 - **Baseline conditions:** not every criterion needs a document. Baseline v2.2 §6 sets the condition for each one. For example, CR-02 depends on the supplier status, CR-03 on whether a GSTIN is legally required, and CR-04 needs an IEC when export is proposed. CR-05 accepts a self-declaration.
-- **List per criterion:** Adrika's [list](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) of 26 December covers CR-01 to CR-18. It is a clarification of v2.2 and needs no approval.
+- **List per criterion:** Adrika's [list](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) of 26 December covers CR-01 to CR-18. It is a completed clarification of v2.2 and needs no approval. It does not decide what blocks.
 - **Decision for points 2 and 3:** v2.2 does not say when a document counts as mandatory. Please confirm this wording, proposed by Adrika on 26 December:
 
 > Only documents explicitly required for the particular assessment under the applicable Baseline v2.2 criterion or an approved buyer requirement should block Ready for Matching when expired or when an unresolved discrepancy exists.
@@ -86,7 +87,7 @@ Comments: ____________________
 >
 > This preserves the existing baseline conditions without making every linked EvidenceItem mandatory.
 
-- **Effect:** the conditions in v2.2 stay as they are, and a linked document is not mandatory just because it is linked. Today the system does not store which documents an assessment requires, so the build must add that link to the criterion or requirement.
+- **Effect if confirmed:** the conditions in v2.2 stay as they are, and a linked document is not mandatory just because it is linked. Today the system does not store which documents an assessment requires. The build would then add that link to the criterion or requirement.
 
 CR-05: [ ] Option A [ ] Option B
 
@@ -165,7 +166,7 @@ This approval covers items 1 to 9 only. It does not cover the attribute dictiona
 | Engine and service acceptance (APR-27) | Approved rules and dictionary are built, and all tests are repeated on the final commit |
 | Evaluation pack and demonstration data (APR-35, APR-36) | Live runs show all three outcomes |
 | Demonstration script, handover packs, limitations and Phase 2 backlog (APR-37 to APR-39) | Each is complete and checked |
-| Restore and simultaneous-change evidence (R10) | QA and Security have verified it |
+| Restore and simultaneous-change evidence (R10) | QA and Security checked it on 25 December. It follows when the security record (PR #195) is on `main` |
 | New Gate 5 review and Final Closure Confirmation | UAT is signed and every closure condition is verified |
 
 ## Annex A. Revised acceptance criteria (APR-20)

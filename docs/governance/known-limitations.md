@@ -18,8 +18,8 @@
 |---|---|---|---|
 | L-01 | The attribute dictionary is not approved | Specifications stay Unknown, so a live run cannot give *Eligible* and no match can be accepted | APR-14, then the build |
 | L-02 | Laboratory reports have no test date or lot number | The 90-day limit and the tested lot are not checked | NEW-40, after APR-14 |
-| L-03 | Ready for Matching is accepted with CR-05 blank, or with expired or disputed evidence | A Reviewer has to check both by hand | APR-47, then the build (NEW-44, NEW-45) |
-| L-04 | An edit that breaks the Ready gate is refused, not saved as Draft | The user has to correct the edit first | NEW-46: it will be saved as Draft |
+| L-03 | Ready for Matching is accepted with CR-05 blank, or with expired or disputed evidence | A Reviewer has to check both by hand | BNCS decides APR-47 (proposed), then the build (NEW-44, NEW-49) |
+| L-04 | An edit that breaks the Ready gate is refused, not saved as Draft | The user has to correct the edit first | NEW-46 is built: the edit is then saved and the requirement returns to Draft |
 | L-05 | BNCS has not confirmed how earlier readiness outcomes are counted | One earlier review of two products counts as 2 in the history section. Current status is not affected | NEW-35 |
 | L-06 | Matching compares evidence by document type, not by a controlled code | Different spellings of a document type may not match | Controlled evidence types |
 | L-07 | Older unit, category and country values are kept and flagged | A user has to correct them. The system never converts | — (as decided) |

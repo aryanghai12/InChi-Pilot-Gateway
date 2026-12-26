@@ -30,17 +30,18 @@ The seeded runs, including the Eligible example, are **stored examples**, not li
    ```
 
 4. Sign in once with each account: `demo-commercial-analyst@bncs.local`, `demo-reviewer@bncs.local`, `demo-platform-admin@bncs.local`. Use separate browser profiles.
-5. **To start clean.** `docker compose down -v` deletes the whole local database. Use it only on a demonstration copy, then repeat step 3.
+5. Check that the computer has internet access. The API page used for the denied-access step loads its scripts from `cdn.jsdelivr.net`. Open http://localhost:3000/api/docs/ once while signed in.
+6. **To start clean.** `docker compose down -v` deletes the whole local database. Use it only on a demonstration copy, then repeat step 3.
 
 ## 2. Demonstrate
 
 | # | Who | Do | Expect |
 |---|---|---|---|
-| 1 | Analyst | Sign in | Dashboard with counts. The history section shows 0, because each demo product has one review |
+| 1 | Analyst | Sign in | Dashboard with counts. The history section shows 0, because no demo product has more than one review (five of the six have one) |
 | 2 | Analyst | Create a supplier, complete it, and add a cumin seeds product | Both saved |
 | 3 | Analyst | Add evidence to the product and record its condition | The condition is shown. No "Verified" badge |
 | 4 | Analyst | Create a readiness assessment for that product. Try to submit it with a required answer missing | Submit is blocked and the missing item is named |
-| 5 | Analyst | Complete the answers and submit. **Answer CR-05** and check that no linked evidence is expired or disputed | State is Submitted. The system does not check these two points at review (NEW-44, NEW-45; decision APR-47) |
+| 5 | Analyst | Complete the answers and submit. **Answer CR-05** and check that no linked evidence is expired or disputed | State is Submitted. The system does not check these two points at review (NEW-44, NEW-49; APR-47 is proposed, not decided) |
 | 6 | Reviewer | Review it and record *Ready for Matching* with a reason | Review Complete |
 | 7 | Analyst | Create a cumin seeds requirement. Add a mandatory evidence item with its level and the declaration answer. Mark it ready | Ready for Matching |
 | 8 | Analyst | Run matching | A completed run. Results are grouped, with a reason for each finding. A black pepper product is *Not Eligible* because the product type differs |

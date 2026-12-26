@@ -81,7 +81,7 @@
 | Open issues by member | [ISSUES](../../ISSUES.md) | Filed |
 | Integration plan and next steps | [INTEGRATION_PLAN](INTEGRATION_PLAN.md) | Filed |
 | BNCS decision records | [governance README](README.md) | Filed |
-| Next request to BNCS | [draft](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) | Draft, not sent |
+| Next request to BNCS | [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) | Ready to send, not sent. Nothing in it is approved |
 | Demonstration runbook | [demo-runbook](demo-runbook.md) | Filed; automated rehearsal passed, not yet done by hand |
 | Known limitations | [known-limitations](known-limitations.md) | Filed; not reviewed by BNCS |
 | Phase 2 backlog | [phase-2-backlog](phase-2-backlog.md) | Filed; proposed |
