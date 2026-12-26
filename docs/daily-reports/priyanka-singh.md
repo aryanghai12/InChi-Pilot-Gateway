@@ -2,45 +2,6 @@
 
 # Progress Log — Priyanka Singh (Frontend)
 
-## Week 9 - 21 December-26 December 2026
-
-**Completed**
-- Wired M7 Reviewer dispositions, NEW-28 Confirm Failure UI, Run History selector, `product_type_code`, and evidence `subject_type`/`subject_id`, and removed the misleading synthetic worked example (PR #155, merged) - `eca2ca9`, `316b06e`, `cc0d6ea`, `2985e56`, `3c7a8e0`, `4283607`, `b52ad5a`.
-- Added explicit evidence condition recording with no default (APR-19) and `PRODUCT_TYPE` rule label (PR #166, merged) - `94e7ac0`, `3fd31cb`.
-- Excluded CR-05 from Submit gate (NEW-43), aligned CR-11 submission gate, and labelled `/opportunities` Phase 2 (PR #167, merged) - `7a48556`, `6d35d04`.
-- Adopted approved category/unit/DAYS/CN-IN codes, blank origin, `legacy_fields`, NEW-39 requirement scope, NEW-36 evidence picker, NEW-34 separate `verification` + `declaration_permitted` inputs, and readiness API/draft-answer/review-payload fixes (PR #178, merged) - `2ccb3f2`, `abee16c`, `52abbe3`, `3cd3b86`, `5e485b4`, `15e3c1b`, `d74e5fe`.
-- Added `information_request_notes` banner, `field_errors.submission` refusal reasons, and OpenAPI type sync (merged) - `9a6eddc`.
-- Added separate labelled `readiness_outcomes_history` section on `/dashboard` with per-product labels and tightened test (NEW-35, PR #193, merged) - `45b20cd`, `f4dc6ef`.
-- Fixed NEW-48 assurance wording and stale `UNAPPROVED` labels, and removed the redundant M8 404 banner on `/opportunities` while keeping Phase 2 notice - in review on `frontend` (`a393363`, `a2ee5dd`, merged `origin/main` at `7d8cf0c`).
-
-**Meetings, reviews and coordination**
-- Coordinated PR #178, #182, #183, #189, #193 reviews and merges with Aryan Ghai, Vishal Chauhan, Abhishek Kumar, Alok Tiwari, and Harish Pal.
-- Acknowledged PR #184 (`NEW-39` scope & renewed-document note) and confirmed `readiness_outcomes_history` contract for NEW-35.
-
-**In progress**
-- PR on `frontend` (`7d8cf0c`) covering NEW-48 wording/label cleanup and M8 404 banner removal - awaiting review and merge.
-
-**Tests and validation**
-- `npm run typecheck` -> passed (0 errors, `a393363` and `a2ee5dd`).
-- `npm run lint` -> passed (0 errors, 0 warnings, `a393363` and `a2ee5dd`).
-- `npx vitest run 'src/app/(workspace)/suppliers/evidence-verify.test.tsx' 'src/app/(workspace)/requirements/safeguards.test.ts' 'src/lib/requirements/completeness.test.ts'` -> 3/3 files, 20/20 passed (`a393363`).
-- `npx vitest run 'src/app/(workspace)/workspace-error-states.test.tsx'` -> 1/1 file, 5/5 passed (`a2ee5dd`).
-- `npx vitest run 'src/app/(workspace)/dashboard/dashboard-history.test.tsx'` -> 1/1 passed (`f4dc6ef`).
-- `npx vitest run 'src/app/(workspace)/readiness/readiness-review.test.tsx'` -> 4/4 passed (`9a6eddc`).
-- `npm run build` -> passed (15/15 routes, `a393363` and `a2ee5dd` container build).
-- `npm run generate-types` -> succeeded (`openapi-typescript 7.13.0`, `9a6eddc` and `45b20cd`).
-- Live 4-service Docker Compose stack (`http://localhost:3000`, `seed_demo`, Next.js proxy): `GET /matching` -> 200 (CSP includes `object-src 'none'`, `frame-ancestors 'none'`, no `'unsafe-eval'`); Reviewer `POST /api/v1/matching/dispositions/` (`HOLD_FOR_INFORMATION`) -> 201 (`id: 4c1067a9-e1d0-4e50-b2de-dc3eeff2ea91`); run detail `disposition_count: 1`; `GET /api/v1/matching/dispositions/?match_result_id=c2b1ba6c-8be0-4330-b569-d25672e9a5f2` -> 200 (`count: 1`); `GET /api/v1/audit/events/?page_size=20` -> 200 (disposition `create` event recorded); Commercial Analyst `POST /api/v1/matching/dispositions/` -> 403 `permission_denied`.
-- Not run automatically: Chrome DevTools console CSP check (remote debugging not enabled locally).
-
-**Blocked, dependencies and decisions needed**
-- Structured criteria inputs (`ISSUE-046`) - waiting on Adrika / BNCS (APR-14 dictionary approval) - raised in `ISSUES.md`.
-- Four dev-only npm findings (`R8`) - waiting on BNCS acceptance decision - raised in `ISSUES.md`.
-- `NEW-35` historical counting rule - Adrika agreed 25 Dec; waiting on BNCS approval to close.
-
-**Next week**
-- Merge open `frontend` PR (`7d8cf0c`) after CI/review, then implement structured criteria inputs once APR-14 is approved (`ISSUE-046`).
-
----
 
 ## Week 8 - 14 December-18 December 2026
 
