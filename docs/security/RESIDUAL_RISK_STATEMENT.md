@@ -79,7 +79,7 @@ From the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recor
 | R7 | Not approved; to be removed | Verified removed: `providers/` deleted (PR #157), Hugging Face and CORS settings removed (PR #164); `test_sec_19` now requires `providers/` to stay deleted |
 | R8 | Not approved; to be fixed or reassessed | Reassessed: 0 production findings; 4 development-only (2 High `jsdom`/`parse5`, 2 Moderate `vitest`/`@vitest/mocker`), all needing major upgrades. Test tooling only, not in the runtime image (`REMEDIATION_REGISTER.md` §6) |
 | R9 | Closed with APR-01, APR-02, APR-12 | Three roles approved as built (`ACCESS_CONTROL_MATRIX.md` §4) |
-| R10 | Not approved; proof required | PostgreSQL proof provided (Vishal, PR #176; repeated by Harish, PR #190) and reviewed by Ajendra 25 Dec: restore and post-restore triggers shown. One gap: the matching audit rollback test named in `F2` was not run on PostgreSQL (`REMEDIATION_REGISTER.md` §7). Closure is for BNCS to decide |
+| R10 | Not approved; proof required | PostgreSQL proof provided (Vishal, PR #176; repeated by Harish, PR #190) and reviewed by Ajendra 25 Dec: restore and post-restore triggers shown. The `F2` matching audit rollback is shown on PostgreSQL in CI (`test_requirement_snapshot.py::test_audit_failure_stores_neither_the_run_nor_its_link`; `REMEDIATION_REGISTER.md` §7). Closure is for BNCS to decide |
 
 This is not final MVP acceptance. Gate 5 was not accepted as a completed MVP.
 
