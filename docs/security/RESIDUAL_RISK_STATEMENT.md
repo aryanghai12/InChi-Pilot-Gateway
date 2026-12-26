@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Week 8 Gate 5 handover version (re-verified 16 Dec 2026 on `main` `379b814`, after PRs #130 and #133; Week 7 baseline of 14 Dec on `339a6b4`; R3 and R5 retested 21 Dec on `a794399`). BNCS decision of 23 Dec recorded in §3.1 and re-verified 24 Dec on `c54f264`. |
+| **Status** | Week 8 Gate 5 handover version (re-verified 16 Dec 2026 on `main` `379b814`, after PRs #130 and #133; Week 7 baseline of 14 Dec on `339a6b4`; R3 and R5 retested 21 Dec on `a794399`). BNCS decision of 23 Dec recorded in §3.1 and re-verified 24 Dec on `c54f264`; R6 and R10 notes updated 25 Dec on `14980b1`. |
 | **Authority** | [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §4 (M11-AC9), §15; Build Manual §9, §10 |
 | **Sign-Off Authority** | BNCS Product Authority, Mohan Das (approver of record, D-25); Senior Technical Mentor advises; recorded via Aryan Ghai. Final pilot acceptance stays with the BNCS Programme Sponsor. |
 
@@ -61,7 +61,7 @@ The team does not accept any of these. Each needs a decision by the BNCS Product
 | R3 | CSP keeps `script-src 'unsafe-inline'` (Next.js without nonces) | Low | Priyanka | Accept for the pilot; nonces are Phase 2 |
 | R4 | `TD-04` targeted short lockout (email-keyed throttle) | Low | — (design choice) | Accept |
 | R5 | **Closed 21 Dec:** the `TD-04` limit was per Gunicorn worker. The shared `DatabaseCache` (PR #150) was retested across two processes (SQLite). One Low hardening follow-up on the cache settings goes to the owner directly | Low | Abhishek | None for the per-worker limit |
-| R6 | No Django → engine service authentication (`O-3`, `ISSUE-048`); relies on the internal Compose network | Medium | Abhishek, Alok | Accept for local Compose only; `X-Engine-Token` required before any hosted staging |
+| R6 | No Django → engine service authentication (`O-3`, `ISSUE-048`); relies on the internal Compose network. **25 Dec: `X-Engine-Token` built (PRs #180, #181) and reviewed; what remains is the placeholder token in `.env.example`, which any shared environment must replace** | Low (security rating 25 Dec; was Medium) | Abhishek, Alok | Accept for local Compose only; set a long random `MATCHING_INTERNAL_TOKEN` before any hosted staging |
 | R7 | Unapproved semantic module still in the engine image (`NEW-29`), not reachable from `/match` | Medium | Alok | Accept until removed, or require removal before Gate 5 |
 | R8 | Frontend `npm` advisories: 11 dev-only and 1 Moderate production (`semver` via `sharp`) (`SEC-09`) | Medium | Priyanka | Accept dev-only items for the pilot; the `npm audit fix` is recommended before handover |
 | R9 | Interim 3-role model instead of the v2.2 five roles; `policy.py` remains `UNAPPROVED` (`D-22`, `NEW-05`) | Medium | BNCS decision, then Abhishek | Decide `D-22`, or accept the interim model for the demonstration |
@@ -74,12 +74,12 @@ From the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recor
 
 | # | Outcome | Security note (24 Dec 2026, `main` `c54f264`) |
 |---|---|---|
-| R1, R2, R3, R4, R6, R11 | **Accepted** for the supervised pilot | R6 remains a condition for any hosted environment: the engine token (TD-13) must be built first. R3: `object-src 'none'` is now set; `'unsafe-inline'` remains |
+| R1, R2, R3, R4, R6, R11 | **Accepted** for the supervised pilot | R6: the engine token (TD-13) is built (PRs #180, #181) and reviewed 25 Dec (`REMEDIATION_REGISTER.md` §7); any shared or hosted environment must replace the placeholder token with a long random value. R3: `object-src 'none'` is now set; `'unsafe-inline'` remains |
 | R5 | Closed before the decision | Shared `DatabaseCache` (PR #150), retested 21 Dec |
 | R7 | Not approved; to be removed | Verified removed: `providers/` deleted (PR #157), Hugging Face and CORS settings removed (PR #164); `test_sec_19` now requires `providers/` to stay deleted |
 | R8 | Not approved; to be fixed or reassessed | Reassessed: 0 production findings; 4 development-only (2 High `jsdom`/`parse5`, 2 Moderate `vitest`/`@vitest/mocker`), all needing major upgrades. Test tooling only, not in the runtime image (`REMEDIATION_REGISTER.md` §6) |
 | R9 | Closed with APR-01, APR-02, APR-12 | Three roles approved as built (`ACCESS_CONTROL_MATRIX.md` §4) |
-| R10 | Not approved; proof required | Outstanding (Vishal; Harish and Ajendra verify) |
+| R10 | Not approved; proof required | PostgreSQL proof provided (Vishal, PR #176; repeated by Harish, PR #190) and reviewed by Ajendra 25 Dec: restore and post-restore triggers shown. The `F2` matching audit rollback is shown on PostgreSQL in CI (`test_requirement_snapshot.py::test_audit_failure_stores_neither_the_run_nor_its_link`; `REMEDIATION_REGISTER.md` §7). Closure is for BNCS to decide |
 
 This is not final MVP acceptance. Gate 5 was not accepted as a completed MVP.
 

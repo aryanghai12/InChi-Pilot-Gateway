@@ -1218,11 +1218,14 @@ class SecurityPostureTests(TestCase):
         for manifest in (
             "backend/requirements.txt",
             "backend/requirements-dev.txt",
-            "database/requirements.txt",
             "backend/ai_matching/requirements.txt",
             "backend/ai_matching/requirements-dev.txt",
         ):
             self.assertIn(manifest, sec_ci)
+        # TD-14 (amended 25 Dec 2026): database/ is kept as a project record. While its
+        # manifest exists it must still be audited; if it is ever removed it may leave the loop.
+        if (repo_root / "database" / "requirements.txt").exists():
+            self.assertIn("database/requirements.txt", sec_ci)
         # NEW-29: the semantic manifest is gone, so the audit loop no longer lists it.
         self.assertNotIn("requirements-semantic.txt", sec_ci)
         self.assertIn("npm audit --omit=dev --audit-level=high", sec_ci)
@@ -1979,18 +1982,27 @@ class Week7RetestAndHardeningTests(TestCase):
 
     @requires_repo_checkout
     def test_sec_36_database_restore_and_trigger_evidence_present(self):
-        """SEC-TEST-35 (ISSUE-032, PR #123): DB backup & restore trigger proof."""
+        """SEC-TEST-35 (ISSUE-032, ISSUE-042, R10): application DB restore and trigger proof.
+
+        Points at the application database evidence (PR #176), not the standalone
+        database/ project, so retiring database/ does not remove this check.
+        """
         from pathlib import Path
 
         repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
-        db_docs = repo_root / "database" / "docs"
-        backup_doc = (db_docs / "backup-recovery.md").read_text(encoding="utf-8")
-        evidence_doc = (db_docs / "test-evidence.md").read_text(encoding="utf-8")
+        data_docs = repo_root / "docs" / "data"
+        script = (data_docs / "check-backup-restore.sh").read_text(encoding="utf-8")
+        evidence_doc = (data_docs / "application-restore-evidence.md").read_text(
+            encoding="utf-8"
+        )
 
-        self.assertIn("--exit-on-error", backup_doc)
-        self.assertIn("readiness_audit_event", backup_doc)
-        self.assertIn("pg_restore", evidence_doc)
-        self.assertIn("non-internal triggers", evidence_doc)
+        self.assertIn("umask 077", script)
+        self.assertIn("pg_restore --exit-on-error", script)
+        for protected_table in ("audit_auditevent", "demand_buyerrequirementversion"):
+            self.assertIn(protected_table, script)
+            self.assertIn(protected_table, evidence_doc)
+        self.assertIn("Refused by the trigger", evidence_doc)
+        self.assertIn("TRUNCATE", evidence_doc)
 
     def test_sec_37_audit_policy_and_matching_engine_boundaries(self):
         """SEC-TEST-36 (PR #110): Audit history role scoping (AUDIT_FULL_VISIBILITY_ROLES)."""
