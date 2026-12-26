@@ -130,6 +130,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -m ruff check ../e2e
 
+      # Config: backend/pyproject.toml (migrations excluded); version pinned in requirements-dev.txt.
+      - name: Ruff lint (backend)
+        if: ${{ !cancelled() }}
+        run: python -m ruff check .
+
+      - name: Ruff format (backend)
+        if: ${{ !cancelled() }}
+        run: python -m ruff format --check .
+
       - name: OpenAPI drift check
         if: ${{ !cancelled() }}
         run: |
