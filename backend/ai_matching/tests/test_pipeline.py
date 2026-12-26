@@ -525,6 +525,19 @@ class ActiveCategoryTests(unittest.TestCase):
                     ([], ["category_not_active"]),
                 )
 
+    def test_inactive_category_uses_the_approved_apr16_text(self):
+        """APR-16 (BNCS, 23 Dec 2026): the exact approved text, for a candidate left out and for a
+        refused requirement; never a category failure."""
+        text = "Category is not active for the MVP demonstration (Phase 2)."
+        response = _run([candidate_payload(2, product_category="MARINE_PRODUCTS")])
+        self.assertEqual([n.detail for n in response.not_included], [text])
+        with self.assertRaises(CategoryNotActiveError) as raised:
+            _run(
+                [candidate_payload(1)],
+                requirement_payload(product_category="PETROLEUM_PRODUCTS"),
+            )
+        self.assertTrue(raised.exception.message.startswith(text))
+
     def test_requirement_in_phase2_category_is_blocked_before_evaluation(self):
         for category in (
             "ENG_COMPONENT",

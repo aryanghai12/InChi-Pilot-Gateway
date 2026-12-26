@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 1 | Rename to "Deterministic Matching Engine Evaluation Pack"; not an AI evaluation pack | Done | Title and the "What is evaluated" row |
 | 2 | EV-13: an evidence criterion without an approved assurance level keeps the requirement out of READY_FOR_MATCHING, so no run is created; UNKNOWN only as the defence for legacy data | Done | EV-13 (§3.2), application level |
-| 3 | Product type a mandatory structured registry field; black pepper against a cumin requirement gives Product Type FAIL and NOT_ELIGIBLE; update EV-18 | **Done in the engine and the Django integration, merged in PR #165 (merge commit `50006af`, on `main` by 24 Dec 2026).** `product_type_code` on product and requirement (Vishal, PR #159) and the API and Ready gate (Abhishek, PR #160) are on `main`; PR #165 added the engine gate (contract `0.5.0`, rules `v2.2-rules-r3`) and sends both values. Post-merge regression: [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §6. EV-18 is back in the tests at engine and application level. The product and buyer requirement forms ask for the product type (Priyanka, PR #155). Still open: Aryan's record of the decision. | EV-18 (§3.1), §6 P-03 |
+| 3 | Product type a mandatory structured registry field; black pepper against a cumin requirement gives Product Type FAIL and NOT_ELIGIBLE; update EV-18 | **Done in the engine and the Django integration, merged in PR #165 (merge commit `50006af`, on `main` by 24 Dec 2026).** `product_type_code` on product and requirement (Vishal, PR #159) and the API and Ready gate (Abhishek, PR #160) are on `main`; PR #165 added the engine gate (contract `0.5.0`, rules `v2.2-rules-r3`) and sends both values. Post-merge regression: [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §6. EV-18 is back in the tests at engine and application level. The product and buyer requirement forms ask for the product type (Priyanka, PR #155). Aryan recorded the decision on 24 Dec 2026 (BNCS Q5, CRQ-004). | EV-18 (§3.1), §6 P-03 |
 | 4 | Actual cumin and black pepper ELIGIBLE, INFORMATION_REQUIRED and NOT_ELIGIBLE cases; ELIGIBLE with preference evaluation | INFORMATION_REQUIRED and NOT_ELIGIBLE: done (EV-01 to EV-17, both products). **ELIGIBLE: pending** the attribute dictionary approval, because until then the specification is always UNKNOWN (§2). | §3.1, §6 P-01 |
 | 5 | PASS, FAIL and UNKNOWN cases for each approved attribute | **Pending** the dictionary approval (CFG-06/CFG-11, v1.3-C6) | §6 P-02 |
 | 6 | One immutable run = one requirement version against one supplier-product snapshot; batch runs, separately traceable candidates | **Proposed reading for BNCS to confirm yes or no** (§4) | §4 |
@@ -124,10 +124,10 @@ If BNCS answers **yes**, nothing changes. If **no** (a separate stored run per c
 |---|---|---|---|
 | P-01 | ELIGIBLE cases for cumin seeds and black pepper, with preference evaluation | BNCS approval of the attribute dictionary (D-29, v1.3-C6) | Cases with approved attributes that PASS; preferences are evaluated |
 | P-02 | PASS, FAIL and UNKNOWN cases for each approved attribute | Same as P-01 | One case per outcome per approved attribute |
-| P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | **Engine and integration done** (PR #165, merged; fields #159, API and Ready gate #160; form inputs #155). Open: Aryan records the BNCS decision (Q5) in the decision register | EV-18 in the tests (done); the forms let users record it (done) |
+| P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | **Done.** Engine and integration (PR #165; fields #159, API and Ready gate #160; form inputs #155); BNCS Q5 recorded by Aryan as CRQ-004 (24 Dec 2026) | EV-18 in the tests (done); the forms let users record it (done) |
 | P-04 | AC-25 through the integrated application, including the UI | Owners: Priyanka (matching screen against the live API) and Harish (end-to-end UI run); `seed_demo` (Vishal, done). Target date to be agreed with Aryan. | The same journey shown through the UI |
 | P-05 | Run granularity | BNCS yes or no on the proposed reading (§4) | Nothing if yes; models, API and UI if no |
-| P-06 | Final acceptance run | The CI runs on PostgreSQL of the merged PRs (#158 for this pack, #165 for contract `0.5.0`), then BNCS review | §7 updated with the accepted CI evidence |
+| P-06 | Final acceptance run | The fixed final commit, which needs P-01 and P-02 first (APR-14). Until then the latest evidence is the CI run on PostgreSQL of the merged PRs (#158 for this pack, #165 for contract `0.5.0`, #185 and #186 for rules `v2.2-rules-r4` and `r5`) and the developer run on `main` at `1311507` (§7); then Harish verifies and Aryan returns the pack to BNCS (NEW-42) | §7 updated with the accepted CI evidence |
 
 ## 7. How to run
 
@@ -149,7 +149,7 @@ python -m pytest --ds=config.settings apps/matching/tests/test_evaluation_pack_a
 | EV-26 | `EvaluationRunCases.test_ev26_order_is_neutral_and_independent_of_input_order` (24 subtests) |
 | EV-27 | `EvaluationRunCases.test_ev27_run_records_versions_and_evaluation_date`; `test_ev27_execution_time_is_recorded_separately_from_the_as_of_date` |
 
-**Supporting developer run (local Windows, SQLite; not the acceptance run), 24 December 2026 on `main` at `c54f264`:** engine level 19 tests and 73 subtests passed; application level 10 tests passed ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §6). The acceptance run is the CI run on PostgreSQL of the PR's head commit, recorded with its SHA in the PR description. **Not run:** the UI and end-to-end journey (P-04).
+**Supporting developer run (local Windows, SQLite; not the acceptance run), 25 December 2026 on `main` at `1311507` (contract `0.5.0`, rules `v2.2-rules-r5`):** engine level 19 tests and 73 subtests passed; application level 10 tests passed ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §7). The same on 24 December 2026 at `c54f264` (§6). The acceptance run is the CI run on PostgreSQL of the PR's head commit, recorded with its SHA in the PR description. **Not run:** the UI and end-to-end journey (P-04).
 
 ## 8. Limitations
 
