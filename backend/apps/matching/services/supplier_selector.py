@@ -151,8 +151,9 @@ def latest_review_complete_assessment(
     `assessments` are apps.readiness ReadinessAssessment rows the caller loaded (for example the
     product's `readiness_assessments`, or all of the supplier's). Only those whose
     `linked_products` include `product_id` count. "Latest" is the newest created_at, then the
-    highest version. Its outcome is returned as recorded; prefilter_candidates() decides
-    whether it is ready.
+    highest version, then the highest ID (only so that a tie always gives the same answer; the
+    dashboard uses the same order). Its outcome is returned as recorded; prefilter_candidates()
+    decides whether it is ready.
     """
     wanted = str(product_id)
     complete = [
@@ -163,7 +164,7 @@ def latest_review_complete_assessment(
     ]
     if not complete:
         return None
-    latest = max(complete, key=lambda a: (a.created_at, a.version or 0))
+    latest = max(complete, key=lambda a: (a.created_at, a.version or 0, str(a.id)))
     return CandidateAssessment(
         str(latest.id), latest.version, latest.readiness_outcome, latest.workflow_state
     )
