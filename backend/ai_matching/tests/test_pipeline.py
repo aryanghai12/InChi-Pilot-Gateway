@@ -499,6 +499,11 @@ class ActiveCategoryTests(unittest.TestCase):
                 (candidate_payload(3)["candidate_id"], "category_not_active"),
             ],
         )
+        # APR-16: the approved text, shown on the Matching page from excluded_candidates.
+        self.assertEqual(
+            {n.detail for n in response.not_included},
+            {"Category is not active for the MVP demonstration (Phase 2)."},
+        )
         self.assertEqual(
             (response.metrics.candidates_received, response.metrics.not_included),
             (3, 2),
