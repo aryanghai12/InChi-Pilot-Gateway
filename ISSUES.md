@@ -100,16 +100,16 @@ No open issue as primary owner (NEW-06 closed 23 Dec).
 
 **Done:** three-role access matrix, closure conditions 7 and 8 (PR #170, 24 Dec); reviews of PRs #172, #173 and #174.
 
-**Done 25 Dec** ([comment on PR #184](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184#issuecomment-8067882598); register entries in PR #195, open on 26 Dec):
-- Engine token (PRs #180, #181): meets every TD-13 condition. Low note: replace the placeholder token in any shared environment.
-- NEW-39: permission, mandatory reason, scope and audit retested; passed. Low note for Vishal: `registry_confirmedevidencefailure` has no database trigger (optional hardening).
-- Role policy (PR #179): the access matrix matches `policy.py`.
-- Restore evidence (R10, ISSUE-032): restore and triggers after restore confirmed.
-- `main` ruleset (NEW-41): retested 26 Dec, enforced.
+**Done 25 and 26 Dec** ([comment on PR #184](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184#issuecomment-8067882598); register entries in PR #195, [register §7](docs/security/REMEDIATION_REGISTER.md#7-follow-up-retests-25-dec-2026-main-14980b1)):
+- Engine token (ISSUE-048, TD-13; PRs #180, #181): meets every TD-13 condition. Low note: replace the placeholder token in any shared environment. R6, F3 and SEC-14 updated in `docs/security/`.
+- NEW-39: permission, mandatory reason, scope and audit retested (PRs #182, #185); passed. Low note for Vishal: `registry_confirmedevidencefailure` has no database trigger (optional hardening).
+- Role policy (NEW-05, PR #179): the access matrix matches `policy.py`. `ACCESS_CONTROL_MATRIX.md` §1 and §5 no longer call D-22 open (PR #195).
+- Restore evidence (R10, ISSUE-032; PRs #176, #190): restore and triggers after restore confirmed. `F2` rollback shown on PostgreSQL in CI (`test_requirement_snapshot.py::test_audit_failure_stores_neither_the_run_nor_its_link`; corrected 26 Dec after Aryan's review). Closure is for BNCS.
+- TD-14: `database/` is kept. `test_sec_36` now checks the live application restore evidence in `docs/data/`; `database/requirements.txt` stays in the `pip-audit` loop.
+- ISSUE-028: security review and browser CSP check complete (register §5, 21 Dec); the checkbox in Priyanka's section is for her or Aryan to tick.
+- `main` ruleset (NEW-41): retested 26 Dec, enforced (1 approval, stale approvals dismissed, branch up to date, nine required CI and security checks, no force push or deletion). Bypass list empty (confirmed by Aryan, 26 Dec).
 
-**To do now, no blocker:**
-- Get PR #195 merged. The R10 text was corrected there on 26 Dec (`f240872`). It needs a new review from Aryan and an update with `main`.
-- In `ACCESS_CONTROL_MATRIX.md` §1 and §5, remove the text that still calls D-22 open. BNCS decided it on 23 Dec.
+**To do now:** get PR #195 merged (updated with `main` on 26 Dec; needs Aryan's new review).
 
 **Later:** final scans and the security attestation on the final commit.
 
