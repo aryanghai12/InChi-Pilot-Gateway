@@ -3232,6 +3232,14 @@ components:
       - detail
       - outcome
       - rule
+    MandatoryStatusEnum:
+      enum:
+      - optional
+      - undetermined_pending_apr14
+      type: string
+      description: |-
+        * `optional` - Explicitly optional
+        * `undetermined_pending_apr14` - Mandatory applicability undetermined pending APR-14
     MatchDisposition:
       type: object
       description: 'One recorded disposition (M7-AC2): who decided what, when, why,
@@ -4793,6 +4801,19 @@ components:
         mandatory:
           type: boolean
           readOnly: true
+          nullable: true
+          description: False when explicitly optional under Baseline v2.2 (CR-01,
+            CR-05); null when mandatory applicability remains undetermined pending
+            APR-14.
+        mandatory_status:
+          allOf:
+          - $ref: '#/components/schemas/MandatoryStatusEnum'
+          readOnly: true
+          description: |-
+            Distinguishes explicitly optional evidence from unmapped evidence awaiting APR-14.
+
+            * `optional` - Explicitly optional
+            * `undetermined_pending_apr14` - Mandatory applicability undetermined pending APR-14
         message:
           type: string
           readOnly: true
@@ -4802,6 +4823,7 @@ components:
       - document_name
       - flag
       - mandatory
+      - mandatory_status
       - message
     ReadinessOutcomeCounts:
       type: object

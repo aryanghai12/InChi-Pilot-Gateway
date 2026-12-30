@@ -532,6 +532,7 @@ class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
         self.assertEqual(len(warnings), 1)
         self.assertEqual(warnings[0]["flag"], "expired_evidence")
         self.assertFalse(warnings[0]["mandatory"])
+        self.assertEqual(warnings[0]["mandatory_status"], "optional")
 
         detail = self.client_as(self.reviewer).get(f"{ASSESSMENTS}{assessment.pk}/")
         self.assertEqual(len(detail.json()["evidence_warnings"]), 1)
@@ -541,6 +542,48 @@ class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
             {
                 "readiness_outcome": "ready_for_matching",
                 "reviewer_notes": "CR-05 evidence is optional; flagged only.",
+            },
+            format="json",
+        )
+        self.assertEqual(completed.status_code, status.HTTP_200_OK, completed.content)
+
+    def test_unmapped_expired_evidence_warns_as_undetermined_without_blocking(self):
+        assessment = self.make_assessment(
+            WorkflowState.UNDER_REVIEW, submitted_by=self.analyst
+        )
+        registry_item = EvidenceItem.objects.create(
+            supplier=self.supplier,
+            document_type="COMPANY_REGISTRATION",
+            evidence_reference="UNMAPPED-CR06-001",
+            document_name="Supplier registration extract",
+            expiry_date=timezone.localdate() - timedelta(days=2),
+        )
+        AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-06",
+            evidence_item=registry_item,
+            subject_type="supplier",
+            subject_id=self.supplier.pk,
+            document_name="Supplier registration extract",
+            evidence_condition=EvidenceCondition.EXPIRED,
+        )
+
+        gate = self.client_as(self.analyst).get(
+            f"{ASSESSMENTS}{assessment.pk}/submission-gate/"
+        )
+        self.assertEqual(gate.status_code, status.HTTP_200_OK)
+        warnings = gate.json()["evidence_warnings"]
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0]["flag"], "expired_evidence")
+        self.assertIsNone(warnings[0]["mandatory"])
+        self.assertEqual(warnings[0]["mandatory_status"], "undetermined_pending_apr14")
+
+        # Still non-blocking while CR-14 == "No" and APR-14 commodity mappings await approval.
+        completed = self.client_as(self.reviewer).post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Unmapped warning remains non-blocking pending APR-14.",
             },
             format="json",
         )
@@ -594,3 +637,119 @@ class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
             format="json",
         )
         self.assertEqual(ok.status_code, status.HTTP_200_OK, ok.content)
+
+    def test_unrelated_evidence_audit_event_does_not_clear_cr14_block(self):
+        analyst = self.client_as(self.analyst)
+        reviewer = self.client_as(self.reviewer)
+
+        # Case 1: resolving an optional CR-05 or unrelated CR-06 discrepancy must not clear CR-14.
+        answers = self.complete_answers()
+        answers["CR-14"] = {
+            "response": "Yes",
+            "notes": "CR-14 report still has unresolved discrepancy history",
+        }
+        assessment = self.make_assessment(
+            WorkflowState.UNDER_REVIEW, answers=answers, submitted_by=self.analyst
+        )
+        ev_optional = AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-05",
+            document_name="Optional note",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+        ev_unrelated = AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-06",
+            document_name="Registration certificate",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+        AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-14",
+            document_name="Required lab report",
+            evidence_condition=EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
+        )
+        for unrelated_ev in (ev_optional, ev_unrelated):
+            res = analyst.patch(
+                f"/api/v1/assessment-evidence/{unrelated_ev.pk}/",
+                {
+                    "evidence_condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+                    "change_reason": "Resolved unrelated record only.",
+                },
+                format="json",
+            )
+            self.assertEqual(res.status_code, status.HTTP_200_OK, res.content)
+
+        blocked = reviewer.post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Attempt ready after unrelated evidence resolution.",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("CR-14", blocked.json()["field_errors"])
+
+        # Case 2: when CR-14 identifies a specific evidence_id, another CR-14 audit must not clear it.
+        target_item = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="LAB_REPORT",
+            evidence_reference="LAB-TARGET-001",
+            document_name="Target lab report",
+        )
+        other_item = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="SANITARY_CERT",
+            evidence_reference="CERT-OTHER-002",
+            document_name="Other CR-14 cert",
+        )
+        scoped_answers = self.complete_answers()
+        scoped_answers["CR-14"] = {
+            "response": "Yes",
+            "evidence_id": str(target_item.pk),
+            "notes": "Discrepancy on LAB-TARGET-001",
+        }
+        scoped = self.make_assessment(
+            WorkflowState.UNDER_REVIEW,
+            answers=scoped_answers,
+            submitted_by=self.analyst,
+        )
+        AssessmentEvidence.objects.create(
+            assessment=scoped,
+            criterion_id="CR-13",
+            evidence_item=target_item,
+            subject_type="product",
+            subject_id=self.product.pk,
+            document_name="Target lab report",
+            evidence_condition=EvidenceCondition.DOCUMENT_RECEIVED_UNVERIFIED,
+        )
+        ev_other_cr14 = AssessmentEvidence.objects.create(
+            assessment=scoped,
+            criterion_id="CR-14",
+            evidence_item=other_item,
+            subject_type="product",
+            subject_id=self.product.pk,
+            document_name="Other CR-14 cert",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+        res_other = analyst.patch(
+            f"/api/v1/assessment-evidence/{ev_other_cr14.pk}/",
+            {
+                "evidence_condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+                "change_reason": "Resolved other CR-14 item, not target.",
+            },
+            format="json",
+        )
+        self.assertEqual(res_other.status_code, status.HTTP_200_OK, res_other.content)
+
+        still_blocked = reviewer.post(
+            f"{ASSESSMENTS}{scoped.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Attempt ready when only other item was resolved.",
+            },
+            format="json",
+        )
+        self.assertEqual(still_blocked.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("CR-14", still_blocked.json()["field_errors"])

@@ -85,26 +85,31 @@ def evidence_warnings_for_assessment(assessment, *, today=None) -> list[dict]:
     """
     Non-blocking warnings for expired or discrepant linked AssessmentEvidence records (APR-47 / AC-07).
 
-    Evaluates expiry dates against the readiness-check date (``today``).
+    Evaluates expiry dates against the readiness-check date (``today``), and keeps
+    explicitly optional evidence (``CR-01``, ``CR-05``) distinct from unmapped criteria whose
+    mandatory applicability remains undetermined pending ``APR-14``.
     """
     check_date = today or timezone.localdate()
     warnings = []
     for ev in assessment.evidence_items.all():
+        is_optional = ev.criterion_id in OPTIONAL_EVIDENCE_CRITERIA
+        mandatory = False if is_optional else None
+        mandatory_status = "optional" if is_optional else "undetermined_pending_apr14"
         if _is_evidence_expired(ev, check_date):
-            is_optional = ev.criterion_id in OPTIONAL_EVIDENCE_CRITERIA
             warnings.append(
                 {
                     "assessment_evidence_id": str(ev.pk),
                     "criterion_id": ev.criterion_id,
                     "document_name": ev.document_name,
                     "flag": "expired_evidence",
-                    "mandatory": False,
+                    "mandatory": mandatory,
+                    "mandatory_status": mandatory_status,
                     "message": (
                         f"Optional evidence '{ev.document_name}' on {ev.criterion_id} is expired "
                         "(flagged without blocking)."
                         if is_optional
                         else f"Evidence '{ev.document_name}' on {ev.criterion_id} is expired "
-                        "(flagged; mandatory commodity mapping awaits APR-14)."
+                        "(flagged; mandatory applicability undetermined pending APR-14)."
                     ),
                 }
             )
@@ -115,16 +120,55 @@ def evidence_warnings_for_assessment(assessment, *, today=None) -> list[dict]:
                     "criterion_id": ev.criterion_id,
                     "document_name": ev.document_name,
                     "flag": "evidence_discrepancy",
-                    "mandatory": False,
-                    "message": f"Evidence '{ev.document_name}' on {ev.criterion_id} has an unresolved discrepancy.",
+                    "mandatory": mandatory,
+                    "mandatory_status": mandatory_status,
+                    "message": (
+                        f"Optional evidence '{ev.document_name}' on {ev.criterion_id} has an "
+                        "unresolved discrepancy (flagged without blocking)."
+                        if is_optional
+                        else f"Evidence '{ev.document_name}' on {ev.criterion_id} has an "
+                        "unresolved discrepancy (flagged; mandatory applicability undetermined "
+                        "pending APR-14)."
+                    ),
                 }
             )
     return warnings
 
 
-def _has_resolved_discrepancy_audit(assessment) -> bool:
-    """True when an AssessmentEvidence row has a reasoned audit event moving off 'discrepancy'."""
-    ev_ids = [str(ev.pk) for ev in assessment.evidence_items.all()]
+def _cr14_responsible_evidence(assessment, answers: dict) -> list:
+    """
+    Identify the AssessmentEvidence record(s) responsible for a ``CR-14`` discrepancy.
+
+    Optional criteria (``CR-01``, ``CR-05``) are excluded. If ``answers["CR-14"]`` names a
+    specific ``assessment_evidence_id`` or ``evidence_id``, scope strictly to that record;
+    otherwise require ``criterion_id == "CR-14"`` so unrelated criteria cannot clear CR-14.
+    """
+    non_optional = [
+        ev
+        for ev in assessment.evidence_items.all()
+        if ev.criterion_id not in OPTIONAL_EVIDENCE_CRITERIA
+    ]
+    cr14 = answers.get("CR-14")
+    if isinstance(cr14, dict):
+        target_ev_id = str(cr14.get("assessment_evidence_id") or "").strip()
+        if target_ev_id:
+            return [ev for ev in non_optional if str(ev.pk) == target_ev_id]
+        target_item_id = str(cr14.get("evidence_id") or "").strip()
+        if target_item_id:
+            linked_item = [
+                ev
+                for ev in non_optional
+                if ev.evidence_item_id and str(ev.evidence_item_id) == target_item_id
+            ]
+            cr14_linked = [ev for ev in linked_item if ev.criterion_id == "CR-14"]
+            return cr14_linked or linked_item
+    return [ev for ev in non_optional if ev.criterion_id == "CR-14"]
+
+
+def _has_resolved_discrepancy_audit(assessment, answers: dict) -> bool:
+    """True when the CR-14 evidence record(s) have reasoned audit resolution off 'discrepancy'."""
+    responsible = _cr14_responsible_evidence(assessment, answers)
+    ev_ids = [str(ev.pk) for ev in responsible]
     if not ev_ids:
         return False
     events = AuditEvent.objects.filter(
@@ -132,19 +176,28 @@ def _has_resolved_discrepancy_audit(assessment) -> bool:
         object_id__in=ev_ids,
         action="update",
         outcome="success",
-    )
+    ).order_by("timestamp", "id")
+
+    latest_from_discrepancy: dict[str, tuple[str | None, str]] = {}
     for event in events:
-        if not (event.reason or "").strip():
-            continue
         cond = (event.changes or {}).get("evidence_condition")
         if (
             isinstance(cond, dict)
             and cond.get("before") == EvidenceCondition.DISCREPANCY
-            and cond.get("after")
-            not in (EvidenceCondition.DISCREPANCY, EvidenceCondition.EXPIRED, None, "")
         ):
-            return True
-    return False
+            latest_from_discrepancy[event.object_id] = (
+                cond.get("after"),
+                (event.reason or "").strip(),
+            )
+
+    if not latest_from_discrepancy:
+        return False
+    return all(
+        bool(reason)
+        and after
+        not in (EvidenceCondition.DISCREPANCY, EvidenceCondition.EXPIRED, None, "")
+        for after, reason in latest_from_discrepancy.values()
+    )
 
 
 def ready_for_matching_errors(assessment, *, today=None) -> dict[str, list[str]]:
@@ -176,7 +229,7 @@ def ready_for_matching_errors(assessment, *, today=None) -> dict[str, list[str]]
         resolved_by_audit = (
             not has_expired
             and not has_discrepancy
-            and _has_resolved_discrepancy_audit(assessment)
+            and _has_resolved_discrepancy_audit(assessment, answers)
         )
         if not resolved_by_audit:
             errors["CR-14"] = [

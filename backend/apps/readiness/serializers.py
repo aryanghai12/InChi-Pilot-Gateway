@@ -18,7 +18,27 @@ class ReadinessEvidenceWarningSerializer(serializers.Serializer):
     criterion_id = serializers.CharField(read_only=True)
     document_name = serializers.CharField(read_only=True)
     flag = serializers.CharField(read_only=True)
-    mandatory = serializers.BooleanField(read_only=True)
+    mandatory = serializers.BooleanField(
+        allow_null=True,
+        read_only=True,
+        help_text=(
+            "False when explicitly optional under Baseline v2.2 (CR-01, CR-05); "
+            "null when mandatory applicability remains undetermined pending APR-14."
+        ),
+    )
+    mandatory_status = serializers.ChoiceField(
+        choices=(
+            ("optional", "Explicitly optional"),
+            (
+                "undetermined_pending_apr14",
+                "Mandatory applicability undetermined pending APR-14",
+            ),
+        ),
+        read_only=True,
+        help_text=(
+            "Distinguishes explicitly optional evidence from unmapped evidence awaiting APR-14."
+        ),
+    )
     message = serializers.CharField(read_only=True)
 
 

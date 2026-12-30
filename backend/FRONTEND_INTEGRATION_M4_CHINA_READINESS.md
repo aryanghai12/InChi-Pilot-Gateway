@@ -107,7 +107,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
 | **CR-17** | What logistics route, dispatch point and proposed Incoterm are available? | Text / Unknown | Yes | Yes | Unknown is allowed but may block a requirement with mandatory delivery terms. |
 | **CR-18** | Has the contributor declared all known limitations and discrepancies? | Checkbox + text | Yes | Yes | Submission blocked until checked. Notes required when any limitation exists. |
 
-> **APR-47 / NEW-44 & NEW-49 (decided 30 Dec 2026):** `CR-05` remains optional at `submit/` and `submission-gate/` (§6.1 / `APR-07`), but `complete-review/` blocks `outcome: "ready_for_matching"` (`400 validation_error`, `field_errors.CR-05`) until `CR-05` is answered (`"None"` is valid); `information_required` and `not_currently_eligible` remain allowed. Similarly, `CR-14 == "Yes"` blocks `outcome: "ready_for_matching"` (`field_errors.CR-14`) unless resolved with a recorded reason and audit event (or the Reviewer chooses `information_required` / `not_currently_eligible`). Optional or unmapped expired/discrepant `AssessmentEvidence` items are surfaced non-blocking in `evidence_warnings` (commodity mandatory-evidence mappings await `APR-14`).
+> **APR-47 / NEW-44 & NEW-49 (decided 30 Dec 2026):** `CR-05` remains optional at `submit/` and `submission-gate/` (§6.1 / `APR-07`), but `complete-review/` blocks `outcome: "ready_for_matching"` (`400 validation_error`, `field_errors.CR-05`) until `CR-05` is answered (`"None"` is valid); `information_required` and `not_currently_eligible` remain allowed. Similarly, `CR-14 == "Yes"` blocks `outcome: "ready_for_matching"` (`field_errors.CR-14`) unless the responsible `CR-14` / referenced evidence record is resolved with a recorded reason and audit event (or the Reviewer chooses `information_required` / `not_currently_eligible`). Expired or discrepant `AssessmentEvidence` items are surfaced non-blocking in `evidence_warnings`, distinguishing explicitly optional criteria (`CR-01`, `CR-05`: `mandatory: false`, `mandatory_status: "optional"`) from unmapped evidence awaiting `APR-14` (`mandatory: null`, `mandatory_status: "undetermined_pending_apr14"`).
 
 ## 5. Request & Response Payload Examples
 
@@ -182,6 +182,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
       "document_name": "export-history.pdf",
       "flag": "expired_evidence",
       "mandatory": false,
+      "mandatory_status": "optional",
       "message": "Optional evidence 'export-history.pdf' on CR-05 is expired (flagged without blocking)."
     }
   ],
@@ -308,7 +309,8 @@ export interface ReadinessAssessment {
     criterion_id: string;
     document_name: string;
     flag: "expired_evidence" | "evidence_discrepancy";
-    mandatory: boolean;
+    mandatory: boolean | null;
+    mandatory_status: "optional" | "undetermined_pending_apr14";
     message: string;
   }>;
   created_by?: string | null;
