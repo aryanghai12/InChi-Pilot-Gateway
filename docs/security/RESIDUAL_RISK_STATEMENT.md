@@ -5,7 +5,7 @@
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Status** | Week 8 Gate 5 handover version (re-verified 16 Dec 2026 on `main` `379b814`, after PRs #130 and #133; Week 7 baseline of 14 Dec on `339a6b4`; R3 and R5 retested 21 Dec on `a794399`). BNCS decision of 23 Dec recorded in §3.1 and re-verified 24 Dec on `c54f264`; R6 and R10 notes updated 25 Dec on `14980b1`. |
 | **Authority** | [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §4 (M11-AC9), §15; Build Manual §9, §10 |
-| **Sign-Off Authority** | BNCS Product Authority, Mohan Das (approver of record, D-25); Senior Technical Mentor advises; recorded via Aryan Ghai. Final pilot acceptance stays with the BNCS Programme Sponsor. |
+| **Sign-Off Authority** | BNCS Product Authority, Mohan Das (approver of record, D-25); Senior Technical Mentor advises; recorded via Aryan Ghai. Final pilot acceptance stays with the BNCS Programme Sponsor (Mohan Das, named 30 Dec 2026). The Senior Technical Mentor is Albert. |
 
 ---
 
@@ -80,6 +80,8 @@ From the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recor
 | R8 | Not approved; to be fixed or reassessed | Reassessed: 0 production findings; 4 development-only (2 High `jsdom`/`parse5`, 2 Moderate `vitest`/`@vitest/mocker`), all needing major upgrades. Test tooling only, not in the runtime image (`REMEDIATION_REGISTER.md` §6) |
 | R9 | Closed with APR-01, APR-02, APR-12 | Three roles approved as built (`ACCESS_CONTROL_MATRIX.md` §4) |
 | R10 | Not approved; proof required | PostgreSQL proof provided (Vishal, PR #176; repeated by Harish, PR #190) and reviewed by Ajendra 25 Dec: restore and post-restore triggers shown. The `F2` matching audit rollback is shown on PostgreSQL in CI (`test_requirement_snapshot.py::test_audit_failure_stores_neither_the_run_nor_its_link`; `REMEDIATION_REGISTER.md` §7). Closure is for BNCS to decide |
+
+**Update, 30 December 2026 (added by Aryan; Ajendra to review).** BNCS **conditionally accepted R8** for the supervised, non-production pilot ([record](../governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §7). The four packages must stay out of the deployed runtime, and test environments are restricted to synthetic data. They stay in the remediation register and the Phase 2 backlog with owner, target date and retest status. They must be fixed and retested before any production use. Albert validates this assessment. **R10 is not closed:** Albert reviews the evidence.
 
 This is not final MVP acceptance. Gate 5 was not accepted as a completed MVP.
 

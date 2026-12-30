@@ -4,7 +4,7 @@
 |---|---|
 | **To** | Mohan Das, Venture Build Director and Chief Product Officer, approver of record (D-25) |
 | **From** | Aryan Ghai, Technical Project Coordinator |
-| **Status** | **Ready to send. Not sent yet. Nothing in it is approved.** |
+| **Status** | **History. Closed on 30 December 2026.** BNCS received the [PDF version](../source-documents/InChi_BNCS_Consolidated_Decision_Request_REVISED_2026-12-25.pdf) (8 items) and answered it ([record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)). This draft differs from it: **item 9 (APR-49) and the seed-size line in Annex A were never sent**, so they are not answered (DS-33). The approved acceptance wording is in [MVP_FEATURES](../MVP_FEATURES.md#m6--explainable-matching), not in Annex A below. |
 | **Follows** | [Decision record v1.2 (final)](../source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) of 23 December and the [APR-43 clarifications](BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md) of 25 December 2026. Earlier decisions stay as they are, except the reason codes in item 5. |
 | **Code** | `main` at `6a9f4a4`, 26 December 2026 |
 | **Sent separately** | Attribute dictionary v0.9.2 and its approval sheet (APR-14) |
