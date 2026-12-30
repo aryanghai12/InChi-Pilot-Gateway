@@ -835,3 +835,246 @@ class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
             format="json",
         )
         self.assertEqual(allowed.status_code, status.HTTP_200_OK, allowed.content)
+
+    def test_changing_cr14_discrepancy_to_not_provided_still_blocks_ready_for_matching(
+        self,
+    ):
+        analyst = self.client_as(self.analyst)
+        reviewer = self.client_as(self.reviewer)
+        answers = self.complete_answers()
+        answers["CR-14"] = {
+            "response": "Yes",
+            "notes": "CR-14 discrepancy later marked not provided",
+        }
+
+        # Direct transition discrepancy -> not_provided with a reason must still block.
+        direct = self.make_assessment(
+            WorkflowState.UNDER_REVIEW, answers=answers, submitted_by=self.analyst
+        )
+        ev_direct = AssessmentEvidence.objects.create(
+            assessment=direct,
+            criterion_id="CR-14",
+            document_name="Missing lab certificate",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+        res_missing = analyst.patch(
+            f"/api/v1/assessment-evidence/{ev_direct.pk}/",
+            {
+                "evidence_condition": EvidenceCondition.NOT_PROVIDED,
+                "change_reason": "Superseded file withdrawn and not provided.",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            res_missing.status_code, status.HTTP_200_OK, res_missing.content
+        )
+        blocked_direct = reviewer.post(
+            f"{ASSESSMENTS}{direct.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Attempt ready after moving to not_provided.",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked_direct.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("CR-14", blocked_direct.json()["field_errors"])
+
+        # Resolving discrepancy cleanly then subsequently changing to not_provided also blocks.
+        reopened = self.make_assessment(
+            WorkflowState.UNDER_REVIEW, answers=answers, submitted_by=self.analyst
+        )
+        ev_reopened = AssessmentEvidence.objects.create(
+            assessment=reopened,
+            criterion_id="CR-14",
+            document_name="Withdrawn lab certificate",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+        self.assertEqual(
+            analyst.patch(
+                f"/api/v1/assessment-evidence/{ev_reopened.pk}/",
+                {
+                    "evidence_condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+                    "change_reason": "Temporarily clarified.",
+                },
+                format="json",
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            analyst.patch(
+                f"/api/v1/assessment-evidence/{ev_reopened.pk}/",
+                {
+                    "evidence_condition": EvidenceCondition.NOT_PROVIDED,
+                    "change_reason": "Supplier later withdrew certificate.",
+                },
+                format="json",
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        blocked_later = reviewer.post(
+            f"{ASSESSMENTS}{reopened.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Attempt ready while current condition is not_provided.",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked_later.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("CR-14", blocked_later.json()["field_errors"])
+
+    def test_open_cr14_defect_blocks_ready_for_matching_even_when_cr14_is_no_or_unknown(
+        self,
+    ):
+        analyst = self.client_as(self.analyst)
+        reviewer = self.client_as(self.reviewer)
+
+        for cr14_answer in ("No", "Unknown"):
+            for condition in (
+                EvidenceCondition.DISCREPANCY,
+                EvidenceCondition.EXPIRED,
+                EvidenceCondition.NOT_PROVIDED,
+            ):
+                with self.subTest(cr14_answer=cr14_answer, condition=condition):
+                    answers = self.complete_answers()
+                    answers["CR-14"] = {"response": cr14_answer}
+                    assessment = self.make_assessment(
+                        WorkflowState.UNDER_REVIEW,
+                        answers=answers,
+                        submitted_by=self.analyst,
+                    )
+                    AssessmentEvidence.objects.create(
+                        assessment=assessment,
+                        criterion_id="CR-14",
+                        document_name="CR-14 evidence",
+                        evidence_condition=condition,
+                    )
+                    blocked = reviewer.post(
+                        f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+                        {
+                            "readiness_outcome": "ready_for_matching",
+                            "reviewer_notes": "Attempt ready despite open CR-14 defect.",
+                        },
+                        format="json",
+                    )
+                    self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertIn("CR-14", blocked.json()["field_errors"])
+
+            # Also block when linked registry EvidenceItem status is discrepancy/expired via verify/.
+            for review_status in (
+                EvidenceCondition.DISCREPANCY,
+                EvidenceCondition.EXPIRED,
+            ):
+                with self.subTest(cr14_answer=cr14_answer, verify_status=review_status):
+                    registry_item = EvidenceItem.objects.create(
+                        product=self.product,
+                        document_type="LAB_REPORT",
+                        evidence_reference=f"CR14-{cr14_answer}-{review_status}",
+                        document_name="Linked CR-14 report",
+                    )
+                    self.assertEqual(
+                        analyst.post(
+                            f"/api/v1/evidence/{registry_item.pk}/verify/",
+                            {
+                                "condition": review_status,
+                                "reason": f"Recorded {review_status} via verify.",
+                            },
+                            format="json",
+                        ).status_code,
+                        status.HTTP_200_OK,
+                    )
+                    answers = self.complete_answers()
+                    answers["CR-14"] = {"response": cr14_answer}
+                    assessment = self.make_assessment(
+                        WorkflowState.UNDER_REVIEW,
+                        answers=answers,
+                        submitted_by=self.analyst,
+                    )
+                    AssessmentEvidence.objects.create(
+                        assessment=assessment,
+                        criterion_id="CR-14",
+                        evidence_item=registry_item,
+                        subject_type="product",
+                        subject_id=self.product.pk,
+                        document_name="Linked CR-14 report",
+                    )
+                    blocked = reviewer.post(
+                        f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+                        {
+                            "readiness_outcome": "ready_for_matching",
+                            "reviewer_notes": "Attempt ready despite verify() status defect.",
+                        },
+                        format="json",
+                    )
+                    self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+                    self.assertIn("CR-14", blocked.json()["field_errors"])
+
+    def test_cr14_discrepancy_resolved_via_registry_verify_clears_ready_for_matching(
+        self,
+    ):
+        analyst = self.client_as(self.analyst)
+        reviewer = self.client_as(self.reviewer)
+        registry_item = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="LAB_REPORT",
+            evidence_reference="CR14-VERIFY-FLOW-001",
+            document_name="Verified CR-14 lab report",
+        )
+        answers = self.complete_answers()
+        answers["CR-14"] = {
+            "response": "Yes",
+            "notes": "CR-14 discrepancy recorded via verify endpoint",
+        }
+        assessment = self.make_assessment(
+            WorkflowState.UNDER_REVIEW, answers=answers, submitted_by=self.analyst
+        )
+        AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-14",
+            evidence_item=registry_item,
+            subject_type="product",
+            subject_id=self.product.pk,
+            document_name="Verified CR-14 lab report",
+        )
+
+        # Setting discrepancy through verify/ blocks Ready for Matching.
+        self.assertEqual(
+            analyst.post(
+                f"/api/v1/evidence/{registry_item.pk}/verify/",
+                {
+                    "condition": EvidenceCondition.DISCREPANCY,
+                    "reason": "Lab batch number mismatch found.",
+                },
+                format="json",
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+        blocked = reviewer.post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Attempt ready before verify resolution.",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("CR-14", blocked.json()["field_errors"])
+
+        # Resolving the discrepancy through verify/ with a reason unlocks Ready for Matching.
+        resolved = analyst.post(
+            f"/api/v1/evidence/{registry_item.pk}/verify/",
+            {
+                "condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+                "reason": "Confirmed batch identifier with issuing lab.",
+            },
+            format="json",
+        )
+        self.assertEqual(resolved.status_code, status.HTTP_200_OK, resolved.content)
+        allowed = reviewer.post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Discrepancy resolved via verify() audit event.",
+            },
+            format="json",
+        )
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK, allowed.content)

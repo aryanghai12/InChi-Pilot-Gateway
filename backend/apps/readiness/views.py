@@ -580,8 +580,10 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         description=(
             "Reviewer records final readiness outcome (Section 8.1) with deny_self_review. "
             "Per APR-47 (30 Dec 2026), ready_for_matching is refused (400 validation_error) if "
-            "CR-05 is unanswered ('None' is valid) or CR-14 reports unresolved expired/discrepant "
-            "required documents; information_required and not_currently_eligible remain permitted."
+            "CR-05 is unanswered ('None' is valid) or responsible CR-14 evidence is missing, "
+            "expired, or has an unresolved discrepancy (resolved via assessment-evidence update "
+            "or evidence verify/ with a reason and audit event); information_required and "
+            "not_currently_eligible remain permitted."
         ),
         request=AssessmentCompleteReviewSerializer,
         responses={
