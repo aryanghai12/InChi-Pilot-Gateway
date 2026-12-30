@@ -1,9 +1,14 @@
+import json
 import uuid
 from typing import ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
+
+# Left out of a version's content: held in the version row itself, or changed by every save.
+VERSION_CONTENT_EXCLUDES = ("id", "version", "updated_at")
 
 
 class SupplierStatus(models.TextChoices):
@@ -132,6 +137,15 @@ class Supplier(models.Model):
         name = self.legal_name or self.trade_name or "Unnamed Supplier"
         return f"{name} ({self.get_record_status_display()})"
 
+    def content(self):
+        """Every stored field except the version number and bookkeeping, as plain JSON values."""
+        values = {
+            field.attname: getattr(self, field.attname)
+            for field in self._meta.concrete_fields
+            if field.name not in VERSION_CONTENT_EXCLUDES
+        }
+        return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
+
 
 class Product(models.Model):
     """
@@ -242,6 +256,131 @@ class Product(models.Model):
     def __str__(self):
         return f"{self.product_name} - {self.supplier.legal_name or 'Supplier'}"
 
+    def content(self):
+        """Every stored field except the version number and bookkeeping, as plain JSON values."""
+        values = {
+            field.attname: getattr(self, field.attname)
+            for field in self._meta.concrete_fields
+            if field.name not in VERSION_CONTENT_EXCLUDES
+        }
+        return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
+
+
+class SupplierVersion(models.Model):
+    """
+    A full, append-only copy of a supplier at one version number (NEW-50, APR-46).
+    Follows the BuyerRequirementVersion pattern so past match runs remain retrievable.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    supplier = models.ForeignKey(
+        Supplier,
+        on_delete=models.PROTECT,
+        related_name="versions",
+    )
+    version = models.PositiveIntegerField(help_text="Same number as Supplier.version.")
+    content = models.JSONField(encoder=DjangoJSONEncoder)
+    backfilled = models.BooleanField(
+        default=False,
+        help_text="Copied by the migration, not recorded when the version was made.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering: ClassVar[list] = ["supplier_id", "version"]
+        constraints: ClassVar[list] = [
+            models.UniqueConstraint(
+                fields=["supplier", "version"],
+                name="registry_supplier_version_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.supplier_id} v{self.version}"
+
+    @classmethod
+    def record(cls, supplier):
+        """
+        Store the saved supplier at its current version. Call it in the same transaction as
+        the change: the row lock makes PostgreSQL refuse a call made outside one.
+        """
+        saved = Supplier.objects.select_for_update().get(pk=supplier.pk)
+        return cls.objects.create(
+            supplier=saved, version=saved.version, content=saved.content()
+        )
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "Supplier versions are append-only.",
+                code="immutable_supplier_version",
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Supplier versions cannot be deleted.",
+            code="immutable_supplier_version",
+        )
+
+
+class ProductVersion(models.Model):
+    """
+    A full, append-only copy of a product at one version number (NEW-50, APR-46).
+    Follows the BuyerRequirementVersion pattern so past match runs remain retrievable.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.PROTECT,
+        related_name="versions",
+    )
+    version = models.PositiveIntegerField(help_text="Same number as Product.version.")
+    content = models.JSONField(encoder=DjangoJSONEncoder)
+    backfilled = models.BooleanField(
+        default=False,
+        help_text="Copied by the migration, not recorded when the version was made.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering: ClassVar[list] = ["product_id", "version"]
+        constraints: ClassVar[list] = [
+            models.UniqueConstraint(
+                fields=["product", "version"],
+                name="registry_product_version_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.product_id} v{self.version}"
+
+    @classmethod
+    def record(cls, product):
+        """
+        Store the saved product at its current version. Call it in the same transaction as
+        the change: the row lock makes PostgreSQL refuse a call made outside one.
+        """
+        saved = Product.objects.select_for_update().get(pk=product.pk)
+        return cls.objects.create(
+            product=saved, version=saved.version, content=saved.content()
+        )
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(
+                "Product versions are append-only.",
+                code="immutable_product_version",
+            )
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(
+            "Product versions cannot be deleted.",
+            code="immutable_product_version",
+        )
+
 
 class EvidenceItem(models.Model):
     """
@@ -275,6 +414,19 @@ class EvidenceItem(models.Model):
     document_name = models.CharField(max_length=255, blank=True, default="")
     issue_date = models.DateField(null=True, blank=True)
     expiry_date = models.DateField(null=True, blank=True)
+    # Laboratory report validity fields (APR-45, APR-48, NEW-40).
+    # Age is measured from test_date to the matching evaluation date (90 calendar days).
+    test_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Laboratory report test date used for the 90-day validity window (APR-45, NEW-40).",
+    )
+    lot_number = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        help_text="Tested lot or batch identifier (APR-45, NEW-40).",
+    )
     presence_status = models.CharField(max_length=50, default="provided")
     review_status = models.CharField(max_length=50, default="unreviewed")
 
@@ -428,6 +580,14 @@ class ConfirmedEvidenceFailure(models.Model):
     # The document's dates when the failure was confirmed. History only: never compared.
     issue_date = models.DateField(null=True, blank=True)
     expiry_date = models.DateField(null=True, blank=True)
+    # Tested lot when the failure was confirmed (NEW-39, NEW-40).
+    # When set, the confirmed failure applies only to evidence for the same lot.
+    lot_number = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        help_text="Tested lot identifier limiting a lab-report failure to that lot (NEW-39, NEW-40).",
+    )
     criterion_id = models.CharField(max_length=100)
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -461,6 +621,7 @@ class ConfirmedEvidenceFailure(models.Model):
                         subject_id__isnull=True,
                         issue_date__isnull=True,
                         expiry_date__isnull=True,
+                        lot_number="",
                     )
                     | models.Q(
                         requirement__isnull=False,
@@ -484,6 +645,7 @@ class ConfirmedEvidenceFailure(models.Model):
             and str(self.requirement_id) == str(requirement_id)
             and self.subject_type == evidence.subject_type
             and self.subject_id == evidence.subject_id
+            and (not self.lot_number or self.lot_number == evidence.lot_number)
         )
 
     def save(self, *args, **kwargs):

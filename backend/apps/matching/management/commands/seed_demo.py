@@ -750,15 +750,10 @@ class Command(BaseCommand):
             expected_results,
             stored_results,
         ):
-            existing.candidates_submitted = record.candidates_submitted
-            existing.input_versions = list(record.input_versions)
-            existing.excluded_candidates = list(record.excluded_candidates)
-            existing.save(
-                update_fields=[
-                    "candidates_submitted",
-                    "input_versions",
-                    "excluded_candidates",
-                ]
+            MatchRun.objects.filter(pk=existing.pk).update(
+                candidates_submitted=record.candidates_submitted,
+                input_versions=list(record.input_versions),
+                excluded_candidates=list(record.excluded_candidates),
             )
             return existing, False
 

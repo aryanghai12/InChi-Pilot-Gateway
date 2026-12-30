@@ -238,22 +238,17 @@ class SeedDemoCommandTests(TestCase):
                 "assessment_id": str(assessment.id),
                 "assessment_version": assessment.version,
             }
-            run.input_versions = [*run.input_versions, legacy_input]
-            run.candidates_submitted = 2
-            run.excluded_candidates = [
-                {
-                    "candidate_id": str(product.id),
-                    "supplier_id": str(supplier.id),
-                    "reason_code": "category_not_active",
-                    "detail": "The product category is inactive for the MVP and was not evaluated.",
-                }
-            ]
-            run.save(
-                update_fields=[
-                    "input_versions",
-                    "candidates_submitted",
-                    "excluded_candidates",
-                ]
+            MatchRun.objects.filter(pk=run.pk).update(
+                input_versions=[*run.input_versions, legacy_input],
+                candidates_submitted=2,
+                excluded_candidates=[
+                    {
+                        "candidate_id": str(product.id),
+                        "supplier_id": str(supplier.id),
+                        "reason_code": "category_not_active",
+                        "detail": "The product category is inactive for the MVP and was not evaluated.",
+                    }
+                ],
             )
 
             call_command("seed_demo", verbosity=0)
@@ -362,15 +357,19 @@ class SeedDemoCommandTests(TestCase):
                 run_id="50000000-0000-4000-8000-000000000007"
             )
             result.mandatory_findings[0]["rule"] = "PRODUCT_TYPE_MISMATCH"
-            result.save(update_fields=["mandatory_findings"])
+            MatchResult.objects.filter(pk=result.pk).update(
+                mandatory_findings=result.mandatory_findings
+            )
 
             call_command("seed_demo", verbosity=0)
             self.assertEqual(stored(), current)
             self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
 
             # Any other difference is still refused, even together with the old code.
-            result.explanation = ["Tampered synthetic result."]
-            result.save(update_fields=["mandatory_findings", "explanation"])
+            MatchResult.objects.filter(pk=result.pk).update(
+                mandatory_findings=result.mandatory_findings,
+                explanation=["Tampered synthetic result."],
+            )
             with self.assertRaisesRegex(
                 CommandError, "already exists with different data"
             ):
@@ -383,8 +382,9 @@ class SeedDemoCommandTests(TestCase):
         result = MatchResult.objects.get(
             run_id="50000000-0000-4000-8000-000000000001",
         )
-        result.explanation = ["Tampered synthetic result."]
-        result.save(update_fields=["explanation"])
+        MatchResult.objects.filter(pk=result.pk).update(
+            explanation=["Tampered synthetic result."]
+        )
 
         with (
             patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}),
