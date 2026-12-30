@@ -160,4 +160,57 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
     expect(fromDispositionCode("REJECT")).toBe("Reject");
     expect(fromDispositionCode(null)).toBe("Pending Review");
   });
+
+  it("formats APR-42 and APR-48 rule/reason codes as readable labels", () => {
+    const run: ApiMatchRun = {
+      id: "run-labels-1",
+      run_id: "run-labels-1",
+      requirement_id: "req-1",
+      requirement_title: "Synthetic cumin seeds",
+      requirement_version: 1,
+      status: "completed",
+      engine: "deterministic_rules",
+      rules_version: "v2.2-rules-r5",
+      started_at: "2026-12-30T10:00:00Z",
+      finished_at: "2026-12-30T10:00:01Z",
+      candidates_submitted: 1,
+      candidates_eligible: 0,
+      candidates_information_required: 0,
+      candidates_not_eligible: 1,
+      candidates_not_included: 0,
+      excluded_candidates: [],
+      run_warnings: [],
+      error_code: "",
+      error_message: "",
+      error_reference: "",
+      results: [
+        {
+          id: "res-1",
+          candidate_id: "prd-1",
+          supplier_id: "sup-1",
+          readiness_outcome: "ready_for_matching",
+          eligibility_result: "NOT_ELIGIBLE",
+          mandatory_findings: [
+            { rule: "PRODUCT_TYPE_MISSING", criterion_key: "product_type_code", outcome: "FAIL", detail: "Missing" },
+            { rule: "PRODUCT_TYPE_MISMATCH", criterion_key: "product_type_code", outcome: "FAIL", detail: "Mismatch" },
+            { rule: "EVIDENCE_EXPIRED", criterion_key: "lab_report", outcome: "UNKNOWN", detail: "Older than 90 days" },
+            { rule: "EVIDENCE_SCOPE_MISMATCH", criterion_key: "lab_report", outcome: "UNKNOWN", detail: "Different lot" },
+          ],
+          preference_findings: [],
+          preferences_met: 0,
+          preferences_total: 0,
+          explanation: [],
+          warnings: [],
+        },
+      ],
+    };
+
+    const normalized = normalizeApiMatchRun(run);
+    expect(normalized.excluded[0].criteria.map((c) => c.criterion_name)).toEqual([
+      "Product type missing",
+      "Product type mismatch",
+      "Evidence expired",
+      "Evidence scope mismatch",
+    ]);
+  });
 });
