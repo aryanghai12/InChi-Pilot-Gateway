@@ -3,11 +3,57 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai, Technical Project Coordinator |
-| **State** | **Interim, 26 December 2026**, `main` at `6a9f4a4`. No pack is complete or accepted. |
+| **State** | **Interim, 30 December 2026**, `main` at `296d2a2`. No pack is complete or accepted. |
 | **Requirement** | M11-AC6 to M11-AC11; closure conditions 12 and 14 ([23 Dec record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §5) |
-| **Final version** | After the final commit, the live demonstration and UAT. The build is then tagged `v0.1-pilot`. The tag does not exist yet. |
+| **Deadline** | **3 January 2027**, one submission to the BNCS Product Authority ([30 Dec record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §10, D-30, NEW-53) |
+| **Final version** | After the final commit. The build is then tagged `v0.1-pilot`; the tag does not exist yet. |
 
 **States:** *Filed* = the document is in the repository. *Update* = filed, but it does not match `main` yet. *Missing* = not written. Filed does not mean verified or accepted.
+
+## Final status list
+
+BNCS asked for one list with three states. This is the position on 30 December 2026. It is updated on the final commit before submission. After the handover, open items belong to BNCS.
+
+**Completed and verified** (checked by someone other than the author)
+
+| Item | Version and evidence | Owner → verified by |
+|---|---|---|
+| Restore and concurrency on PostgreSQL (R10) | PRs #176, #190; [evidence](../data/application-restore-evidence.md), [QA record](../qa/closure-2026-12-25.md) | Vishal → Harish, Ajendra (25 Dec). Albert still reviews it |
+| Engine token (TD-13) | PRs #180, #181; [register §7](../security/REMEDIATION_REGISTER.md) | Abhishek, Alok → Ajendra (25 Dec) |
+| Merge rule on `main` (APR-40) | Ruleset `26029548` | Aryan → Ajendra (26 Dec) |
+| Confirmed evidence failure for one requirement (APR-43) | PRs #178, #182, #185; [QA record](../qa/closure-2026-12-25.md). The tested lot is missing (NEW-40) | Abhishek, Alok → Harish, Ajendra (25 Dec) |
+
+**Completed but unverified**
+
+| Item | Version and evidence | Owner | What is missing |
+|---|---|---|---|
+| Journey from sign-in to audit history (M1 to M7, M9, M10) | `296d2a2`; CI of 30 Dec: backend 535, engine 206, QA 308 passed and 5 skipped, frontend 108 | All | Run by hand on the screens, UAT. CI alone is not acceptance evidence |
+| Matching engine (APR-27) | Contract `0.5.0`, rules `v2.2-rules-r5`; [test report](../ai/TEST_REPORT_v1.3.md) | Alok | Run on the final commit; BNCS acceptance |
+| Dictionary v0.9.2 compatibility review | [Review](../source-documents/InChi_Alok_Technical_SignOff_Dictionary_v0.9.2_2026-12-24.pdf) | Alok | Signature and date fields are blank |
+| R8: development tools outside the runtime image | `frontend/Dockerfile`; [register §6](../security/REMEDIATION_REGISTER.md) | Priyanka, Ajendra | Check of the built image; Albert's validation |
+| Known limitations, Phase 2 backlog (APR-39) | [Limitations](known-limitations.md), [backlog](phase-2-backlog.md) | Aryan | BNCS review |
+
+**Outstanding**
+
+| Item | Impact | Exact next action | Owner now | Proposed BNCS owner |
+|---|---|---|---|---|
+| Attribute dictionary v0.9.2 (APR-14, NEW-32) | No live *Eligible* result, so no accepted match can be shown | BNCS decides on attributes, evidence mappings, mandatory evidence, sources and limits | Adrika, Alok | Mohan Das |
+| Supplier and product version history (APR-46, NEW-50) | The exact input of an old match cannot be shown after an edit | Build append-only versions; store contract and dictionary versions | Vishal, Abhishek, Alok | Albert |
+| Checks before Ready for Matching (APR-47, NEW-44, NEW-49) | A Reviewer has to check CR-05 and evidence by hand | Build the check in `complete-review/` and test it | Abhishek, Harish | Albert |
+| Laboratory report age and lot (APR-48, NEW-40) | An old report or another lot is not detected | Store test date and lot; build the rule and codes; test day 90 and 91 | Vishal, Alok | Albert |
+| Product-type reason codes (APR-42, NEW-51) | The result is right, the code is missing | Add a reason code to each finding | Alok | Albert |
+| Current evaluation before Accept (APR-20, NEW-52) | A match could be accepted on old data | Compare versions before Accept | Abhishek | Albert |
+| Edit that breaks the Ready gate (NEW-46) | The user must correct the edit first | Save the edit and return to Draft | Abhishek | Albert |
+| Matching Rules Evaluation Pack (APR-35, NEW-42) | No final evidence for the rules | Run on the final commit; Harish checks | Alok | Mohan Das |
+| Live demonstration (APR-36, 37) | The journey has not been shown live | Run the [runbook](demo-runbook.md) by hand and record it | Harish, Aryan | Mohan Das |
+| UAT and final regression | No acceptance basis | Run both on the final commit | Harish, Adrika | Albert |
+| Product and UX pack, user guide (APR-38, ISSUE-021) | No user documentation | Create `docs/product/` | Adrika | Mohan Das |
+| Final security scans and attestation | The risk statement is unsigned | Scan the final commit | Ajendra | Albert |
+| Historical records (APR-21) | Configuration is not closed | On file: the [approved shortlist](../source-documents/InChi_India_China_Product_Shortlist_BNCS_Approved_2026-11-19.pdf) and the three dictionaries (29 Oct, 4 Nov, v1.4 of 11 to 13 Nov). Missing: the approval message of 19 Nov, the approval dates of the dictionaries | Aryan | BNCS |
+| Counting of earlier readiness outcomes (APR-49, NEW-35) | None on current status. Never sent to BNCS | Confirm or change the counting rule | Aryan | Mohan Das |
+| Size of the synthetic data (DS-32) | M11-AC3 asks for more than v2.2 §3.2 | Confirm which number applies | Aryan | Mohan Das |
+| Evidence below the required assurance level (DS-35) | The result stays Unknown, never Fail | Confirm the reading | Aryan | Mohan Das |
+| Final demonstration, Gate 5 review, Final Closure Confirmation | The project is not closed | BNCS names its representatives and holds the review | — | Mohan Das |
 
 ## Pack 1. Technical handover (Abhishek, Priyanka, Vishal; verified by Ajendra and Aryan)
 
@@ -24,7 +70,7 @@
 | Performance check, with script | [performance-check](../data/performance-check.md) | Filed. Pilot size is fast; no index added |
 | Early database prototype | [database/](../../database/README.md) | Kept as a project record; not used by the application (TD-14) |
 | Migration notes | [docs/data](../data/) | Filed |
-| Backup and restore guide, with evidence | [guide](../data/backup-and-restore.md), [evidence](../data/application-restore-evidence.md) | Filed. Harish and Ajendra checked it on 25 December. BNCS decides on R10 |
+| Backup and restore guide, with evidence | [guide](../data/backup-and-restore.md), [evidence](../data/application-restore-evidence.md) | Filed. Harish and Ajendra checked it on 25 December. Albert reviews it (R10) |
 | Seed data | `python manage.py seed_demo` ([IMPLEMENTATION §3.8](../IMPLEMENTATION.md#38-seed-the-synthetic-issue-029-demo-dataset)) | Filed |
 | Dependency inventory | `backend/requirements*.txt`, `frontend/package-lock.json`, `e2e/package-lock.json` | Filed as lists; no licence summary |
 | Staging guide | [STAGING_CHECKLIST](../security/STAGING_CHECKLIST.md) | Filed. No hosted staging (D-16) |
@@ -45,10 +91,10 @@
 | Artefact | Where | State |
 |---|---|---|
 | Matching contract | [MATCHING_CONTRACT](../ai/MATCHING_CONTRACT.md) | Filed |
-| Evaluation pack | [EVALUATION_PACK](../ai/EVALUATION_PACK.md) | Interim. Final version waits for APR-14 and the final commit (NEW-42) |
+| Matching Rules Evaluation Pack | [EVALUATION_PACK](../ai/EVALUATION_PACK.md) | Interim. Final run on the final commit; cases that need the dictionary stay open for BNCS (NEW-42) |
 | Test report | [TEST_REPORT_v1.3](../ai/TEST_REPORT_v1.3.md) | Filed |
 | Handover notes and limitations | [HANDOVER](../ai/HANDOVER.md) | Filed (updated in PR #196) |
-| Attribute dictionary | [v0.9](../source-documents/InChi_Attribute_Dictionary_v0.9_REVISED.pdf), [v0.9.2 technical sign-off](../ai/TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md) | Not approved (APR-14). The v0.9.2 file is missing |
+| Attribute dictionary | [v0.9.2](../source-documents/InChi_Attribute_Dictionary_v0.9.2_FINAL.pdf), [approval sheet](../source-documents/InChi_BNCS_Approval_Sheet_v0.9.2_FINAL.pdf), [technical review](../source-documents/InChi_Alok_Technical_SignOff_Dictionary_v0.9.2_2026-12-24.pdf) | Filed 30 December. **Not approved** (APR-14) |
 
 ## Pack 4. Security (Ajendra; verified by Abhishek, Vishal and Aryan)
 
@@ -57,9 +103,9 @@
 | Index of the pack | [docs/security](../security/README.md) | Filed |
 | Threat model and data flow | [THREAT_MODEL](../security/THREAT_MODEL.md) | Filed |
 | Data classification | [DATA_CLASSIFICATION](../security/DATA_CLASSIFICATION.md) | Filed |
-| Access matrix | [ACCESS_CONTROL_MATRIX](../security/ACCESS_CONTROL_MATRIX.md) | Update: some text still calls D-22 open |
-| Remediation register | [REMEDIATION_REGISTER](../security/REMEDIATION_REGISTER.md) | Update for the engine token is in PR #195 |
-| Residual-risk statement | [RESIDUAL_RISK_STATEMENT](../security/RESIDUAL_RISK_STATEMENT.md) | R6 and corrected R10 updates are in PR #195. Not signed |
+| Access matrix | [ACCESS_CONTROL_MATRIX](../security/ACCESS_CONTROL_MATRIX.md) | Filed (updated in PR #195) |
+| Remediation register | [REMEDIATION_REGISTER](../security/REMEDIATION_REGISTER.md) | Filed (PR #195). To add: the final R8 entry with target date |
+| Residual-risk statement | [RESIDUAL_RISK_STATEMENT](../security/RESIDUAL_RISK_STATEMENT.md) | Filed (PR #195; R8 decision added 30 December). Not signed |
 | Final scans and attestation | — | Missing: wait for the final commit |
 
 ## Pack 5. QA and UAT (Harish; verified by Aryan and Adrika)
@@ -81,7 +127,7 @@
 | Open issues by member | [ISSUES](../../ISSUES.md) | Filed |
 | Integration plan and next steps | [INTEGRATION_PLAN](INTEGRATION_PLAN.md) | Filed |
 | BNCS decision records | [governance README](README.md) | Filed |
-| Next request to BNCS | [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) | Ready to send, not sent. Nothing in it is approved |
+| Last request to BNCS and its answer | [request](../source-documents/InChi_BNCS_Consolidated_Decision_Request_REVISED_2026-12-25.pdf), [response](../source-documents/InChi_BNCS_Consolidated_Decision_Response_FINAL.pdf), [record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) | Filed. No further requests |
 | Demonstration runbook | [demo-runbook](demo-runbook.md) | Filed; automated rehearsal passed, not yet done by hand |
 | Known limitations | [known-limitations](known-limitations.md) | Filed; not reviewed by BNCS |
 | Phase 2 backlog | [phase-2-backlog](phase-2-backlog.md) | Filed; proposed |
