@@ -47,7 +47,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
 | `POST` | `/api/v1/assessments/{id}/submit/` | `draft`/`information_required` → `submitted` (validates Section 6.1 gate) | Commercial Analyst |
 | `POST` | `/api/v1/assessments/{id}/start-review/` | `submitted` → `under_review`; sets `reviewer` to the caller | Reviewer (Non-submitter) |
 | `POST` | `/api/v1/assessments/{id}/request-information/` | `under_review` → `information_required` | Reviewer |
-| `POST` | `/api/v1/assessments/{id}/complete-review/` | `under_review` → `review_complete`; records the outcome | Reviewer (Non-submitter) |
+| `POST` | `/api/v1/assessments/{id}/complete-review/` | `under_review` → `review_complete`; records the outcome (blocks `ready_for_matching` if `CR-05` blank or `CR-14 == "Yes"` unresolved) | Reviewer (Non-submitter) |
 | `GET` | `/api/v1/assessments/criteria/` | Get full 18-question reference metadata | Admin, Analyst, Reviewer |
 | `GET` | `/api/v1/assessment-evidence/` | List evidence items attached to assessments | Admin, Analyst, Reviewer |
 | `POST` | `/api/v1/assessment-evidence/` | Upload / attach evidence record to assessment | Commercial Analyst |
@@ -107,7 +107,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
 | **CR-17** | What logistics route, dispatch point and proposed Incoterm are available? | Text / Unknown | Yes | Yes | Unknown is allowed but may block a requirement with mandatory delivery terms. |
 | **CR-18** | Has the contributor declared all known limitations and discrepancies? | Checkbox + text | Yes | Yes | Submission blocked until checked. Notes required when any limitation exists. |
 
-> CR-05 is "Required" in the §6 table but is not in the §6.1 gate list; the gate follows §6.1. This is an open question for Adrika.
+> **APR-47 / NEW-44 & NEW-49 (decided 30 Dec 2026):** `CR-05` remains optional at `submit/` and `submission-gate/` (§6.1 / `APR-07`), but `complete-review/` blocks `outcome: "ready_for_matching"` (`400 validation_error`, `field_errors.CR-05`) until `CR-05` is answered (`"None"` is valid); `information_required` and `not_currently_eligible` remain allowed. Similarly, `CR-14 == "Yes"` blocks `outcome: "ready_for_matching"` (`field_errors.CR-14`) unless resolved with a recorded reason and audit event (or the Reviewer chooses `information_required` / `not_currently_eligible`). Optional or unmapped expired/discrepant `AssessmentEvidence` items are surfaced non-blocking in `evidence_warnings` (commodity mandatory-evidence mappings await `APR-14`).
 
 ## 5. Request & Response Payload Examples
 
@@ -159,6 +159,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
   "version": 1,
   "completeness": 35,
   "evidence_items": [],
+  "evidence_warnings": [],
   "created_by": "466c4233-363b-4fa5-b475-52d2ba4b257e",
   "created_at": "2026-11-19T14:30:00Z",
   "updated_at": "2026-11-19T14:35:00Z"
@@ -173,6 +174,16 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
   "blocking_reasons": [
     "Mandatory criterion CR-06 must be answered.",
     "CR-18 China Readiness Assessment Limitation Confirmation must be explicitly confirmed."
+  ],
+  "evidence_warnings": [
+    {
+      "assessment_evidence_id": "2c845123-0000-0000-0000-000000000001",
+      "criterion_id": "CR-05",
+      "document_name": "export-history.pdf",
+      "flag": "expired_evidence",
+      "mandatory": false,
+      "message": "Optional evidence 'export-history.pdf' on CR-05 is expired (flagged without blocking)."
+    }
   ],
   "completeness": 88,
   "workflow_state": "draft"
@@ -292,6 +303,14 @@ export interface ReadinessAssessment {
   version: number;
   completeness: number; // 0 to 100
   evidence_items: AssessmentEvidence[];
+  evidence_warnings: Array<{
+    assessment_evidence_id: string;
+    criterion_id: string;
+    document_name: string;
+    flag: "expired_evidence" | "evidence_discrepancy";
+    mandatory: boolean;
+    message: string;
+  }>;
   created_by?: string | null;
   created_at: string;
   updated_at: string;

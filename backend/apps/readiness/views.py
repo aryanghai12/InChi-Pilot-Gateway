@@ -2,6 +2,7 @@ from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.permissions import RolePermission
@@ -10,6 +11,7 @@ from apps.audit.services import build_field_diff, capture_field_state, record_ev
 from apps.readiness.models import (
     AssessmentEvidence,
     ReadinessAssessment,
+    ReadinessOutcome,
     WorkflowState,
 )
 from apps.readiness.serializers import (
@@ -19,6 +21,10 @@ from apps.readiness.serializers import (
     AssessmentSubmitSerializer,
     ReadinessAssessmentSerializer,
 )
+from apps.readiness.services import (
+    evidence_warnings_for_assessment,
+    ready_for_matching_errors,
+)
 from config.exceptions import InvalidTransition
 
 # The 18 China Readiness questions, verbatim from Baseline v2.2 §6 (pp. 11-13); NEW-23.
@@ -26,8 +32,9 @@ from config.exceptions import InvalidTransition
 # is its "Evidence and validation rule" column. "category" is the frontend's display grouping
 # (frontend/src/lib/readiness/evaluation.ts), not a baseline field. "in_submission_gate"
 # mirrors the §6.1 gate enforced by ReadinessAssessment.evaluate_submission_gate()
-# (CR-01, CR-02, CR-04, CR-06 to CR-18). Note: §6 marks CR-05 Required while §6.1 omits it
-# from the gate; open question for Adrika (Reviewer of NEW-23).
+# (CR-01, CR-02, CR-04, CR-06 to CR-18). Note: §6 marks CR-05 Required while §6.1 permits
+# submission with CR-05 blank (APR-07); APR-47 (30 Dec 2026) blocks READY_FOR_MATCHING on
+# complete-review/ until CR-05 is answered (explicit "None" is valid).
 SUBMISSION_GATE_CRITERIA = {
     "CR-01",
     "CR-02",
@@ -249,7 +256,7 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         .select_related(
             "supplier", "assigned_analyst", "submitted_by", "reviewer", "created_by"
         )
-        .prefetch_related("linked_products", "evidence_items")
+        .prefetch_related("linked_products", "evidence_items__evidence_item")
     )
     serializer_class = ReadinessAssessmentSerializer
     permission_classes = (RolePermission,)
@@ -376,6 +383,7 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             {
                 "can_submit": can_submit,
                 "blocking_reasons": reasons,
+                "evidence_warnings": evidence_warnings_for_assessment(assessment),
                 "completeness": assessment.calculate_completion_percentage(),
                 "workflow_state": assessment.workflow_state,
             }
@@ -567,10 +575,32 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
         return Response(ReadinessAssessmentSerializer(assessment).data)
 
+    @extend_schema(
+        summary="Complete Assessment Review",
+        description=(
+            "Reviewer records final readiness outcome (Section 8.1) with deny_self_review. "
+            "Per APR-47 (30 Dec 2026), ready_for_matching is refused (400 validation_error) if "
+            "CR-05 is unanswered ('None' is valid) or CR-14 reports unresolved expired/discrepant "
+            "required documents; information_required and not_currently_eligible remain permitted."
+        ),
+        request=AssessmentCompleteReviewSerializer,
+        responses={
+            200: ReadinessAssessmentSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "validation_error: CR-05 unanswered or CR-14 unresolved before ready_for_matching; "
+                    "invalid_transition: assessment is not Under Review."
+                )
+            ),
+            403: OpenApiResponse(
+                description="Role not permitted, or self-review attempted."
+            ),
+        },
+    )
     @action(detail=True, methods=["post"], url_path="complete-review")
     def complete_review(self, request, pk=None):
         """
-        Reviewer records final readiness outcome (Section 8.1).
+        Reviewer records final readiness outcome (Section 8.1) and APR-47 Ready controls.
         Enforces deny_self_review policy: reviewer cannot approve their own submitted assessment.
         """
         with transaction.atomic():
@@ -589,11 +619,15 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             serializer = AssessmentCompleteReviewSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
 
+            target_outcome = serializer.validated_data["readiness_outcome"]
+            if target_outcome == ReadinessOutcome.READY_FOR_MATCHING:
+                gate_errors = ready_for_matching_errors(assessment)
+                if gate_errors:
+                    raise ValidationError(gate_errors)
+
             previous_outcome = assessment.readiness_outcome
             assessment.workflow_state = WorkflowState.REVIEW_COMPLETE
-            assessment.readiness_outcome = serializer.validated_data[
-                "readiness_outcome"
-            ]
+            assessment.readiness_outcome = target_outcome
             assessment.reviewer_notes = serializer.validated_data["reviewer_notes"]
             assessment.reviewer = request.user
             assessment.version += 1

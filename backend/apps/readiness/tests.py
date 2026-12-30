@@ -4,16 +4,23 @@ M4 China Readiness API tests (PR #109 review: B1, M4, #101, #102, #103, #87 diff
 All users and records are synthetic.
 """
 
+from datetime import timedelta
 from typing import ClassVar
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Role, User
 from apps.audit.models import AuditEvent
-from apps.readiness.models import ReadinessAssessment, WorkflowState
-from apps.registry.models import Product, Supplier
+from apps.readiness.models import (
+    AssessmentEvidence,
+    EvidenceCondition,
+    ReadinessAssessment,
+    WorkflowState,
+)
+from apps.registry.models import EvidenceItem, Product, Supplier
 
 ASSESSMENTS = "/api/v1/assessments/"
 MANDATORY = ["CR-01", "CR-02", "CR-04", *[f"CR-{i:02d}" for i in range(6, 19)]]
@@ -49,6 +56,8 @@ class ReadinessWorkflowTestBase(TestCase):
 
     def complete_answers(self):
         answers = {key: {"response": "Synthetic response"} for key in MANDATORY}
+        answers["CR-05"] = {"response": "None"}
+        answers["CR-14"] = {"response": "No"}
         answers["CR-18"] = {"response": "Confirmed"}
         return answers
 
@@ -404,3 +413,184 @@ class NoOpPatchTests(ReadinessWorkflowTestBase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+
+class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
+    """APR-47 (30 Dec 2026): NEW-44 CR-05 review gate, CR-14 unresolved block, and optional warnings."""
+
+    def test_submit_permits_blank_cr05_but_ready_for_matching_blocks_until_answered(
+        self,
+    ):
+        analyst = self.client_as(self.analyst)
+        reviewer = self.client_as(self.reviewer)
+
+        for blank_cr05 in (
+            None,
+            {"response": ""},
+            {"response": "   "},
+            {"response": []},
+        ):
+            with self.subTest(cr05=blank_cr05):
+                answers = self.complete_answers()
+                if blank_cr05 is None:
+                    answers.pop("CR-05")
+                else:
+                    answers["CR-05"] = blank_cr05
+                assessment = self.make_assessment(answers=answers)
+
+                self.assertEqual(
+                    analyst.post(
+                        f"{ASSESSMENTS}{assessment.pk}/submit/", {}, format="json"
+                    ).status_code,
+                    status.HTTP_200_OK,
+                )
+                self.assertEqual(
+                    reviewer.post(
+                        f"{ASSESSMENTS}{assessment.pk}/start-review/", {}, format="json"
+                    ).status_code,
+                    status.HTTP_200_OK,
+                )
+
+                blocked = reviewer.post(
+                    f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+                    {
+                        "readiness_outcome": "ready_for_matching",
+                        "reviewer_notes": "Attempt ready with blank CR-05.",
+                    },
+                    format="json",
+                )
+                self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(blocked.json()["code"], "validation_error")
+                self.assertIn("CR-05", blocked.json()["field_errors"])
+                assessment.refresh_from_db()
+                self.assertEqual(assessment.workflow_state, WorkflowState.UNDER_REVIEW)
+                self.assertIsNone(assessment.readiness_outcome)
+                self.assertFalse(
+                    AuditEvent.objects.filter(
+                        action="review", object_id=str(assessment.pk)
+                    ).exists()
+                )
+
+                # Reviewer may still choose Information Required while CR-05 is blank.
+                info_req = reviewer.post(
+                    f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+                    {
+                        "readiness_outcome": "information_required",
+                        "reviewer_notes": "Need CR-05 export history.",
+                    },
+                    format="json",
+                )
+                self.assertEqual(info_req.status_code, status.HTTP_200_OK)
+
+        # Explicit "None" and country lists are valid for Ready for Matching.
+        for valid_cr05 in ({"response": "None"}, {"response": ["CN", "SG"]}, "None"):
+            with self.subTest(valid_cr05=valid_cr05):
+                answers = self.complete_answers()
+                answers["CR-05"] = valid_cr05
+                assessment = self.make_assessment(
+                    WorkflowState.UNDER_REVIEW,
+                    answers=answers,
+                    submitted_by=self.analyst,
+                )
+                ok = reviewer.post(
+                    f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+                    {
+                        "readiness_outcome": "ready_for_matching",
+                        "reviewer_notes": "CR-05 explicitly answered.",
+                    },
+                    format="json",
+                )
+                self.assertEqual(ok.status_code, status.HTTP_200_OK, ok.content)
+
+    def test_optional_expired_evidence_is_flagged_without_blocking(self):
+        assessment = self.make_assessment(
+            WorkflowState.UNDER_REVIEW, submitted_by=self.analyst
+        )
+        registry_item = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="EXPORT_HISTORY_NOTE",
+            evidence_reference="OPT-CR05-001",
+            document_name="Optional export declaration",
+            expiry_date=timezone.localdate() - timedelta(days=5),
+        )
+        AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-05",
+            evidence_item=registry_item,
+            subject_type="product",
+            subject_id=self.product.pk,
+            document_name="Optional export declaration",
+            evidence_condition=EvidenceCondition.EXPIRED,
+        )
+
+        gate = self.client_as(self.analyst).get(
+            f"{ASSESSMENTS}{assessment.pk}/submission-gate/"
+        )
+        self.assertEqual(gate.status_code, status.HTTP_200_OK)
+        self.assertTrue(gate.json()["can_submit"])
+        warnings = gate.json()["evidence_warnings"]
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0]["flag"], "expired_evidence")
+        self.assertFalse(warnings[0]["mandatory"])
+
+        detail = self.client_as(self.reviewer).get(f"{ASSESSMENTS}{assessment.pk}/")
+        self.assertEqual(len(detail.json()["evidence_warnings"]), 1)
+
+        completed = self.client_as(self.reviewer).post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "CR-05 evidence is optional; flagged only.",
+            },
+            format="json",
+        )
+        self.assertEqual(completed.status_code, status.HTTP_200_OK, completed.content)
+
+    def test_cr14_yes_blocks_ready_for_matching_unless_discrepancy_resolved_by_audit(
+        self,
+    ):
+        answers = self.complete_answers()
+        answers["CR-14"] = {
+            "response": "Yes",
+            "notes": "Required report shows discrepancy",
+        }
+        assessment = self.make_assessment(
+            WorkflowState.UNDER_REVIEW, answers=answers, submitted_by=self.analyst
+        )
+        ev = AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-14",
+            document_name="Required lab report",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+        reviewer = self.client_as(self.reviewer)
+        blocked = reviewer.post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Unresolved CR-14 discrepancy.",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("CR-14", blocked.json()["field_errors"])
+
+        # Resolving the discrepancy via an audited evidence update permits review completion.
+        patch = self.client_as(self.analyst).patch(
+            f"/api/v1/assessment-evidence/{ev.pk}/",
+            {
+                "evidence_condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+                "change_reason": "Clarified certificate scope with issuing body.",
+            },
+            format="json",
+        )
+        self.assertEqual(patch.status_code, status.HTTP_200_OK, patch.content)
+        ok = reviewer.post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Discrepancy resolved and audited.",
+            },
+            format="json",
+        )
+        self.assertEqual(ok.status_code, status.HTTP_200_OK, ok.content)

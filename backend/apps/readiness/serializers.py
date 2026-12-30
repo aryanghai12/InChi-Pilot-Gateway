@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.readiness.models import (
@@ -5,8 +6,20 @@ from apps.readiness.models import (
     ReadinessAssessment,
     ReadinessOutcome,
 )
+from apps.readiness.services import evidence_warnings_for_assessment
 from apps.registry.models import EvidenceSubjectType
 from config.exceptions import ensure_version_current
+
+
+class ReadinessEvidenceWarningSerializer(serializers.Serializer):
+    """Non-blocking expired/discrepant warning for linked readiness evidence (APR-47)."""
+
+    assessment_evidence_id = serializers.UUIDField(read_only=True)
+    criterion_id = serializers.CharField(read_only=True)
+    document_name = serializers.CharField(read_only=True)
+    flag = serializers.CharField(read_only=True)
+    mandatory = serializers.BooleanField(read_only=True)
+    message = serializers.CharField(read_only=True)
 
 
 class AssessmentEvidenceSerializer(serializers.ModelSerializer):
@@ -133,6 +146,9 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
     )
     completeness = serializers.SerializerMethodField()
     evidence_items = AssessmentEvidenceSerializer(many=True, read_only=True)
+    evidence_warnings = serializers.SerializerMethodField(
+        help_text="Non-blocking flags for expired or discrepant linked evidence (APR-47)."
+    )
     linked_product_details = serializers.SerializerMethodField()
 
     class Meta:
@@ -160,6 +176,7 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
             "version",
             "completeness",
             "evidence_items",
+            "evidence_warnings",
             "created_by",
             "created_at",
             "updated_at",
@@ -178,10 +195,15 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "evidence_items",
+            "evidence_warnings",
         )
 
     def get_completeness(self, obj) -> int:
         return obj.calculate_completion_percentage()
+
+    @extend_schema_field(ReadinessEvidenceWarningSerializer(many=True))
+    def get_evidence_warnings(self, obj) -> list[dict]:
+        return evidence_warnings_for_assessment(obj)
 
     def get_linked_product_details(self, obj) -> list[dict]:
         return [

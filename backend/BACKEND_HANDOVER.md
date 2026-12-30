@@ -2,7 +2,7 @@
 
 **Workstream:** Application Backend and Access-Control (AGENTS.md §C5)
 **Handed over by:** Abhishek Kumar
-**State as of:** 25 December 2026, `main` at `da3e179`
+**State as of:** 30 December 2026, branched from `main` at `812840a`
 **For:** whoever maintains the Django application layer next, the reviewers of the handover pack, and the team members whose work depends on the API.
 
 Synthetic data only. Non-production pilot. This document replaces the Week 1 presentation notes (29 Oct 2026) that were kept outside the repository.
@@ -65,8 +65,8 @@ All paths are under `/api/v1/`. The full contract with request and response shap
 |---|---|---|---|
 | M1 Auth and users | `auth/csrf/`, `auth/login/`, `auth/logout/`, `auth/me/`; `auth/users/` with `activate/`, `deactivate/` | No self-registration (D-12). Login uses `csrf_protect` (TD-05). 401 `not_authenticated` vs 403 `permission_denied` (TD-06). Failed logins: 5 per minute per hashed email, shared by all workers through `DatabaseCache` (TD-04, NEW-06). No self-deactivation | README |
 | M2–M3 Registry | `suppliers/` with `complete/`, `archive/`; `products/`; `evidence/` with `verify/` | `version` check (409). Supplier country is a two-letter ISO code, never converted (CFG-12). Products require `product_type_code` (`CUMIN_SEEDS` / `BLACK_PEPPER`, CFG-04). Evidence links by `subject_type` + `subject_id`. `verify/` needs an explicit condition, with no default (NEW-37, APR-19); Analyst or Admin only (NEW-27) | [Product type and evidence subject guide](FRONTEND_INTEGRATION_PRODUCT_TYPE_EVIDENCE_SUBJECT.md) |
-| M4 Readiness | `assessments/` with `submit/`, `submission-gate/`, `start-review/`, `request-information/`, `complete-review/`; `assessments/criteria/`; `assessment-evidence/` | v2.2 §6 questions served verbatim; edit lock after submission; no self-review; `start-review` is a Reviewer action (APR-02); assessment evidence points to an evidence record by ID (NEW-36) | [M4 guide](FRONTEND_INTEGRATION_M4_CHINA_READINESS.md) |
-| M5 Buyer requirements | `requirements/` with `mark-ready/`, `close/` | Status changes only through actions. Ready gate: only Agriculture & Food, blocked with the approved text "Category is not active for the MVP demonstration (Phase 2)." (v1.3-C4, APR-16); a product type (CFG-04); every mandatory evidence entry states `verification` and a boolean `declaration_permitted` (NEW-34, APR-15). Every create, edit and status change saves an append-only version; a material edit to a Ready requirement returns it to Draft (TD-14). No endpoint reads the version history yet | [M5 guide](FRONTEND_INTEGRATION_M5_DEMAND.md) |
+| M4 Readiness | `assessments/` with `submit/`, `submission-gate/`, `start-review/`, `request-information/`, `complete-review/`; `assessments/criteria/`; `assessment-evidence/` | v2.2 §6 questions served verbatim; edit lock after submission; no self-review; `start-review` is a Reviewer action (APR-02); assessment evidence points to an evidence record by ID (NEW-36); `complete-review/` blocks `ready_for_matching` when `CR-05` is blank (NEW-44) or `CR-14 == "Yes"` is unresolved (NEW-49, APR-47), while optional/unmapped expired or discrepant evidence is surfaced in `evidence_warnings` | [M4 guide](FRONTEND_INTEGRATION_M4_CHINA_READINESS.md) |
+| M5 Buyer requirements | `requirements/` with `mark-ready/`, `close/` | Status changes only through actions. Ready gate: only Agriculture & Food, blocked with the approved text "Category is not active for the MVP demonstration (Phase 2)." (v1.3-C4, APR-16); a product type (CFG-04); every mandatory evidence entry states `verification` and a boolean `declaration_permitted` (NEW-34, APR-15). Every create, edit and status change saves an append-only version; a material edit to a Ready requirement (including one that breaks the Ready gate) saves and returns it to Draft (TD-14, NEW-46). No endpoint reads the version history yet | [M5 guide](FRONTEND_INTEGRATION_M5_DEMAND.md) |
 | M6 Match runs | `matching/runs/` (list, create, retrieve), `matching/runs/{id}/retry/` | Rules engine only (D-21). Blocked precondition = 400, no run. Engine failure, including a rejected engine token, = stored `failed` run with safe message and error reference, no fallback (D-26). Retry = new run. PUT, PATCH and DELETE give 405 | [M6 guide](FRONTEND_INTEGRATION_M6_MATCHING.md) |
 | M7 Dispositions | `matching/dispositions/` (list, create, retrieve) | Reviewer only (M7-AC1, APR-03). Accept only for `ELIGIBLE` (M7-AC5). None on a failed run (D-26). Append-only versions with `supersedes` | [M7/NEW-28 guide](FRONTEND_INTEGRATION_M7_DISPOSITIONS_NEW28.md) |
 | Confirmed evidence failure | `evidence/{id}/confirm-failure/`, `evidence/{id}/confirmed-failures/` | Reviewer only. `requirement_id` is required, and the failure applies only to that requirement (APR-43, NEW-39). It stays with the evidence record, whatever its dates or condition; a renewed document is a new record. FAIL only when every document of that type has a failure in scope (rules r4 and later) | [M7/NEW-28 guide](FRONTEND_INTEGRATION_M7_DISPOSITIONS_NEW28.md) |
@@ -151,12 +151,13 @@ CI fails if the committed file differs. Frontend types are then regenerated by P
 
 | Item | What is left | Owner | Blocked on |
 |---|---|---|---|
-| NEW-46 | A material edit that breaks the Ready gate on a Ready requirement is refused (400). It must be saved and returned to Draft (decided 25 Dec 2026) | Backend (C5) | — |
-| NEW-44, NEW-49 | Checks before Ready for Matching in `complete-review/`: CR-05 blank; missing, expired or unresolved disputed mandatory evidence. Approved by BNCS on 30 Dec 2026 (APR-47, [record](../docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)) | Backend (C5) | — |
-| NEW-50 | Append-only supplier and product versions, written with each edit; contract and dictionary versions on the run (APR-46) | Vishal, Backend, Alok | — |
-| NEW-52 | Refuse Accept when inputs or rules have changed since the run (APR-20) | Backend (C5) | — |
-| NEW-35 | The history view is built (PRs #189, #193). Its counting rule is not approved: it was not in the request BNCS answered on 30 Dec | Aryan | BNCS (APR-49, not answered) |
-| NEW-40 | Test date and tested lot on evidence; the 90-day rule and its codes (APR-45, APR-48) | Vishal, Alok, Backend | — (use per attribute waits for APR-14) |
+| NEW-46 | Resolved in PR #202: gate-breaking material edits on a Ready requirement save and return to Draft (TD-14) | Backend (C5) | — |
+| NEW-44 | Resolved in PR #202: `complete-review/` blocks `ready_for_matching` when `CR-05` is blank (`submit/` stays open per APR-07) | Backend (C5) | — |
+| NEW-49 | Baseline `CR-14 == "Yes"` audit-scoped block and non-blocking `evidence_warnings` (`optional` vs `undetermined_pending_apr14`) implemented in PR #202 (`APR-47`); per-commodity mandatory evidence mappings deferred | Backend (C5), Data (C6) | APR-14 (commodity evidence mappings) |
+| NEW-50 | Append-only supplier and product versions, written with each edit; contract and dictionary versions on the run (`APR-46`) | Vishal, Backend, Alok | — |
+| NEW-52 | Refuse Accept when inputs or rules have changed since the run (`APR-20`) | Backend (C5) | — |
+| NEW-35 | The history view is built (PRs #189, #193). Its counting rule is not approved: it was not in the request BNCS answered on 30 Dec | Aryan | BNCS (`APR-49`, not answered) |
+| NEW-40 | Test date and tested lot on evidence; the 90-day rule and its codes (`APR-45`, `APR-48`) | Vishal, Alok, Backend | — (use per attribute waits for `APR-14`) |
 | APR-14 | Attribute dictionary items | Alok, Adrika | BNCS approval |
 | M8 | Opportunities API | — | Phase 2 (D-24) |
 
@@ -172,7 +173,7 @@ The full, current list is the Abhishek Kumar section of [ISSUES.md](../ISSUES.md
 - `select_for_update` locking for dispositions and confirmed failures has not been exercised on PostgreSQL under real concurrency; the unique constraint and the 409 path are tested.
 - A confirmed evidence failure cannot be withdrawn through the API (append-only); add the renewed document as a new evidence record.
 - The requirement version history has no read endpoint.
-- Ruff is not clean outside the files changed since NEW-19 (NEW-19).
+- `ruff check` and `ruff format --check` pass across `backend/` and `e2e/` (verified after `NEW-19` cleanup).
 - Not a production system: no hosted staging (D-16, APR-08), no production secrets, synthetic data only.
 
 ---
