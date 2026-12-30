@@ -1,10 +1,12 @@
 import os
 import unittest
+from contextlib import contextmanager
 from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import connection
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -30,6 +32,36 @@ from apps.readiness.models import (
     WorkflowState,
 )
 from apps.registry.models import EvidenceItem, Product, Supplier
+
+
+@contextmanager
+def allow_legacy_matching_mutation():
+    """
+    Temporarily disable NEW-50 immutability triggers inside test setup ONLY so tests can
+    simulate pre-NEW-50 legacy or tampered rows on PostgreSQL. Triggers are always re-enabled
+    before the test assertion runs.
+    """
+    if connection.vendor != "postgresql":
+        yield
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        cursor.execute(
+            "ALTER TABLE matching_matchrun DISABLE TRIGGER trg_match_run_immutability"
+        )
+        cursor.execute(
+            "ALTER TABLE matching_matchresult DISABLE TRIGGER trg_match_result_immutability"
+        )
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "ALTER TABLE matching_matchresult ENABLE TRIGGER trg_match_result_immutability"
+            )
+            cursor.execute(
+                "ALTER TABLE matching_matchrun ENABLE TRIGGER trg_match_run_immutability"
+            )
 
 
 class SeedDemoCommandTests(TestCase):
@@ -238,18 +270,26 @@ class SeedDemoCommandTests(TestCase):
                 "assessment_id": str(assessment.id),
                 "assessment_version": assessment.version,
             }
-            MatchRun.objects.filter(pk=run.pk).update(
-                input_versions=[*run.input_versions, legacy_input],
-                candidates_submitted=2,
-                excluded_candidates=[
-                    {
-                        "candidate_id": str(product.id),
-                        "supplier_id": str(supplier.id),
-                        "reason_code": "category_not_active",
-                        "detail": "The product category is inactive for the MVP and was not evaluated.",
-                    }
-                ],
-            )
+            with allow_legacy_matching_mutation():
+                MatchRun.objects.filter(pk=run.pk).update(
+                    input_versions=[*run.input_versions, legacy_input],
+                    candidates_submitted=2,
+                    excluded_candidates=[
+                        {
+                            "candidate_id": str(product.id),
+                            "supplier_id": str(supplier.id),
+                            "reason_code": "category_not_active",
+                            "detail": "The product category is inactive for the MVP and was not evaluated.",
+                        }
+                    ],
+                )
+
+            if connection.vendor == "postgresql":
+                with self.assertRaisesRegex(
+                    CommandError, "matching_matchrun is immutable"
+                ):
+                    call_command("seed_demo", verbosity=0)
+                return
 
             call_command("seed_demo", verbosity=0)
 
@@ -357,19 +397,28 @@ class SeedDemoCommandTests(TestCase):
                 run_id="50000000-0000-4000-8000-000000000007"
             )
             result.mandatory_findings[0]["rule"] = "PRODUCT_TYPE_MISMATCH"
-            MatchResult.objects.filter(pk=result.pk).update(
-                mandatory_findings=result.mandatory_findings
-            )
+            with allow_legacy_matching_mutation():
+                MatchResult.objects.filter(pk=result.pk).update(
+                    mandatory_findings=result.mandatory_findings
+                )
+
+            if connection.vendor == "postgresql":
+                with self.assertRaisesRegex(
+                    CommandError, "matching_matchresult is immutable"
+                ):
+                    call_command("seed_demo", verbosity=0)
+                return
 
             call_command("seed_demo", verbosity=0)
             self.assertEqual(stored(), current)
             self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
 
             # Any other difference is still refused, even together with the old code.
-            MatchResult.objects.filter(pk=result.pk).update(
-                mandatory_findings=result.mandatory_findings,
-                explanation=["Tampered synthetic result."],
-            )
+            with allow_legacy_matching_mutation():
+                MatchResult.objects.filter(pk=result.pk).update(
+                    mandatory_findings=result.mandatory_findings,
+                    explanation=["Tampered synthetic result."],
+                )
             with self.assertRaisesRegex(
                 CommandError, "already exists with different data"
             ):
@@ -382,9 +431,10 @@ class SeedDemoCommandTests(TestCase):
         result = MatchResult.objects.get(
             run_id="50000000-0000-4000-8000-000000000001",
         )
-        MatchResult.objects.filter(pk=result.pk).update(
-            explanation=["Tampered synthetic result."]
-        )
+        with allow_legacy_matching_mutation():
+            MatchResult.objects.filter(pk=result.pk).update(
+                explanation=["Tampered synthetic result."]
+            )
 
         with (
             patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}),

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner of this change** | Vishal Chauhan (`data` / `db`) |
-| **Migrations** | `registry.0007_productversion_supplierversion_and_more`, `matching.0005_matchresult_evidence_snapshot`, `matching.0006_matchresult_product_snapshot_and_more` |
+| **Migrations** | `registry.0007_productversion_supplierversion_and_more`, `registry.0008_backfill_supplier_product_versions`, `matching.0005_matchresult_evidence_snapshot`, `matching.0006_matchresult_product_snapshot_and_more` |
 | **Basis** | BNCS decisions APR-45 (23 Dec 2026), APR-46 and APR-48 (30 Dec 2026); `ISSUES.md` NEW-50 and NEW-40 |
 | **Reviewers** | Abhishek (API / `persister.py` wiring), Alok (matching engine rule & demo), Harish (tests), Albert (BNCS verification for NEW-50) |
 
@@ -18,6 +18,7 @@
 | `matching.MatchRun` | Adds `contract_version` and `dictionary_version` (blank until APR-14 dictionary is approved). Adds `save()` / `delete()` immutability guards. |
 | `matching.MatchResult` | Adds nullable `PROTECT` FKs `supplier_snapshot` and `product_snapshot`, plus `evidence_snapshot` (`JSONField`, default `[]`). Validates snapshot IDs and versions in `save()`. Adds `save()` / `delete()` immutability guards. |
 | PostgreSQL triggers | Adds `BEFORE UPDATE OR DELETE` triggers on `registry_supplierversion`, `registry_productversion`, `matching_matchrun`, and `matching_matchresult`. |
+| `registry.0008` backfill | Copies one current-version row per existing `Supplier` and `Product` (with `backfilled=True`), mirroring `demand.0006_backfill_requirement_versions`. Older overwritten content is not invented. |
 
 ### NEW-40 — Laboratory report test date and lot number
 
@@ -29,6 +30,7 @@
 
 ## What happens to existing data
 
+- `registry.0008_backfill_supplier_product_versions` copies one row for each existing `Supplier` and `Product` at its current version (`backfilled=True`), so new runs linked by `persister.py` immediately receive non-null `supplier_snapshot`/`product_snapshot` links. `seed_demo` also records initial v1 rows idempotently.
 - All migrations are additive only. No existing rows are dropped or rewritten.
 - Existing `MatchRun` rows keep `contract_version=""` and `dictionary_version=""`.
 - Existing `MatchResult` rows keep `supplier_snapshot=NULL`, `product_snapshot=NULL`, and `evidence_snapshot=[]` (not recorded; no history is fabricated).

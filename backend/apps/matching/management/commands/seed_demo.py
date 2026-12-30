@@ -5,7 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
@@ -35,9 +35,11 @@ from apps.registry.models import (
     Product,
     ProductStatus,
     ProductTypeCode,
+    ProductVersion,
     Supplier,
     SupplierStatus,
     SupplierType,
+    SupplierVersion,
 )
 
 SYNTHETIC_ENGINE = "issue_029_synthetic_fixture"
@@ -284,6 +286,10 @@ class Command(BaseCommand):
                     "created_by": analyst,
                 },
             )
+            if not SupplierVersion.objects.filter(
+                supplier=supplier, version=supplier.version
+            ).exists():
+                SupplierVersion.record(supplier)
             suppliers[supplier_id] = supplier
         return suppliers
 
@@ -317,6 +323,10 @@ class Command(BaseCommand):
                     "created_by": analyst,
                 },
             )
+            if not ProductVersion.objects.filter(
+                product=product, version=product.version
+            ).exists():
+                ProductVersion.record(product)
             products[str(product.id)] = product
         return products
 
@@ -750,6 +760,12 @@ class Command(BaseCommand):
             expected_results,
             stored_results,
         ):
+            if connection.vendor == "postgresql":
+                raise CommandError(
+                    f"Demo match run {run_id} is a legacy Phase-2 fixture and cannot be "
+                    "updated in place because matching_matchrun is immutable (NEW-50, APR-46). "
+                    "Reset the demo database before reseeding."
+                )
             MatchRun.objects.filter(pk=existing.pk).update(
                 candidates_submitted=record.candidates_submitted,
                 input_versions=list(record.input_versions),
@@ -782,6 +798,12 @@ class Command(BaseCommand):
         ]
         if stored_results != [{**expected, "mandatory_findings": old_findings}]:
             return False
+        if connection.vendor == "postgresql":
+            raise CommandError(
+                f"Demo match run {run_id} uses the old product-type rule code and cannot be "
+                "updated in place because matching_matchresult is immutable (NEW-50, APR-46). "
+                "Reset the demo database before reseeding."
+            )
         existing.results.update(mandatory_findings=expected["mandatory_findings"])
         return True
 
