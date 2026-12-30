@@ -165,9 +165,12 @@ def _cr14_responsible_evidence(assessment, answers: dict) -> list:
     return [ev for ev in non_optional if ev.criterion_id == "CR-14"]
 
 
-def _has_resolved_discrepancy_audit(assessment, answers: dict) -> bool:
+def _has_resolved_discrepancy_audit(
+    assessment, answers: dict, *, responsible: list | None = None
+) -> bool:
     """True when the CR-14 evidence record(s) have reasoned audit resolution off 'discrepancy'."""
-    responsible = _cr14_responsible_evidence(assessment, answers)
+    if responsible is None:
+        responsible = _cr14_responsible_evidence(assessment, answers)
     ev_ids = [str(ev.pk) for ev in responsible]
     if not ev_ids:
         return False
@@ -220,16 +223,16 @@ def ready_for_matching_errors(assessment, *, today=None) -> dict[str, list[str]]
         ]
 
     if _normalised_text_answer(answers, "CR-14") == "yes":
-        linked = list(assessment.evidence_items.all())
-        non_optional = [
-            ev for ev in linked if ev.criterion_id not in OPTIONAL_EVIDENCE_CRITERIA
-        ]
-        has_expired = any(_is_evidence_expired(ev, check_date) for ev in non_optional)
-        has_discrepancy = any(_is_evidence_discrepant(ev) for ev in non_optional)
+        responsible = _cr14_responsible_evidence(assessment, answers)
+        has_expired = any(_is_evidence_expired(ev, check_date) for ev in responsible)
+        has_discrepancy = any(_is_evidence_discrepant(ev) for ev in responsible)
         resolved_by_audit = (
-            not has_expired
+            bool(responsible)
+            and not has_expired
             and not has_discrepancy
-            and _has_resolved_discrepancy_audit(assessment, answers)
+            and _has_resolved_discrepancy_audit(
+                assessment, answers, responsible=responsible
+            )
         )
         if not resolved_by_audit:
             errors["CR-14"] = [

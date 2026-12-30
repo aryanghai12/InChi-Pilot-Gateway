@@ -753,3 +753,85 @@ class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
         )
         self.assertEqual(still_blocked.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("CR-14", still_blocked.json()["field_errors"])
+
+    def test_resolved_cr14_evidence_allows_ready_despite_unrelated_discrepancy(self):
+        target_item = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="LAB_REPORT",
+            evidence_reference="LAB-SCOPED-001",
+            document_name="Referenced CR-14 report",
+        )
+        unrelated_item = EvidenceItem.objects.create(
+            supplier=self.supplier,
+            document_type="COMPANY_REGISTRATION",
+            evidence_reference="UNRELATED-CR06-002",
+            document_name="Unmapped CR-06 record",
+        )
+        answers = self.complete_answers()
+        answers["CR-14"] = {
+            "response": "Yes",
+            "evidence_id": str(target_item.pk),
+            "notes": "Discrepancy on referenced LAB-SCOPED-001",
+        }
+        assessment = self.make_assessment(
+            WorkflowState.UNDER_REVIEW, answers=answers, submitted_by=self.analyst
+        )
+        ev_target = AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-13",
+            evidence_item=target_item,
+            subject_type="product",
+            subject_id=self.product.pk,
+            document_name="Referenced CR-14 report",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+        AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-06",
+            evidence_item=unrelated_item,
+            subject_type="supplier",
+            subject_id=self.supplier.pk,
+            document_name="Unmapped CR-06 record",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+
+        reviewer = self.client_as(self.reviewer)
+        blocked = reviewer.post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Attempt ready while target CR-14 item is discrepant.",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("CR-14", blocked.json()["field_errors"])
+
+        # Resolve only the referenced CR-14 record; leave unrelated unmapped CR-06 discrepant.
+        patched = self.client_as(self.analyst).patch(
+            f"/api/v1/assessment-evidence/{ev_target.pk}/",
+            {
+                "evidence_condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+                "change_reason": "Referenced lab report discrepancy verified and resolved.",
+            },
+            format="json",
+        )
+        self.assertEqual(patched.status_code, status.HTTP_200_OK, patched.content)
+
+        gate = reviewer.get(f"{ASSESSMENTS}{assessment.pk}/submission-gate/")
+        warnings = gate.json()["evidence_warnings"]
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0]["criterion_id"], "CR-06")
+        self.assertEqual(warnings[0]["flag"], "evidence_discrepancy")
+        self.assertIsNone(warnings[0]["mandatory"])
+        self.assertEqual(warnings[0]["mandatory_status"], "undetermined_pending_apr14")
+
+        allowed = reviewer.post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {
+                "readiness_outcome": "ready_for_matching",
+                "reviewer_notes": "Referenced CR-14 resolved; unmapped CR-06 remains non-blocking warning.",
+            },
+            format="json",
+        )
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK, allowed.content)
