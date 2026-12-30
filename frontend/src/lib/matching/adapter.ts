@@ -43,6 +43,10 @@ function mapCriterionOutcome(value: string): CriterionGateOutcome {
 
 function formatRuleLabel(rule: string | undefined, criterionKey: string | undefined, index: number): string {
   if (rule === "PRODUCT_TYPE") return "Product type";
+  if (rule === "PRODUCT_TYPE_MISSING") return "Product type missing";
+  if (rule === "PRODUCT_TYPE_MISMATCH") return "Product type mismatch";
+  if (rule === "EVIDENCE_EXPIRED") return "Evidence expired";
+  if (rule === "EVIDENCE_SCOPE_MISMATCH") return "Evidence scope mismatch";
   return rule || criterionKey || `Criterion ${index + 1}`;
 }
 

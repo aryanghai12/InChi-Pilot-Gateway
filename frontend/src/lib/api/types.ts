@@ -380,6 +380,15 @@ export interface AssessmentHistoryEntry {
   outcome?: AssessmentOutcome;
 }
 
+export interface ReadinessEvidenceWarning {
+  criterion_id?: string;
+  evidence_id?: string;
+  document_name?: string;
+  reason?: string;
+  message?: string;
+  code?: string;
+}
+
 export interface SupplierAssessment {
   assessment_id: string;
   supplier_id: string;
@@ -393,6 +402,7 @@ export interface SupplierAssessment {
   outcome: AssessmentOutcome;
   outcome_reason?: string;
   information_request_notes?: string;
+  evidence_warnings?: (string | ReadinessEvidenceWarning)[];
   missing_items?: string[];
   blocking_items?: string[];
   submitted_by?: string;
