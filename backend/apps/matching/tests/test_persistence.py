@@ -31,7 +31,13 @@ from apps.readiness.models import (
     ReadinessOutcome,
     WorkflowState,
 )
-from apps.registry.models import EvidenceItem, Product, Supplier
+from apps.registry.models import (
+    EvidenceItem,
+    Product,
+    ProductVersion,
+    Supplier,
+    SupplierVersion,
+)
 
 
 @contextmanager
@@ -374,6 +380,69 @@ class SeedDemoCommandTests(TestCase):
         self.assertEqual(
             set(requirement.match_runs.values_list("requirement_version", flat=True)),
             {1},
+        )
+
+    def test_seed_demo_keeps_supplier_and_product_version_history(self):
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            call_command("seed_demo", verbosity=0)
+
+            supplier = Supplier.objects.get(pk="10000000-0000-4000-8000-000000000001")
+            original_supplier_name = supplier.legal_name
+            product = Product.objects.get(pk="20000000-0000-4000-8000-000000000001")
+            original_product_name = product.product_name
+
+            # First edit + record (v2).
+            supplier.legal_name = "First edit supplier"
+            supplier.version += 1
+            supplier.save(update_fields=["legal_name", "version", "updated_at"])
+            SupplierVersion.record(supplier)
+
+            product.product_name = "First edit product"
+            product.version += 1
+            product.save(update_fields=["product_name", "version", "updated_at"])
+            ProductVersion.record(product)
+
+            # Reseed restores demo content under a new version (v3), never resetting to v1.
+            call_command("seed_demo", verbosity=0)
+            supplier.refresh_from_db()
+            product.refresh_from_db()
+            self.assertEqual(supplier.version, 3)
+            self.assertEqual(product.version, 3)
+
+            # Second edit + record (v4) succeeds with no IntegrityError or collision.
+            supplier.legal_name = "Second edit supplier"
+            supplier.version += 1
+            supplier.save(update_fields=["legal_name", "version", "updated_at"])
+            SupplierVersion.record(supplier)
+
+            product.product_name = "Second edit product"
+            product.version += 1
+            product.save(update_fields=["product_name", "version", "updated_at"])
+            ProductVersion.record(product)
+
+        self.assertEqual(
+            [
+                (row.version, row.content["legal_name"])
+                for row in supplier.versions.all()
+            ],
+            [
+                (1, original_supplier_name),
+                (2, "First edit supplier"),
+                (3, original_supplier_name),
+                (4, "Second edit supplier"),
+            ],
+        )
+        self.assertEqual(
+            [
+                (row.version, row.content["product_name"])
+                for row in product.versions.all()
+            ],
+            [
+                (1, original_product_name),
+                (2, "First edit product"),
+                (3, original_product_name),
+                (4, "Second edit product"),
+            ],
         )
 
     def test_seed_demo_uses_only_rule_codes_of_the_engine(self):
