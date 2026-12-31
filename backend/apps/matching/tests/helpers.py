@@ -1,5 +1,5 @@
 """
-Synthetic payload helpers for Django matching integration tests (contract 0.5.0).
+Synthetic payload helpers for Django matching integration tests (contract 0.6.0).
 
 All values are synthetic. The baseline requirement and candidate are ELIGIBLE
 under the v2.2 rules, with the same product type (CUMIN_SEEDS) so the BNCS Q5

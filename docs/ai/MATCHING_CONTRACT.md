@@ -4,7 +4,7 @@
 |---|---|
 | **Contract version** | `0.6.0` (change log in §8): adds optional `reason_code` on `mandatory_findings[]` (`NEW-51`). `0.5.0` added `product_type_code` for the BNCS Q5 product type gate; `0.4.0` was finalised on 16 Dec 2026 after PR #130 merged, as Configuration Request v1.3 condition C8 requires. |
 | **Rules version** | `v2.2-rules-r6`: adds `PRODUCT_TYPE_MISSING` and `PRODUCT_TYPE_MISMATCH` reason codes on product-type failures (`NEW-51`, APR-20 A7, 30 Dec 2026) on top of `v2.2-rules-r5` (APR-15, PR #186) and `v2.2-rules-r4` (APR-43 clarification 1, PR #185). |
-| **Status** | **`0.5.0` merged on `main` in PR #165 (merge commit `50006af`, 24 Dec 2026)**, on the `product_type_code` fields from PRs #159 and #160; post-merge regression on `main` at `c54f264` in [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §6. `0.4.0` is finalised and integrated: Abhishek's match-run API (C5) and Vishal's storage and source fields (C6), merged on `main` by 22 Dec 2026, are built on it, and the end-to-end tests pass ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §5). Aryan records the agreement in the interface register (IF-05, IF-08). |
+| **Status** | **`0.6.0` is in PR #206 (NEW-51).** **`0.5.0` merged on `main` in PR #165 (merge commit `50006af`, 24 Dec 2026)**, on the `product_type_code` fields from PRs #159 and #160; post-merge regression on `main` at `c54f264` in [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §6. `0.4.0` is finalised and integrated: Abhishek's match-run API (C5) and Vishal's storage and source fields (C6), merged on `main` by 22 Dec 2026, are built on it, and the end-to-end tests pass ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §5). Aryan records the agreement in the interface register (IF-05, IF-08). |
 | **Decisions** | **D-21** (30 Nov 2026): the MVP engine **is** the v2.2 deterministic rules engine. **D-26**: if rule evaluation can't be completed, the run fails with an error reference and no results. **D-04 / D-05** were decided by v2.2 §9: a fixed rule sequence, and no weights. **BNCS CFG directions** ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md)), **confirmed with comments in Configuration Request v1.3** (approver of record Mohan Das, D-25): only Agriculture & Food (`AGRICULTURE_FOOD`) is active; readiness per exact product; an evidence criterion without an assurance level is Unknown; Complete = Active through a versioned mapping. **BNCS Q5** (Mohan Das review comments on the attribute dictionary, December 2026): `product_type_code` is a mandatory dedicated registry field (`CUMIN_SEEDS`, `BLACK_PEPPER`), an exact-match eligibility gate that can never be Preferred; missing or mismatched gives `NOT_ELIGIBLE`. **APR-19** (Mohan Das comments on the Decision and Approval Request): the evidence condition must be explicit, with no default. Aryan to record both in the decision register. |
 | **Owner** | Alok Tiwari (C7) |
 | **Code** | Engine: [`backend/ai_matching/schemas/`](../../backend/ai_matching/schemas/). Django: [`backend/apps/matching/schemas/`](../../backend/apps/matching/schemas/). [`apps/matching/tests/test_contract.py`](../../backend/apps/matching/tests/test_contract.py) checks that they agree, including a round trip through the real engine. |
@@ -47,8 +47,8 @@ Unknown fields are rejected at every level. Decimals travel as strings or number
 
 | Field | Type | Notes |
 |---|---|---|
-| `contract_version` | string | Must equal `0.5.0` |
-| `rules_version` | string | Must equal the engine's `RULES_VERSION` (`v2.2-rules-r5`), otherwise 422. Django stores it on every run, including failed ones (AC-18, D-26). |
+| `contract_version` | string | Must equal `0.6.0` |
+| `rules_version` | string | Must equal the engine's `RULES_VERSION` (`v2.2-rules-r6`), otherwise 422. Django stores it on every run, including failed ones (AC-18, D-26). |
 | `evaluation_date` | ISO date | Evidence expiry is judged against this date, so a run can be reproduced exactly |
 | `correlation_id` | string ≤ 100 | Optional |
 | `requirement` | `BuyerRequirementInput` | See below |
@@ -184,7 +184,7 @@ An authorised retry is a new, independent run. No fallback or alternative engine
 
 **Caller errors never become a run:** a requirement whose status is not `READY_FOR_MATCHING` (there is no separate "Not Ready" status, v1.3), one that has readiness blockers, or one in a Phase 2 category (v1.3). These raise `InvalidMatchingPayloadError` before any request is sent.
 
-## 6. Rules: Baseline v2.2 §9.2 and §9.3 with the BNCS CFG directions and the product type gate (`v2.2-rules-r5`)
+## 6. Rules: Baseline v2.2 §9.2 and §9.3 with the BNCS CFG directions and the product type gate (`v2.2-rules-r6`)
 
 CFG-02 applies to every row: only a structured, comparable contradiction gives `FAIL`. Missing data, free text, incompatible units or periods and non-comparable values give `UNKNOWN`, and the engine never turns them into a Reviewer-confirmed failure. Nothing is converted (AC-16, AC-17, CFG-03). **The one exception is the product type gate:** BNCS decided (Q5) that a missing or mismatched product type gives `NOT_ELIGIBLE`, so it is `FAIL`, never `UNKNOWN`.
 

@@ -19,7 +19,7 @@ docs/ai/PREPROCESSING.md.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0.
+Status: Contract 0.6.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # BNCS CFG-03 (approved): the canonical quantity units are PIECE, KILOGRAM,

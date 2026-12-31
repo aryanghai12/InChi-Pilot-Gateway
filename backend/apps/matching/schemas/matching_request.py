@@ -12,7 +12,7 @@ exactly; apps/matching/tests/test_contract.py checks that the two sides agree.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.6.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # D-21: the engine is the Baseline v2.2 deterministic rules engine. D-05: no

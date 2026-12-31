@@ -29,7 +29,7 @@ bad value) fails the run with a validation error instead of being guessed.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Rules v2.2-rules-r5: D-21 (30 Nov 2026), the BNCS CFG directions
+Status: Rules v2.2-rules-r6: D-21 (30 Nov 2026), the BNCS CFG directions
 (docs/ai/BNCS_CFG_DIRECTIONS.md) confirmed in configuration v1.3, the BNCS Q5
 product type gate (December 2026), the APR-43 clarification 1 on several documents
 of one evidence type (BNCS, 25 Dec 2026) and APR-15 (BNCS, 23 Dec 2026): permitting a

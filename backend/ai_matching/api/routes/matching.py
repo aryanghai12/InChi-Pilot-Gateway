@@ -10,7 +10,7 @@ token (TD-13); the router-level dependency checks it before the body is processe
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0.
+Status: Contract 0.6.0.
 """
 
 from typing import Annotated

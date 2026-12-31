@@ -90,7 +90,7 @@ Preferences are not evaluated in any of these cases, because no result is ELIGIB
 | EV-18 application | Black pepper product against a cumin requirement, and a product with no product type, through `POST /api/v1/matching/runs/` | Both product types reach the engine; the stored result is NOT_ELIGIBLE with a Product Type FAIL finding. A matching product type gives PASS. | Application |
 | EV-25 | Rule evaluation fails during a run | Engine: error, no result for any candidate, no fallback. Application: a stored Failed run with no results; requirement and rules versions and input versions kept; the engine's `MER-` error reference; the safe message only; an audit event (`failure`) with the reference. An authorised retry creates a new completed run, and the failed run is unchanged (D-26). | Engine and application |
 | EV-26 | Four candidates, two in each of two result groups, in all 24 input orders | Identical output for every order: grouped by result, then supplier ID, then candidate ID, including within a group; no ranking (D-05) | Engine |
-| EV-27 | Versions and time | Engine: the response carries contract `0.5.0`, rules `v2.2-rules-r5` and the as-of evaluation date fixed by the request (fixture 2026-12-01). Application: the stored run's `started_at`/`finished_at` are the true execution time in UTC, separate from `evaluation_date` (§5). | Engine and application |
+| EV-27 | Versions and time | Engine: the response carries contract `0.6.0`, rules `v2.2-rules-r6` and the as-of evaluation date fixed by the request (fixture 2026-12-01). Application: the stored run's `started_at`/`finished_at` are the true execution time in UTC, separate from `evaluation_date` (§5). | Engine and application |
 
 ### 3.4 Already covered by the main suites (not duplicated)
 

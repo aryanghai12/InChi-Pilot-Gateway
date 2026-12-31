@@ -44,7 +44,7 @@ exact-match gate (missing or different gives NOT_ELIGIBLE).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.5.0 (payload mapping and CFG-05 inclusion logic).
+Status: Contract 0.6.0 (payload mapping and CFG-05 inclusion logic).
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database
