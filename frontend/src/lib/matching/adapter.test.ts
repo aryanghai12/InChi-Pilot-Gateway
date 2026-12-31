@@ -191,10 +191,10 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
           readiness_outcome: "ready_for_matching",
           eligibility_result: "NOT_ELIGIBLE",
           mandatory_findings: [
-            { rule: "PRODUCT_TYPE_MISSING", criterion_key: "product_type_code", outcome: "FAIL", detail: "Missing" },
-            { rule: "PRODUCT_TYPE_MISMATCH", criterion_key: "product_type_code", outcome: "FAIL", detail: "Mismatch" },
-            { rule: "EVIDENCE_EXPIRED", criterion_key: "lab_report", outcome: "UNKNOWN", detail: "Older than 90 days" },
-            { rule: "EVIDENCE_SCOPE_MISMATCH", criterion_key: "lab_report", outcome: "UNKNOWN", detail: "Different lot" },
+            { rule: "PRODUCT_TYPE", criterion_key: "product_type_code", outcome: "FAIL", reason_code: "PRODUCT_TYPE_MISSING", detail: "Missing" },
+            { rule: "PRODUCT_TYPE", criterion_key: "product_type_code", outcome: "FAIL", reason_code: "PRODUCT_TYPE_MISMATCH", detail: "Mismatch" },
+            { rule: "EVIDENCE", criterion_key: "lab_report", outcome: "UNKNOWN", reason_code: "EVIDENCE_EXPIRED", detail: "Older than 90 days" },
+            { rule: "EVIDENCE", criterion_key: "lab_report", outcome: "UNKNOWN", reason_code: "EVIDENCE_SCOPE_MISMATCH", detail: "Different lot" },
           ],
           preference_findings: [],
           preferences_met: 0,
@@ -212,5 +212,78 @@ describe("normalizeApiMatchRun (M6 live contract)", () => {
       "Evidence expired",
       "Evidence scope mismatch",
     ]);
+  });
+
+  it("preserves and formats optional reason_code on mandatory_findings (PR #206 / APR-48)", () => {
+    const run: ApiMatchRun = {
+      id: "run-rc-1",
+      run_id: "run-rc-1",
+      requirement_id: "req-1",
+      requirement_title: "Synthetic black pepper",
+      requirement_version: 1,
+      status: "completed",
+      engine: "deterministic_rules",
+      rules_version: "v2.2-rules-r6",
+      started_at: "2026-12-31T10:00:00Z",
+      finished_at: "2026-12-31T10:00:01Z",
+      candidates_submitted: 1,
+      candidates_eligible: 0,
+      candidates_information_required: 1,
+      candidates_not_eligible: 0,
+      candidates_not_included: 0,
+      excluded_candidates: [],
+      run_warnings: [],
+      error_code: "",
+      error_message: "",
+      error_reference: "",
+      results: [
+        {
+          id: "res-1",
+          candidate_id: "prd-1",
+          supplier_id: "sup-1",
+          readiness_outcome: "ready_for_matching",
+          eligibility_result: "INFORMATION_REQUIRED",
+          mandatory_findings: [
+            {
+              rule: "EVIDENCE",
+              criterion_key: "lab_report",
+              outcome: "UNKNOWN",
+              reason_code: "MISSING_EVIDENCE",
+              detail: "No document linked.",
+            },
+            {
+              rule: "EVIDENCE",
+              criterion_key: "lab_report_2",
+              outcome: "UNKNOWN",
+              reason_code: "EVIDENCE_EXPIRED",
+              detail: "Test date is 95 days old.",
+            },
+            {
+              rule: "EVIDENCE",
+              criterion_key: "lab_report_3",
+              outcome: "UNKNOWN",
+              reason_code: "EVIDENCE_SCOPE_MISMATCH",
+              detail: "Different lot.",
+            },
+          ],
+          preference_findings: [],
+          preferences_met: 0,
+          preferences_total: 0,
+          explanation: [],
+          warnings: [],
+        },
+      ],
+    };
+
+    const normalized = normalizeApiMatchRun(run);
+    const findings = normalized.insufficient_data[0].criteria;
+    expect(findings.map((f) => f.reason_code)).toEqual([
+      "MISSING_EVIDENCE",
+      "EVIDENCE_EXPIRED",
+      "EVIDENCE_SCOPE_MISMATCH",
+    ]);
+    expect(findings[0].detail).toBe("Missing evidence: No document linked.");
+    expect(findings[1].detail).toBe("Evidence expired: Test date is 95 days old.");
+    expect(findings[2].detail).toBe("Evidence scope mismatch: Different lot.");
   });
 });
