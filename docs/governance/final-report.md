@@ -13,7 +13,7 @@ The team built a working internal prototype for the journey from supplier record
 
 The pilot is **not finished**. The approved programme ended on 18 December 2026. The journey has not been demonstrated live, UAT has not run, and BNCS has not accepted the MVP.
 
-On 30 December BNCS answered the last decision request. Completion and handover are allowed until **3 January 2027**; a longer extension is not approved. The attribute dictionary is the one business approval that is still missing. Unfinished work passes to BNCS with its limits recorded.
+On 30 December BNCS answered the last decision request. Completion and handover are allowed until **3 January 2027**; a longer extension is not approved. On 31 December it approved the attribute dictionary with conditions and answered the last policy points ([record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)). Unfinished work passes to BNCS with its limits recorded.
 
 ## What works
 
@@ -29,9 +29,9 @@ On 30 December BNCS answered the last decision request. Completion and handover 
 
 ## What is missing
 
-- **Live Eligible results.** They need the approved dictionary (APR-14).
+- **Live Eligible results.** They need active dictionary attributes. BNCS approved the dictionary with conditions on 31 December (APR-14); the attributes are not built (NEW-54).
 - **Changes approved on 30 December, not built yet:** version history of suppliers and products (NEW-50), checks before Ready for Matching (NEW-44, NEW-49), laboratory report age and lot (NEW-40), product-type codes (NEW-51), and a current evaluation before Accept (NEW-52).
-- **Not answered by BNCS, because it was not in the request:** how earlier readiness outcomes are counted (NEW-35).
+- **Decided on 31 December ([record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)):** readiness counts leave out archived products (NEW-35, not built), and the synthetic data needs a written description, not more records (DS-32).
 - **Evidence:** live demonstration by hand, UAT, the final regression and the final security scans.
 - **Documents:** the Product and UX pack with the user guide, the final evaluation pack, the final security and QA reports.
 

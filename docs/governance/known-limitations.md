@@ -16,21 +16,22 @@
 
 | ID | Limitation | Effect | Until |
 |---|---|---|---|
-| L-01 | The attribute dictionary is not approved | Specifications stay Unknown, so a live run cannot give *Eligible* and no match can be accepted | APR-14, then the build |
+| L-01 | The attribute dictionary is conditionally approved, but not built and not active | Specifications stay Unknown, so a live run cannot give *Eligible* and no match can be accepted | NEW-54, then activation by BNCS (APR-14) |
 | L-02 | Laboratory reports have no test date or lot number | The 90-day limit and the tested lot are not checked | NEW-40 is built (rule and codes approved 30 Dec) |
 | L-03 | Ready for Matching is accepted with CR-05 blank, or with missing, expired or disputed evidence | A Reviewer has to check this by hand | NEW-44 and NEW-49 are built (approved 30 Dec, APR-47) |
 | L-04 | An edit that breaks the Ready gate is refused, not saved as Draft | The user has to correct the edit first | NEW-46 is built: the edit is then saved and the requirement returns to Draft |
-| L-05 | BNCS has not confirmed how earlier readiness outcomes are counted | One earlier review of two products counts as 2 in the history section. Current status is not affected | NEW-35 |
+| L-05 | The dashboard counts archived products | Readiness counts can include a product that is archived. Archived suppliers are left out | NEW-35 (APR-49, 31 Dec) |
 | L-06 | Matching compares evidence by document type, not by a controlled code | Different spellings of a document type may not match | Controlled evidence types |
 | L-07 | Older unit, category and country values are kept and flagged | A user has to correct them. The system never converts | — (as decided) |
 | L-08 | Only Agriculture & Food, with cumin seeds and black pepper, is active | Other categories cannot be matched | Phase 2 |
 | L-09 | Evidence is a description only. Files cannot be uploaded | Documents are kept elsewhere | Phase 2 (D-10) |
 | L-10 | The opportunity pipeline is not built. A labelled screen exists without an API | An accepted match is not followed up in the system | Phase 2 (D-24) |
 | L-11 | English only, with fields for Chinese names and descriptions | No translation in the system | Phase 2 (D-28) |
-| L-12 | The demo data is small: 3 suppliers, 6 products, 3 requirements | It shows the workflow, not performance | DS-32 |
+| L-12 | The demo data is small: 3 suppliers, 6 products, 3 requirements | It shows the workflow, not performance | — (BNCS set no quota, DS-32) |
 | L-13 | An edit overwrites the old content of a supplier or product. Only requirements keep their versions | An old match result shows its findings, but not the full supplier or product data it used | NEW-50 (APR-46) |
 | L-14 | A match can be accepted although its data has changed since the run | A Reviewer should run matching again before accepting | NEW-52 |
 | L-15 | Findings have a text, but no reason code | Reports cannot group findings by code | NEW-51, NEW-40 |
+| L-16 | Grades cannot be compared. Dictionary §5.2 has two editorial errors in its reference values | No rule uses these values | BNCS confirms the standard (APR-14) |
 
 ## Accepted security risks
 

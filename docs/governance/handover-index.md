@@ -12,7 +12,7 @@
 
 ## Final status list
 
-BNCS asked for one list with three states. This is the position on 30 December 2026. It is updated on the final commit before submission. After the handover, open items belong to BNCS.
+BNCS asked for one list with three states. This is the position on 30 December 2026, with the BNCS direction of 31 December added. It is updated on the final commit before submission. After the handover, open items belong to BNCS.
 
 **Completed and verified** (checked by someone other than the author)
 
@@ -37,7 +37,8 @@ BNCS asked for one list with three states. This is the position on 30 December 2
 
 | Item | Impact | Exact next action | Owner now | Proposed BNCS owner |
 |---|---|---|---|---|
-| Attribute dictionary v0.9.2 (APR-14, NEW-32) | No live *Eligible* result, so no accepted match can be shown | BNCS decides on attributes, evidence mappings, mandatory evidence, sources and limits | Adrika, Alok | Mohan Das |
+| Attribute dictionary v0.9.2 (APR-14, NEW-54): conditionally approved 31 December, not built, not active | No live *Eligible* result, so no accepted match can be shown | Build the four non-grade attributes, switched off, with tests. BNCS verifies the two files and confirms definitions and evidence mappings ([record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §1) | Alok, Vishal, Abhishek | Mohan Das |
+| Grade and grade scheme (APR-14) | Grade cannot be compared | BNCS confirms standard code, edition, amendment, effective date and source | — | Mohan Das |
 | Supplier and product version history (APR-46, NEW-50) | The exact input of an old match cannot be shown after an edit | Build append-only versions; store contract and dictionary versions | Vishal, Abhishek, Alok | Albert |
 | Checks before Ready for Matching (APR-47, NEW-44, NEW-49) | A Reviewer has to check CR-05 and evidence by hand | Build the check in `complete-review/` and test it | Abhishek, Harish | Albert |
 | Laboratory report age and lot (APR-48, NEW-40) | An old report or another lot is not detected | Store test date and lot; build the rule and codes; test day 90 and 91 | Vishal, Alok | Albert |
@@ -50,9 +51,8 @@ BNCS asked for one list with three states. This is the position on 30 December 2
 | Product and UX pack, user guide (APR-38, ISSUE-021) | No user documentation | Create `docs/product/` | Adrika | Mohan Das |
 | Final security scans and attestation | The risk statement is unsigned | Scan the final commit | Ajendra | Albert |
 | Historical records (APR-21) | Configuration is not closed | On file: the [approved shortlist](../source-documents/InChi_India_China_Product_Shortlist_BNCS_Approved_2026-11-19.pdf) and the three dictionaries (29 Oct, 4 Nov, v1.4 of 11 to 13 Nov). Missing: the approval message of 19 Nov, the approval dates of the dictionaries | Aryan | BNCS |
-| Counting of earlier readiness outcomes (APR-49, NEW-35) | None on current status. Never sent to BNCS | Confirm or change the counting rule | Aryan | Mohan Das |
-| Size of the synthetic data (DS-32) | M11-AC3 asks for more than v2.2 §3.2 | Confirm which number applies | Aryan | Mohan Das |
-| Evidence below the required assurance level (DS-35) | The result stays Unknown, never Fail | Confirm the reading | Aryan | Mohan Das |
+| Archived products in the dashboard's readiness counts (APR-49, NEW-35) | A reviewed product that is archived is still counted | Leave archived products out of both counts, with a test | Abhishek, Vishal | Albert |
+| Description of the synthetic data (APR-36, DS-32) | BNCS set no quota, but wants size, version, origin and coverage | Write it down, with the cases not covered. Do not add bulk data | Vishal, Harish | Mohan Das |
 | Final demonstration, Gate 5 review, Final Closure Confirmation | The project is not closed | BNCS names its representatives and holds the review | — | Mohan Das |
 
 ## Pack 1. Technical handover (Abhishek, Priyanka, Vishal; verified by Ajendra and Aryan)
@@ -94,7 +94,7 @@ BNCS asked for one list with three states. This is the position on 30 December 2
 | Matching Rules Evaluation Pack | [EVALUATION_PACK](../ai/EVALUATION_PACK.md) | Interim. Final run on the final commit; cases that need the dictionary stay open for BNCS (NEW-42) |
 | Test report | [TEST_REPORT_v1.3](../ai/TEST_REPORT_v1.3.md) | Filed |
 | Handover notes and limitations | [HANDOVER](../ai/HANDOVER.md) | Filed (updated in PR #196) |
-| Attribute dictionary | [v0.9.2](../source-documents/InChi_Attribute_Dictionary_v0.9.2_FINAL.pdf), [approval sheet](../source-documents/InChi_BNCS_Approval_Sheet_v0.9.2_FINAL.pdf), [technical review](../source-documents/InChi_Alok_Technical_SignOff_Dictionary_v0.9.2_2026-12-24.pdf) | Filed 30 December. **Not approved** (APR-14) |
+| Attribute dictionary | [v0.9.2](../source-documents/InChi_Attribute_Dictionary_v0.9.2_FINAL.pdf), [approval sheet](../source-documents/InChi_BNCS_Approval_Sheet_v0.9.2_FINAL.pdf), [technical review](../source-documents/InChi_Alok_Technical_SignOff_Dictionary_v0.9.2_2026-12-24.pdf) | Filed 30 December. **Conditionally approved** 31 December, not active (APR-14). Hashes match the approval |
 
 ## Pack 4. Security (Ajendra; verified by Abhishek, Vishal and Aryan)
 
@@ -128,6 +128,7 @@ BNCS asked for one list with three states. This is the position on 30 December 2
 | Integration plan and next steps | [INTEGRATION_PLAN](INTEGRATION_PLAN.md) | Filed |
 | BNCS decision records | [governance README](README.md) | Filed |
 | Last request to BNCS and its answer | [request](../source-documents/InChi_BNCS_Consolidated_Decision_Request_REVISED_2026-12-25.pdf), [response](../source-documents/InChi_BNCS_Consolidated_Decision_Response_FINAL.pdf), [record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) | Filed. No further requests |
+| Final submission to BNCS and its answer | [NEW-32 pack](../source-documents/NEW32_APR14_Attribute_Dictionary_v0.9.2_DRAFT.pdf), [submission](../source-documents/InChi_BNCS_Final_Handover_and_Acceptance_Submission.pdf), [direction](../source-documents/InChi_BNCS_Final_Approval_and_Handover_Direction.pdf), [record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) | Filed 31 December. The ZIP is not in the repository; record its transfer and receipt |
 | Demonstration runbook | [demo-runbook](demo-runbook.md) | Filed; automated rehearsal passed, not yet done by hand |
 | Known limitations | [known-limitations](known-limitations.md) | Filed; not reviewed by BNCS |
 | Phase 2 backlog | [phase-2-backlog](phase-2-backlog.md) | Filed; proposed |

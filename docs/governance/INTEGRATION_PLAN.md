@@ -80,7 +80,7 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 ### IF-07 Dashboard — Live
 
 - **Provider (PR #110):** `GET /api/v1/dashboard/summary/` returns the v2.2 SCR-01 counts (`total_suppliers`, `total_products`, `assessments_needing_review`, `open_requirements`, archived suppliers excluded) and the work queue (record ID, type, state, owner, age, action). Tests in `apps/dashboard/tests/`, run in CI.
-- **Readiness outcomes (APR-17, NEW-35):** `readiness_outcomes` counts each product once, by its latest completed review (PR #182). `readiness_outcomes_history` counts the earlier ones (PR #189). They are never added together. The counting rule for history is UNAPPROVED until BNCS confirms it.
+- **Readiness outcomes (APR-17, NEW-35):** `readiness_outcomes` counts each product once, by its latest completed review (PR #182). `readiness_outcomes_history` counts the earlier ones (PR #189). They are never added together. BNCS confirmed the rule on 31 Dec (APR-49). Archived products must be left out as well, which is not built.
 - **Consumer:** `dashboard/page.tsx` shows the history in its own section (PR #193). It reads the SCR-01 fields and work queue, shows "—" and an error state on failure, and has no percentages (PR #113; ISSUE-025, NEW-02, AUD-04 closed).
 
 ### IF-08 Match run, results and disposition — Live
@@ -224,10 +224,12 @@ BNCS approved the sequence on 23 Dec (APR-41). On 30 Dec it set the end: **one h
 | 1 | Reason codes on findings (NEW-51), then test date, lot and the 90-day rule (NEW-40) | Alok, Vishal, Abhishek; Harish tests | Contract change agreed |
 | 2 | Current evaluation required before Accept (NEW-52) | Abhishek; Harish tests | Easier after NEW-50 |
 | 2 | Small checks: NEW-04 and ISSUE-030 end to end; history section with real data (NEW-35) | Harish | — |
-| 2 | Product and UX pack with user guide (ISSUE-021); last corrections in the dictionary (NEW-32) | Adrika, Alok | — |
+| 2 | Product and UX pack with user guide (ISSUE-021) | Adrika | — |
 | 3 | Final commit, full regression on PostgreSQL and Compose, live demonstration with a recording, UAT | Harish, Adrika | Rows 1 and 2, as far as finished |
 | 4 | Final packs, attestations, build tag and **one submission by 3 January 2027** (NEW-53) | Pack owners, Aryan | Row 3 |
-| — | Attributes from the dictionary (NEW-32) | BNCS | APR-14; not part of this week unless BNCS approves it |
+| 2 | Non-grade dictionary attributes, built and tested but switched off (NEW-54); conditionally approved 31 Dec ([record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §1) | Alok, Vishal, Abhishek, Priyanka; Harish tests | NEW-51, NEW-40. After the binding items in rows 1 |
+| 2 | Archived products left out of the dashboard counts (NEW-35) | Abhishek, Vishal | — |
+| — | Activation of the attributes; standard for grade | BNCS | Verification of the two files (APR-14) |
 | — | Albert's review, final demonstration, Gate 5 review and closure | BNCS | Row 4 |
 
 ---
@@ -242,7 +244,7 @@ Updated 30 December 2026 on `main` at `296d2a2`. Everything is due by **3 Januar
 | **Abhishek** | Checks before Ready for Matching (NEW-44, NEW-49). Edit saved as Draft (NEW-46). Current evaluation before Accept (NEW-52). Write versions on edit (NEW-50) | Version tables from Vishal (NEW-50) |
 | **Vishal** | Append-only supplier and product versions and the new run fields (NEW-50). Then test date and lot (NEW-40) | — |
 | **Alok** | Reason codes (NEW-51). Run records and the APR-46 demonstration (NEW-50). 90-day rule (NEW-40). Final Matching Rules Evaluation Pack (NEW-42) | Data fields from Vishal; the final commit |
-| **Adrika** | Check the approved wording in MVP_FEATURES. Last corrections in the dictionary (NEW-32). Product and UX pack with user guide (ISSUE-021). Reports for Weeks 5 to 8 | APR-14: BNCS. UAT with Harish on the final build |
+| **Adrika** | Check the approved wording in MVP_FEATURES. Leave dictionary v0.9.2 unchanged (NEW-32). Product and UX pack with user guide (ISSUE-021). Reports for Weeks 5 to 8 | UAT with Harish on the final build |
 | **Priyanka** | Live check of the disposition screen. Show the messages of the new checks and flag expired optional evidence. Check that the built image has no development tools (R8) | API changes from Abhishek |
 | **Harish** | Walk through the [runbook](demo-runbook.md) by hand. Check history, codes, blank origin and certificates on the screens (NEW-35, NEW-04, ISSUE-030). Prepare tests for the new checks | The builds. Then the final regression, UAT record and QA report |
 | **Ajendra** | Final R8 entry in the remediation register, with target date. Review NEW-44, NEW-49, NEW-50 and NEW-52 | Final scans, risk statement and attestation: the final commit |

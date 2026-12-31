@@ -11,7 +11,7 @@
 
 | Can be shown | Cannot be shown yet |
 |---|---|
-| Sign-in, supplier, product, evidence, readiness, requirement, run, results, disposition, dashboard, audit history | A live **Eligible** result, and preferences: specifications stay Unknown until the attribute dictionary is approved (APR-14). **BNCS asks for all three outcomes, so report this step as outstanding** |
+| Sign-in, supplier, product, evidence, readiness, requirement, run, results, disposition, dashboard, audit history | A live **Eligible** result, and preferences: specifications stay Unknown until dictionary attributes are built and active (NEW-54, APR-14). **BNCS asks for all three outcomes, so report this step as outstanding** |
 | Live results *Information Required* and *Not Eligible* | A live *Accept for Follow-up*: it is allowed only for an Eligible result |
 | A denied action and a failed run with retry | The opportunity pipeline: Phase 2 (D-24) |
 
