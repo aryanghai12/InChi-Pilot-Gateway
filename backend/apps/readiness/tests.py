@@ -4,6 +4,7 @@ M4 China Readiness API tests (PR #109 review: B1, M4, #101, #102, #103, #87 diff
 All users and records are synthetic.
 """
 
+import uuid
 from datetime import timedelta
 from typing import ClassVar
 
@@ -1078,3 +1079,140 @@ class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
             format="json",
         )
         self.assertEqual(allowed.status_code, status.HTTP_200_OK, allowed.content)
+
+
+class Cr14EvidenceGateTests(ReadinessWorkflowTestBase):
+    """PR #202 review: the CR-14 gate follows the evidence, not only the record the answer names."""
+
+    def review_case(self, response="No"):
+        answers = self.complete_answers()
+        answers["CR-14"] = {"response": response}
+        return self.make_assessment(
+            WorkflowState.UNDER_REVIEW, answers=answers, submitted_by=self.analyst
+        )
+
+    def link(self, assessment, **item_fields):
+        """Link a new registry record to CR-14 the way the UI does (no evidence_condition)."""
+        item = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="LAB_REPORT",
+            document_name="Synthetic lab report",
+            **item_fields,
+        )
+        response = self.client_as(self.analyst).post(
+            "/api/v1/assessment-evidence/",
+            {
+                "assessment": str(assessment.pk),
+                "criterion_id": "CR-14",
+                "evidence_item": str(item.pk),
+                "document_name": item.document_name,
+            },
+            format="json",
+        )
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
+        return item
+
+    def name_in_answer(self, assessment, evidence_id):
+        assessment.answers["CR-14"]["evidence_id"] = str(evidence_id)
+        assessment.save(update_fields=["answers"])
+
+    def verify(self, item, condition):
+        response = self.client_as(self.analyst).post(
+            f"/api/v1/evidence/{item.pk}/verify/",
+            {"condition": condition, "reason": f"Synthetic reason for {condition}."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+
+    def assert_ready(self, assessment, allowed):
+        response = self.client_as(self.reviewer).post(
+            f"{ASSESSMENTS}{assessment.pk}/complete-review/",
+            {"readiness_outcome": "ready_for_matching", "reviewer_notes": "Synthetic."},
+            format="json",
+        )
+        if allowed:
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.content)
+            return
+        self.assertEqual(
+            response.status_code, status.HTTP_400_BAD_REQUEST, response.content
+        )
+        self.assertIn("CR-14", response.json()["field_errors"])
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.UNDER_REVIEW)
+
+    def test_naming_another_record_does_not_hide_an_open_discrepancy(self):
+        assessment = self.review_case()
+        disputed = self.link(assessment)
+        self.verify(disputed, "discrepancy")
+        clean = self.link(assessment)
+        self.name_in_answer(assessment, clean.pk)
+        self.assert_ready(assessment, allowed=False)
+        self.verify(disputed, "official_source_checked")
+        self.assert_ready(assessment, allowed=True)
+
+    def test_reference_that_matches_no_linked_record_does_not_hide_a_defect(self):
+        for reference in ("none", uuid.uuid4()):
+            for condition in ("discrepancy", "expired", "not_provided"):
+                with self.subTest(reference=str(reference)[:4], condition=condition):
+                    assessment = self.review_case()
+                    self.verify(self.link(assessment), condition)
+                    self.name_in_answer(assessment, reference)
+                    self.assert_ready(assessment, allowed=False)
+
+    def test_renewed_document_named_in_the_answer_replaces_the_expired_one(self):
+        assessment = self.review_case()
+        past = timezone.localdate() - timedelta(days=1)
+        self.link(assessment, expiry_date=past)
+        renewed = self.link(
+            assessment, expiry_date=timezone.localdate() + timedelta(days=90)
+        )
+        self.assert_ready(assessment, allowed=False)
+        self.name_in_answer(assessment, renewed.pk)
+        self.assert_ready(assessment, allowed=True)
+
+    def test_expired_condition_resolved_with_a_reason_clears_a_yes_answer(self):
+        assessment = self.review_case("Yes")
+        item = self.link(assessment)
+        self.verify(item, "expired")
+        self.assert_ready(assessment, allowed=False)
+        self.verify(item, "official_source_checked")
+        self.assert_ready(assessment, allowed=True)
+
+    def test_resolution_after_an_intermediate_defect_clears_a_yes_answer(self):
+        for intermediate in ("not_provided", "expired"):
+            with self.subTest(intermediate=intermediate):
+                assessment = self.review_case("Yes")
+                item = self.link(assessment)
+                self.verify(item, "discrepancy")
+                self.verify(item, intermediate)
+                self.assert_ready(assessment, allowed=False)
+                self.verify(item, "official_source_checked")
+                self.assert_ready(assessment, allowed=True)
+
+    def test_yes_is_not_cleared_by_a_check_that_resolved_nothing(self):
+        for first in (None, "not_provided"):
+            with self.subTest(first=first):
+                assessment = self.review_case("Yes")
+                item = self.link(assessment)
+                if first:
+                    self.verify(item, first)
+                self.verify(item, "official_source_checked")
+                self.assert_ready(assessment, allowed=False)
+
+    def test_not_applicable_recorded_through_verify_clears_a_past_expiry_date(self):
+        assessment = self.review_case()
+        item = self.link(
+            assessment, expiry_date=timezone.localdate() - timedelta(days=1)
+        )
+        self.assert_ready(assessment, allowed=False)
+        self.verify(item, "not_applicable")
+        self.assert_ready(assessment, allowed=True)
+
+    def test_warning_says_when_the_record_blocks_ready_for_matching(self):
+        assessment = self.review_case()
+        self.verify(self.link(assessment), "discrepancy")
+        detail = self.client_as(self.reviewer).get(f"{ASSESSMENTS}{assessment.pk}/")
+        (warning,) = detail.json()["evidence_warnings"]
+        self.assertIn("blocks Ready for Matching", warning["message"])

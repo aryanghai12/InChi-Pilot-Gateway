@@ -4705,8 +4705,9 @@ components:
           items:
             $ref: '#/components/schemas/ReadinessEvidenceWarning'
           readOnly: true
-          description: Non-blocking flags for expired or discrepant linked evidence
-            (APR-47).
+          description: Flags for expired or discrepant linked evidence (APR-47). A
+            flag does not block by itself; the message says when the CR-14 gate blocks
+            Ready for Matching on it.
         created_by:
           type: string
           format: uuid
@@ -4783,8 +4784,10 @@ components:
       - supplier
     ReadinessEvidenceWarning:
       type: object
-      description: Non-blocking expired/discrepant warning for linked readiness evidence
-        (APR-47).
+      description: |-
+        Expired/discrepant warning for linked readiness evidence (APR-47).
+
+        A warning never blocks by itself; ``message`` says when the CR-14 gate blocks on the record.
       properties:
         assessment_evidence_id:
           type: string

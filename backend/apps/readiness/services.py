@@ -4,9 +4,9 @@ Readiness review-gate controls and evidence warnings (Baseline v2.2 §6–7, AC-
 Submission gate (v2.2 §6.1, APR-07) still permits CR-05 to stay blank at submit/.
 Transitioning to Ready for Matching via complete-review/ enforces:
   * CR-05 must be answered ("None" is valid) — NEW-44;
-  * CR-14 ("Are any required documents expired, inconsistent or limited in scope?") == "Yes"
-    blocks Ready for Matching unless no linked expired/discrepant evidence remains and a
-    discrepancy resolution with a recorded reason and audit event exists — NEW-49 (Baseline v2.2).
+  * CR-14 ("Are any required documents expired, inconsistent or limited in scope?") evidence that
+    is missing, expired or in discrepancy blocks Ready for Matching whatever the answer, and "Yes"
+    also needs a resolution with a recorded reason and audit event — NEW-49 (Baseline v2.2).
 
 Optional or unmapped expired/discrepant AssessmentEvidence records are flagged in
 ``evidence_warnings`` without inventing unapproved commodity mandatory-evidence mappings
@@ -75,7 +75,13 @@ def _is_evidence_expired(evidence, today) -> bool:
         == EvidenceCondition.EXPIRED
     ):
         return True
-    if evidence.evidence_condition == EvidenceCondition.NOT_APPLICABLE:
+    # AC-07: Not Applicable, recorded on the link or through verify/, ends the expiry problem.
+    if evidence.evidence_condition == EvidenceCondition.NOT_APPLICABLE or (
+        evidence.evidence_item_id
+        and evidence.evidence_item is not None
+        and str(evidence.evidence_item.review_status).strip().lower()
+        == EvidenceCondition.NOT_APPLICABLE
+    ):
         return False
     expiry = _effective_expiry_date(evidence)
     return expiry is not None and expiry < today
@@ -105,18 +111,30 @@ def _is_evidence_missing(evidence) -> bool:
 
 def evidence_warnings_for_assessment(assessment, *, today=None) -> list[dict]:
     """
-    Non-blocking warnings for expired or discrepant linked AssessmentEvidence records (APR-47 / AC-07).
+    Warnings for expired or discrepant linked AssessmentEvidence records (APR-47 / AC-07).
 
-    Evaluates expiry dates against the readiness-check date (``today``), and keeps
+    A warning never blocks by itself. When the CR-14 gate blocks on the same record, the message
+    says so. Evaluates expiry dates against the readiness-check date (``today``), and keeps
     explicitly optional evidence (``CR-01``, ``CR-05``) distinct from unmapped criteria whose
     mandatory applicability remains undetermined pending ``APR-14``.
     """
     check_date = today or timezone.localdate()
+    blocking_ids = {
+        ev.pk
+        for ev in _cr14_open_defects(
+            assessment, assessment.get_normalized_answers(), check_date
+        )
+    }
     warnings = []
     for ev in assessment.evidence_items.all():
         is_optional = ev.criterion_id in OPTIONAL_EVIDENCE_CRITERIA
         mandatory = False if is_optional else None
         mandatory_status = "optional" if is_optional else "undetermined_pending_apr14"
+        effect = (
+            "blocks Ready for Matching until it is resolved (CR-14)"
+            if ev.pk in blocking_ids
+            else "flagged; mandatory applicability undetermined pending APR-14"
+        )
         if _is_evidence_expired(ev, check_date):
             warnings.append(
                 {
@@ -131,7 +149,7 @@ def evidence_warnings_for_assessment(assessment, *, today=None) -> list[dict]:
                         "(flagged without blocking)."
                         if is_optional
                         else f"Evidence '{ev.document_name}' on {ev.criterion_id} is expired "
-                        "(flagged; mandatory applicability undetermined pending APR-14)."
+                        f"({effect})."
                     ),
                 }
             )
@@ -149,99 +167,116 @@ def evidence_warnings_for_assessment(assessment, *, today=None) -> list[dict]:
                         "unresolved discrepancy (flagged without blocking)."
                         if is_optional
                         else f"Evidence '{ev.document_name}' on {ev.criterion_id} has an "
-                        "unresolved discrepancy (flagged; mandatory applicability undetermined "
-                        "pending APR-14)."
+                        f"unresolved discrepancy ({effect})."
                     ),
                 }
             )
     return warnings
 
 
-def _cr14_responsible_evidence(assessment, answers: dict) -> list:
+def _cr14_evidence(assessment, answers: dict) -> tuple[list, list]:
     """
-    Identify the AssessmentEvidence record(s) responsible for a ``CR-14`` discrepancy.
+    Return (evidence linked to CR-14, evidence the CR-14 answer names).
 
-    Optional criteria (``CR-01``, ``CR-05``) are excluded. If ``answers["CR-14"]`` names a
-    specific ``assessment_evidence_id`` or ``evidence_id``, scope strictly to that record;
-    otherwise require ``criterion_id == "CR-14"`` so unrelated criteria cannot clear CR-14.
+    Optional criteria (``CR-01``, ``CR-05``) never count. The second list is empty when the
+    answer names no record, or names one that is not linked to this assessment.
     """
-    non_optional = [
+    candidates = [
         ev
         for ev in assessment.evidence_items.all()
         if ev.criterion_id not in OPTIONAL_EVIDENCE_CRITERIA
     ]
+    linked = [ev for ev in candidates if ev.criterion_id == "CR-14"]
     cr14 = answers.get("CR-14")
-    if isinstance(cr14, dict):
-        target_ev_id = str(cr14.get("assessment_evidence_id") or "").strip()
-        if target_ev_id:
-            return [ev for ev in non_optional if str(ev.pk) == target_ev_id]
-        target_item_id = str(cr14.get("evidence_id") or "").strip()
-        if target_item_id:
-            linked_item = [
-                ev
-                for ev in non_optional
-                if ev.evidence_item_id and str(ev.evidence_item_id) == target_item_id
-            ]
-            cr14_linked = [ev for ev in linked_item if ev.criterion_id == "CR-14"]
-            return cr14_linked or linked_item
-    return [ev for ev in non_optional if ev.criterion_id == "CR-14"]
+    if not isinstance(cr14, dict):
+        return linked, []
+    link_id = str(cr14.get("assessment_evidence_id") or "").strip().lower()
+    if link_id:
+        return linked, [ev for ev in candidates if str(ev.pk) == link_id]
+    item_id = str(cr14.get("evidence_id") or "").strip().lower()
+    named = [
+        ev
+        for ev in candidates
+        if ev.evidence_item_id and str(ev.evidence_item_id) == item_id
+    ]
+    return linked, [ev for ev in named if ev.criterion_id == "CR-14"] or named
 
 
-def _has_resolved_discrepancy_audit(
-    assessment, answers: dict, *, responsible: list | None = None
-) -> bool:
+def _cr14_open_defects(assessment, answers: dict, today) -> list:
     """
-    True when the CR-14 evidence record(s) have a reasoned audit resolution off
-    ``discrepancy`` via either ``assessment-evidence`` updates or ``evidence/{id}/verify/``.
+    CR-14 evidence that blocks Ready for Matching now, whatever the CR-14 answer is.
+
+    A discrepancy blocks until it is resolved on its own record: naming another record in the
+    answer is not a recorded resolution (AC-08). A missing or expired document can be replaced,
+    because a renewed document is a new evidence record, so there the named record decides.
     """
-    if responsible is None:
-        responsible = _cr14_responsible_evidence(assessment, answers)
-    ev_ids = [str(ev.pk) for ev in responsible]
-    if not ev_ids:
-        return False
+    linked, named = _cr14_evidence(assessment, answers)
+    defects = [
+        ev
+        for ev in named or linked
+        if _is_evidence_expired(ev, today) or _is_evidence_missing(ev)
+    ]
+    return defects + [
+        ev
+        for ev in {ev.pk: ev for ev in [*linked, *named]}.values()
+        if ev not in defects and _is_evidence_discrepant(ev)
+    ]
 
-    item_ids = [str(ev.evidence_item_id) for ev in responsible if ev.evidence_item_id]
-    scope_filter = Q(
-        object_type="assessmentevidence",
-        object_id__in=ev_ids,
-        action="update",
-    )
-    if item_ids:
-        scope_filter |= Q(
-            object_type="evidenceitem",
-            object_id__in=item_ids,
-            action="verify",
-        )
 
+def _has_audited_cr14_resolution(assessment, answers: dict) -> bool:
+    """
+    True when an audit event with a reason resolved the problem that a CR-14 "Yes" reports.
+
+    Counts ``assessment-evidence`` updates and ``evidence/{id}/verify/`` on the CR-14 evidence.
+    A record counts once it was in ``discrepancy`` or ``expired``; its last move out of a
+    blocking condition must end in an acceptable one. ``not_provided`` alone never counts: a
+    first check of a new document resolves nothing.
+    """
+    linked, named = _cr14_evidence(assessment, answers)
+    responsible = named or linked
     events = (
         AuditEvent.objects.filter(outcome="success")
-        .filter(scope_filter)
+        .filter(
+            Q(
+                object_type="assessmentevidence",
+                object_id__in=[str(ev.pk) for ev in responsible],
+                action="update",
+            )
+            | Q(
+                object_type="evidenceitem",
+                object_id__in=[
+                    str(ev.evidence_item_id)
+                    for ev in responsible
+                    if ev.evidence_item_id
+                ],
+                action="verify",
+            )
+        )
         .order_by("timestamp", "id")
     )
 
-    latest_from_discrepancy: dict[tuple[str, str], tuple[str, str]] = {}
+    reported = set()
+    resolved: dict[tuple[str, str], bool] = {}
     for event in events:
-        changes = event.changes or {}
-        if event.object_type == "assessmentevidence":
-            cond = changes.get("evidence_condition")
-        else:
-            cond = changes.get("review_status")
-        if not isinstance(cond, dict):
+        field = (
+            "evidence_condition"
+            if event.object_type == "assessmentevidence"
+            else "review_status"
+        )
+        change = (event.changes or {}).get(field)
+        if not isinstance(change, dict):
             continue
-        before = str(cond.get("before") or "").strip().lower()
-        if before == EvidenceCondition.DISCREPANCY:
-            after = str(cond.get("after") or "").strip().lower()
-            latest_from_discrepancy[(event.object_type, event.object_id)] = (
-                after,
-                (event.reason or "").strip(),
+        before = str(change.get("before") or "").strip().lower()
+        after = str(change.get("after") or "").strip().lower()
+        record = (event.object_type, event.object_id)
+        if before in (EvidenceCondition.DISCREPANCY, EvidenceCondition.EXPIRED):
+            reported.add(record)
+        if before in _UNRESOLVED_CR14_CONDITIONS:
+            resolved[record] = (
+                bool((event.reason or "").strip())
+                and after not in _UNRESOLVED_CR14_CONDITIONS
             )
-
-    if not latest_from_discrepancy:
-        return False
-    return all(
-        bool(reason) and after not in _UNRESOLVED_CR14_CONDITIONS
-        for after, reason in latest_from_discrepancy.values()
-    )
+    return bool(reported) and all(resolved[record] for record in reported)
 
 
 def ready_for_matching_errors(assessment, *, today=None) -> dict[str, list[str]]:
@@ -263,13 +298,7 @@ def ready_for_matching_errors(assessment, *, today=None) -> dict[str, list[str]]
             )
         ]
 
-    responsible = _cr14_responsible_evidence(assessment, answers)
-    has_expired = any(_is_evidence_expired(ev, check_date) for ev in responsible)
-    has_discrepancy = any(_is_evidence_discrepant(ev) for ev in responsible)
-    has_missing = any(_is_evidence_missing(ev) for ev in responsible)
-    cr14_is_yes = _normalised_text_answer(answers, "CR-14") == "yes"
-
-    if has_expired or has_discrepancy or has_missing:
+    if _cr14_open_defects(assessment, answers, check_date):
         errors["CR-14"] = [
             (
                 "CR-14 evidence is missing, expired or has an unresolved discrepancy. "
@@ -278,9 +307,9 @@ def ready_for_matching_errors(assessment, *, today=None) -> dict[str, list[str]]
                 "Matching."
             )
         ]
-    elif cr14_is_yes and not _has_resolved_discrepancy_audit(
-        assessment, answers, responsible=responsible
-    ):
+    elif _normalised_text_answer(
+        answers, "CR-14"
+    ) == "yes" and not _has_audited_cr14_resolution(assessment, answers):
         errors["CR-14"] = [
             (
                 "CR-14 reports expired, inconsistent or scope-limited required "

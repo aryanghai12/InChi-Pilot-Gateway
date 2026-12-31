@@ -12,7 +12,11 @@ from config.exceptions import ensure_version_current
 
 
 class ReadinessEvidenceWarningSerializer(serializers.Serializer):
-    """Non-blocking expired/discrepant warning for linked readiness evidence (APR-47)."""
+    """
+    Expired/discrepant warning for linked readiness evidence (APR-47).
+
+    A warning never blocks by itself; ``message`` says when the CR-14 gate blocks on the record.
+    """
 
     assessment_evidence_id = serializers.UUIDField(read_only=True)
     criterion_id = serializers.CharField(read_only=True)
@@ -167,7 +171,10 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
     completeness = serializers.SerializerMethodField()
     evidence_items = AssessmentEvidenceSerializer(many=True, read_only=True)
     evidence_warnings = serializers.SerializerMethodField(
-        help_text="Non-blocking flags for expired or discrepant linked evidence (APR-47)."
+        help_text=(
+            "Flags for expired or discrepant linked evidence (APR-47). A flag does not block by "
+            "itself; the message says when the CR-14 gate blocks Ready for Matching on it."
+        )
     )
     linked_product_details = serializers.SerializerMethodField()
 
