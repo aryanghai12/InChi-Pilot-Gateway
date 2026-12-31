@@ -41,13 +41,32 @@ function mapCriterionOutcome(value: string): CriterionGateOutcome {
   return "insufficient_data";
 }
 
+const REASON_CODE_LABELS: Record<string, string> = {
+  PRODUCT_TYPE_MISSING: "Product type missing",
+  PRODUCT_TYPE_MISMATCH: "Product type mismatch",
+  MISSING_EVIDENCE: "Missing evidence",
+  EVIDENCE_EXPIRED: "Evidence expired",
+  EVIDENCE_SCOPE_MISMATCH: "Evidence scope mismatch",
+  EVIDENCE_INVALID: "Evidence invalid",
+  VALUE_MATCH: "Value match",
+  VALUE_MISMATCH: "Value mismatch",
+  VALUE_MISSING: "Value missing",
+  VALUE_INVALID: "Value invalid",
+  UNIT_MISMATCH: "Unit mismatch",
+};
+
 function formatRuleLabel(rule: string | undefined, criterionKey: string | undefined, index: number): string {
   if (rule === "PRODUCT_TYPE") return "Product type";
-  if (rule === "PRODUCT_TYPE_MISSING") return "Product type missing";
-  if (rule === "PRODUCT_TYPE_MISMATCH") return "Product type mismatch";
-  if (rule === "EVIDENCE_EXPIRED") return "Evidence expired";
-  if (rule === "EVIDENCE_SCOPE_MISMATCH") return "Evidence scope mismatch";
+  if (rule && REASON_CODE_LABELS[rule]) return REASON_CODE_LABELS[rule];
   return rule || criterionKey || `Criterion ${index + 1}`;
+}
+
+function formatFindingDetail(detail: string | undefined, reasonCode: string | null | undefined): string {
+  const base = detail || "";
+  if (!reasonCode) return base;
+  const label = REASON_CODE_LABELS[reasonCode] || reasonCode;
+  if (!base) return label;
+  return base.toLowerCase().includes(label.toLowerCase()) ? base : `${label}: ${base}`;
 }
 
 function mapPreferenceOutcome(value: string): PreferenceOutcomeValue {
@@ -84,7 +103,8 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
       outcome: mapCriterionOutcome(f.outcome),
       required_value: f.rule || "Mandatory rule",
       declared_value: f.outcome,
-      detail: f.detail || "",
+      reason_code: f.reason_code ?? null,
+      detail: formatFindingDetail(f.detail, f.reason_code),
     }));
 
     const preferences: PreferenceEvaluation[] = (r.preference_findings || []).map((p, idx) => {
