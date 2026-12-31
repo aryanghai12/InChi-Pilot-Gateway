@@ -1,10 +1,12 @@
 import os
 import unittest
+from contextlib import contextmanager
 from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import connection
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -29,7 +31,43 @@ from apps.readiness.models import (
     ReadinessOutcome,
     WorkflowState,
 )
-from apps.registry.models import EvidenceItem, Product, Supplier
+from apps.registry.models import (
+    EvidenceItem,
+    Product,
+    ProductVersion,
+    Supplier,
+    SupplierVersion,
+)
+
+
+@contextmanager
+def allow_legacy_matching_mutation():
+    """
+    Temporarily disable NEW-50 immutability triggers inside test setup ONLY so tests can
+    simulate pre-NEW-50 legacy or tampered rows on PostgreSQL. Triggers are always re-enabled
+    before the test assertion runs.
+    """
+    if connection.vendor != "postgresql":
+        yield
+        return
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        cursor.execute(
+            "ALTER TABLE matching_matchrun DISABLE TRIGGER trg_match_run_immutability"
+        )
+        cursor.execute(
+            "ALTER TABLE matching_matchresult DISABLE TRIGGER trg_match_result_immutability"
+        )
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "ALTER TABLE matching_matchresult ENABLE TRIGGER trg_match_result_immutability"
+            )
+            cursor.execute(
+                "ALTER TABLE matching_matchrun ENABLE TRIGGER trg_match_run_immutability"
+            )
 
 
 class SeedDemoCommandTests(TestCase):
@@ -238,23 +276,26 @@ class SeedDemoCommandTests(TestCase):
                 "assessment_id": str(assessment.id),
                 "assessment_version": assessment.version,
             }
-            run.input_versions = [*run.input_versions, legacy_input]
-            run.candidates_submitted = 2
-            run.excluded_candidates = [
-                {
-                    "candidate_id": str(product.id),
-                    "supplier_id": str(supplier.id),
-                    "reason_code": "category_not_active",
-                    "detail": "The product category is inactive for the MVP and was not evaluated.",
-                }
-            ]
-            run.save(
-                update_fields=[
-                    "input_versions",
-                    "candidates_submitted",
-                    "excluded_candidates",
-                ]
-            )
+            with allow_legacy_matching_mutation():
+                MatchRun.objects.filter(pk=run.pk).update(
+                    input_versions=[*run.input_versions, legacy_input],
+                    candidates_submitted=2,
+                    excluded_candidates=[
+                        {
+                            "candidate_id": str(product.id),
+                            "supplier_id": str(supplier.id),
+                            "reason_code": "category_not_active",
+                            "detail": "The product category is inactive for the MVP and was not evaluated.",
+                        }
+                    ],
+                )
+
+            if connection.vendor == "postgresql":
+                with self.assertRaisesRegex(
+                    CommandError, "matching_matchrun is immutable"
+                ):
+                    call_command("seed_demo", verbosity=0)
+                return
 
             call_command("seed_demo", verbosity=0)
 
@@ -268,6 +309,36 @@ class SeedDemoCommandTests(TestCase):
             [item["candidate_id"] for item in run.input_versions],
             ["20000000-0000-4000-8000-000000000006"],
         )
+
+    def test_seed_demo_refuses_clearly_when_the_legacy_product_has_versions(self):
+        """registry.0008 gives the legacy product a version row, so it can no longer be deleted."""
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            call_command("seed_demo", verbosity=0)
+            supplier = Supplier.objects.get(pk="10000000-0000-4000-8000-000000000003")
+            product = Product.objects.create(
+                id="20000000-0000-4000-8000-000000000007",
+                supplier=supplier,
+                product_name="Synthetic Phase 2 candidate",
+                product_category="Textiles",
+                description="Synthetic product record for ISSUE-029 demonstration.",
+                specifications="Synthetic Phase 2 candidate",
+            )
+            assessment = ReadinessAssessment.objects.create(
+                id="40000000-0000-4000-8000-000000000006",
+                supplier=supplier,
+                workflow_state=WorkflowState.REVIEW_COMPLETE,
+                readiness_outcome=ReadinessOutcome.READY_FOR_MATCHING,
+                submission_notes="Synthetic ISSUE-029 demo assessment.",
+                reviewer_notes="Synthetic demo assessment; not a real supplier review.",
+            )
+            assessment.linked_products.add(product)
+            ProductVersion.record(product)
+
+            with self.assertRaisesRegex(CommandError, "Reset the demo database"):
+                call_command("seed_demo", verbosity=0)
+
+        self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+        self.assertTrue(ReadinessAssessment.objects.filter(pk=assessment.pk).exists())
 
     def test_seed_demo_upgrades_legacy_blank_types_without_changing_run_three(self):
         demo_password = "Synthetic-Demo-Pass-029!"
@@ -341,6 +412,69 @@ class SeedDemoCommandTests(TestCase):
             {1},
         )
 
+    def test_seed_demo_keeps_supplier_and_product_version_history(self):
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            call_command("seed_demo", verbosity=0)
+
+            supplier = Supplier.objects.get(pk="10000000-0000-4000-8000-000000000001")
+            original_supplier_name = supplier.legal_name
+            product = Product.objects.get(pk="20000000-0000-4000-8000-000000000001")
+            original_product_name = product.product_name
+
+            # First edit + record (v2).
+            supplier.legal_name = "First edit supplier"
+            supplier.version += 1
+            supplier.save(update_fields=["legal_name", "version", "updated_at"])
+            SupplierVersion.record(supplier)
+
+            product.product_name = "First edit product"
+            product.version += 1
+            product.save(update_fields=["product_name", "version", "updated_at"])
+            ProductVersion.record(product)
+
+            # Reseed restores demo content under a new version (v3), never resetting to v1.
+            call_command("seed_demo", verbosity=0)
+            supplier.refresh_from_db()
+            product.refresh_from_db()
+            self.assertEqual(supplier.version, 3)
+            self.assertEqual(product.version, 3)
+
+            # Second edit + record (v4) succeeds with no IntegrityError or collision.
+            supplier.legal_name = "Second edit supplier"
+            supplier.version += 1
+            supplier.save(update_fields=["legal_name", "version", "updated_at"])
+            SupplierVersion.record(supplier)
+
+            product.product_name = "Second edit product"
+            product.version += 1
+            product.save(update_fields=["product_name", "version", "updated_at"])
+            ProductVersion.record(product)
+
+        self.assertEqual(
+            [
+                (row.version, row.content["legal_name"])
+                for row in supplier.versions.all()
+            ],
+            [
+                (1, original_supplier_name),
+                (2, "First edit supplier"),
+                (3, original_supplier_name),
+                (4, "Second edit supplier"),
+            ],
+        )
+        self.assertEqual(
+            [
+                (row.version, row.content["product_name"])
+                for row in product.versions.all()
+            ],
+            [
+                (1, original_product_name),
+                (2, "First edit product"),
+                (3, original_product_name),
+                (4, "Second edit product"),
+            ],
+        )
+
     def test_seed_demo_uses_only_rule_codes_of_the_engine(self):
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
             call_command("seed_demo", verbosity=0)
@@ -362,15 +496,28 @@ class SeedDemoCommandTests(TestCase):
                 run_id="50000000-0000-4000-8000-000000000007"
             )
             result.mandatory_findings[0]["rule"] = "PRODUCT_TYPE_MISMATCH"
-            result.save(update_fields=["mandatory_findings"])
+            with allow_legacy_matching_mutation():
+                MatchResult.objects.filter(pk=result.pk).update(
+                    mandatory_findings=result.mandatory_findings
+                )
+
+            if connection.vendor == "postgresql":
+                with self.assertRaisesRegex(
+                    CommandError, "matching_matchresult is immutable"
+                ):
+                    call_command("seed_demo", verbosity=0)
+                return
 
             call_command("seed_demo", verbosity=0)
             self.assertEqual(stored(), current)
             self.assertEqual(AuditEvent.objects.filter(action="match_run").count(), 7)
 
             # Any other difference is still refused, even together with the old code.
-            result.explanation = ["Tampered synthetic result."]
-            result.save(update_fields=["mandatory_findings", "explanation"])
+            with allow_legacy_matching_mutation():
+                MatchResult.objects.filter(pk=result.pk).update(
+                    mandatory_findings=result.mandatory_findings,
+                    explanation=["Tampered synthetic result."],
+                )
             with self.assertRaisesRegex(
                 CommandError, "already exists with different data"
             ):
@@ -383,8 +530,10 @@ class SeedDemoCommandTests(TestCase):
         result = MatchResult.objects.get(
             run_id="50000000-0000-4000-8000-000000000001",
         )
-        result.explanation = ["Tampered synthetic result."]
-        result.save(update_fields=["explanation"])
+        with allow_legacy_matching_mutation():
+            MatchResult.objects.filter(pk=result.pk).update(
+                explanation=["Tampered synthetic result."]
+            )
 
         with (
             patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}),

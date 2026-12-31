@@ -316,7 +316,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [High] NEW-50: Old supplier and product versions cannot be retrieved
 
-**Status:** Open (raised 30 Dec 2026). No blocker. A binding condition of BNCS (APR-46).
+**Status:** Partly resolved in PR #204 (31 Dec 2026). A binding condition of BNCS (APR-46). Built: the version tables, the run and result fields, the guards and PostgreSQL triggers, and one version row for each existing supplier and product. Remaining: Abhishek calls `record()` on every supplier and product create, edit, complete and archive; the persister (`matching/services/persister.py`, Alok with Abhishek) fills the contract version, both snapshots and the evidence state; Alok's demonstration and Albert's verification.
 **Labels:** `database` `M6` `M10` `severity:high` `owner:vishal` · **Co-owners:** Abhishek (write a version on edit), Alok (run records, demonstration) · **Verifier:** Albert (BNCS) · **Tester:** Harish · **Refs:** APR-46, M6-AC6, RSK-18, [record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §3
 
 **Description.** BNCS accepts references to supplier and product versions only if those versions cannot be overwritten and stay retrievable. On `main` this holds for buyer requirements (`BuyerRequirementVersion`), but not here:
@@ -330,7 +330,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 **Acceptance**
 - [ ] After an edit or archive, an old result still shows the exact supplier, product and evidence it used.
 - [ ] New runs store contract, dictionary and rules versions.
-- [ ] Runs and results cannot be changed after they are saved.
+- [x] Runs and results cannot be changed after they are saved (`MatchRunAndResultImmutabilityTests`; PostgreSQL triggers).
 - [ ] Version links survive a backup and restore on PostgreSQL.
 - [ ] Alok demonstrates the model; Albert's verification is recorded.
 
@@ -338,13 +338,13 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-40: Laboratory reports have no test date, lot number or 90-day limit
 
-**Status:** Open. **The rule and its codes are decided** (APR-45 on 23 Dec; APR-48 on 30 Dec), and BNCS asks for NEW-40 to be tested, so the test date, the lot and the rule can be built now. Which commodity attributes need a laboratory report is **not** approved (APR-14): do not configure any.
+**Status:** Partly resolved in PR #204 (31 Dec 2026): the test date and lot are stored, and the model limits a confirmed failure to its lot. Remaining: the API fields (Abhishek), and the 90-day and lot rule with its codes and tests (Alok, Harish). **The rule and its codes are decided** (APR-45 on 23 Dec; APR-48 on 30 Dec). Which commodity attributes need a laboratory report is **not** approved (APR-14): do not configure any.
 **Labels:** `database` `M6` `severity:medium` `owner:vishal` · **Co-owners:** Alok (rule), Adrika (wording) · **Tester:** Harish · **Refs:** APR-45, D-29, NEW-32
 
 **Description.** A laboratory report counts for 90 calendar days from its test date, for the tested lot only, measured to the **matching evaluation date**. An older report gives Unknown with `EVIDENCE_EXPIRED`, a different lot gives Unknown with `EVIDENCE_SCOPE_MISMATCH`, and missing evidence keeps its own code (APR-48, which replaces the `MISSING_EVIDENCE` code of APR-45). At the readiness check, the age is measured to the date of that check. The submission date is audit data only. Evidence stores neither a test date nor a lot number.
 
 **Acceptance**
-- [ ] Test date and lot number stored; migration with an impact note.
+- [x] Test date and lot number stored; migration with an impact note ([note](docs/data/NEW-50-NEW-40-migration-impact.md)).
 - [ ] Tests at day 90 and day 91 against the run's evaluation date, for a different lot, and for missing evidence, each with its own code.
 - [ ] A confirmed failure is limited to the tested lot (NEW-39).
 
