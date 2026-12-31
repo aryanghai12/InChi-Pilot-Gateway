@@ -1447,7 +1447,8 @@ paths:
           description: 'not_found: unknown requirement or run.'
         '409':
           description: 'conflict: the requirement version changed since the user loaded
-            it.'
+            it, or a supplier or product changed while matching was running. No run
+            is saved.'
   /api/v1/matching/runs/{id}/:
     get:
       operationId: v1_matching_runs_retrieve
@@ -1519,7 +1520,8 @@ paths:
           description: 'not_found: unknown requirement or run.'
         '409':
           description: 'conflict: the requirement version changed since the user loaded
-            it.'
+            it, or a supplier or product changed while matching was running. No run
+            is saved.'
   /api/v1/products/:
     get:
       operationId: v1_products_list
