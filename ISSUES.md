@@ -449,15 +449,15 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [Medium] NEW-51: The product-type rule has no reason codes
 
-**Status:** Open (raised 30 Dec 2026). No blocker.
+**Status:** Partly resolved in PR #206 (31 Dec 2026). Built: the engine, contract `0.6.0` / rules `v2.2-rules-r6`, the Django response check and the stored finding. Remaining: Abhishek returns `reason_code` from `MandatoryFindingSerializer` and regenerates `docs/api/openapi.yaml`; Priyanka reads it in `frontend/src/lib/matching/adapter.ts`, which now looks for the codes in `rule`.
 **Labels:** `ai-matching` `M6` `severity:medium` `owner:alok` · **Co-owners:** Abhishek (API), Priyanka (display) · **Tester:** Harish · **Refs:** APR-42, APR-20 (A7), CRQ-004, IF-05
 
 **Description.** BNCS set two codes: a missing candidate product type gives `PRODUCT_TYPE_MISSING`; an invalid or different one gives `PRODUCT_TYPE_MISMATCH`. The engine already returns FAIL and `NOT_ELIGIBLE` in these cases, but the finding has only a text (`_product_type` in `ai_matching/services/eligibility.py`). There is no reason-code field in the contract. NEW-40 needs one too, so add it once.
 
 **Acceptance**
-- [ ] Each finding can carry a reason code, separate from the outcome; the contract and rules versions are updated on both sides.
-- [ ] Missing, invalid and different product types return the right code, with tests in the engine and through the API.
-- [ ] A candidate is still never left out because of its product type.
+- [x] Each finding can carry a reason code, separate from the outcome; the contract and rules versions are updated on both sides (`test_product_type_reason_codes_round_trip_through_real_engine`, run 31 Dec on PostgreSQL).
+- [ ] Missing, invalid and different product types return the right code, with tests in the engine and through the API. *(The engine tests and the stored-result tests pass, 31 Dec. The API response does not return the code yet.)*
+- [x] A candidate is still never left out because of its product type (`test_ev18_*`, engine and API, run 31 Dec).
 
 ---
 

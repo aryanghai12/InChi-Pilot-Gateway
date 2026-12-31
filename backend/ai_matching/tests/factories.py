@@ -1,5 +1,5 @@
 """
-Synthetic test payload factories (contract 0.5.0).
+Synthetic test payload factories (contract 0.6.0).
 
 All values are synthetic and clearly fake. The baseline requirement and
 candidate are built so that the candidate is ELIGIBLE under the v2.2 rules;

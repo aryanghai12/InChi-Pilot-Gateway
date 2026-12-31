@@ -26,7 +26,7 @@ Nothing here records a disposition. Dispositions are human decisions (M7).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.5.0. Django storage is implemented in
+Status: Contract 0.6.0. Django storage is implemented in
 apps.matching.models and apps.matching.services.persister.
 
 STRICT OWNERSHIP BOUNDARY:
@@ -63,7 +63,7 @@ class MatchResultRecord:
     assessment_version: int | None
     readiness_outcome: str | None
     eligibility_result: str
-    mandatory_findings: tuple[dict[str, str], ...]
+    mandatory_findings: tuple[dict[str, str | None], ...]
     preferences_evaluated: bool
     preference_findings: tuple[dict[str, str], ...]
     preferences_met: int
@@ -129,6 +129,7 @@ def _result(item) -> MatchResultRecord:
                 "rule": f.rule,
                 "criterion_key": f.criterion_key,
                 "outcome": f.outcome,
+                "reason_code": f.reason_code,
                 "detail": f.detail,
             }
             for f in item.mandatory_findings

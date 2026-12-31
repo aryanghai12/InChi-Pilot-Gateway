@@ -1,5 +1,5 @@
 """
-Contract Tests: Django payloads vs the FastAPI engine's Pydantic schemas (0.4.0).
+Contract Tests: Django payloads vs the FastAPI engine's Pydantic schemas (0.6.0).
 
 Proves both sides of the contract (docs/ai/MATCHING_CONTRACT.md) agree: a
 request built by Django validates against the engine's MatchRequest, the real
@@ -321,6 +321,39 @@ class DjangoEngineContractTests(SimpleTestCase):
         MatchResponse.model_validate(body)
         MatchingResponsePayload.from_dict(body)
 
+    def test_product_type_reason_codes_round_trip_through_real_engine(self):
+        """NEW-51: missing -> PRODUCT_TYPE_MISSING; invalid/different -> PRODUCT_TYPE_MISMATCH; pass -> None."""
+        body = self._request_body(
+            [
+                candidate(1, product_type_code="CUMIN_SEEDS"),
+                candidate(2, product_type_code=""),
+                candidate(3, product_type_code="BLACK_PEPPER"),
+                candidate(4, product_type_code="cumin_seeds"),
+            ]
+        )
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        parsed = MatchingResponsePayload.from_dict(response.json())
+        self.assertEqual(parsed.not_included, ())
+        by_id = {
+            r.candidate_id: next(
+                f for f in r.mandatory_findings if f.rule == "PRODUCT_TYPE"
+            )
+            for r in parsed.results
+        }
+        self.assertIsNone(by_id[candidate(1).candidate_id].reason_code)
+        self.assertEqual(
+            by_id[candidate(2).candidate_id].reason_code, "PRODUCT_TYPE_MISSING"
+        )
+        self.assertEqual(
+            by_id[candidate(3).candidate_id].reason_code, "PRODUCT_TYPE_MISMATCH"
+        )
+        self.assertEqual(
+            by_id[candidate(4).candidate_id].reason_code, "PRODUCT_TYPE_MISMATCH"
+        )
+
 
 class ResponseValidationTests(SimpleTestCase):
     def _rejects(self, body):
@@ -356,6 +389,27 @@ class ResponseValidationTests(SimpleTestCase):
     def test_preference_counts_must_match(self):
         self._rejects(
             engine_success_response(results=[eligible_result(preferences_met=1)])
+        )
+
+    def test_non_string_reason_code_rejected(self):
+        findings = [
+            {
+                "rule": "PRODUCT_TYPE",
+                "criterion_key": "product_type_code",
+                "outcome": "FAIL",
+                "reason_code": 123,
+                "detail": "",
+            }
+        ]
+        self._rejects(
+            engine_success_response(
+                results=[
+                    eligible_result(
+                        eligibility_result="NOT_ELIGIBLE",
+                        mandatory_findings=findings,
+                    )
+                ]
+            )
         )
 
     def test_unknown_rule_or_outcome_rejected(self):

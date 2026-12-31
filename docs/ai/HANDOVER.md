@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status as of** | 25 December 2026, `main` at `1311507`, plus the PR from branch `fix/alok-issues-2026-12-25` (APR-16 text, NEW-04 category codes, these notes) |
-| **Versions** | Contract `0.5.0` (PR #165, merge commit `50006af`), rules `v2.2-rules-r5` (APR-15, PR #186); `v2.2-rules-r4` (APR-43 clarification 1, PR #185) and `v2.2-rules-r3` (product type gate, PR #165) before it |
+| **Status as of** | 31 December 2026, `main` at `296d2a2` + branch `matching/new-51-reason-codes` (NEW-51: `reason_code` on `mandatory_findings[]`, `PRODUCT_TYPE_MISSING`, `PRODUCT_TYPE_MISMATCH`) |
+| **Versions** | Contract `0.6.0` (NEW-51), rules `v2.2-rules-r6` (NEW-51); previously `0.5.0` / `v2.2-rules-r5` (APR-15, PR #186), `v2.2-rules-r4` (APR-43 clarification 1, PR #185) and `v2.2-rules-r3` (product type gate, PR #165) |
 | **Owner** | Alok Tiwari, AI Matching and Data Intelligence Engineer (C7) |
 | **Pack** | Part of handover pack 3, the AI Evaluation Pack (MVP_FEATURES §10), with [EVALUATION_PACK.md](EVALUATION_PACK.md) and [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md). Reviewers: Adrika, Harish, Ajendra. |
 | **Purpose** | Notes for an incoming engineer to understand, run, maintain and extend the matching work (build manual §7, item 5). Everything below describes what is on `main` on the date above. Items that wait for a decision are written as "when X, then Y". |
@@ -22,7 +22,7 @@ Principles, the pipeline diagram and the team boundaries are in [README.md](READ
 | B. Matching engine (C7) | `backend/ai_matching/` | `services/matching_pipeline.py`, `eligibility.py`, `preferences.py`, `explainability.py`, `preprocessing.py`; `schemas/`; `api/` and `main.py` (`POST /match`, `GET /health`); `core/constants.py` (versions, product type codes) |
 | Not C7's, used by C7 | `backend/apps/matching/` | Abhishek: `views.py`, `serializers.py`, `urls.py` (`POST /api/v1/matching/runs/`, `/{id}/retry/`, `/api/v1/matching/dispositions/`). Vishal: `models.py`, `migrations/`, `services/persister.py`, `management/commands/seed_demo.py` |
 
-Rules in order (rules `v2.2-rules-r5`): requirement gate, category (only `AGRICULTURE_FOOD` is active; a candidate in another D-02 category is left out with the APR-16 text, never a Category Fail), **product type** (exact match, BNCS Q5), specification, monthly capacity, MOQ, lead time in days, evidence (CFG-01; the assurance level is always `verification`, never `declaration_permitted`, APR-15; a document with a Reviewer-confirmed failure never satisfies a criterion, and `FAIL` needs a confirmed failure on every document of the type, APR-43 clarification 1), price range (CFG-07), then the §9.3 result and preferences.
+Rules in order (rules `v2.2-rules-r6`): requirement gate, category (only `AGRICULTURE_FOOD` is active; a candidate in another D-02 category is left out with the APR-16 text, never a Category Fail), **product type** (exact match, BNCS Q5), specification, monthly capacity, MOQ, lead time in days, evidence (CFG-01; the assurance level is always `verification`, never `declaration_permitted`, APR-15; a document with a Reviewer-confirmed failure never satisfies a criterion, and `FAIL` needs a confirmed failure on every document of the type, APR-43 clarification 1), price range (CFG-07), then the §9.3 result and preferences.
 
 ## 3. How to run
 

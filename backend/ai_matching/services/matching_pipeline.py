@@ -112,6 +112,7 @@ def _evaluate(
             rule=f.rule,
             criterion_key=f.criterion_key,
             outcome=f.outcome,
+            reason_code=f.reason_code,
             detail=f.detail,
         )
         for f in evaluation.findings

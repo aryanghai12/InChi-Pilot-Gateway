@@ -338,7 +338,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | `apps/dashboard/` | SCR-01 summary: supplier, product, assessments-needing-review and open-requirement counts, plus the work queue | M9 | API live (PR #110); tests in `tests/` |
 | `apps/matching/` | Django side of matching: `supplier_selector.py`, `request_builder.py`, `integrations/ai_engine_client.py`, `result_handler.py`, `persister.py`, `weekly_summary.py`; models, views and URLs for runs, results and dispositions; `seed_demo` | M6, M7 | Live (PRs #141, #148, #151, #153); 170 tests |
 | `apps/opportunities/` | Empty app shell | M8 | Not started (Phase 2, D-24) |
-| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r5`, contract `0.5.0`; 204 tests |
+| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r6`, contract `0.6.0`; 206 tests |
 | `Dockerfile` | Two targets: `django` (gunicorn) and `matching` (uvicorn) | — | Live |
 | `docker-entrypoint.sh` | Waits for DB, migrates, collects static, bootstraps admin | — | Live |
 
@@ -444,7 +444,7 @@ On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build;
 Be clear about what is and is not working, so nobody demos something that cannot run:
 
 - **Working on `main`:** a user starts a run for a requirement that is Ready for Matching. Django selects the candidates, stores the ones left out with a reason, calls the engine and stores the results. A Reviewer records a disposition with a reason. All of it is audited.
-- **Rules:** Baseline v2.2, deterministic (contract `0.5.0`, rules `v2.2-rules-r5`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
+- **Rules:** Baseline v2.2, deterministic (contract `0.6.0`, rules `v2.2-rules-r6`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
 - **Failure (D-26):** the run is stored as `Failed` with its versions and an error reference, an audit event is written, and an authorised user can retry. There is no fallback engine.
 - **Scope:** Agriculture & Food (`AGRICULTURE_FOOD`) only, with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`).
 - **Limitation:** no product attribute is active yet (D-29, APR-14: conditionally approved 31 Dec 2026, not built), so every specification comes out as Unknown, and live results are *Information Required* or *Not Eligible*. The *Eligible* example in `seed_demo` is a stored fixture, not a live result.

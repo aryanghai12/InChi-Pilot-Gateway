@@ -277,6 +277,11 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
         self.assertEqual(request.requirement.product_type_code, CUMIN)
         self.assertEqual(request.candidates[0].product_type_code, CUMIN)
         self.assertEqual(self.product_type_finding(result)["outcome"], "PASS")
+        stored = MatchResult.objects.get(candidate_id=str(self.product.pk))
+        [stored_pt] = [
+            f for f in stored.mandatory_findings if f["rule"] == "PRODUCT_TYPE"
+        ]
+        self.assertIsNone(stored_pt["reason_code"])
 
     def test_ev18_mismatched_product_type_is_not_eligible_through_the_endpoint(self):
         """EV-18: a black pepper product against a cumin seeds requirement; stored with its finding."""
@@ -288,13 +293,28 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
         self.assertIn(PEPPER, finding["detail"])
         stored = MatchResult.objects.get(candidate_id=str(self.product.pk))
         self.assertEqual(stored.eligibility_result, "NOT_ELIGIBLE")
+        [stored_pt] = [
+            f for f in stored.mandatory_findings if f["rule"] == "PRODUCT_TYPE"
+        ]
+        self.assertEqual(stored_pt["reason_code"], "PRODUCT_TYPE_MISMATCH")
 
     def test_ev18_product_without_a_product_type_is_not_eligible(self):
         """BNCS: a missing product type is NOT_ELIGIBLE, never INFORMATION_REQUIRED."""
         self.set_product_type(self.product, "")
-        result = self.only_result()
+        response = self.start()
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
+        body = response.json()
+        self.assertEqual(body["excluded_candidates"], [])
+        [result] = body["results"]
         self.assertEqual(result["eligibility_result"], "NOT_ELIGIBLE")
         self.assertEqual(self.product_type_finding(result)["outcome"], "FAIL")
+        stored = MatchResult.objects.get(candidate_id=str(self.product.pk))
+        [stored_pt] = [
+            f for f in stored.mandatory_findings if f["rule"] == "PRODUCT_TYPE"
+        ]
+        self.assertEqual(stored_pt["reason_code"], "PRODUCT_TYPE_MISSING")
 
     # APR-19 ------------------------------------------------------------------------------
 

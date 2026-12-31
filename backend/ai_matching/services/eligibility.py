@@ -29,7 +29,7 @@ bad value) fails the run with a validation error instead of being guessed.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Rules v2.2-rules-r5: D-21 (30 Nov 2026), the BNCS CFG directions
+Status: Rules v2.2-rules-r6: D-21 (30 Nov 2026), the BNCS CFG directions
 (docs/ai/BNCS_CFG_DIRECTIONS.md) confirmed in configuration v1.3, the BNCS Q5
 product type gate (December 2026), the APR-43 clarification 1 on several documents
 of one evidence type (BNCS, 25 Dec 2026) and APR-15 (BNCS, 23 Dec 2026): permitting a
@@ -50,6 +50,8 @@ from ai_matching.core.constants import (
     MONTHLY_CAPACITY_PERIOD,
     PRODUCT_TYPE_CODE_KEY,
     PRODUCT_TYPE_CODES_BY_CATEGORY,
+    REASON_PRODUCT_TYPE_MISMATCH,
+    REASON_PRODUCT_TYPE_MISSING,
     RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS,
     SOURCE_CHECKED_EVIDENCE_CONDITIONS,
     CriterionOutcome,
@@ -190,6 +192,7 @@ class Finding:
     criterion_key: str
     outcome: CriterionOutcome
     detail: str
+    reason_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -874,10 +877,11 @@ def _category_fit(plan: RulePlan, values: dict[str, Any]) -> Finding:
 
 def _product_type(plan: RulePlan, values: dict[str, Any]) -> Finding:
     """
-    BNCS Q5 exact-match gate. Exact code equality only: no alias, fuzzy, semantic or
+    BNCS Q5 / APR-20 A7 exact-match gate. Exact code equality only: no alias, fuzzy, semantic or
     cross-code matching. A missing, unrecognised or different candidate value is FAIL,
     so the candidate is NOT_ELIGIBLE: BNCS made this an explicit exception to
-    "missing = Unknown". It is never a preference.
+    "missing = Unknown". Missing emits PRODUCT_TYPE_MISSING; unrecognised or different
+    emits PRODUCT_TYPE_MISMATCH (NEW-51). It is never a preference.
     """
     rule, key = MatchingRule.PRODUCT_TYPE, PRODUCT_TYPE_CODE_KEY
     actual: NormalisedCode = values["product_type"]
@@ -888,6 +892,7 @@ def _product_type(plan: RulePlan, values: dict[str, Any]) -> Finding:
             CriterionOutcome.FAIL,
             f"The product type is not recorded; {plan.product_type} is required and product type "
             "is an exact-match eligibility gate (BNCS).",
+            reason_code=REASON_PRODUCT_TYPE_MISSING,
         )
     if actual.code is None:
         return Finding(
@@ -896,6 +901,7 @@ def _product_type(plan: RulePlan, values: dict[str, Any]) -> Finding:
             CriterionOutcome.FAIL,
             f"The product type is not a recognised product type code; {plan.product_type} is "
             "required (exact match, BNCS).",
+            reason_code=REASON_PRODUCT_TYPE_MISMATCH,
         )
     if actual.code != plan.product_type:
         return Finding(
@@ -904,6 +910,7 @@ def _product_type(plan: RulePlan, values: dict[str, Any]) -> Finding:
             CriterionOutcome.FAIL,
             f"Product type {actual.code} differs from the required {plan.product_type} "
             "(exact match, BNCS).",
+            reason_code=REASON_PRODUCT_TYPE_MISMATCH,
         )
     return Finding(
         rule,

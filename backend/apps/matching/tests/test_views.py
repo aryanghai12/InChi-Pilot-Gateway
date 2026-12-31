@@ -804,6 +804,7 @@ class ResultRecordTests(TestCase):
             ("ELIGIBLE", 1, 1),
         )
         self.assertEqual(result.mandatory_findings[0]["outcome"], "PASS")
+        self.assertIsNone(result.mandatory_findings[0]["reason_code"])
         self.assertEqual((result.preferences_met, result.preferences_total), (0, 1))
 
 
