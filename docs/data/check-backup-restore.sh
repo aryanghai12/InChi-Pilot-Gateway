@@ -98,6 +98,14 @@ check_append_only audit_auditevent \
   "INSERT INTO audit_auditevent SELECT (jsonb_populate_record(a, jsonb_build_object('id', gen_random_uuid()))).* FROM audit_auditevent a LIMIT 1"
 check_append_only demand_buyerrequirementversion \
   "INSERT INTO demand_buyerrequirementversion SELECT (jsonb_populate_record(v, jsonb_build_object('id', gen_random_uuid(), 'version', 2147483647))).* FROM demand_buyerrequirementversion v LIMIT 1"
+check_append_only registry_supplierversion \
+  "INSERT INTO registry_supplierversion SELECT (jsonb_populate_record(v, jsonb_build_object('id', gen_random_uuid(), 'version', 2147483647))).* FROM registry_supplierversion v LIMIT 1"
+check_append_only registry_productversion \
+  "INSERT INTO registry_productversion SELECT (jsonb_populate_record(v, jsonb_build_object('id', gen_random_uuid(), 'version', 2147483647))).* FROM registry_productversion v LIMIT 1"
+check_append_only matching_matchrun \
+  "INSERT INTO matching_matchrun SELECT (jsonb_populate_record(v, jsonb_build_object('id', gen_random_uuid()))).* FROM matching_matchrun v LIMIT 1"
+check_append_only matching_matchresult \
+  "INSERT INTO matching_matchresult SELECT (jsonb_populate_record(v, jsonb_build_object('id', gen_random_uuid(), 'candidate_id', 'restore-check'))).* FROM matching_matchresult v LIMIT 1"
 
 if [ "$failures" -gt 0 ]; then
   echo "RESULT: $failures check(s) failed"

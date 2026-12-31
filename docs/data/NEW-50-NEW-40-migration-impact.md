@@ -36,7 +36,7 @@
 - Existing `MatchResult` rows keep `supplier_snapshot=NULL`, `product_snapshot=NULL`, and `evidence_snapshot=[]` (not recorded; no history is fabricated).
 - Existing `EvidenceItem` and `ConfirmedEvidenceFailure` rows keep `test_date=NULL` and `lot_number=""`.
 - **Reversibility:** Rolling back removes the triggers, new columns, and `SupplierVersion`/`ProductVersion` tables without touching existing `Supplier`, `Product`, `MatchRun`, `MatchResult`, or `EvidenceItem` data.
-- **Note for `seed_demo`:** On PostgreSQL, the new triggers block raw SQL `UPDATE`/`DELETE` on `matching_matchrun` and `matching_matchresult`. In-place legacy fixture rewrites in `seed_demo` will only work before those triggers are installed (or require rebuilding the test/demo database).
+- **Note for `seed_demo`:** On PostgreSQL, the new triggers block raw SQL `UPDATE`/`DELETE` on `matching_matchrun` and `matching_matchresult`. If a demo database still holds a legacy fixture (the Phase 2 product, a Phase 2 run or the old product-type rule code), `seed_demo` stops with a message that asks you to reset the demo database. The Phase 2 product is refused on every database, because `registry.0008` gives it a stored version.
 
 ## Who else is affected
 

@@ -377,6 +377,13 @@ class Command(BaseCommand):
                 "before reseeding."
             )
 
+        if product.versions.exists():
+            raise CommandError(
+                "The legacy Phase 2 demo product has stored versions and cannot be deleted "
+                "because version history is append-only (NEW-50, APR-46). "
+                "Reset the demo database before reseeding."
+            )
+
         assessment.delete()
         product.delete()
 

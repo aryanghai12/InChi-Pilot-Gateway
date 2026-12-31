@@ -310,6 +310,36 @@ class SeedDemoCommandTests(TestCase):
             ["20000000-0000-4000-8000-000000000006"],
         )
 
+    def test_seed_demo_refuses_clearly_when_the_legacy_product_has_versions(self):
+        """registry.0008 gives the legacy product a version row, so it can no longer be deleted."""
+        with patch.dict(os.environ, {"DEMO_USER_PASSWORD": "Synthetic-Demo-Pass-029!"}):
+            call_command("seed_demo", verbosity=0)
+            supplier = Supplier.objects.get(pk="10000000-0000-4000-8000-000000000003")
+            product = Product.objects.create(
+                id="20000000-0000-4000-8000-000000000007",
+                supplier=supplier,
+                product_name="Synthetic Phase 2 candidate",
+                product_category="Textiles",
+                description="Synthetic product record for ISSUE-029 demonstration.",
+                specifications="Synthetic Phase 2 candidate",
+            )
+            assessment = ReadinessAssessment.objects.create(
+                id="40000000-0000-4000-8000-000000000006",
+                supplier=supplier,
+                workflow_state=WorkflowState.REVIEW_COMPLETE,
+                readiness_outcome=ReadinessOutcome.READY_FOR_MATCHING,
+                submission_notes="Synthetic ISSUE-029 demo assessment.",
+                reviewer_notes="Synthetic demo assessment; not a real supplier review.",
+            )
+            assessment.linked_products.add(product)
+            ProductVersion.record(product)
+
+            with self.assertRaisesRegex(CommandError, "Reset the demo database"):
+                call_command("seed_demo", verbosity=0)
+
+        self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+        self.assertTrue(ReadinessAssessment.objects.filter(pk=assessment.pk).exists())
+
     def test_seed_demo_upgrades_legacy_blank_types_without_changing_run_three(self):
         demo_password = "Synthetic-Demo-Pass-029!"
         with patch.dict(os.environ, {"DEMO_USER_PASSWORD": demo_password}):
