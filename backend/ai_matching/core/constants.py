@@ -33,7 +33,9 @@ from enum import Enum
 # 0.5.0: product_type_code on the requirement and the candidate (BNCS Q5, Mohan Das
 #        review comments, December 2026).
 # 0.6.0: optional reason_code on mandatory_findings (NEW-51, APR-20 A7, 30 Dec 2026).
-CONTRACT_VERSION = "0.6.0"
+# 0.7.0: test_date and lot_number on evidence records and lot_number on evidence
+#        criteria (NEW-40, APR-48, BNCS 31 Dec 2026 direction).
+CONTRACT_VERSION = "0.7.0"
 
 # Version of the deterministic rule set implemented in services/eligibility.py and
 # services/preferences.py (Baseline v2.2 §9.2–§9.4). Bump whenever a rule's
@@ -48,7 +50,10 @@ CONTRACT_VERSION = "0.6.0"
 # so it is Unknown; before r5 it was read as "presence" (APR-15, BNCS, 23 Dec 2026; NEW-34).
 # The contract is unchanged (0.5.0). r6: product-type failures emit reason codes
 # PRODUCT_TYPE_MISSING and PRODUCT_TYPE_MISMATCH (NEW-51, APR-20 A7, 30 Dec 2026).
-RULES_VERSION = "v2.2-rules-r6"
+# r7: 90-day lab report test_date validity (day 0 to 90; future test_date invalid),
+# lot_number scope matching, and evidence reason codes MISSING_EVIDENCE,
+# EVIDENCE_EXPIRED, EVIDENCE_SCOPE_MISMATCH (NEW-40, APR-48, 31 Dec 2026).
+RULES_VERSION = "v2.2-rules-r7"
 
 SERVICE_NAME = "inchi-ai-matching"
 
@@ -228,6 +233,13 @@ PRODUCT_TYPE_CODE_KEY = "product_type_code"
 # NEW-51 / APR-20 A7 (BNCS, 30 Dec 2026): finding reason codes for product type failures.
 REASON_PRODUCT_TYPE_MISSING = "PRODUCT_TYPE_MISSING"
 REASON_PRODUCT_TYPE_MISMATCH = "PRODUCT_TYPE_MISMATCH"
+
+# NEW-40 / APR-48 (BNCS, 30–31 Dec 2026): 90-day laboratory report validity and
+# evidence reason codes.
+LAB_REPORT_MAX_AGE_DAYS = 90
+REASON_MISSING_EVIDENCE = "MISSING_EVIDENCE"
+REASON_EVIDENCE_EXPIRED = "EVIDENCE_EXPIRED"
+REASON_EVIDENCE_SCOPE_MISMATCH = "EVIDENCE_SCOPE_MISMATCH"
 
 
 # Operator emitted by Django for criteria recorded as free text. No rule can

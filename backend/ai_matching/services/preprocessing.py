@@ -225,6 +225,8 @@ class PreparedEvidence:
     condition: EvidenceCondition | None
     expiry_date: date | None
     confirmed_failure: tuple[str, str] | None = None
+    test_date: date | None = None
+    lot_number: str = ""
 
 
 @dataclass(frozen=True)
@@ -238,6 +240,7 @@ class EvidenceRequirement:
     evidence_type: str
     verification: EvidenceVerification | None = None
     declaration_permitted: bool = False
+    lot_number: str = ""
 
 
 @dataclass(frozen=True)
@@ -551,6 +554,8 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
                 (normalise_text(failure.reason), failure.audit_event_id)
                 if failure
                 else None,
+                test_date=item.test_date,
+                lot_number=normalise_text(item.lot_number),
             )
         )
     values["evidence"] = tuple(evidence)
@@ -590,8 +595,12 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
         # replaces it. A criterion that only permits a declaration has no level, so it stays
         # undefined (Unknown). Before r5 it was read as "presence".
         verification = item.verification
+        lot_number = normalise_text(item.lot_number)
         current = EvidenceRequirement(
-            evidence_type, verification, item.declaration_permitted
+            evidence_type,
+            verification,
+            item.declaration_permitted,
+            lot_number=lot_number,
         )
         previous = merged.get(evidence_type)
         if previous is not None:
@@ -608,6 +617,7 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
                 previous.declaration_permitted
                 and current.declaration_permitted
                 and verification != EvidenceVerification.SOURCE_CHECK,
+                lot_number=previous.lot_number or current.lot_number,
             )
         merged[evidence_type] = current
     return tuple(merged[key] for key in sorted(merged))

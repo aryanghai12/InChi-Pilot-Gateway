@@ -220,7 +220,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 **Acceptance**
 - [x] A confirmed failure changes only the requirement the Reviewer names (`test_another_requirement_for_the_same_evidence_type_is_not_affected`, run 25 Dec).
 - [x] The failure follows its evidence record and its supplier or product, and stays after expiry or a date correction ([25 Dec record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md); `test_correcting_the_dates_does_not_remove_the_failure`, run 25 Dec).
-- [ ] The tested lot is added with NEW-40.
+- [x] The tested lot is added with NEW-40 (stored in `ConfirmedEvidenceFailure.lot_number` since PR #204; engine and selector lot-scope checks + tests added on `matching/new-40-lab-validity`).
 - [x] Reviewer only, reason mandatory, audit event written.
 
 ---
@@ -346,8 +346,8 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Acceptance**
 - [x] Test date and lot number stored; migration with an impact note ([note](docs/data/NEW-50-NEW-40-migration-impact.md)).
-- [ ] Tests at day 90 and day 91 against the run's evaluation date, for a different lot, and for missing evidence, each with its own code.
-- [ ] A confirmed failure is limited to the tested lot (NEW-39).
+- [x] Tests at day 90 and day 91 against the run's evaluation date, for a different lot, and for missing evidence, each with its own code (`ai_matching/tests/test_eligibility.py`, `apps/matching/tests/test_contract.py`; contract `0.7.0`, rules `v2.2-rules-r7`).
+- [x] A confirmed failure is limited to the tested lot (NEW-39) (`test_confirmed_failure_with_lot_number_applies_only_to_matching_lot`, `test_confirmed_failure_only_fails_when_applicable_to_required_lot`).
 
 ---
 
@@ -409,7 +409,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 > **30 Dec (Aryan).** By 3 January: NEW-51, the engine side of NEW-40, the run records in NEW-50 with a demonstration for Albert, and the final Matching Rules Evaluation Pack (NEW-42).
 >
-> **26 Dec (Aryan).** Your engine parts of NEW-34 and NEW-39 are on `main` (PRs #185, #186; contract `0.5.0`, rules `v2.2-rules-r5`). PR #196 finished the rest: APR-16 text (NEW-47), category codes (NEW-04), certificate storage (ISSUE-030) and `docs/ai/HANDOVER.md`. **To do now, no blocker:** in this section, change the NEW-34 and NEW-39 notes that still say "to merge after". The notes below are kept as evidence.
+> **31 Dec – 1 Jan (Alok).** Engine + integration parts of NEW-50 (PR #207), NEW-51 (PR #206), and NEW-40 (`matching/new-40-lab-validity`, contract `0.7.0`, rules `v2.2-rules-r7`) are implemented. NEW-34 and NEW-39 engine changes are already on `main` (PRs #185, #186). Remaining for C7: final evaluation pack rerun and handover (NEW-42).
 
 ### [High] NEW-54: Dictionary attributes are not built
 

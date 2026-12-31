@@ -67,6 +67,14 @@ class EvidenceInput(ContractModel):
         description="v2.2 §7 evidence condition code, e.g. DOCUMENT_RECEIVED_UNVERIFIED."
     )
     expiry_date: date | None = None
+    test_date: date | None = Field(
+        default=None,
+        description="Laboratory report test date for the 90-day validity window (NEW-40, APR-48).",
+    )
+    lot_number: ShortText = Field(
+        default="",
+        description="Tested lot or batch identifier (NEW-40, APR-48).",
+    )
     reviewer_confirmed_failure: ConfirmedEvidenceFailure | None = None
 
 

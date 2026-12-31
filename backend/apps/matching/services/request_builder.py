@@ -205,12 +205,18 @@ def _evidence(entries: Any) -> tuple[EvidenceCriterionPayload, ...]:
         else:
             evidence_type, classification = entry, "mandatory"
         if isinstance(evidence_type, str) and evidence_type.strip():
+            lot_number = (
+                str(entry.get("lot_number") or "").strip()
+                if isinstance(entry, dict)
+                else ""
+            )
             result.append(
                 EvidenceCriterionPayload(
                     evidence_type=evidence_type.strip(),
                     classification=classification,
                     verification=verification,
                     declaration_permitted=declaration_permitted,
+                    lot_number=lot_number,
                 )
             )
     return tuple(result)

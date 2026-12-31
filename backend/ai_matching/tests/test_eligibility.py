@@ -608,6 +608,124 @@ class ConfirmedFailureAmongSeveralDocumentsTests(unittest.TestCase):
         assessment = assess_evidence(EvidenceRequirement("TEST_REPORT"), item, TODAY)
         self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
 
+    def test_lab_report_day_0_to_90_is_current_and_day_91_is_expired(self):
+        """NEW-40 / APR-48: day 0 and day 90 pass; day 91 gives UNKNOWN + EVIDENCE_EXPIRED."""
+        for age_days, expected_outcome, expected_code in (
+            (0, CriterionOutcome.PASS, None),
+            (90, CriterionOutcome.PASS, None),
+            (91, CriterionOutcome.UNKNOWN, "EVIDENCE_EXPIRED"),
+        ):
+            test_date = TODAY - timedelta(days=age_days)
+            with self.subTest(age_days=age_days):
+                items = _values(
+                    evidence=[
+                        {
+                            "evidence_type": "LAB_REPORT",
+                            "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                            "test_date": test_date.isoformat(),
+                            "lot_number": "LOT-A1",
+                        }
+                    ]
+                )["evidence"]
+                assessment = assess_evidence(
+                    EvidenceRequirement(
+                        "LAB_REPORT",
+                        EvidenceVerification.SOURCE_CHECK,
+                        lot_number="LOT-A1",
+                    ),
+                    items,
+                    TODAY,
+                )
+                self.assertEqual(assessment.outcome, expected_outcome)
+                self.assertEqual(assessment.reason_code, expected_code)
+
+    def test_future_test_date_is_invalid_and_stays_unknown(self):
+        """NEW-40 / 31 Dec direction: a future test date is invalid and cannot satisfy."""
+        future = TODAY + timedelta(days=1)
+        items = _values(
+            evidence=[
+                {
+                    "evidence_type": "LAB_REPORT",
+                    "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    "test_date": future.isoformat(),
+                    "lot_number": "LOT-A1",
+                }
+            ]
+        )["evidence"]
+        assessment = assess_evidence(
+            EvidenceRequirement(
+                "LAB_REPORT",
+                EvidenceVerification.SOURCE_CHECK,
+                lot_number="LOT-A1",
+            ),
+            items,
+            TODAY,
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertIn("future", assessment.detail)
+
+    def test_lot_mismatch_gives_unknown_with_evidence_scope_mismatch(self):
+        """NEW-40 / APR-48: a different tested lot gives UNKNOWN + EVIDENCE_SCOPE_MISMATCH."""
+        items = _values(
+            evidence=[
+                {
+                    "evidence_type": "LAB_REPORT",
+                    "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    "test_date": TODAY.isoformat(),
+                    "lot_number": "LOT-OTHER",
+                }
+            ]
+        )["evidence"]
+        assessment = assess_evidence(
+            EvidenceRequirement(
+                "LAB_REPORT",
+                EvidenceVerification.SOURCE_CHECK,
+                lot_number="LOT-REQ",
+            ),
+            items,
+            TODAY,
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "EVIDENCE_SCOPE_MISMATCH")
+
+    def test_missing_evidence_emits_missing_evidence_reason_code(self):
+        """NEW-40 / 31 Dec direction: missing evidence gives UNKNOWN + MISSING_EVIDENCE."""
+        assessment = assess_evidence(
+            EvidenceRequirement("LAB_REPORT", EvidenceVerification.SOURCE_CHECK),
+            (),
+            TODAY,
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "MISSING_EVIDENCE")
+
+    def test_confirmed_failure_only_fails_when_applicable_to_required_lot(self):
+        """NEW-39 / NEW-40: a confirmed failure on a different lot does not fail the required lot."""
+        items = _values(
+            evidence=[
+                {
+                    "evidence_type": "LAB_REPORT",
+                    "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    "test_date": TODAY.isoformat(),
+                    "lot_number": "LOT-OTHER",
+                    "reviewer_confirmed_failure": {
+                        "reason": "Contaminated sample",
+                        "audit_event_id": "evt-lot-other",
+                    },
+                }
+            ]
+        )["evidence"]
+        assessment = assess_evidence(
+            EvidenceRequirement(
+                "LAB_REPORT",
+                EvidenceVerification.SOURCE_CHECK,
+                lot_number="LOT-REQ",
+            ),
+            items,
+            TODAY,
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "EVIDENCE_SCOPE_MISMATCH")
+
 
 class AttributeCriterionTests(unittest.TestCase):
     def _eval(self, key, operator, value, declared):

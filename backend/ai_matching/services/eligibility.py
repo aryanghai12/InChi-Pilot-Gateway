@@ -45,11 +45,15 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from ai_matching.core.constants import (
+    LAB_REPORT_MAX_AGE_DAYS,
     LEAD_TIME_UNIT_DAYS,
     MANUAL_REVIEW_OPERATOR,
     MONTHLY_CAPACITY_PERIOD,
     PRODUCT_TYPE_CODE_KEY,
     PRODUCT_TYPE_CODES_BY_CATEGORY,
+    REASON_EVIDENCE_EXPIRED,
+    REASON_EVIDENCE_SCOPE_MISMATCH,
+    REASON_MISSING_EVIDENCE,
     REASON_PRODUCT_TYPE_MISMATCH,
     REASON_PRODUCT_TYPE_MISSING,
     RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS,
@@ -718,13 +722,40 @@ class EvidenceAssessment:
     outcome: CriterionOutcome
     detail: str
     notes: tuple[EvidenceNote, ...]
+    reason_code: str | None = None
+
+
+def _lot_matches(requirement: EvidenceRequirement, item: PreparedEvidence) -> bool:
+    """True when no tested lot is required or the item's lot matches (case-insensitive)."""
+    if not requirement.lot_number:
+        return True
+    return bool(
+        item.lot_number
+        and item.lot_number.strip().upper() == requirement.lot_number.strip().upper()
+    )
+
+
+def _has_future_test_date(item: PreparedEvidence, evaluation_date: date) -> bool:
+    return item.test_date is not None and item.test_date > evaluation_date
+
+
+def _test_date_expired(item: PreparedEvidence, evaluation_date: date) -> bool:
+    if item.test_date is None:
+        return False
+    age_days = (evaluation_date - item.test_date).days
+    return age_days > LAB_REPORT_MAX_AGE_DAYS
 
 
 def effective_condition(
     item: PreparedEvidence, evaluation_date: date
 ) -> EvidenceCondition | None:
-    """An item past its expiry date is EXPIRED whatever condition was recorded (§7)."""
+    """
+    An item past its expiry date or past the 90-day test_date window is EXPIRED
+    whatever condition was recorded (§7, APR-48).
+    """
     if item.expiry_date is not None and item.expiry_date < evaluation_date:
+        return EvidenceCondition.EXPIRED
+    if _test_date_expired(item, evaluation_date):
         return EvidenceCondition.EXPIRED
     return item.condition
 
@@ -789,7 +820,10 @@ def assess_evidence(
     accepted = [
         (item, c)
         for item, c in conditions
-        if item.confirmed_failure is None and satisfies(c, requirement)
+        if item.confirmed_failure is None
+        and _lot_matches(requirement, item)
+        and not _has_future_test_date(item, evaluation_date)
+        and satisfies(c, requirement)
     ]
     if accepted:
         item, condition = min(
@@ -798,6 +832,10 @@ def assess_evidence(
         detail = f"{evidence_type} recorded as {condition.value}"
         if condition not in SOURCE_CHECKED_EVIDENCE_CONDITIONS:
             detail += " (recorded, not verified)"
+        if item.test_date is not None:
+            detail += f", tested on {item.test_date.isoformat()}"
+        if item.lot_number:
+            detail += f" (lot {item.lot_number})"
         if item.expiry_date is not None:
             detail += f", valid until {item.expiry_date.isoformat()}"
         return EvidenceAssessment(CriterionOutcome.PASS, detail + ".", notes)
@@ -807,11 +845,21 @@ def assess_evidence(
             CriterionOutcome.UNKNOWN,
             f"No {evidence_type} evidence is recorded (not proof of absence).",
             (),
+            reason_code=REASON_MISSING_EVIDENCE,
         )
 
-    failures = [item.confirmed_failure for item in matching if item.confirmed_failure]
-    open_conditions = [c for item, c in conditions if item.confirmed_failure is None]
-    if not open_conditions:
+    applicable = [
+        (item, c) for item, c in conditions if _lot_matches(requirement, item)
+    ]
+    failures = [
+        item.confirmed_failure for item, _ in applicable if item.confirmed_failure
+    ]
+    open_items = [
+        (item, c) for item, c in conditions if item.confirmed_failure is None
+    ]
+    if applicable and not [
+        (item, c) for item, c in applicable if item.confirmed_failure is None
+    ]:
         if len(failures) == 1:
             reason, audit_event_id = failures[0]
             detail = f"{evidence_type}: a Reviewer confirmed a failure ({reason}; audit event {audit_event_id})."
@@ -823,18 +871,46 @@ def assess_evidence(
             )
         return EvidenceAssessment(CriterionOutcome.FAIL, detail, notes)
 
-    reasons = sorted(
-        {_UNUSABLE_REASON.get(c, "condition not recognised") for c in open_conditions}
-    )
-    detail = f"{evidence_type} cannot satisfy the requirement: {'; '.join(reasons)}."
+    reasons: set[str] = set()
+    open_reason_codes: set[str | None] = set()
+    for item, c in open_items:
+        if not _lot_matches(requirement, item):
+            reasons.add(
+                f"tested lot {item.lot_number or 'not recorded'} does not match required lot {requirement.lot_number}"
+            )
+            open_reason_codes.add(REASON_EVIDENCE_SCOPE_MISMATCH)
+        elif _has_future_test_date(item, evaluation_date):
+            reasons.add(
+                f"test date {item.test_date.isoformat()} is in the future (invalid)"
+            )
+            open_reason_codes.add(None)
+        elif c == EvidenceCondition.EXPIRED:
+            if _test_date_expired(item, evaluation_date):
+                reasons.add(
+                    f"test date {item.test_date.isoformat()} is older than {LAB_REPORT_MAX_AGE_DAYS} days"
+                )
+            else:
+                reasons.add(_UNUSABLE_REASON[EvidenceCondition.EXPIRED])
+            open_reason_codes.add(REASON_EVIDENCE_EXPIRED)
+        elif c == EvidenceCondition.NOT_PROVIDED:
+            reasons.add(_UNUSABLE_REASON[EvidenceCondition.NOT_PROVIDED])
+            open_reason_codes.add(REASON_MISSING_EVIDENCE)
+        else:
+            reasons.add(_UNUSABLE_REASON.get(c, "condition not recognised"))
+            open_reason_codes.add(None)
+
+    reason_code = next(iter(open_reason_codes)) if len(open_reason_codes) == 1 else None
+    detail = f"{evidence_type} cannot satisfy the requirement: {'; '.join(sorted(reasons))}."
     if failures:
         events = ", ".join(audit_event_id for _, audit_event_id in failures)
         detail = (
             f"{evidence_type}: a Reviewer confirmed a failure on {len(failures)} of "
-            f"{len(matching)} documents (audit event {events}); the others cannot satisfy "
-            f"the requirement: {'; '.join(reasons)}."
+            f"{len(applicable)} applicable documents (audit event {events}); the others cannot satisfy "
+            f"the requirement: {'; '.join(sorted(reasons))}."
         )
-    return EvidenceAssessment(CriterionOutcome.UNKNOWN, detail, notes)
+    return EvidenceAssessment(
+        CriterionOutcome.UNKNOWN, detail, notes, reason_code=reason_code
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1168,6 +1244,7 @@ def evaluate_candidate(
                 f"evidence.{requirement.evidence_type}",
                 assessment.outcome,
                 assessment.detail[:255],
+                reason_code=assessment.reason_code,
             )
         )
         notes.extend(assessment.notes)

@@ -281,3 +281,26 @@ class EvidencePayloadConfirmedFailureTests(SimpleTestCase):
             ConfirmedEvidenceFailurePayload(reason="New reason", audit_event_id="b2"),
         )
         self.assertEqual(payload.condition, "DOCUMENT_RECEIVED_UNVERIFIED")
+
+    def test_confirmed_failure_with_lot_number_applies_only_to_matching_lot(self):
+        failure = ConfirmedEvidenceFailure(
+            reason="Lot failed",
+            audit_event_id="evt-lot",
+            confirmed_at=datetime(2026, 12, 5, tzinfo=UTC),
+            requirement_id=REQUIREMENT_ID,
+            lot_number="LOT-1",
+            **SUBJECT,
+        )
+        same_lot = _evidence_payload(
+            self.item(lot_number="LOT-1", confirmed_failures=[failure]),
+            str(REQUIREMENT_ID),
+        )
+        other_lot = _evidence_payload(
+            self.item(lot_number="LOT-2", confirmed_failures=[failure]),
+            str(REQUIREMENT_ID),
+        )
+        self.assertEqual(
+            same_lot.reviewer_confirmed_failure,
+            ConfirmedEvidenceFailurePayload(reason="Lot failed", audit_event_id="evt-lot"),
+        )
+        self.assertIsNone(other_lot.reviewer_confirmed_failure)

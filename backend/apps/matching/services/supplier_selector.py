@@ -261,6 +261,10 @@ def _evidence_payload(item, requirement_id=None) -> EvidencePayload:
         evidence_type=item.document_type or "",
         condition=evidence_condition(item),
         expiry_date=item.expiry_date.isoformat() if item.expiry_date else None,
+        test_date=(
+            item.test_date.isoformat() if getattr(item, "test_date", None) else None
+        ),
+        lot_number=getattr(item, "lot_number", "") or "",
         reviewer_confirmed_failure=_confirmed_failure(item, requirement_id),
     )
 
