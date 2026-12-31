@@ -479,7 +479,7 @@ PostgreSQL does not check what is inside these fields.
 | Match result `preference_findings` | List of `{preference_key, outcome, detail}` |
 | Match result `warnings` | List of `{flag, field, message}` |
 
-No product attributes are defined, because the BNCS attribute dictionary is not approved (APR-14).
+No product attributes are defined, because the BNCS attribute dictionary is not built or active yet (APR-14, conditionally approved 31 Dec 2026; NEW-54).
 
 ## Django tables
 

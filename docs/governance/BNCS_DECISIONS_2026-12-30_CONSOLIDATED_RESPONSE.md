@@ -9,6 +9,7 @@
 | **Source** | [Response PDF, 6 pages](../source-documents/InChi_BNCS_Consolidated_Decision_Response_FINAL.pdf). **If this record and the PDF differ, the PDF governs.** |
 | **Outcome** | Final business decisions for the internship close-out. One consolidated handover is due by **3 January 2027**. BNCS wants no further decision requests or document-revision cycles. |
 | **What this is not** | Not engine acceptance, UAT, security certification, Gate 5 acceptance, production readiness or project closure |
+| **Supplemented by** | [BNCS final direction of 31 December 2026](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md). It conditionally approves the dictionary (§9 here) and answers APR-49, DS-32 and DS-35 (§12 here). The text below is kept as recorded on 30 December |
 | **Tracked in** | [REGISTERS §1.1d](REGISTERS.md#11d-bncs-response-of-30-december-2026), [ISSUES.md](../../ISSUES.md), [handover index](handover-index.md) |
 
 ## 1. Decisions
