@@ -44,6 +44,6 @@
 |---|---|---|
 | Supplier/Product edit & archive views | Call `SupplierVersion.record()` / `ProductVersion.record()` inside the same transaction as each edit/archive. | Abhishek |
 | Evidence serializers & API | Expose `test_date` and `lot_number` on `EvidenceItem` and `lot_number` on `confirm-failure`. | Abhishek |
-| `matching/services/persister.py` | Populate `contract_version`, `dictionary_version` (empty until APR-14), `supplier_snapshot`, `product_snapshot`, and `evidence_snapshot`. | Abhishek / Alok |
+| `matching/services/persister.py` | Populate `contract_version`, `dictionary_version` (empty until APR-14), `supplier_snapshot`, `product_snapshot`, and `evidence_snapshot`. **Done in PR #207.** If the current version of a supplier or product was never stored, the persister stores it with the run. If the record changed during the run and the used version was never stored, the API answers 409 and nothing is saved. | Alok |
 | Matching engine (NEW-40) | Apply 90-calendar-day check from `test_date` to the evaluation date (`EVIDENCE_EXPIRED`), lot check (`EVIDENCE_SCOPE_MISMATCH`), and missing-evidence code (APR-48). | Alok |
 | Verification | Day 90 / day 91 / different-lot / missing-evidence tests (NEW-40); PostgreSQL trigger and backup/restore verification + Albert demo (NEW-50). | Harish / Alok / Albert |

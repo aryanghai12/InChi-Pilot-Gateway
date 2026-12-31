@@ -15,7 +15,7 @@ from datetime import date
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import status
 
@@ -341,3 +341,129 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
         self.assertEqual(ctx.exception.code, "supplier_snapshot_mismatch")
         self.assertFalse(MatchRun.objects.exists())
         self.assertFalse(MatchResult.objects.exists())
+
+    def test_captured_empty_evidence_stays_empty(self):
+        """Evidence added while the engine runs was not evaluated, so it is not in the result."""
+        test = self
+
+        class _EvidenceArrivesDuringRun(_RulesEngineStub):
+            def match(self, request):
+                EvidenceItem.objects.create(
+                    subject_type=EvidenceSubjectType.PRODUCT,
+                    subject_id=test.product.pk,
+                    document_type="LAB_REPORT",
+                    evidence_reference="LAB-LATE",
+                )
+                return super().match(request)
+
+        self._record_all_versions()
+        self.engine = _EvidenceArrivesDuringRun()
+        response = self.start()
+
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
+        self.assertTrue(EvidenceItem.objects.filter(product=self.product).exists())
+        self.assertEqual(MatchResult.objects.get().evidence_snapshot, [])
+
+    def test_version_never_recorded_is_stored_with_the_run(self):
+        """The registry API does not record its edits yet; the run must still keep its input."""
+        client = self.client_as(self.analyst)
+        url = f"/api/v1/products/{self.product.pk}/"
+        edited = client.patch(url, {"product_name": "Edited before"}, format="json")
+        self.assertEqual(edited.status_code, status.HTTP_200_OK, edited.content)
+        self.assertFalse(ProductVersion.objects.exists())
+
+        response = self.start()
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
+        again = client.patch(url, {"product_name": "Edited after"}, format="json")
+        self.assertEqual(again.status_code, status.HTTP_200_OK, again.content)
+
+        result = MatchResult.objects.get()
+        self.assertEqual(result.product_snapshot.version, result.product_version)
+        self.assertEqual(
+            result.product_snapshot.content["product_name"], "Edited before"
+        )
+        self.assertEqual(result.supplier_snapshot.version, result.supplier_version)
+
+        # A second run after the edit links to the new version; the old link is unchanged.
+        self.assertEqual(self.start().status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            list(self.product.versions.values_list("content__product_name", flat=True)),
+            ["Edited before", "Edited after"],
+        )
+
+    def test_unresolved_version_is_refused_and_nothing_is_stored(self):
+        """The record changed during the run and its old content was never stored: 409, rollback."""
+        cases = {"supplier": self.product.supplier, "product": self.product}
+        for name, record in cases.items():
+            with self.subTest(changed=name):
+
+                class _RecordChangesDuringRun(_RulesEngineStub):
+                    changed = record
+
+                    def match(self, request):
+                        model = type(self.changed)
+                        model.objects.filter(pk=self.changed.pk).update(
+                            version=models.F("version") + 1
+                        )
+                        return super().match(request)
+
+                self.engine = _RecordChangesDuringRun()
+                response = self.start()
+
+                self.assertEqual(
+                    response.status_code, status.HTTP_409_CONFLICT, response.content
+                )
+                self.assertEqual(response.json()["code"], "conflict")
+                self.assertFalse(MatchRun.objects.exists())
+                self.assertFalse(MatchResult.objects.exists())
+                self.assertFalse(SupplierVersion.objects.exists())
+                self.assertFalse(ProductVersion.objects.exists())
+                self.assertFalse(self.run_events().exists())
+
+    def test_result_without_a_version_is_refused(self):
+        for field in ("supplier_version", "product_version"):
+            with self.subTest(field=field):
+                values = {"supplier_version": 1, "product_version": 1, field: None}
+                now = timezone.now()
+                record = MatchRunRecord(
+                    status="completed",
+                    engine="deterministic_rules",
+                    rules_version=RULES_VERSION,
+                    evaluation_date=date(2026, 12, 31),
+                    requirement_id=str(self.requirement.pk),
+                    requirement_version=self.requirement.version,
+                    actor_id=None,
+                    correlation_id="corr-no-version",
+                    started_at=now,
+                    finished_at=now,
+                    candidates_submitted=1,
+                    candidates_eligible=0,
+                    candidates_information_required=1,
+                    candidates_not_eligible=0,
+                    input_versions=(),
+                    results=(
+                        MatchResultRecord(
+                            candidate_id=str(self.product.pk),
+                            supplier_id=str(self.product.supplier_id),
+                            assessment_id=None,
+                            assessment_version=None,
+                            readiness_outcome=None,
+                            eligibility_result="INFORMATION_REQUIRED",
+                            mandatory_findings=(),
+                            preferences_evaluated=False,
+                            preference_findings=(),
+                            preferences_met=0,
+                            preferences_total=0,
+                            explanation=(),
+                            warnings=(),
+                            **values,
+                        ),
+                    ),
+                )
+                with self.assertRaises(ValidationError):
+                    DjangoMatchRunPersister().save_run(record)
+                self.assertFalse(MatchRun.objects.exists())

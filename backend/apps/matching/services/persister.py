@@ -8,6 +8,7 @@ from apps.matching.models import MatchResult, MatchRun
 from apps.matching.schemas.matching_request import CONTRACT_VERSION
 from apps.matching.services.supplier_selector import evidence_item_snapshot
 from apps.registry.models import EvidenceItem, ProductVersion, SupplierVersion
+from config.exceptions import ConflictError
 
 
 def _parse_uuid(value) -> uuid.UUID | None:
@@ -35,42 +36,74 @@ def requirement_snapshot_for(record):
     ).first()
 
 
-def _supplier_snapshots_for(results) -> dict[tuple[str, int], SupplierVersion]:
-    pairs = {
-        (uid, item.supplier_version)
-        for item in results
-        if item.supplier_version is not None
-        and (uid := _parse_uuid(item.supplier_id)) is not None
-    }
-    if not pairs:
-        return {}
-    supplier_ids = {uid for uid, _ in pairs}
-    versions = {version for _, version in pairs}
-    return {
-        (str(sv.supplier_id), sv.version): sv
-        for sv in SupplierVersion.objects.filter(
-            supplier_id__in=supplier_ids, version__in=versions
+def _version_rows(version_model, parent_field, pairs) -> dict[tuple[str, int], object]:
+    """
+    The stored version row for every (ID, version) pair, so no result is saved without a link
+    to the exact content it used (NEW-50, APR-46).
+
+    A version that was never stored is stored now, but only while the record still has that
+    version number: every edit through the API raises the number, so the content is unchanged.
+    Until the registry API records each edit itself, this covers records made or edited there.
+    A version that is neither stored nor current cannot be recovered. The run is then refused,
+    and the caller's transaction rolls back.
+    """
+    if any(uid is None or version is None for uid, version in pairs):
+        raise ValidationError(
+            f"A match result has no usable {parent_field} ID or version.",
+            code=f"{parent_field}_version_unresolved",
         )
-    }
+
+    def stored():
+        rows = version_model.objects.filter(
+            **{
+                f"{parent_field}_id__in": {uid for uid, _ in pairs},
+                "version__in": {version for _, version in pairs},
+            }
+        )
+        return {(getattr(row, f"{parent_field}_id"), row.version): row for row in rows}
+
+    found = stored()
+    if not pairs <= found.keys():
+        parent_model = version_model._meta.get_field(parent_field).related_model
+        missing_ids = {uid for uid, version in pairs - found.keys()}
+        # Lock the records, then look again: another run may have stored the same version.
+        current = {
+            record.pk: record
+            for record in parent_model.objects.select_for_update()
+            .filter(pk__in=missing_ids)
+            .order_by("pk")
+        }
+        found = stored()
+        new_rows = []
+        for uid, version in sorted(pairs - found.keys()):
+            record = current.get(uid)
+            if record is None or record.version != version:
+                raise ConflictError(
+                    f"A {parent_field} changed while matching was running, so no run was "
+                    "saved. Please run matching again."
+                )
+            new_rows.append(
+                version_model(
+                    **{parent_field: record},
+                    version=version,
+                    content=record.content(),
+                )
+            )
+        version_model.objects.bulk_create(new_rows)
+        found.update(
+            {(getattr(row, f"{parent_field}_id"), row.version): row for row in new_rows}
+        )
+    return {(str(uid), version): row for (uid, version), row in found.items()}
+
+
+def _supplier_snapshots_for(results) -> dict[tuple[str, int], SupplierVersion]:
+    pairs = {(_parse_uuid(item.supplier_id), item.supplier_version) for item in results}
+    return _version_rows(SupplierVersion, "supplier", pairs)
 
 
 def _product_snapshots_for(results) -> dict[tuple[str, int], ProductVersion]:
-    pairs = {
-        (uid, item.product_version)
-        for item in results
-        if item.product_version is not None
-        and (uid := _parse_uuid(item.candidate_id)) is not None
-    }
-    if not pairs:
-        return {}
-    product_ids = {uid for uid, _ in pairs}
-    versions = {version for _, version in pairs}
-    return {
-        (str(pv.product_id), pv.version): pv
-        for pv in ProductVersion.objects.filter(
-            product_id__in=product_ids, version__in=versions
-        )
-    }
+    pairs = {(_parse_uuid(item.candidate_id), item.product_version) for item in results}
+    return _version_rows(ProductVersion, "product", pairs)
 
 
 def _fallback_evidence_snapshots(
@@ -79,9 +112,12 @@ def _fallback_evidence_snapshots(
     """
     Build evidence snapshots from current registry EvidenceItems when a caller
     (such as seed_demo) constructs MatchRunRecord without pre-captured evidence.
+
+    A captured empty list means "no evidence when it was evaluated" and is kept: evidence
+    added later must never appear in an earlier result (APR-46).
     """
     missing = [
-        item for item in results if not provided_snapshots.get(str(item.candidate_id))
+        item for item in results if str(item.candidate_id) not in provided_snapshots
     ]
     if not missing:
         return {}
@@ -126,23 +162,18 @@ def _fallback_evidence_snapshots(
 
 def _validate_result_snapshots(result: MatchResult) -> None:
     """Enforce MatchResult.save() snapshot consistency checks before bulk_create()."""
-    if result.supplier_snapshot_id is not None and (
-        str(result.supplier_snapshot.supplier_id) != str(result.supplier_id)
-        or (
-            result.supplier_version is not None
-            and result.supplier_snapshot.version != result.supplier_version
-        )
+    supplier, product = result.supplier_snapshot, result.product_snapshot
+    if (str(supplier.supplier_id), supplier.version) != (
+        str(result.supplier_id),
+        result.supplier_version,
     ):
         raise ValidationError(
             "MatchResult.supplier_snapshot must match supplier_id and supplier_version.",
             code="supplier_snapshot_mismatch",
         )
-    if result.product_snapshot_id is not None and (
-        str(result.product_snapshot.product_id) != str(result.candidate_id)
-        or (
-            result.product_version is not None
-            and result.product_snapshot.version != result.product_version
-        )
+    if (str(product.product_id), product.version) != (
+        str(result.candidate_id),
+        result.product_version,
     ):
         raise ValidationError(
             "MatchResult.product_snapshot must match candidate_id and product_version.",
@@ -201,36 +232,27 @@ class DjangoMatchRunPersister:
 
             result_objects = []
             for item in record.results:
-                supplier_snapshot = (
-                    supplier_snapshots.get(
-                        (str(item.supplier_id), item.supplier_version)
-                    )
-                    if item.supplier_version is not None
-                    else None
+                candidate_id, supplier_id = (
+                    str(item.candidate_id),
+                    str(item.supplier_id),
                 )
-                product_snapshot = (
-                    product_snapshots.get(
-                        (str(item.candidate_id), item.product_version)
-                    )
-                    if item.product_version is not None
-                    else None
-                )
-                raw_evidence = provided_evidence.get(str(item.candidate_id))
                 evidence_snapshot = (
-                    list(raw_evidence)
-                    if raw_evidence
-                    else fallback_evidence.get(
-                        (str(item.candidate_id), str(item.supplier_id)), []
-                    )
+                    list(provided_evidence[candidate_id])
+                    if candidate_id in provided_evidence
+                    else fallback_evidence.get((candidate_id, supplier_id), [])
                 )
                 result_obj = MatchResult(
                     run=run,
                     candidate_id=item.candidate_id,
                     supplier_id=item.supplier_id,
                     supplier_version=item.supplier_version,
-                    supplier_snapshot=supplier_snapshot,
+                    supplier_snapshot=supplier_snapshots[
+                        (supplier_id, item.supplier_version)
+                    ],
                     product_version=item.product_version,
-                    product_snapshot=product_snapshot,
+                    product_snapshot=product_snapshots[
+                        (candidate_id, item.product_version)
+                    ],
                     assessment_id=item.assessment_id,
                     assessment_version=item.assessment_version,
                     readiness_outcome=item.readiness_outcome,
