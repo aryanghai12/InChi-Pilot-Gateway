@@ -45,7 +45,7 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 - `/api/v1/products/` CRUD, linked to a supplier (AC-02).
 - `/api/v1/evidence/` evidence metadata only (D-10).
 - `product_type_code` (`CUMIN_SEEDS`, `BLACK_PEPPER`), price unit and the evidence subject fields are stored. `POST /api/v1/evidence/{id}/verify/` is for an Analyst or Administrator (NEW-27, APR-02). `POST {id}/confirm-failure/` is for a Reviewer only, and every role can read `GET {id}/confirmed-failures/` (NEW-28).
-- **Since 25 Dec:** `verify/` refuses a call without a condition (PR #179). `confirm-failure/` needs `requirement_id`, and the failure applies to that requirement only (PRs #182, #178). Approved units, countries and categories are stored and offered; older values are flagged (PRs #173, #178). **Open:** test date and tested lot (NEW-40), and append-only supplier and product versions (NEW-50). Supplier types stay as built (D-23, APR-04, approved).
+- **Since 25 Dec:** `verify/` refuses a call without a condition (PR #179). `confirm-failure/` needs `requirement_id`, and the failure applies to that requirement only (PRs #182, #178). Approved units, countries and categories are stored and offered; older values are flagged (PRs #173, #178). **Since 31 Dec (PR #204):** the database stores the test date, the tested lot and append-only supplier and product versions. **Open:** the evidence API does not accept or return the test date and lot, and `confirm-failure/` does not record the lot (NEW-40); the API does not write a version on create, edit, complete or archive (NEW-50). Supplier types stay as built (D-23, APR-04, approved).
 
 ### IF-03 China-readiness assessment — Live
 
@@ -88,7 +88,7 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 - **Provider (PRs #148 and #151, merged 19 Dec; #153, merged 20 Dec):** `GET/POST /api/v1/matching/runs/`, `GET runs/{id}/`, `POST runs/{id}/retry/`, `GET/POST /api/v1/matching/dispositions/`, `GET dispositions/{id}/`. All are in `docs/api/openapi.yaml`.
 - **Behaviour:** the requirement must be Ready for Matching (AC-12), otherwise no run exists. A run stores its results, the candidates left out with reasons (CFG-05), the evaluation date and the versions used. A failed run keeps its versions and can be retried by an authorised user (D-26). A Reviewer records `ACCEPT_FOR_FOLLOW_UP`, `HOLD_FOR_INFORMATION` or `REJECT` with a mandatory reason (AC-19).
 - **Consumer (PR #152, merged 20 Dec; #155, merged 23 Dec):** the `/matching` screens use these endpoints.
-- **To add (BNCS, 30 Dec):** Accept is refused when inputs or rules have changed since the run (NEW-52). Runs also store the contract version, the dictionary version and the evidence state (NEW-50).
+- **To add (BNCS, 30 Dec):** Accept is refused when inputs or rules have changed since the run (NEW-52). Runs also store the contract version, the dictionary version and the evidence state (NEW-50): the fields exist (PR #204), and PR #207 (open) fills them.
 - **Opportunities are not part of this interface.** No `/api/v1/opportunities/` endpoint exists; M8 is Phase 2 (D-24, APR-10).
 
 ---
@@ -219,9 +219,10 @@ BNCS approved the sequence on 23 Dec (APR-41). On 30 Dec it set the end: **one h
 | — | Done 26 Dec: Adrika confirmed the Annex A wording and proposed the wording for item 4 | Adrika | — |
 | — | Done 26 Dec: security retests and register updates (PR #195); evidence text and old labels on the screens (PR #199, NEW-48) | Ajendra; Priyanka | — |
 | — | Done 30 Dec: BNCS answered the decision request; acceptance wording approved and applied (APR-20, NEW-15) | Aryan, Adrika | — |
-| 1 | Append-only supplier and product versions; contract and dictionary versions and evidence state on runs (NEW-50) | Vishal, then Abhishek, Alok | — |
+| — | Done 31 Dec: storage for supplier and product versions, run versions, evidence state, test date and lot (PR #204; NEW-50, NEW-40) | Vishal | — |
+| 1 | Write a version on every supplier and product create, edit, complete and archive; fill versions, links and evidence state on each run (PR #207); demonstration (NEW-50) | Abhishek, Alok; Harish tests | — |
 | 1 | Checks before Ready for Matching (NEW-44, NEW-49); edit that breaks the gate saved as Draft (NEW-46) | Abhishek; Harish tests | — |
-| 1 | Reason codes on findings (NEW-51), then test date, lot and the 90-day rule (NEW-40) | Alok, Vishal, Abhishek; Harish tests | Contract change agreed |
+| 1 | Reason codes on findings (NEW-51), then the API fields for test date and lot, and the 90-day and lot rule (NEW-40) | Alok, Abhishek; Harish tests | Contract change agreed |
 | 2 | Current evaluation required before Accept (NEW-52) | Abhishek; Harish tests | Easier after NEW-50 |
 | 2 | Small checks: NEW-04 and ISSUE-030 end to end; history section with real data (NEW-35) | Harish | — |
 | 2 | Product and UX pack with user guide (ISSUE-021) | Adrika | — |
@@ -236,17 +237,17 @@ BNCS approved the sequence on 23 Dec (APR-41). On 30 Dec it set the end: **one h
 
 ## 9. What each member does next
 
-Updated 30 December 2026 on `main` at `296d2a2`. Everything is due by **3 January 2027**. Work from the top of each cell; details and acceptance checks are in [ISSUES.md](../../ISSUES.md).
+Updated 31 December 2026 on `main` at `25e94b5` (NEW-40, NEW-50 and the runbook; the rest is from 30 December). Everything is due by **3 January 2027**. Work from the top of each cell; details and acceptance checks are in [ISSUES.md](../../ISSUES.md).
 
 | Member | To do now | Waiting for |
 |---|---|---|
 | **Aryan** | Coordinate the one submission and keep the [final status list](handover-index.md#final-status-list) (NEW-53). Review the build PRs the same day, and Vishal's PR #194. Chase missing weekly reports (NEW-08) | Final packs from their owners |
-| **Abhishek** | Checks before Ready for Matching (NEW-44, NEW-49). Edit saved as Draft (NEW-46). Current evaluation before Accept (NEW-52). Write versions on edit (NEW-50) | Version tables from Vishal (NEW-50) |
-| **Vishal** | Append-only supplier and product versions and the new run fields (NEW-50). Then test date and lot (NEW-40) | — |
-| **Alok** | Reason codes (NEW-51). Run records and the APR-46 demonstration (NEW-50). 90-day rule (NEW-40). Final Matching Rules Evaluation Pack (NEW-42) | Data fields from Vishal; the final commit |
+| **Abhishek** | Checks before Ready for Matching (NEW-44, NEW-49). Edit saved as Draft (NEW-46). Current evaluation before Accept (NEW-52). Write versions on create, edit, complete and archive (NEW-50). Test date and lot in the evidence API (NEW-40) | — (version tables are on `main`, PR #204) |
+| **Vishal** | Storage for NEW-50 and NEW-40 is done (PR #204). Check that version links survive a restore (NEW-50). With Harish, describe the demonstration data (DS-32) | Version links on runs (PR #207) |
+| **Alok** | Reason codes (NEW-51). Run records (PR #207) and the APR-46 demonstration (NEW-50). 90-day and lot rule (NEW-40). Final Matching Rules Evaluation Pack (NEW-42) | Test date and lot in the API from Abhishek; the final commit |
 | **Adrika** | Check the approved wording in MVP_FEATURES. Leave dictionary v0.9.2 unchanged (NEW-32). Product and UX pack with user guide (ISSUE-021). Reports for Weeks 5 to 8 | UAT with Harish on the final build |
 | **Priyanka** | Live check of the disposition screen. Show the messages of the new checks and flag expired optional evidence. Check that the built image has no development tools (R8) | API changes from Abhishek |
-| **Harish** | Walk through the [runbook](demo-runbook.md) by hand. Check history, codes, blank origin and certificates on the screens (NEW-35, NEW-04, ISSUE-030). Prepare tests for the new checks | The builds. Then the final regression, UAT record and QA report |
+| **Harish** | Walk through the [runbook](demo-runbook.md) by hand, for cumin seeds and for black pepper. Check history, codes, blank origin and certificates on the screens (NEW-35, NEW-04, ISSUE-030). Prepare tests for the new checks | The builds. Then the final regression, UAT record and QA report |
 | **Ajendra** | Final R8 entry in the remediation register, with target date. Review NEW-44, NEW-49, NEW-50 and NEW-52 | Final scans, risk statement and attestation: the final commit |
 
 If time runs out, finish NEW-50, NEW-44 and NEW-49 first: they are binding conditions or High issues. Report the rest as outstanding.

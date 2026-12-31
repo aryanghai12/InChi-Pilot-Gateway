@@ -39,14 +39,14 @@ BNCS asked for one list with three states. This is the position on 30 December 2
 |---|---|---|---|---|
 | Attribute dictionary v0.9.2 (APR-14, NEW-54): conditionally approved 31 December, not built, not active | No live *Eligible* result, so no accepted match can be shown | Build the four non-grade attributes, switched off, with tests. BNCS verifies the two files and confirms definitions and evidence mappings ([record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §1) | Alok, Vishal, Abhishek | Mohan Das |
 | Grade and grade scheme (APR-14) | Grade cannot be compared | BNCS confirms standard code, edition, amendment, effective date and source | — | Mohan Das |
-| Supplier and product version history (APR-46, NEW-50) | The exact input of an old match cannot be shown after an edit | Build append-only versions; store contract and dictionary versions | Vishal, Abhishek, Alok | Albert |
+| Supplier and product version history (APR-46, NEW-50): storage on `main` (PR #204), not used by the API or by new runs yet | The exact input of an old match cannot be shown after an edit | Write a version on every create, edit, complete and archive (Abhishek). Fill versions, links and evidence state on each run (PR #207, Alok). Demonstrate it, also after a restore | Abhishek, Alok, Vishal | Albert |
 | Checks before Ready for Matching (APR-47, NEW-44, NEW-49) | A Reviewer has to check CR-05 and evidence by hand | Build the check in `complete-review/` and test it | Abhishek, Harish | Albert |
-| Laboratory report age and lot (APR-48, NEW-40) | An old report or another lot is not detected | Store test date and lot; build the rule and codes; test day 90 and 91 | Vishal, Alok | Albert |
+| Laboratory report age and lot (APR-48, NEW-40): test date and lot stored (PR #204), rule not built | An old report or another lot is not detected | Add the two fields to the evidence API (Abhishek). Build the rule and codes (Alok). Test day 90 and 91, another lot and missing evidence (Harish) | Alok, Abhishek, Harish | Albert |
 | Product-type reason codes (APR-42, NEW-51) | The result is right, the code is missing | Add a reason code to each finding | Alok | Albert |
 | Current evaluation before Accept (APR-20, NEW-52) | A match could be accepted on old data | Compare versions before Accept | Abhishek | Albert |
 | Edit that breaks the Ready gate (NEW-46) | The user must correct the edit first | Save the edit and return to Draft | Abhishek | Albert |
 | Matching Rules Evaluation Pack (APR-35, NEW-42) | No final evidence for the rules | Run on the final commit; Harish checks | Alok | Mohan Das |
-| Live demonstration (APR-36, 37) | The journey has not been shown live | Run the [runbook](demo-runbook.md) by hand and record it | Harish, Aryan | Mohan Das |
+| Live demonstration (APR-36, 37) | The journey has not been shown live for either product | Run the [runbook](demo-runbook.md) by hand for cumin seeds and for black pepper, and record it | Harish, Aryan | Mohan Das |
 | UAT and final regression | No acceptance basis | Run both on the final commit | Harish, Adrika | Albert |
 | Product and UX pack, user guide (APR-38, ISSUE-021) | No user documentation | Create `docs/product/` | Adrika | Mohan Das |
 | Final security scans and attestation | The risk statement is unsigned | Scan the final commit | Ajendra | Albert |
@@ -129,7 +129,7 @@ BNCS asked for one list with three states. This is the position on 30 December 2
 | BNCS decision records | [governance README](README.md) | Filed |
 | Last request to BNCS and its answer | [request](../source-documents/InChi_BNCS_Consolidated_Decision_Request_REVISED_2026-12-25.pdf), [response](../source-documents/InChi_BNCS_Consolidated_Decision_Response_FINAL.pdf), [record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) | Filed. No further requests |
 | Final submission to BNCS and its answer | [NEW-32 pack](../source-documents/NEW32_APR14_Attribute_Dictionary_v0.9.2_DRAFT.pdf), [submission](../source-documents/InChi_BNCS_Final_Handover_and_Acceptance_Submission.pdf), [direction](../source-documents/InChi_BNCS_Final_Approval_and_Handover_Direction.pdf), [record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) | Filed 31 December. The ZIP is not in the repository; record its transfer and receipt |
-| Demonstration runbook | [demo-runbook](demo-runbook.md) | Filed; automated rehearsal passed, not yet done by hand |
+| Demonstration runbook | [demo-runbook](demo-runbook.md) | Filed. Covers both products since 31 December. Automated rehearsals passed; not yet done by hand |
 | Known limitations | [known-limitations](known-limitations.md) | Filed; not reviewed by BNCS |
 | Phase 2 backlog | [phase-2-backlog](phase-2-backlog.md) | Filed; proposed |
 | Final report | [final-report](final-report.md) | Interim |

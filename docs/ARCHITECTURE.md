@@ -404,7 +404,7 @@ The full contract and rule table are in [`docs/ai/MATCHING_CONTRACT.md`](ai/MATC
 - **Still open:**
   - structured criteria and declared attributes at the source, (Adrika, Vishal, Priyanka; after APR-14). The approved unit, day, country and category codes are in place (PRs #173, #178, #196); older values are kept and flagged. `target_market` still defaults to the older text `China`, which is flagged;
   - the attribute dictionary (APR-14), conditionally approved on 31 Dec 2026, not built and not active (NEW-54);
-  - the BNCS decisions of 30 Dec 2026 (§9): reason codes, laboratory report age and lot, supplier and product versions, contract and dictionary versions on the run, and a current evaluation before Accept (NEW-40, NEW-50 to NEW-52). The corrections of 23 Dec (APR-15, APR-43) are built, except the tested lot.
+  - the BNCS decisions of 30 Dec 2026 (§9): reason codes, laboratory report age and lot, supplier and product versions, contract and dictionary versions on the run, and a current evaluation before Accept (NEW-40, NEW-50 to NEW-52). For NEW-40 and NEW-50 the storage exists (PR #204); the rest is missing. The corrections of 23 Dec (APR-15, APR-43) are built, except the tested lot.
 
 ---
 
@@ -490,7 +490,7 @@ Recorded by Aryan; last updated **30 Dec 2026** (BNCS response of 30 Dec, below)
 
 **BNCS response of 30 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)).** Decisions that change the design:
 
-- **APR-46, match-run model:** `MatchRun` stays the batch and `MatchResult` the single evaluation that cannot be changed. The full requirement version is kept. References to supplier and product versions are enough only if those versions cannot be overwritten and can still be retrieved. This is not the case today (NEW-50).
+- **APR-46, match-run model:** `MatchRun` stays the batch and `MatchResult` the single evaluation that cannot be changed. The full requirement version is kept. References to supplier and product versions are enough only if those versions cannot be overwritten and can still be retrieved. The version tables exist since 31 Dec (PR #204), but edits and runs do not use them yet (NEW-50).
 - **APR-47, readiness checks:** enforced in the backend before Ready for Matching. CR-05 must be answered; missing, expired or unresolved disputed mandatory evidence blocks (NEW-44, NEW-49).
 - **APR-48, reason codes:** `EVIDENCE_EXPIRED` for a laboratory report older than 90 days, `EVIDENCE_SCOPE_MISMATCH` for another lot (NEW-40).
 - **APR-20, acceptance wording:** product type keeps two codes, `PRODUCT_TYPE_MISSING` and `PRODUCT_TYPE_MISMATCH` (NEW-51), and Accept needs a current evaluation when material inputs or rules have changed (NEW-52).

@@ -213,7 +213,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 **Description (as raised on 23 Dec, before the fix).** The latest confirmed failure of an evidence item applied to every requirement that asks for that evidence type. A failure confirmed for one buyer's need can therefore make the supplier `NOT_ELIGIBLE` for another. BNCS amended the rule on 23 Dec: it applies to the specific evidence record, the relevant supplier or product, the tested lot where applicable, the validity period, and the requirements that rely on that evidence.
 
-**Fix.** Store the scope with the confirmation, apply it only where it matches, and show the scope to the Reviewer before confirming. The tested lot depends on NEW-40.
+**Fix.** Store the scope with the confirmation, apply it only where it matches, and show the scope to the Reviewer before confirming. The model has the tested lot since PR #204; the API does not fill it yet (NEW-40).
 
 **BNCS clarification (Mohan Das, 25 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)).** (1) With several documents of one type, a document with a confirmed failure in scope cannot satisfy the criterion; the result is FAIL only when every one has such a failure, and otherwise UNKNOWN if none satisfies it. Built in PR #185. (2) The failure stays with the evidence record after expiry or a date correction; a renewed document is a new record. PR #182 was corrected before it merged: a date change no longer ends the failure. (3) Each confirmation applies to the one requirement the Reviewer names.
 
@@ -321,13 +321,11 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 **Status:** Partly resolved in PR #204 (31 Dec 2026). A binding condition of BNCS (APR-46). Built: the version tables, the run and result fields, the guards and PostgreSQL triggers, and one version row for each existing supplier and product. Remaining: Abhishek calls `record()` on every supplier and product create, edit, complete and archive; the persister (`matching/services/persister.py`, Alok with Abhishek) fills the contract version, both snapshots and the evidence state; Alok's demonstration and Albert's verification.
 **Labels:** `database` `M6` `M10` `severity:high` `owner:vishal` · **Co-owners:** Abhishek (write a version on edit), Alok (run records, demonstration) · **Verifier:** Albert (BNCS) · **Tester:** Harish · **Refs:** APR-46, M6-AC6, RSK-18, [record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §3
 
-**Description.** BNCS accepts references to supplier and product versions only if those versions cannot be overwritten and stay retrievable. On `main` this holds for buyer requirements (`BuyerRequirementVersion`), but not here:
-- `Supplier` and `Product` hold one row with a version number. An edit overwrites the content, so a match result points to a version that no longer exists.
-- `MatchRun` stores the rules version, but no contract version and no dictionary version.
-- Findings contain the evidence conditions used, but the run does not keep the full state of each evidence record.
-- `MatchRun` and `MatchResult` have no guard against a later change in the model. No API changes them; dispositions do have a guard.
+**Description.** BNCS accepts references to supplier and product versions only if those versions cannot be overwritten and stay retrievable. PR #204 added the storage: `SupplierVersion`, `ProductVersion`, the contract and dictionary versions on `MatchRun`, the version links and evidence state on `MatchResult`, and the guards against later changes. On `main` two parts are still missing:
+- The API does not write a version row when a supplier or product is created, edited, completed or archived. Only the migration and `seed_demo` do. The content before such an edit can still be lost.
+- Runs do not fill the new fields yet, so a result has no link to the exact supplier, product and evidence state (PR #207, open).
 
-**Fix.** Follow the pattern of `BuyerRequirementVersion`: append-only versions for suppliers and products, written in the same transaction as each edit. Add the contract version, a dictionary version (empty until one is approved) and the evidence state to the run or result. Old rows stay marked as not recorded; do not invent their content.
+**Fix.** Storage: done (PR #204). Still to do: write the version row in the same transaction as each create, edit, complete and archive, and fill the contract version, dictionary version (empty until one is active), version links and evidence state on every new run. Old rows stay marked as not recorded; do not invent their content.
 
 **Acceptance**
 - [ ] After an edit or archive, an old result still shows the exact supplier, product and evidence it used.
@@ -338,12 +336,12 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ---
 
-### [Medium] NEW-40: Laboratory reports have no test date, lot number or 90-day limit
+### [Medium] NEW-40: The 90-day and lot rule for laboratory reports is not built
 
 **Status:** Partly resolved in PR #204 (31 Dec 2026): the test date and lot are stored, and the model limits a confirmed failure to its lot. Remaining: the API fields (Abhishek), and the 90-day and lot rule with its codes and tests (Alok, Harish). **The rule and its codes are decided** (APR-45 on 23 Dec; APR-48 on 30 Dec). **Final codes, 31 Dec ([record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §2):** missing `MISSING_EVIDENCE`, expired `EVIDENCE_EXPIRED`, wrong lot **or subject** `EVIDENCE_SCOPE_MISMATCH`; day 0 to 90; a future test date is invalid. Which commodity attributes need a laboratory report still needs BNCS confirmation (APR-14): do not activate any.
 **Labels:** `database` `M6` `severity:medium` `owner:vishal` · **Co-owners:** Alok (rule), Adrika (wording) · **Tester:** Harish · **Refs:** APR-45, D-29, NEW-32
 
-**Description.** A laboratory report counts for 90 calendar days from its test date, for the tested lot only, measured to the **matching evaluation date**. An older report gives Unknown with `EVIDENCE_EXPIRED`, a different lot gives Unknown with `EVIDENCE_SCOPE_MISMATCH`, and missing evidence keeps its own code (APR-48, which replaces the `MISSING_EVIDENCE` code of APR-45). At the readiness check, the age is measured to the date of that check. The submission date is audit data only. Evidence stores neither a test date nor a lot number.
+**Description.** A laboratory report counts for 90 calendar days from its test date, for the tested lot only, measured to the **matching evaluation date**. An older report gives Unknown with `EVIDENCE_EXPIRED`, a different lot gives Unknown with `EVIDENCE_SCOPE_MISMATCH`, and missing evidence keeps its own code (APR-48, which replaces the `MISSING_EVIDENCE` code of APR-45). At the readiness check, the age is measured to the date of that check. The submission date is audit data only. The test date and lot are stored since PR #204, but the evidence API does not accept or return them, and the engine does not check them.
 
 **Acceptance**
 - [x] Test date and lot number stored; migration with an impact note ([note](docs/data/NEW-50-NEW-40-migration-impact.md)).
@@ -400,7 +398,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Done on 26 Dec:** certificate storage and category codes recorded; the dashboard and matching always pick the same latest review, also on a tie (PR #198).
 
-**To do now, by 3 January:** NEW-50 first, then NEW-40. PR #194 (your Week 9 report) is open and needs a review. The seed size (3 suppliers, 6 products, 3 requirements, 7 runs) meets v2.2 §3.2; M11-AC3 asks for more, which is a wording conflict for BNCS (DS-32), not a defect. It was not in the request that was sent, so it goes into the final status list.
+**To do now, by 3 January:** your storage for NEW-50 and NEW-40 is on `main` (PR #204). Support Abhishek and Alok with the remaining parts, and check that the version links survive a backup and restore. PR #194 (your Week 9 report) is open and needs a review. **Demonstration data (DS-32, decided 31 Dec):** BNCS set no quota, so keep the 3 suppliers, 6 products, 3 requirements and 7 runs. With Harish, write down their size, version, origin and coverage, and the cases not covered.
 
 ---
 
@@ -528,7 +526,7 @@ No open issue as primary owner (ISSUE-045 closed 26 Dec).
 
 **To do now, no blocker:**
 - Check the dashboard history section with real history data, and update the M9 row in `docs/qa/traceability.md`. It still records the screen as FAIL, from before PR #193 (NEW-35).
-- Walk through the [runbook](docs/governance/demo-runbook.md) by hand on the screens and report defects.
+- Walk through the [runbook](docs/governance/demo-runbook.md) by hand on the screens, once for cumin seeds and once for black pepper, and report defects.
 - Check approved codes, a blank origin and a product certificate end to end on the screens (NEW-04, ISSUE-030).
 - Update the AC-07 and AC-08 rows in `traceability.md`: BNCS decided the rule on 30 Dec (APR-47), and it waits for the build (NEW-44, NEW-49), not for a decision. In the M5 row, NEW-46 is no longer a separate decision.
 

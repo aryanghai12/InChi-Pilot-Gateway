@@ -41,7 +41,8 @@ This is the shared instruction manual for every team member and every AI coding 
 **Current repository state (re-verified 30 December 2026 on `main` at `296d2a2`; see [`ISSUES.md`](ISSUES.md)).** The approved programme ended on 18 December. BNCS allows only completion, verification and handover until **3 January 2027** (D-30). Application code runs as four Docker Compose services (`db`, `matching`, `backend`, `frontend`). Do not describe planned features as implemented, and do not rebuild what is listed as live.
 - **Live (API and UI):** `accounts` (M1: session auth, CSRF with `csrf_failed`, failed-login throttling shared by all workers, three roles, `policy.py`, `create_platform_admin`, user reactivation), `registry` (M2–M3, with product type, price unit, evidence verification and Reviewer-confirmed evidence failure), `readiness` (M4), `demand` (M5, transitions only through `mark-ready/` and `close/`), `matching` (M6–M7: runs, candidates left out with reasons, authorised retry, Reviewer dispositions), dashboard (M9) and audit history (M10, append-only with a DB trigger). `seed_demo` is in `backend/`. `docs/api/openapi.yaml` is the only schema file.
 - **Engine:** Baseline v2.2 deterministic rules, **contract `0.5.0`, rules `v2.2-rules-r5`** (PRs #165, #185, #186), including the product-type exact-match gate, the APR-43 evidence rule and a separate assurance level. Django authenticates to the engine with `X-Engine-Token` (TD-13). The semantic module is removed.
-- **Not built, approved by BNCS on 30 Dec:** the checks before Ready for Matching (NEW-44, NEW-49; APR-47); append-only supplier and product versions (NEW-50; APR-46); laboratory report age, lot and codes (NEW-40; APR-48); product-type reason codes (NEW-51); a current evaluation before Accept (NEW-52). Also not built: saving a gate-breaking edit as Draft (NEW-46).
+- **Not built, approved by BNCS on 30 Dec:** the checks before Ready for Matching (NEW-44, NEW-49; APR-47); product-type reason codes (NEW-51); a current evaluation before Accept (NEW-52). Also not built: saving a gate-breaking edit as Draft (NEW-46).
+- **Partly built (storage only, PR #204, 31 Dec):** append-only supplier and product versions and run versions (NEW-50; APR-46): the API does not write a version on edit, and runs do not fill the fields. Laboratory report test date and lot (NEW-40; APR-48): no API fields, rule or codes yet.
 - **Not built, conditionally approved on 31 Dec:** the non-grade dictionary attributes (NEW-54; D-29, APR-14). **Phase 2:** any opportunities API (M8). Readiness history on the dashboard is built (PRs #189, #193); archived products must still be left out of its counts (NEW-35, APR-49).
 - **`database/`** is an early prototype, kept as a project record (TD-14). The application does not use it. Make schema changes in `backend/`.
 - **Not shown yet:** a live demonstration, UAT, and a PostgreSQL and Compose regression on a fixed final commit.
@@ -564,7 +565,7 @@ schema requests, security items for Ajendra, next step.
 
 **Must not decide alone.** Field meanings, required-ness or allowed values (Adrika and BNCS), or adding a database engine, another extension, a search service or a data platform. Do not use real or scraped data. Do not edit applied migrations; add new ones.
 
-**Evidence before done.** Migrations run cleanly on an empty database. The seed reaches ≥15 suppliers, ≥30 products and ≥10 requirements, all synthetic. Constraints are tested. Each dashboard query is reconciled with Harish. Restore has been demonstrated.
+**Evidence before done.** Migrations run cleanly on an empty database. The seed data is synthetic, and its size, version, origin, coverage and uncovered cases are written down (no numerical quota; BNCS, 31 Dec 2026, DS-32). Constraints are tested. Each dashboard query is reconciled with Harish. Restore has been demonstrated.
 
 **Definition of Done.** Shared DoD, plus: every migration has a migration-impact note reviewed by Abhishek, Alok, Harish and Ajendra (manual §6), and the data dictionary is updated.
 
@@ -594,8 +595,8 @@ Do the following:
    The only extension is pgvector, enabled by a Django migration; embeddings use the
    pgvector Django field, and the vector dimension comes from the D-11 model decision
    (TBD) — never guess one.
-5. Seed data must be synthetic and clearly fake; target ≥15 suppliers, ≥30 products,
-   ≥10 requirements, including edge cases (missing data, duplicates, ineligible items).
+5. Seed data must be synthetic and clearly fake. No numerical quota (BNCS, DS-32): record its
+   size, version, origin and coverage, and name the edge cases it does not cover.
 6. Write a migration-impact note listing affected APIs, matching inputs and tests.
 7. Run `manage.py makemigrations --check`, `manage.py migrate` on an empty database and
    `manage.py seed_demo`, and report actual results.

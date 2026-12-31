@@ -107,7 +107,7 @@ The Build Manual identifies 13 build risks and mandates specific guardrails for 
 | 10 | **Late QA** | Acceptance criteria and tests start in Week 1 and grow with every integrated feature. | Traceable test strategy from Week 1 (Harish); test coverage required per PR (AGENTS.md §B rule 6); M11-AC2 traceability matrix. |
 | 11 | **Weak documentation** | Update handover artefacts continuously; do not reconstruct them in Week 8. | Mandatory continuous documentation per workstream (§7, M11); five explicit document types updated weekly; six handover packs (§10). |
 | 12 | **Blocked work** | Escalate after 24 hours with the dependency owner and decision required clearly named. | 24-hour blocker escalation rule in team channel tagging Aryan and dependency owner (AGENTS.md §B rule 14); stand-up reporting. |
-| 13 | **Prototype treated as production** | Use synthetic data, non-production environments and explicit limitation statements. | Strictly synthetic seed data (≥15 suppliers, ≥30 products, ≥10 requirements); local Compose reference environment; honest limitations register (§2, M11-AC5). |
+| 13 | **Prototype treated as production** | Use synthetic data, non-production environments and explicit limitation statements. | Strictly synthetic seed data, described and without a numerical quota (DS-32); local Compose reference environment; honest limitations register (§2, M11-AC5). |
 
 **Governance rules explicitly enforced [SRC §6, §8, §11]:**
 - **Integrated product demonstration every Friday:** 90-minute Sprint Review and live demonstration against the stated weekly exit focus.
@@ -233,7 +233,7 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 |---|---|
 | M3-AC1 | A product cannot be saved without a link to an existing supplier the user may access. |
 | M3-AC2 | Numeric fields need an explicit unit or currency. Unknown values are stored and shown as unknown, never as zero or a default. |
-| M3-AC3 | Product search and filters work on the seed dataset (≥30 products). |
+| M3-AC3 | Product search and filters work on the synthetic seed dataset (no numerical quota, DS-32). |
 | M3-AC4 | Mandarin-ready fields show their translation status. Unreviewed text is never labelled as verified. |
 | M3-AC5 | Material product changes write audit events. |
 
@@ -323,7 +323,7 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 | M6-AC3 | Each evaluated candidate shows PASS, FAIL or UNKNOWN for every mandatory criterion, the overall result, the reasons and the supplier's readiness status. Preferences are shown only for `ELIGIBLE` candidates, as MET, NOT_MET or UNKNOWN and "Met X of Y". They never change the result or the order. No score, rank or percentage is shown. |
 | M6-AC4 | Zero eligible candidates is shown honestly. Other candidates are never promoted to fill the list. |
 | M6-AC5 | **(BNCS, D-21 and D-26; confirmed 30 Dec 2026.)** When the engine cannot complete deterministic rule evaluation, the system (1) marks the run `Failed`; (2) preserves the exact input and rules versions; (3) records an audit event with an error reference; (4) shows a safe failure message; and (5) permits an authorised retry. It must not produce a partial or other eligibility result, bypass a mandatory rule, use a fallback or alternative engine, or record a disposition. |
-| M6-AC6 | **Traceability (APR-46).** `MatchRun` is the batch and each `MatchResult` is one immutable evaluation, with distinct IDs. Kept: the exact requirement, supplier, product and evidence state; the dictionary, contract and rules versions; timestamps, findings, explanations and disposition history. The full requirement version is stored. References to supplier and product versions are enough only if those versions cannot be overwritten and stay retrievable. Updates, archiving and a database restore do not change historical results. A retry creates a new record and audit event; the failed one stays unchanged. Completed independent evaluations stay intact, and the batch status discloses failures. *Partly built: NEW-50.* |
+| M6-AC6 | **Traceability (APR-46).** `MatchRun` is the batch and each `MatchResult` is one immutable evaluation, with distinct IDs. Kept: the exact requirement, supplier, product and evidence state; the dictionary, contract and rules versions; timestamps, findings, explanations and disposition history. The full requirement version is stored. References to supplier and product versions are enough only if those versions cannot be overwritten and stay retrievable. Updates, archiving and a database restore do not change historical results. A retry creates a new record and audit event; the failed one stays unchanged. Completed independent evaluations stay intact, and the batch status discloses failures. *Partly built: storage since PR #204; edits and runs do not fill it yet (NEW-50).* |
 | M6-AC7 | **Evaluation evidence.** For each case the evidence records: criterion ID and rule version; the approved expected value or range, vocabulary, operator, unit, precision and tolerance where applicable; the synthetic input and evidence state; the expected finding and overall result; the observed result; and the test reference. No unapproved tolerance, conversion or scoring is introduced. |
 
 ### M7 — Human review and disposition
@@ -404,7 +404,7 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 
 | | |
 |---|---|
-| **What** | Threat model, data classification, access-control matrix, secrets handling, dependency and configuration checks, negative tests, remediation register (Ajendra). Test strategy, traceability, automated regression, UAT, QA report (Harish). Containerised local setup, synthetic seed data (≥15 suppliers, ≥30 products, ≥10 requirements), demo runbook, six complete handover packs (all owners, coordinated by Aryan). |
+| **What** | Threat model, data classification, access-control matrix, secrets handling, dependency and configuration checks, negative tests, remediation register (Ajendra). Test strategy, traceability, automated regression, UAT, QA report (Harish). Containerised local setup, synthetic seed data (no numerical quota, DS-32), demo runbook, six complete handover packs (all owners, coordinated by Aryan). |
 | **Why** | Component 4 [SRC]. Seed volumes come from the internship brief's success metrics [SRC]. Handover packs and demo script come from Build Manual §10 [SRC]. |
 | **Owner** | Ajendra (security pack), Harish (QA and UAT pack), Alok (AI evaluation pack), Adrika (product and UX pack), Abhishek (backend technical handover), Priyanka (frontend technical handover), Vishal (data pack), Aryan (governance pack, demo runbook and handover index). |
 | **Depends on** | M1 to M10 complete; all workstream documentation current. |
@@ -524,7 +524,7 @@ Requirements-level only. Vishal owns the physical schema, migrations and data di
 | ReadinessAssessment | many → 1 Supplier; uses one QuestionSet version; 1 → many answers and review records | Completeness, status and outcome kept separate. |
 | BuyerRequirement | versioned; 1 → many Criterion; 1 → many MatchRun | Buyer organisation stored as fields (D-13). |
 | Criterion | belongs to a BuyerRequirement version | Type `mandatory` or `preference`. References an approved criterion definition. |
-| Rules and contract version | recorded with each MatchRun | Versioned rules, no weights. The contract and dictionary versions are not stored yet (NEW-50). |
+| Rules and contract version | recorded with each MatchRun | Versioned rules, no weights. The fields for the contract and dictionary versions exist (PR #204); runs do not fill them yet (NEW-50). |
 | MatchRun | many → 1 BuyerRequirement version; 1 → many MatchResult | The batch: status, engine, rules version, actor, timestamps, candidates left out. |
 | MatchResult | many → 1 MatchRun; references Product and Supplier | One immutable evaluation: findings per criterion, result, preferences, explanation, warnings. |
 | MatchDisposition | many → 1 MatchResult (history kept) | Outcome, reason, actor, time. |
@@ -542,7 +542,7 @@ Wording approved by BNCS on 30 December 2026 (APR-20, [30 Dec record](governance
 2. **Prefilter.** Leave out inactive suppliers, products and categories, and products without the required latest Review Complete assessment. Record the reason. An excluded candidate gets no result. **A candidate is never left out only because its product type is missing, invalid or different.**
 3. **Product type.** Exact match, always mandatory. Missing gives `PRODUCT_TYPE_MISSING`; invalid or different gives `PRODUCT_TYPE_MISMATCH`; both are FAIL and `NOT_ELIGIBLE`. This is the definitive APR-42 rule. *The rule is built; the two codes are not (NEW-51).*
 4. **Mandatory rules.** Evaluate the approved criteria. A comparable contradiction may FAIL where the approved rule says so. Missing, invalid, expired or non-comparable information is UNKNOWN, unless a Reviewer confirmed a failure in scope (M6-AC1).
-5. **Laboratory evidence.** Older than 90 calendar days, counted from the test date to the evaluation date: `EVIDENCE_EXPIRED`. A different tested lot: `EVIDENCE_SCOPE_MISMATCH`. Both are UNKNOWN. Missing evidence keeps its own code. *Not built (NEW-40).*
+5. **Laboratory evidence.** Older than 90 calendar days, counted from the test date to the evaluation date: `EVIDENCE_EXPIRED`. A different tested lot: `EVIDENCE_SCOPE_MISMATCH`. Both are UNKNOWN. Missing evidence keeps its own code. *Test date and lot are stored (PR #204); the rule is not built (NEW-40).*
 6. **Result.** Any mandatory FAIL gives `NOT_ELIGIBLE`; otherwise any UNKNOWN gives `INFORMATION_REQUIRED`; all PASS gives `ELIGIBLE`.
 7. **Preferences.** For `ELIGIBLE` candidates only: MET, NOT_MET or UNKNOWN, and "Met X of Y". They never affect the result or the order.
 8. **Order.** `ELIGIBLE`, `INFORMATION_REQUIRED`, `NOT_ELIGIBLE`; within each group by supplier ID, then candidate ID. No scores, ranks or percentages.

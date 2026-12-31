@@ -30,7 +30,8 @@ On 30 December BNCS answered the last decision request. Completion and handover 
 ## What is missing
 
 - **Live Eligible results.** They need active dictionary attributes. BNCS approved the dictionary with conditions on 31 December (APR-14); the attributes are not built (NEW-54).
-- **Changes approved on 30 December, not built yet:** version history of suppliers and products (NEW-50), checks before Ready for Matching (NEW-44, NEW-49), laboratory report age and lot (NEW-40), product-type codes (NEW-51), and a current evaluation before Accept (NEW-52).
+- **Changes approved on 30 December, partly built:** version history of suppliers and products (NEW-50) and laboratory report age and lot (NEW-40). The database can store them (PR #204), but the application does not use them yet.
+- **Changes approved on 30 December, not built yet:** checks before Ready for Matching (NEW-44, NEW-49), product-type codes (NEW-51), and a current evaluation before Accept (NEW-52).
 - **Decided on 31 December ([record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)):** readiness counts leave out archived products (NEW-35, not built), and the synthetic data needs a written description, not more records (DS-32).
 - **Evidence:** live demonstration by hand, UAT, the final regression and the final security scans.
 - **Documents:** the Product and UX pack with the user guide, the final evaluation pack, the final security and QA reports.
