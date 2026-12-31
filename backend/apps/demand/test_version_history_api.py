@@ -189,6 +189,61 @@ class VersionHistoryApiTests(DemandApiBase):
         )
         self.assertEqual(edited["requirement_status"], "draft")
 
+    def test_gate_breaking_edit_saves_as_draft_keeps_history_and_blocks_matching(self):
+        """NEW-46: an edit that fails the Ready gate saves as Draft, keeps v1, writes audit, and blocks matching."""
+        cases = (
+            ("blank delivery location", {"delivery_location": ""}),
+            ("blank specifications", {"product_specifications": "   "}),
+            ("cleared quantity", {"quantity_value": None}),
+            ("inactive category", {"product_category": "Chemicals"}),
+            (
+                "missing evidence assurance level",
+                {"required_evidence": [{"document_name": "Lab report"}]},
+            ),
+        )
+        for case_name, payload in cases:
+            with self.subTest(case=case_name):
+                requirement = self.ready(
+                    delivery_location="Shanghai, China",
+                    product_specifications="Whole dried cumin seeds",
+                )
+                edited = self.patch(requirement, payload)
+                self.assertEqual(edited["requirement_status"], "draft")
+                self.assertFalse(edited["matching_ready"])
+                self.assertEqual(edited["completeness_status"], "Incomplete")
+                self.assertEqual(edited["version"], 2)
+
+                self.assertEqual(
+                    self.statuses(requirement),
+                    [(1, "ready_for_matching"), (2, "draft")],
+                )
+                v1 = BuyerRequirementVersion.objects.get(
+                    requirement=requirement["id"], version=1
+                )
+                self.assertEqual(v1.content["delivery_location"], "Shanghai, China")
+
+                event = AuditEvent.objects.get(
+                    object_id=requirement["id"], action="update"
+                )
+                self.assertEqual(event.actor, self.analyst)
+                self.assertTrue(event.timestamp)
+                self.assertEqual(
+                    event.changes["requirement_status"],
+                    {"before": "ready_for_matching", "after": "draft"},
+                )
+
+                mark_ready = self.client.post(
+                    f"{REQUIREMENTS}{requirement['id']}/mark-ready/", {}, format="json"
+                )
+                self.assertEqual(mark_ready.status_code, 400)
+
+                match_run = self.client.post(
+                    "/api/v1/matching/runs/",
+                    {"requirement_id": requirement["id"]},
+                    format="json",
+                )
+                self.assertEqual(match_run.status_code, 400)
+
     def test_failed_version_write_rolls_the_change_back(self):
         requirement = self.ready()
         url = f"{REQUIREMENTS}{requirement['id']}/"

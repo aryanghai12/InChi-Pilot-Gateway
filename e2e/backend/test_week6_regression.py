@@ -97,6 +97,7 @@ def real_login(user):
 
 def answers():
     data = {key: {"response": "Synthetic response"} for key in MANDATORY}
+    data["CR-05"] = {"response": "None"}
     data["CR-18"] = {"response": "Confirmed", "is_limitation_declared": True}
     return data
 

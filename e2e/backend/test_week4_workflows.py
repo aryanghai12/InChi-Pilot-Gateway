@@ -56,6 +56,7 @@ def records(settings):
         {
             "CR-02": {"response": "MANUFACTURER"},
             "CR-04": {"response": "0123456789"},
+            "CR-05": {"response": "None"},
             "CR-06": {"response": str(product.pk)},
             "CR-07": {"response": "ENG_COMPONENT"},
             "CR-08": {"response": "Yes"},

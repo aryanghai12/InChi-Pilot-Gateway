@@ -253,7 +253,7 @@ describe("Readiness Reviewer decision request bodies", () => {
     const openBtn = await screen.findByRole("button", { name: "Open Assessment" });
     fireEvent.click(openBtn);
 
-    expect(await screen.findByText("Evidence Warnings (Non-blocking)")).toBeDefined();
+    expect(await screen.findByText("Evidence Warnings")).toBeDefined();
     expect(
       await screen.findByText(/CR-13 — Optional Lab Report — Document is expired/i)
     ).toBeDefined();

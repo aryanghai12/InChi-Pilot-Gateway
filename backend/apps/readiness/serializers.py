@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.readiness.models import (
@@ -5,8 +6,44 @@ from apps.readiness.models import (
     ReadinessAssessment,
     ReadinessOutcome,
 )
+from apps.readiness.services import evidence_warnings_for_assessment
 from apps.registry.models import EvidenceSubjectType
 from config.exceptions import ensure_version_current
+
+
+class ReadinessEvidenceWarningSerializer(serializers.Serializer):
+    """
+    Expired/discrepant warning for linked readiness evidence (APR-47).
+
+    A warning never blocks by itself; ``message`` says when the CR-14 gate blocks on the record.
+    """
+
+    assessment_evidence_id = serializers.UUIDField(read_only=True)
+    criterion_id = serializers.CharField(read_only=True)
+    document_name = serializers.CharField(read_only=True)
+    flag = serializers.CharField(read_only=True)
+    mandatory = serializers.BooleanField(
+        allow_null=True,
+        read_only=True,
+        help_text=(
+            "False when explicitly optional under Baseline v2.2 (CR-01, CR-05); "
+            "null when mandatory applicability remains undetermined pending APR-14."
+        ),
+    )
+    mandatory_status = serializers.ChoiceField(
+        choices=(
+            ("optional", "Explicitly optional"),
+            (
+                "undetermined_pending_apr14",
+                "Mandatory applicability undetermined pending APR-14",
+            ),
+        ),
+        read_only=True,
+        help_text=(
+            "Distinguishes explicitly optional evidence from unmapped evidence awaiting APR-14."
+        ),
+    )
+    message = serializers.CharField(read_only=True)
 
 
 class AssessmentEvidenceSerializer(serializers.ModelSerializer):
@@ -133,6 +170,12 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
     )
     completeness = serializers.SerializerMethodField()
     evidence_items = AssessmentEvidenceSerializer(many=True, read_only=True)
+    evidence_warnings = serializers.SerializerMethodField(
+        help_text=(
+            "Flags for expired or discrepant linked evidence (APR-47). A flag does not block by "
+            "itself; the message says when the CR-14 gate blocks Ready for Matching on it."
+        )
+    )
     linked_product_details = serializers.SerializerMethodField()
 
     class Meta:
@@ -160,6 +203,7 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
             "version",
             "completeness",
             "evidence_items",
+            "evidence_warnings",
             "created_by",
             "created_at",
             "updated_at",
@@ -178,10 +222,15 @@ class ReadinessAssessmentSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "evidence_items",
+            "evidence_warnings",
         )
 
     def get_completeness(self, obj) -> int:
         return obj.calculate_completion_percentage()
+
+    @extend_schema_field(ReadinessEvidenceWarningSerializer(many=True))
+    def get_evidence_warnings(self, obj) -> list[dict]:
+        return evidence_warnings_for_assessment(obj)
 
     def get_linked_product_details(self, obj) -> list[dict]:
         return [

@@ -78,7 +78,10 @@ _RUN_RESPONSES = {
     ),
     404: OpenApiResponse(description="not_found: unknown requirement or run."),
     409: OpenApiResponse(
-        description="conflict: the requirement version changed since the user loaded it."
+        description=(
+            "conflict: the requirement version changed since the user loaded it, or a supplier or "
+            "product changed while matching was running. No run is saved."
+        )
     ),
 }
 

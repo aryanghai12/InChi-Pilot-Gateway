@@ -1306,7 +1306,7 @@ export default function ReadinessPage() {
                     activeAssessment.evidence_warnings.length > 0 && (
                       <div className={`${styles.bannerBox} ${styles.bannerWarning}`} role="status">
                         <div className={styles.bannerTitle}>
-                          Evidence Warnings (Non-blocking)
+                          Evidence Warnings
                         </div>
                         <ul style={{ margin: 0, paddingLeft: "1.1rem", fontSize: "0.8125rem" }}>
                           {activeAssessment.evidence_warnings.map((w, idx) => {

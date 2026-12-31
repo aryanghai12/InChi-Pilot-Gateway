@@ -58,6 +58,7 @@ class ReadinessApiBase(TestCase):
 
     def make_assessment(self, state=WorkflowState.DRAFT, **kwargs):
         answers = {key: {"response": "Synthetic response"} for key in MANDATORY}
+        answers["CR-05"] = {"response": "None"}
         answers["CR-18"] = {"response": "Confirmed"}
         assessment = ReadinessAssessment.objects.create(
             supplier=self.supplier,
