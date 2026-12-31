@@ -55,7 +55,13 @@ const REASON_CODE_LABELS: Record<string, string> = {
   UNIT_MISMATCH: "Unit mismatch",
 };
 
-function formatRuleLabel(rule: string | undefined, criterionKey: string | undefined, index: number): string {
+function formatRuleLabel(
+  rule: string | undefined,
+  criterionKey: string | undefined,
+  reasonCode: string | null | undefined,
+  index: number
+): string {
+  if (reasonCode && REASON_CODE_LABELS[reasonCode]) return REASON_CODE_LABELS[reasonCode];
   if (rule === "PRODUCT_TYPE") return "Product type";
   if (rule && REASON_CODE_LABELS[rule]) return REASON_CODE_LABELS[rule];
   return rule || criterionKey || `Criterion ${index + 1}`;
@@ -99,7 +105,7 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
     const eligibility = mapEligibility(r.eligibility_result);
     const criteria: CriterionEvaluation[] = (r.mandatory_findings || []).map((f, idx) => ({
       criterion_key: f.criterion_key || f.rule || `CRIT-${idx + 1}`,
-      criterion_name: formatRuleLabel(f.rule, f.criterion_key, idx),
+      criterion_name: formatRuleLabel(f.rule, f.criterion_key, f.reason_code, idx),
       outcome: mapCriterionOutcome(f.outcome),
       required_value: f.rule || "Mandatory rule",
       declared_value: f.outcome,
