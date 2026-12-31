@@ -62,7 +62,7 @@ class MatchResultRecord:
     assessment_version: int | None
     readiness_outcome: str | None
     eligibility_result: str
-    mandatory_findings: tuple[dict[str, str], ...]
+    mandatory_findings: tuple[dict[str, str | None], ...]
     preferences_evaluated: bool
     preference_findings: tuple[dict[str, str], ...]
     preferences_met: int
@@ -123,6 +123,7 @@ def _result(item) -> MatchResultRecord:
                 "rule": f.rule,
                 "criterion_key": f.criterion_key,
                 "outcome": f.outcome,
+                "reason_code": f.reason_code,
                 "detail": f.detail,
             }
             for f in item.mandatory_findings

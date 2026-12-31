@@ -32,7 +32,8 @@ from enum import Enum
 #        (NEW-29). Finalised after PR #130 merged, as v1.3-C8 requires.
 # 0.5.0: product_type_code on the requirement and the candidate (BNCS Q5, Mohan Das
 #        review comments, December 2026).
-CONTRACT_VERSION = "0.5.0"
+# 0.6.0: optional reason_code on mandatory_findings (NEW-51, APR-20 A7, 30 Dec 2026).
+CONTRACT_VERSION = "0.6.0"
 
 # Version of the deterministic rule set implemented in services/eligibility.py and
 # services/preferences.py (Baseline v2.2 §9.2–§9.4). Bump whenever a rule's
@@ -45,8 +46,9 @@ CONTRACT_VERSION = "0.5.0"
 # clarification 1, BNCS, 25 Dec 2026). The contract is unchanged (0.5.0). r5: an evidence
 # criterion that permits a declaration but states no `verification` has no assurance level,
 # so it is Unknown; before r5 it was read as "presence" (APR-15, BNCS, 23 Dec 2026; NEW-34).
-# The contract is unchanged (0.5.0).
-RULES_VERSION = "v2.2-rules-r5"
+# The contract is unchanged (0.5.0). r6: product-type failures emit reason codes
+# PRODUCT_TYPE_MISSING and PRODUCT_TYPE_MISMATCH (NEW-51, APR-20 A7, 30 Dec 2026).
+RULES_VERSION = "v2.2-rules-r6"
 
 SERVICE_NAME = "inchi-ai-matching"
 
@@ -222,6 +224,10 @@ PRODUCT_TYPE_CODES_BY_CATEGORY: dict[str, frozenset[str]] = {
     "AGRICULTURE_FOOD": frozenset({"CUMIN_SEEDS", "BLACK_PEPPER"}),
 }
 PRODUCT_TYPE_CODE_KEY = "product_type_code"
+
+# NEW-51 / APR-20 A7 (BNCS, 30 Dec 2026): finding reason codes for product type failures.
+REASON_PRODUCT_TYPE_MISSING = "PRODUCT_TYPE_MISSING"
+REASON_PRODUCT_TYPE_MISMATCH = "PRODUCT_TYPE_MISMATCH"
 
 
 # Operator emitted by Django for criteria recorded as free text. No rule can

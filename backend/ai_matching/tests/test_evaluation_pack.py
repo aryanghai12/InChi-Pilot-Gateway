@@ -379,10 +379,13 @@ class ProductTypeCases(unittest.TestCase):
             ("BLACK_PEPPER", "CUMIN_SEEDS"),
         ):
             with self.subTest(wanted=wanted, offered=offered):
-                result = only([supplier(1, offered)], buyer(wanted))
+                response = run([supplier(1, offered)], buyer(wanted))
+                self.assertEqual(response.not_included, [])
+                [result] = response.results
                 self.assertEqual(result.eligibility_result, NOT_ELIGIBLE)
                 finding = self.product_type_finding(result)
                 self.assertEqual(finding.outcome, FAIL)
+                self.assertEqual(finding.reason_code, "PRODUCT_TYPE_MISMATCH")
                 self.assertEqual(finding.criterion_key, "product_type_code")
                 self.assertIn(offered, finding.detail)
                 self.assertIn(wanted, finding.detail)
@@ -394,17 +397,29 @@ class ProductTypeCases(unittest.TestCase):
 
     def test_ev18_missing_or_unrecognised_product_type_is_fail_never_unknown(self):
         """BNCS exception to "missing = Unknown": missing or unrecognised is FAIL, so NOT_ELIGIBLE."""
-        for value in ("", "   ", "CUMIN", "cumin_seeds", "Black Pepper"):
+        for value, expected_reason in (
+            ("", "PRODUCT_TYPE_MISSING"),
+            ("   ", "PRODUCT_TYPE_MISSING"),
+            ("CUMIN", "PRODUCT_TYPE_MISMATCH"),
+            ("cumin_seeds", "PRODUCT_TYPE_MISMATCH"),
+            ("Black Pepper", "PRODUCT_TYPE_MISMATCH"),
+        ):
             with self.subTest(value=value):
-                result = only([supplier(1, product_type_code=value)])
+                response = run([supplier(1, product_type_code=value)])
+                self.assertEqual(response.not_included, [])
+                [result] = response.results
                 self.assertEqual(result.eligibility_result, NOT_ELIGIBLE)
-                self.assertEqual(self.product_type_finding(result).outcome, FAIL)
+                finding = self.product_type_finding(result)
+                self.assertEqual(finding.outcome, FAIL)
+                self.assertEqual(finding.reason_code, expected_reason)
 
     def test_ev18_same_product_type_passes_the_gate(self):
         for product in _PRODUCTS:
             with self.subTest(product=product):
                 result = only([supplier(1, product)], buyer(product))
-                self.assertEqual(self.product_type_finding(result).outcome, PASS)
+                finding = self.product_type_finding(result)
+                self.assertEqual(finding.outcome, PASS)
+                self.assertIsNone(finding.reason_code)
 
     def test_ev18_a_mismatch_is_not_eligible_even_when_every_preference_is_met(self):
         """AC-13: no preference can override the gate; preferences are not even evaluated."""

@@ -46,6 +46,7 @@ class MandatoryFinding(ContractModel):
     rule: MatchingRule
     criterion_key: Identifier
     outcome: CriterionOutcome
+    reason_code: Code | None = None
     detail: ShortText = ""
 
 

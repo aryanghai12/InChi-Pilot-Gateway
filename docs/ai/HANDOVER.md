@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Status as of** | 25 December 2026, `main` at `1311507`, plus the PR from branch `fix/alok-issues-2026-12-25` (APR-16 text, NEW-04 category codes, these notes) |
-| **Versions** | Contract `0.5.0` (PR #165, merge commit `50006af`), rules `v2.2-rules-r5` (APR-15, PR #186); `v2.2-rules-r4` (APR-43 clarification 1, PR #185) and `v2.2-rules-r3` (product type gate, PR #165) before it |
+| **Status as of** | 31 December 2026, `main` at `296d2a2` + branch `matching/new-51-reason-codes` (NEW-51: `reason_code` on `mandatory_findings[]`, `PRODUCT_TYPE_MISSING`, `PRODUCT_TYPE_MISMATCH`) |
+| **Versions** | Contract `0.6.0` (NEW-51), rules `v2.2-rules-r6` (NEW-51); previously `0.5.0` / `v2.2-rules-r5` (APR-15, PR #186), `v2.2-rules-r4` (APR-43 clarification 1, PR #185) and `v2.2-rules-r3` (product type gate, PR #165) |
 | **Owner** | Alok Tiwari, AI Matching and Data Intelligence Engineer (C7) |
 | **Pack** | Part of handover pack 3, the AI Evaluation Pack (MVP_FEATURES §10), with [EVALUATION_PACK.md](EVALUATION_PACK.md) and [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md). Reviewers: Adrika, Harish, Ajendra. |
 | **Purpose** | Notes for an incoming engineer to understand, run, maintain and extend the matching work (build manual §7, item 5). Everything below describes what is on `main` on the date above. Items that wait for a decision are written as "when X, then Y". |
