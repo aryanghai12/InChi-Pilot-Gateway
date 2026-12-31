@@ -4,7 +4,7 @@
 |---|---|
 | **Owner** | Vishal Chauhan (Data and Platform Services) |
 | **Requirement** | ISSUE-032 |
-| **Describes** | The PostgreSQL database created by the Django migrations in `backend/apps/*/migrations/`, as of 24 December 2026 |
+| **Describes** | The PostgreSQL database created by the Django migrations in `backend/apps/*/migrations/`, as of 31 December 2026 |
 | **Replaces** | `database/docs/data-dictionary.md`, which describes the earlier prototype schema, not this database |
 
 The models (`backend/apps/*/models.py`) are authoritative. If this page and a model disagree, the model is right and this page needs updating.
@@ -25,6 +25,8 @@ The models (`backend/apps/*/models.py`) are authoritative. If this page and a mo
 | [`accounts_user`](#accounts_user) | People who can sign in | 3 |
 | [`registry_supplier`](#registry_supplier) | Supplier companies | 2 |
 | [`registry_product`](#registry_product) | Products of a supplier | 2 |
+| [`registry_supplierversion`](#registry_supplierversion) | A full copy of a supplier at each recorded version | 2 |
+| [`registry_productversion`](#registry_productversion) | A full copy of a product at each recorded version | 2 |
 | [`registry_evidenceitem`](#registry_evidenceitem) | Details of a supporting document (no files) | 2 |
 | [`registry_confirmedevidencefailure`](#registry_confirmedevidencefailure) | A Reviewer's decision that evidence fails a criterion | 2 |
 | [`readiness_readinessassessment`](#readiness_readinessassessment) | China-readiness assessments | 2 |
@@ -37,7 +39,7 @@ The models (`backend/apps/*/models.py`) are authoritative. If this page and a mo
 | [`matching_matchdisposition`](#matching_matchdisposition) | A Reviewer's decision on a result | 2 |
 | [`audit_auditevent`](#audit_auditevent) | History of actions | 2, or 3 for login, user and access-denied events |
 
-Tier 2 is Internal and Tier 3 is Confidential, as defined in [DATA_CLASSIFICATION.md](../security/DATA_CLASSIFICATION.md). Tables missing from that document (requirement versions, confirmed failures, assessment evidence and the product link) are shown with the tier of the record they belong to; Ajendra to confirm.
+Tier 2 is Internal and Tier 3 is Confidential, as defined in [DATA_CLASSIFICATION.md](../security/DATA_CLASSIFICATION.md). Tables missing from that document (requirement, supplier and product versions, confirmed failures, assessment evidence and the product link) are shown with the tier of the record they belong to; Ajendra to confirm.
 
 The other ten tables belong to Django and are listed under [Django tables](#django-tables). There are no opportunity tables, because M8 is Phase 2, and no embedding or vector columns.
 
@@ -51,6 +53,8 @@ BuyerRequirement ──< ConfirmedEvidenceFailure
 Supplier ──< ReadinessAssessment >──< Product
              ReadinessAssessment ──< AssessmentEvidence
 BuyerRequirement ──< BuyerRequirementVersion
+Supplier ──< SupplierVersion ──< MatchResult   (the exact content the run used)
+Product ──< ProductVersion ──< MatchResult
 BuyerRequirement ──< MatchRun ──< MatchResult ──< MatchDisposition
 BuyerRequirementVersion ──< MatchRun   (the exact content the run used)
 ```
@@ -142,6 +146,38 @@ BuyerRequirementVersion ──< MatchRun   (the exact content the run used)
 
 **Database rules:** `product_type_code` must be empty or one of the two codes.
 
+### `registry_supplierversion`
+
+One row for each recorded version of a supplier (NEW-50, APR-46).
+
+| Field | Type | Empty? | Meaning and allowed values |
+|---|---|---|---|
+| `id` | uuid | No | Primary key |
+| `supplier_id` | uuid | No | The supplier |
+| `version` | integer | No | Same number as the supplier's `version` at that time |
+| `content` | jsonb | No | Every field of the supplier except `id`, `version` and `updated_at` |
+| `backfilled` | boolean | No | `true` if the migration copied it from a supplier that already existed. `false` if it was recorded when the change was made |
+| `created_at` | timestamptz | No | When this row was written |
+
+**Database rules:** each version number is used once per supplier. The trigger `trg_supplier_version_immutability` refuses `UPDATE` and `DELETE`. A supplier with a stored version cannot be deleted.
+
+### `registry_productversion`
+
+One row for each recorded version of a product (NEW-50, APR-46).
+
+| Field | Type | Empty? | Meaning and allowed values |
+|---|---|---|---|
+| `id` | uuid | No | Primary key |
+| `product_id` | uuid | No | The product |
+| `version` | integer | No | Same number as the product's `version` at that time |
+| `content` | jsonb | No | Every field of the product except `id`, `version` and `updated_at` |
+| `backfilled` | boolean | No | `true` if the migration copied it from a product that already existed. `false` if it was recorded when the change was made |
+| `created_at` | timestamptz | No | When this row was written |
+
+**Database rules:** each version number is used once per product. The trigger `trg_product_version_immutability` refuses `UPDATE` and `DELETE`. A product with a stored version cannot be deleted.
+
+**Open:** the API does not write these rows on create, edit, complete or archive yet (NEW-50, Abhishek). Today only the migration and `seed_demo` write them.
+
 ### `registry_evidenceitem`
 
 Details about a document. The document itself is never stored (D-10).
@@ -158,6 +194,8 @@ Details about a document. The document itself is never stored (D-10).
 | `document_name` | varchar(255) | `""` | Name of the document |
 | `issue_date` | date | `NULL` | Date issued |
 | `expiry_date` | date | `NULL` | Date it expires |
+| `test_date` | date | `NULL` | Date of the laboratory test (APR-45). The 90-day rule is not built yet (NEW-40) |
+| `lot_number` | varchar(100) | `""` | Lot or batch that was tested |
 | `presence_status` | varchar(50) | No | Whether the document was provided. Free text, default `provided`. Matching treats `not_provided`, `missing` and `absent` as not provided |
 | `review_status` | varchar(50) | No | `unreviewed` (default) until someone verifies it, then one of the [evidence conditions](#evidence-conditions). The choice of conditions is UNAPPROVED |
 | `created_at` | timestamptz | No | Created |
@@ -180,6 +218,7 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 | `subject_id` | uuid | `NULL` | ID of that supplier or product |
 | `issue_date` | date | `NULL` | The document's issue date at that time. History only |
 | `expiry_date` | date | `NULL` | The document's expiry date at that time. History only |
+| `lot_number` | varchar(100) | `""` | The tested lot at that time. If filled, the failure counts only while the evidence has the same lot |
 | `criterion_id` | varchar(100) | No | The criterion it fails |
 | `reviewer_id` | uuid | No | Reviewer who confirmed it |
 | `reason` | text | No | Why it fails |
@@ -188,7 +227,7 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 
 **Database rules:** `criterion_id` and `reason` cannot be blank, and `audit_event_id` is unique. The requirement and subject are filled together or not at all. The application does not delete the linked evidence, requirement, reviewer or audit event. The application refuses changes and deletions; the database has no trigger for this table.
 
-**Open:** the tested lot waits for NEW-40.
+**Open:** the `confirm-failure/` API does not fill `lot_number` yet (NEW-40).
 
 ---
 
@@ -327,6 +366,8 @@ One row for each version of a requirement (ISSUE-008, ISSUE-042).
 | `status` | varchar(20) | No | `completed` or `failed`. A failed run has no results (D-26) |
 | `engine` | varchar(50) | No | Always `deterministic_rules` for runs made by the application |
 | `rules_version` | varchar(100) | No | Version of the matching rules |
+| `contract_version` | varchar(100) | `""` | Version of the engine contract. Not filled by the application yet (NEW-50) |
+| `dictionary_version` | varchar(100) | `""` | Version of the attribute dictionary. Empty until BNCS approves one (APR-14) |
 | `evaluation_date` | date | No | Date used to decide whether evidence has expired |
 | `actor_id` | uuid | `NULL` | User who started the run |
 | `correlation_id` | varchar(100) | `""` | ID that links the run to its web request and audit events |
@@ -344,18 +385,21 @@ One row for each version of a requirement (ISSUE-008, ISSUE-042).
 | `excluded_candidates` | jsonb | No | Candidates left out before evaluation, with the reason |
 | `supplier_status_mapping_version` | varchar(100) | `""` | Version of the rule that turns supplier status into a matching input |
 
-**Rules:** the model checks that the snapshot belongs to the same requirement and version. The requirement and the snapshot cannot be deleted while a run uses them.
+**Rules:** the model checks that the snapshot belongs to the same requirement and version. The requirement and the snapshot cannot be deleted while a run uses them. The trigger `trg_match_run_immutability` refuses `UPDATE` and `DELETE`.
 
 ### `matching_matchresult`
 
 | Field | Type | Empty? | Meaning and allowed values |
 |---|---|---|---|
 | `id` | uuid | No | Primary key |
-| `run_id` | uuid | No | The run. Deleting it deletes its results |
+| `run_id` | uuid | No | The run |
 | `candidate_id` | varchar(64) | No | Product ID, stored as text and not as a link |
 | `supplier_id` | varchar(64) | No | Supplier ID, stored as text and not as a link |
 | `supplier_version` | integer | `NULL` | Supplier version used |
 | `product_version` | integer | `NULL` | Product version used |
+| `supplier_snapshot_id` | uuid | `NULL` | The stored supplier version used. Not filled by the application yet (NEW-50) |
+| `product_snapshot_id` | uuid | `NULL` | The stored product version used. Not filled by the application yet (NEW-50) |
+| `evidence_snapshot` | jsonb | No | State of each evidence record used. `[]` if not recorded. Not filled by the application yet (NEW-50) |
 | `assessment_id` | varchar(64) | `NULL` | Assessment used, stored as text |
 | `assessment_version` | integer | `NULL` | Assessment version used |
 | `readiness_outcome` | varchar(50) | `NULL` | Readiness outcome at that time |
@@ -368,7 +412,7 @@ One row for each version of a requirement (ISSUE-008, ISSUE-042).
 | `explanation` | jsonb | No | Explanation shown to the user, as a list |
 | `warnings` | jsonb | No | Warnings about this candidate |
 
-**Database rules:** a candidate appears once per run. There is no score or percentage (D-21).
+**Database rules:** a candidate appears once per run. The trigger `trg_match_result_immutability` refuses `UPDATE` and `DELETE`. When a result is saved through the model, a snapshot must belong to the same supplier or product and version. There is no score or percentage (D-21).
 
 ### `matching_matchdisposition`
 
@@ -435,7 +479,7 @@ PostgreSQL does not check what is inside these fields.
 | Match result `preference_findings` | List of `{preference_key, outcome, detail}` |
 | Match result `warnings` | List of `{flag, field, message}` |
 
-No product attributes are defined, because the BNCS attribute dictionary is not approved (APR-14).
+No product attributes are defined, because the BNCS attribute dictionary is not built or active yet (APR-14, conditionally approved 31 Dec 2026; NEW-54).
 
 ## Django tables
 
