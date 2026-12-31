@@ -1,5 +1,6 @@
 import uuid
 
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
 from apps.demand.models import BuyerRequirementVersion
@@ -72,12 +73,16 @@ def _product_snapshots_for(results) -> dict[tuple[str, int], ProductVersion]:
     }
 
 
-def _fallback_evidence_snapshots(results, requirement_id) -> dict[tuple[str, str], list[dict]]:
+def _fallback_evidence_snapshots(
+    results, requirement_id, provided_snapshots
+) -> dict[tuple[str, str], list[dict]]:
     """
     Build evidence snapshots from current registry EvidenceItems when a caller
-    (such as seed_demo) constructs MatchResultRecord without pre-captured evidence.
+    (such as seed_demo) constructs MatchRunRecord without pre-captured evidence.
     """
-    missing = [item for item in results if not getattr(item, "evidence_snapshot", ())]
+    missing = [
+        item for item in results if not provided_snapshots.get(str(item.candidate_id))
+    ]
     if not missing:
         return {}
     product_ids = {
@@ -117,6 +122,28 @@ def _fallback_evidence_snapshots(results, requirement_id) -> dict[tuple[str, str
             evidence_item_snapshot(ev, requirement_id) for ev in combined
         ]
     return snapshots
+
+
+def _validate_result_snapshots(result: MatchResult) -> None:
+    """Enforce MatchResult.save() snapshot consistency checks before bulk_create()."""
+    if result.supplier_snapshot_id is not None:
+        if str(result.supplier_snapshot.supplier_id) != str(result.supplier_id) or (
+            result.supplier_version is not None
+            and result.supplier_snapshot.version != result.supplier_version
+        ):
+            raise ValidationError(
+                "MatchResult.supplier_snapshot must match supplier_id and supplier_version.",
+                code="supplier_snapshot_mismatch",
+            )
+    if result.product_snapshot_id is not None:
+        if str(result.product_snapshot.product_id) != str(result.candidate_id) or (
+            result.product_version is not None
+            and result.product_snapshot.version != result.product_version
+        ):
+            raise ValidationError(
+                "MatchResult.product_snapshot must match candidate_id and product_version.",
+                code="product_snapshot_mismatch",
+            )
 
 
 class DjangoMatchRunPersister:
@@ -161,24 +188,30 @@ class DjangoMatchRunPersister:
                 run_values["id"] = run_id
             run = MatchRun.objects.create(**run_values)
 
+            provided_evidence = getattr(record, "evidence_snapshots", None) or {}
             supplier_snapshots = _supplier_snapshots_for(record.results)
             product_snapshots = _product_snapshots_for(record.results)
             fallback_evidence = _fallback_evidence_snapshots(
-                record.results, record.requirement_id
+                record.results, record.requirement_id, provided_evidence
             )
 
+            result_objects = []
             for item in record.results:
                 supplier_snapshot = (
-                    supplier_snapshots.get((str(item.supplier_id), item.supplier_version))
+                    supplier_snapshots.get(
+                        (str(item.supplier_id), item.supplier_version)
+                    )
                     if item.supplier_version is not None
                     else None
                 )
                 product_snapshot = (
-                    product_snapshots.get((str(item.candidate_id), item.product_version))
+                    product_snapshots.get(
+                        (str(item.candidate_id), item.product_version)
+                    )
                     if item.product_version is not None
                     else None
                 )
-                raw_evidence = getattr(item, "evidence_snapshot", ())
+                raw_evidence = provided_evidence.get(str(item.candidate_id))
                 evidence_snapshot = (
                     list(raw_evidence)
                     if raw_evidence
@@ -186,9 +219,7 @@ class DjangoMatchRunPersister:
                         (str(item.candidate_id), str(item.supplier_id)), []
                     )
                 )
-                # Save each result individually so MatchResult.save() enforces snapshot
-                # consistency checks (bulk_create would bypass save()).
-                MatchResult.objects.create(
+                result_obj = MatchResult(
                     run=run,
                     candidate_id=item.candidate_id,
                     supplier_id=item.supplier_id,
@@ -209,4 +240,7 @@ class DjangoMatchRunPersister:
                     warnings=list(item.warnings),
                     evidence_snapshot=evidence_snapshot,
                 )
+                _validate_result_snapshots(result_obj)
+                result_objects.append(result_obj)
+            MatchResult.objects.bulk_create(result_objects)
         return run

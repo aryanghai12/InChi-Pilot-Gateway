@@ -330,12 +330,14 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
             ),
         )
 
-        with patch(
-            "apps.matching.services.persister._supplier_snapshots_for",
-            return_value={(str(supplier.pk), supplier.version): other_sup_v},
+        with (
+            patch(
+                "apps.matching.services.persister._supplier_snapshots_for",
+                return_value={(str(supplier.pk), supplier.version): other_sup_v},
+            ),
+            self.assertRaises(ValidationError) as ctx,
         ):
-            with self.assertRaises(ValidationError) as ctx:
-                DjangoMatchRunPersister().save_run(record)
+            DjangoMatchRunPersister().save_run(record)
         self.assertEqual(ctx.exception.code, "supplier_snapshot_mismatch")
         self.assertFalse(MatchRun.objects.exists())
         self.assertFalse(MatchResult.objects.exists())
