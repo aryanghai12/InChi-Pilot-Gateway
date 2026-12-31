@@ -326,9 +326,14 @@ paths:
   /api/v1/assessments/{id}/complete-review/:
     post:
       operationId: v1_assessments_complete_review_create
-      description: |-
-        Reviewer records final readiness outcome (Section 8.1).
-        Enforces deny_self_review policy: reviewer cannot approve their own submitted assessment.
+      description: Reviewer records final readiness outcome (Section 8.1) with deny_self_review.
+        Per APR-47 (30 Dec 2026), ready_for_matching is refused (400 validation_error)
+        if CR-05 is unanswered ('None' is valid) or responsible CR-14 evidence is
+        missing, expired, or has an unresolved discrepancy (resolved via assessment-evidence
+        update or evidence verify/ with a reason and audit event), or if the CR-14
+        answer names evidence not linked to CR-14 on this assessment; information_required
+        and not_currently_eligible remain permitted.
+      summary: Complete Assessment Review
       parameters:
       - in: path
         name: id
@@ -343,13 +348,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReadinessAssessmentRequest'
+              $ref: '#/components/schemas/AssessmentCompleteReviewRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/ReadinessAssessmentRequest'
+              $ref: '#/components/schemas/AssessmentCompleteReviewRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/ReadinessAssessmentRequest'
+              $ref: '#/components/schemas/AssessmentCompleteReviewRequest'
         required: true
       security:
       - cookieAuth: []
@@ -360,6 +365,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReadinessAssessment'
           description: ''
+        '400':
+          description: 'validation_error: CR-05 unanswered or CR-14 unresolved before
+            ready_for_matching; invalid_transition: assessment is not Under Review.'
+        '403':
+          description: Role not permitted, or self-review attempted.
   /api/v1/assessments/{id}/request-information/:
     post:
       operationId: v1_assessments_request_information_create
@@ -2198,6 +2208,17 @@ components:
         * `submit_assessment` - submit_assessment
         * `mark_ready` - mark_ready
         * `ready_for_matching` - ready_for_matching
+    AssessmentCompleteReviewRequest:
+      type: object
+      properties:
+        readiness_outcome:
+          $ref: '#/components/schemas/ReadinessOutcomeEnum'
+        reviewer_notes:
+          type: string
+          minLength: 1
+      required:
+      - readiness_outcome
+      - reviewer_notes
     AssessmentEvidence:
       type: object
       properties:
@@ -3215,6 +3236,14 @@ components:
       - detail
       - outcome
       - rule
+    MandatoryStatusEnum:
+      enum:
+      - optional
+      - undetermined_pending_apr14
+      type: string
+      description: |-
+        * `optional` - Explicitly optional
+        * `undetermined_pending_apr14` - Mandatory applicability undetermined pending APR-14
     MatchDisposition:
       type: object
       description: 'One recorded disposition (M7-AC2): who decided what, when, why,
@@ -4674,6 +4703,14 @@ components:
           items:
             $ref: '#/components/schemas/AssessmentEvidence'
           readOnly: true
+        evidence_warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReadinessEvidenceWarning'
+          readOnly: true
+          description: Flags for expired or discrepant linked evidence (APR-47). A
+            flag does not block by itself; the message says when the CR-14 gate blocks
+            Ready for Matching on it.
         created_by:
           type: string
           format: uuid
@@ -4692,6 +4729,7 @@ components:
       - created_at
       - created_by
       - evidence_items
+      - evidence_warnings
       - id
       - linked_product_details
       - outcome
@@ -4747,6 +4785,53 @@ components:
           description: Optimistic concurrency tracking version.
       required:
       - supplier
+    ReadinessEvidenceWarning:
+      type: object
+      description: |-
+        Expired/discrepant warning for linked readiness evidence (APR-47).
+
+        A warning never blocks by itself; ``message`` says when the CR-14 gate blocks on the record.
+      properties:
+        assessment_evidence_id:
+          type: string
+          format: uuid
+          readOnly: true
+        criterion_id:
+          type: string
+          readOnly: true
+        document_name:
+          type: string
+          readOnly: true
+        flag:
+          type: string
+          readOnly: true
+        mandatory:
+          type: boolean
+          readOnly: true
+          nullable: true
+          description: False when explicitly optional under Baseline v2.2 (CR-01,
+            CR-05); null when mandatory applicability remains undetermined pending
+            APR-14.
+        mandatory_status:
+          allOf:
+          - $ref: '#/components/schemas/MandatoryStatusEnum'
+          readOnly: true
+          description: |-
+            Distinguishes explicitly optional evidence from unmapped evidence awaiting APR-14.
+
+            * `optional` - Explicitly optional
+            * `undetermined_pending_apr14` - Mandatory applicability undetermined pending APR-14
+        message:
+          type: string
+          readOnly: true
+      required:
+      - assessment_evidence_id
+      - criterion_id
+      - document_name
+      - flag
+      - mandatory
+      - mandatory_status
+      - message
     ReadinessOutcomeCounts:
       type: object
       description: 'Products per current readiness outcome: each product counts once,
