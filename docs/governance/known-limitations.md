@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai, with input from the owner of each item |
-| **State** | 26 December 2026, `main` at `6a9f4a4`. **Not reviewed by BNCS yet** (M11-AC5, APR-39). |
-| **Classification** | Partial, supervised, non-production technical prototype (BNCS, 23 Dec 2026) |
+| **State** | 30 December 2026, `main` at `296d2a2`. **Not reviewed by BNCS yet** (M11-AC5, APR-39). |
+| **Classification** | Partial, supervised, non-production technical prototype (BNCS, 23 Dec 2026; unchanged on 30 Dec) |
 
 ## What the pilot is not
 
@@ -17,8 +17,8 @@
 | ID | Limitation | Effect | Until |
 |---|---|---|---|
 | L-01 | The attribute dictionary is not approved | Specifications stay Unknown, so a live run cannot give *Eligible* and no match can be accepted | APR-14, then the build |
-| L-02 | Laboratory reports have no test date or lot number | The 90-day limit and the tested lot are not checked | NEW-40, after APR-14 |
-| L-03 | Ready for Matching is accepted with CR-05 blank, or with expired or disputed evidence | A Reviewer has to check both by hand | BNCS decides APR-47 (proposed), then the build (NEW-44, NEW-49) |
+| L-02 | Laboratory reports have no test date or lot number | The 90-day limit and the tested lot are not checked | NEW-40 is built (rule and codes approved 30 Dec) |
+| L-03 | Ready for Matching is accepted with CR-05 blank, or with missing, expired or disputed evidence | A Reviewer has to check this by hand | NEW-44 and NEW-49 are built (approved 30 Dec, APR-47) |
 | L-04 | An edit that breaks the Ready gate is refused, not saved as Draft | The user has to correct the edit first | NEW-46 is built: the edit is then saved and the requirement returns to Draft |
 | L-05 | BNCS has not confirmed how earlier readiness outcomes are counted | One earlier review of two products counts as 2 in the history section. Current status is not affected | NEW-35 |
 | L-06 | Matching compares evidence by document type, not by a controlled code | Different spellings of a document type may not match | Controlled evidence types |
@@ -28,12 +28,17 @@
 | L-10 | The opportunity pipeline is not built. A labelled screen exists without an API | An accepted match is not followed up in the system | Phase 2 (D-24) |
 | L-11 | English only, with fields for Chinese names and descriptions | No translation in the system | Phase 2 (D-28) |
 | L-12 | The demo data is small: 3 suppliers, 6 products, 3 requirements | It shows the workflow, not performance | DS-32 |
+| L-13 | An edit overwrites the old content of a supplier or product. Only requirements keep their versions | An old match result shows its findings, but not the full supplier or product data it used | NEW-50 (APR-46) |
+| L-14 | A match can be accepted although its data has changed since the run | A Reviewer should run matching again before accepting | NEW-52 |
+| L-15 | Findings have a text, but no reason code | Reports cannot group findings by code | NEW-51, NEW-40 |
 
 ## Accepted security risks
 
 BNCS accepted R1, R2, R3, R4, R6 and R11 for the supervised pilot on 23 December 2026. Details are in the [residual-risk statement](../security/RESIDUAL_RISK_STATEMENT.md). In short: no HTTPS on the local stack, a content policy that allows inline scripts, a short sign-in lock, and no limit on how often a signed-in user starts a run.
 
-**Not accepted yet:** four findings in development tools (R8) and the restore evidence (R10). Harish and Ajendra checked it on 25 December. BNCS decides whether it closes.
+BNCS also **conditionally accepted** four findings in development tools (R8) on 30 December 2026, for the supervised, non-production pilot only. They must stay out of the runtime, and have to be fixed and retested before any production use. Albert still validates the assessment.
+
+**Not closed yet:** the restore evidence (R10). Harish and Ajendra checked it on 25 December. Albert reviews it after the handover.
 
 ## Not shown yet
 

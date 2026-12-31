@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai |
-| **State** | **Proposed, 25 December 2026.** Not reviewed by BNCS. Nothing here is approved for building. |
+| **State** | **Proposed, 30 December 2026.** Not reviewed by BNCS. Nothing here is approved for building, and no Phase 2 work is allowed in the current week (BNCS, 30 Dec). |
 | **Rule** | Each item needs BNCS approval, an owner and an effort estimate first. |
 
-Work that belongs to the current pilot is not listed here. It is in [ISSUES.md](../../ISSUES.md).
+Work that belongs to the current pilot is not listed here. It is in [ISSUES.md](../../ISSUES.md). What is unfinished on 3 January 2027 passes to BNCS through the [final status list](handover-index.md#final-status-list).
 
 ## Moved to Phase 2 by BNCS
 
@@ -42,7 +42,7 @@ BNCS approved these deferrals on 23 December 2026.
 | P2-16 | Content policy without inline scripts | R3 |
 | P2-17 | Limit on how often a user can start a run | R11, F4 |
 | P2-18 | Independent penetration test | R1 |
-| P2-19 | Upgrade `jsdom` and `vitest`, if BNCS accepts R8 for the pilot | R8 |
+| P2-19 | Upgrade `jsdom` (with `parse5`) and `vitest` (with `@vitest/mocker`), then retest. **Owner:** Priyanka until the handover, then BNCS. **Target date:** before any production use; BNCS sets the date. **Status:** open, conditionally accepted for the pilot on 30 Dec 2026; not retested | R8 |
 | P2-20 | Monitoring, scheduled backups and a timed restore with realistic data volume | R10 limits |
 
 Earlier ideas are in [MVP_FEATURES §10](../MVP_FEATURES.md#10-phase-2-candidates). Semantic similarity is not on this list, because BNCS did not approve it (D-11, D-28).
