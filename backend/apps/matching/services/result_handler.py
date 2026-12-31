@@ -45,6 +45,7 @@ from typing import Any, Protocol
 from django.db import transaction
 
 from apps.audit.services import record_event
+from apps.matching.schemas.matching_request import CONTRACT_VERSION
 
 AUDIT_ACTION = "match_run"
 ENGINE = "deterministic_rules"
@@ -99,6 +100,11 @@ class MatchRunRecord:
         dict[str, str], ...
     ] = ()  # not-included report; never evaluated
     supplier_status_mapping_version: str = ""
+    contract_version: str = CONTRACT_VERSION
+    dictionary_version: str = ""
+    evidence_snapshots: dict[str, tuple[dict[str, Any], ...]] = field(
+        default_factory=dict
+    )
 
 
 class MatchRunPersister(Protocol):
@@ -164,6 +170,10 @@ def build_run_record(outcome) -> MatchRunRecord:
     common = {
         "engine": ENGINE,
         "rules_version": outcome.rules_version,
+        "contract_version": (
+            getattr(outcome, "contract_version", "") or CONTRACT_VERSION
+        ),
+        "dictionary_version": getattr(outcome, "dictionary_version", ""),
         "evaluation_date": outcome.evaluation_date,
         "actor_id": outcome.actor_id,
         "correlation_id": outcome.correlation_id,
@@ -189,6 +199,7 @@ def build_run_record(outcome) -> MatchRunRecord:
             error_reference=outcome.error_reference,
             **common,
         )
+    evidence_snapshots = dict(getattr(outcome, "evidence_snapshots", None) or {})
     return MatchRunRecord(
         status="completed",
         # The submitted requirement, not the engine's echo of it (#119).
@@ -199,6 +210,7 @@ def build_run_record(outcome) -> MatchRunRecord:
         candidates_not_eligible=response.count("NOT_ELIGIBLE"),
         run_warnings=response.run_warnings,
         results=tuple(_result(item) for item in response.results),
+        evidence_snapshots=evidence_snapshots,
         **common,
     )
 

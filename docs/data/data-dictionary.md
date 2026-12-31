@@ -366,8 +366,8 @@ One row for each version of a requirement (ISSUE-008, ISSUE-042).
 | `status` | varchar(20) | No | `completed` or `failed`. A failed run has no results (D-26) |
 | `engine` | varchar(50) | No | Always `deterministic_rules` for runs made by the application |
 | `rules_version` | varchar(100) | No | Version of the matching rules |
-| `contract_version` | varchar(100) | `""` | Version of the engine contract. Not filled by the application yet (NEW-50) |
-| `dictionary_version` | varchar(100) | `""` | Version of the attribute dictionary. Empty until BNCS approves one (APR-14) |
+| `contract_version` | varchar(100) | `""` | Version of the engine contract. Filled for every new run (PR #207). Empty on older runs |
+| `dictionary_version` | varchar(100) | `""` | Version of the attribute dictionary. Empty while no dictionary attribute is active (APR-14, conditionally approved 31 Dec 2026) |
 | `evaluation_date` | date | No | Date used to decide whether evidence has expired |
 | `actor_id` | uuid | `NULL` | User who started the run |
 | `correlation_id` | varchar(100) | `""` | ID that links the run to its web request and audit events |
@@ -397,9 +397,9 @@ One row for each version of a requirement (ISSUE-008, ISSUE-042).
 | `supplier_id` | varchar(64) | No | Supplier ID, stored as text and not as a link |
 | `supplier_version` | integer | `NULL` | Supplier version used |
 | `product_version` | integer | `NULL` | Product version used |
-| `supplier_snapshot_id` | uuid | `NULL` | The stored supplier version used. Not filled by the application yet (NEW-50) |
-| `product_snapshot_id` | uuid | `NULL` | The stored product version used. Not filled by the application yet (NEW-50) |
-| `evidence_snapshot` | jsonb | No | State of each evidence record used. `[]` if not recorded. Not filled by the application yet (NEW-50) |
+| `supplier_snapshot_id` | uuid | `NULL` | The stored supplier version used. Filled for every new result (PR #207). `NULL` on older results |
+| `product_snapshot_id` | uuid | `NULL` | The stored product version used. Filled for every new result (PR #207). `NULL` on older results |
+| `evidence_snapshot` | jsonb | No | State of each evidence record used. Filled for every new result (PR #207): `[]` then means that the candidate had no evidence. On older results `[]` means not recorded |
 | `assessment_id` | varchar(64) | `NULL` | Assessment used, stored as text |
 | `assessment_version` | integer | `NULL` | Assessment version used |
 | `readiness_outcome` | varchar(50) | `NULL` | Readiness outcome at that time |
