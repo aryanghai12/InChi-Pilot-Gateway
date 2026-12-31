@@ -582,7 +582,8 @@ class ReadinessAssessmentViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             "Per APR-47 (30 Dec 2026), ready_for_matching is refused (400 validation_error) if "
             "CR-05 is unanswered ('None' is valid) or responsible CR-14 evidence is missing, "
             "expired, or has an unresolved discrepancy (resolved via assessment-evidence update "
-            "or evidence verify/ with a reason and audit event); information_required and "
+            "or evidence verify/ with a reason and audit event), or if the CR-14 answer names evidence "
+            "not linked to CR-14 on this assessment; information_required and "
             "not_currently_eligible remain permitted."
         ),
         request=AssessmentCompleteReviewSerializer,

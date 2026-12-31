@@ -718,7 +718,7 @@ class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
         )
         AssessmentEvidence.objects.create(
             assessment=scoped,
-            criterion_id="CR-13",
+            criterion_id="CR-14",
             evidence_item=target_item,
             subject_type="product",
             subject_id=self.product.pk,
@@ -779,7 +779,7 @@ class Apr47ReadinessControlsTests(ReadinessWorkflowTestBase):
         )
         ev_target = AssessmentEvidence.objects.create(
             assessment=assessment,
-            criterion_id="CR-13",
+            criterion_id="CR-14",
             evidence_item=target_item,
             subject_type="product",
             subject_id=self.product.pk,
@@ -1091,8 +1091,8 @@ class Cr14EvidenceGateTests(ReadinessWorkflowTestBase):
             WorkflowState.UNDER_REVIEW, answers=answers, submitted_by=self.analyst
         )
 
-    def link(self, assessment, **item_fields):
-        """Link a new registry record to CR-14 the way the UI does (no evidence_condition)."""
+    def link(self, assessment, criterion_id="CR-14", **item_fields):
+        """Link a new registry record the way the UI does (no evidence_condition)."""
         item = EvidenceItem.objects.create(
             product=self.product,
             document_type="LAB_REPORT",
@@ -1103,7 +1103,7 @@ class Cr14EvidenceGateTests(ReadinessWorkflowTestBase):
             "/api/v1/assessment-evidence/",
             {
                 "assessment": str(assessment.pk),
-                "criterion_id": "CR-14",
+                "criterion_id": criterion_id,
                 "evidence_item": str(item.pk),
                 "document_name": item.document_name,
             },
@@ -1114,8 +1114,11 @@ class Cr14EvidenceGateTests(ReadinessWorkflowTestBase):
         )
         return item
 
-    def name_in_answer(self, assessment, evidence_id):
-        assessment.answers["CR-14"]["evidence_id"] = str(evidence_id)
+    def name_in_answer(self, assessment, evidence_id, key="evidence_id"):
+        assessment.answers["CR-14"] = {
+            "response": assessment.answers["CR-14"]["response"],
+            key: str(evidence_id),
+        }
         assessment.save(update_fields=["answers"])
 
     def verify(self, item, condition):
@@ -1216,3 +1219,81 @@ class Cr14EvidenceGateTests(ReadinessWorkflowTestBase):
         detail = self.client_as(self.reviewer).get(f"{ASSESSMENTS}{assessment.pk}/")
         (warning,) = detail.json()["evidence_warnings"]
         self.assertIn("blocks Ready for Matching", warning["message"])
+
+    def references_to(self, assessment, item):
+        """Both ways an answer can name a linked record."""
+        link = assessment.evidence_items.get(evidence_item=item)
+        return {"assessment_evidence_id": link.pk, "evidence_id": item.pk}
+
+    def test_record_of_another_criterion_does_not_hide_a_cr14_defect(self):
+        for key in ("assessment_evidence_id", "evidence_id"):
+            for defect in ("past_expiry_date", "expired", "not_provided"):
+                with self.subTest(key=key, defect=defect):
+                    assessment = self.review_case()
+                    if defect == "past_expiry_date":
+                        past = timezone.localdate() - timedelta(days=1)
+                        self.link(assessment, expiry_date=past)
+                    else:
+                        self.verify(self.link(assessment), defect)
+                    valid = self.link(assessment, criterion_id="CR-06")
+                    self.verify(valid, "official_source_checked")
+                    self.name_in_answer(
+                        assessment, self.references_to(assessment, valid)[key], key
+                    )
+                    self.assert_ready(assessment, allowed=False)
+
+    def test_record_of_another_criterion_does_not_replace_absent_cr14_evidence(self):
+        """With no CR-14 record at all, a problem resolved on CR-06 does not clear a "Yes"."""
+        for key in ("assessment_evidence_id", "evidence_id"):
+            with self.subTest(key=key):
+                assessment = self.review_case("Yes")
+                other = self.link(assessment, criterion_id="CR-06")
+                self.verify(other, "expired")
+                self.verify(other, "official_source_checked")
+                self.name_in_answer(
+                    assessment, self.references_to(assessment, other)[key], key
+                )
+                self.assert_ready(assessment, allowed=False)
+
+    def test_reference_outside_cr14_is_refused_for_every_answer(self):
+        """Also with sound CR-14 evidence: the answer itself is wrong and must be corrected."""
+        foreign = self.review_case()
+        foreign_link = self.references_to(foreign, self.link(foreign))
+        for response in ("No", "Unknown"):
+            for case in ("other_criterion", "other_assessment", "not_an_id"):
+                with self.subTest(response=response, case=case):
+                    assessment = self.review_case(response)
+                    sound = self.link(assessment)
+                    reference = "not-an-id"
+                    if case == "other_criterion":
+                        item = self.link(assessment, criterion_id="CR-06")
+                        reference = self.references_to(assessment, item)[
+                            "assessment_evidence_id"
+                        ]
+                    elif case == "other_assessment":
+                        reference = foreign_link["assessment_evidence_id"]
+                    self.name_in_answer(assessment, reference, "assessment_evidence_id")
+                    self.assert_ready(assessment, allowed=False)
+
+                    own = self.references_to(assessment, sound)
+                    self.name_in_answer(
+                        assessment,
+                        own["assessment_evidence_id"],
+                        "assessment_evidence_id",
+                    )
+                    self.assert_ready(assessment, allowed=True)
+
+    def test_same_document_linked_to_two_criteria_counts_for_cr14(self):
+        """evidence_id names the document; its CR-14 link is the one that is used."""
+        assessment = self.review_case()
+        item = self.link(assessment)
+        AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-06",
+            evidence_item=item,
+            subject_type="product",
+            subject_id=self.product.pk,
+            document_name=item.document_name,
+        )
+        self.name_in_answer(assessment, item.pk.hex)
+        self.assert_ready(assessment, allowed=True)

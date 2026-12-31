@@ -7,11 +7,14 @@ Transitioning to Ready for Matching via complete-review/ enforces:
   * CR-14 ("Are any required documents expired, inconsistent or limited in scope?") evidence that
     is missing, expired or in discrepancy blocks Ready for Matching whatever the answer, and "Yes"
     also needs a resolution with a recorded reason and audit event — NEW-49 (Baseline v2.2).
+    An answer that names a record not linked to CR-14 on this assessment is refused.
 
 Optional or unmapped expired/discrepant AssessmentEvidence records are flagged in
 ``evidence_warnings`` without inventing unapproved commodity mandatory-evidence mappings
 (BNCS 30 Dec 2026 APR-14 boundary).
 """
+
+import uuid
 
 from django.db.models import Q
 from django.utils import timezone
@@ -174,32 +177,40 @@ def evidence_warnings_for_assessment(assessment, *, today=None) -> list[dict]:
     return warnings
 
 
+def _cr14_reference(answers: dict) -> tuple[str, str]:
+    """
+    (key, value) of the record the CR-14 answer names; the value is empty when it names none.
+
+    ``assessment_evidence_id`` wins over ``evidence_id``. "none" and "null" mean no reference,
+    as in the submission gate.
+    """
+    cr14 = answers.get("CR-14")
+    if isinstance(cr14, dict):
+        for key in ("assessment_evidence_id", "evidence_id"):
+            value = str(cr14.get(key) or "").strip().lower()
+            if value not in ("", "none", "null"):
+                try:
+                    return key, str(uuid.UUID(value))
+                except ValueError:
+                    return key, value
+    return "", ""
+
+
 def _cr14_evidence(assessment, answers: dict) -> tuple[list, list]:
     """
-    Return (evidence linked to CR-14, evidence the CR-14 answer names).
+    Return (evidence linked to CR-14, the part of it that the CR-14 answer names).
 
-    Optional criteria (``CR-01``, ``CR-05``) never count. The second list is empty when the
-    answer names no record, or names one that is not linked to this assessment.
+    Only records linked to CR-14 on this assessment count. A record of another criterion never
+    stands in for CR-14 evidence, even when the answer names it (NEW-49, PR #202 review).
     """
-    candidates = [
-        ev
-        for ev in assessment.evidence_items.all()
-        if ev.criterion_id not in OPTIONAL_EVIDENCE_CRITERIA
+    linked = [
+        ev for ev in assessment.evidence_items.all() if ev.criterion_id == "CR-14"
     ]
-    linked = [ev for ev in candidates if ev.criterion_id == "CR-14"]
-    cr14 = answers.get("CR-14")
-    if not isinstance(cr14, dict):
+    key, value = _cr14_reference(answers)
+    if not value:
         return linked, []
-    link_id = str(cr14.get("assessment_evidence_id") or "").strip().lower()
-    if link_id:
-        return linked, [ev for ev in candidates if str(ev.pk) == link_id]
-    item_id = str(cr14.get("evidence_id") or "").strip().lower()
-    named = [
-        ev
-        for ev in candidates
-        if ev.evidence_item_id and str(ev.evidence_item_id) == item_id
-    ]
-    return linked, [ev for ev in named if ev.criterion_id == "CR-14"] or named
+    field = "pk" if key == "assessment_evidence_id" else "evidence_item_id"
+    return linked, [ev for ev in linked if str(getattr(ev, field)) == value]
 
 
 def _cr14_open_defects(assessment, answers: dict, today) -> list:
@@ -298,7 +309,15 @@ def ready_for_matching_errors(assessment, *, today=None) -> dict[str, list[str]]
             )
         ]
 
-    if _cr14_open_defects(assessment, answers, check_date):
+    if _cr14_reference(answers)[1] and not _cr14_evidence(assessment, answers)[1]:
+        errors["CR-14"] = [
+            (
+                "The evidence named in the CR-14 answer is not linked to this assessment for "
+                "CR-14. Evidence of another criterion does not count. Request information so "
+                "that the reference can be corrected, or select Not Currently Eligible."
+            )
+        ]
+    elif _cr14_open_defects(assessment, answers, check_date):
         errors["CR-14"] = [
             (
                 "CR-14 evidence is missing, expired or has an unresolved discrepancy. "
