@@ -126,24 +126,28 @@ def _fallback_evidence_snapshots(
 
 def _validate_result_snapshots(result: MatchResult) -> None:
     """Enforce MatchResult.save() snapshot consistency checks before bulk_create()."""
-    if result.supplier_snapshot_id is not None:
-        if str(result.supplier_snapshot.supplier_id) != str(result.supplier_id) or (
+    if result.supplier_snapshot_id is not None and (
+        str(result.supplier_snapshot.supplier_id) != str(result.supplier_id)
+        or (
             result.supplier_version is not None
             and result.supplier_snapshot.version != result.supplier_version
-        ):
-            raise ValidationError(
-                "MatchResult.supplier_snapshot must match supplier_id and supplier_version.",
-                code="supplier_snapshot_mismatch",
-            )
-    if result.product_snapshot_id is not None:
-        if str(result.product_snapshot.product_id) != str(result.candidate_id) or (
+        )
+    ):
+        raise ValidationError(
+            "MatchResult.supplier_snapshot must match supplier_id and supplier_version.",
+            code="supplier_snapshot_mismatch",
+        )
+    if result.product_snapshot_id is not None and (
+        str(result.product_snapshot.product_id) != str(result.candidate_id)
+        or (
             result.product_version is not None
             and result.product_snapshot.version != result.product_version
-        ):
-            raise ValidationError(
-                "MatchResult.product_snapshot must match candidate_id and product_version.",
-                code="product_snapshot_mismatch",
-            )
+        )
+    ):
+        raise ValidationError(
+            "MatchResult.product_snapshot must match candidate_id and product_version.",
+            code="product_snapshot_mismatch",
+        )
 
 
 class DjangoMatchRunPersister:
