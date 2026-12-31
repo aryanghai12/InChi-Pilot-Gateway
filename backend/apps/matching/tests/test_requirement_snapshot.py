@@ -11,15 +11,28 @@ Runs go through the real API (POST /api/v1/matching/runs/) with the rules-engine
 test_api.py. All users and records are synthetic.
 """
 
+from datetime import date
 from unittest.mock import patch
 
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
 from rest_framework import status
 
 from apps.audit.models import AuditEvent
 from apps.demand.models import BuyerRequirementVersion
 from apps.matching.exceptions.matching_exceptions import MatchingEngineConnectionError
-from apps.matching.models import MatchRun
+from apps.matching.models import MatchResult, MatchRun
+from apps.matching.schemas.matching_request import CONTRACT_VERSION, RULES_VERSION
+from apps.matching.services.persister import DjangoMatchRunPersister
+from apps.matching.services.result_handler import MatchResultRecord, MatchRunRecord
 from apps.matching.tests.test_api import MatchRunApiBase, _RulesEngineStub
+from apps.registry.models import (
+    EvidenceItem,
+    EvidenceSubjectType,
+    ProductVersion,
+    SupplierVersion,
+)
 
 
 class RequirementSnapshotLinkTests(MatchRunApiBase):
@@ -131,3 +144,192 @@ class RequirementSnapshotLinkTests(MatchRunApiBase):
         self.assertFalse(self.run_events().exists())
         self.assertFalse(AuditEvent.objects.filter(action="match_run").exists())
         self.assertTrue(BuyerRequirementVersion.objects.filter(pk=version.pk).exists())
+
+
+class ResultSnapshotAndValidationTests(MatchRunApiBase):
+    """NEW-50 / APR-46: persister stores contract_version, snapshots, and validates results."""
+
+    def _record_all_versions(self):
+        with transaction.atomic():
+            req_v = BuyerRequirementVersion.record(self.requirement)
+            sup_v = SupplierVersion.record(self.supplier)
+            prod_v = ProductVersion.record(self.product)
+        return req_v, sup_v, prod_v
+
+    def test_completed_run_persists_contract_version_and_immutable_snapshots(self):
+        _, sup_v, prod_v = self._record_all_versions()
+        evidence = EvidenceItem.objects.create(
+            subject_type=EvidenceSubjectType.PRODUCT,
+            subject_id=self.product.pk,
+            document_type="LAB_REPORT",
+            evidence_reference="LAB-REF-001",
+            presence_status="provided",
+            review_status="THIRD_PARTY_REPORT_SOURCE_CHECKED",
+            test_date=date(2026, 12, 1),
+            lot_number="LOT-2026-01",
+        )
+
+        response = self.start()
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
+        run = MatchRun.objects.get(pk=response.json()["id"])
+        self.assertEqual(run.contract_version, CONTRACT_VERSION)
+        self.assertEqual(run.dictionary_version, "")
+
+        result = run.results.get(candidate_id=str(self.product.pk))
+        self.assertEqual(result.supplier_snapshot, sup_v)
+        self.assertEqual(result.product_snapshot, prod_v)
+        self.assertEqual(len(result.evidence_snapshot), 1)
+        self.assertEqual(result.evidence_snapshot[0]["lot_number"], "LOT-2026-01")
+        self.assertEqual(result.evidence_snapshot[0]["test_date"], "2026-12-01")
+
+        # Mutate live records afterward; stored snapshots must remain untouched.
+        self.supplier.legal_name = "Changed Supplier Name"
+        self.supplier.version += 1
+        self.supplier.save()
+        self.product.product_name = "Changed Product Name"
+        self.product.version += 1
+        self.product.save()
+        evidence.lot_number = "LOT-CHANGED"
+        evidence.save()
+
+        result.refresh_from_db()
+        self.assertNotEqual(
+            result.supplier_snapshot.content["legal_name"], "Changed Supplier Name"
+        )
+        self.assertNotEqual(
+            result.product_snapshot.content["product_name"], "Changed Product Name"
+        )
+        self.assertEqual(result.evidence_snapshot[0]["lot_number"], "LOT-2026-01")
+
+    def test_failed_run_persists_contract_version(self):
+        self._record_all_versions()
+        self.engine = _RulesEngineStub(error=MatchingEngineConnectionError("synthetic"))
+        response = self.start()
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
+        run = MatchRun.objects.get(pk=response.json()["id"])
+        self.assertEqual(run.status, MatchRun.Status.FAILED)
+        self.assertEqual(run.contract_version, CONTRACT_VERSION)
+        self.assertEqual(run.dictionary_version, "")
+        self.assertEqual(run.results.count(), 0)
+
+    def test_direct_persister_call_populates_snapshots_and_fallback_evidence(self):
+        req_v, sup_v, prod_v = self._record_all_versions()
+        EvidenceItem.objects.create(
+            subject_type=EvidenceSubjectType.PRODUCT,
+            subject_id=self.product.pk,
+            document_type="CERTIFICATE",
+            evidence_reference="CERT-01",
+            presence_status="provided",
+            review_status="AUTHENTICITY_CHECKED",
+            lot_number="LOT-SEED-1",
+        )
+        now = timezone.now()
+        record = MatchRunRecord(
+            status="completed",
+            engine="deterministic_rules",
+            rules_version=RULES_VERSION,
+            evaluation_date=date(2026, 12, 30),
+            requirement_id=str(self.requirement.pk),
+            requirement_version=self.requirement.version,
+            actor_id=None,
+            correlation_id="corr-direct-1",
+            started_at=now,
+            finished_at=now,
+            candidates_submitted=1,
+            candidates_eligible=0,
+            candidates_information_required=1,
+            candidates_not_eligible=0,
+            input_versions=(),
+            results=(
+                MatchResultRecord(
+                    candidate_id=str(self.product.pk),
+                    supplier_id=str(self.supplier.pk),
+                    supplier_version=self.supplier.version,
+                    product_version=self.product.version,
+                    assessment_id=None,
+                    assessment_version=None,
+                    readiness_outcome=None,
+                    eligibility_result="INFORMATION_REQUIRED",
+                    mandatory_findings=(),
+                    preferences_evaluated=False,
+                    preference_findings=(),
+                    preferences_met=0,
+                    preferences_total=0,
+                    explanation=(),
+                    warnings=(),
+                ),
+            ),
+        )
+
+        run = DjangoMatchRunPersister().save_run(record)
+        self.assertEqual(run.requirement_snapshot, req_v)
+        self.assertEqual(run.contract_version, CONTRACT_VERSION)
+        self.assertEqual(run.dictionary_version, "")
+        result = run.results.get()
+        self.assertEqual(result.supplier_snapshot, sup_v)
+        self.assertEqual(result.product_snapshot, prod_v)
+        self.assertEqual(len(result.evidence_snapshot), 1)
+        self.assertEqual(result.evidence_snapshot[0]["lot_number"], "LOT-SEED-1")
+
+    def test_persister_enforces_match_result_snapshot_consistency_checks(self):
+        self._record_all_versions()
+        other_supplier = self.supplier.__class__.objects.create(
+            legal_name="Other Supplier",
+            country_of_registration="IN",
+            supplier_status="complete",
+            version=1,
+        )
+        with transaction.atomic():
+            other_sup_v = SupplierVersion.record(other_supplier)
+
+        now = timezone.now()
+        record = MatchRunRecord(
+            status="completed",
+            engine="deterministic_rules",
+            rules_version=RULES_VERSION,
+            evaluation_date=date(2026, 12, 30),
+            requirement_id=str(self.requirement.pk),
+            requirement_version=self.requirement.version,
+            actor_id=None,
+            correlation_id="corr-mismatch-1",
+            started_at=now,
+            finished_at=now,
+            candidates_submitted=1,
+            candidates_eligible=0,
+            candidates_information_required=1,
+            candidates_not_eligible=0,
+            input_versions=(),
+            results=(
+                MatchResultRecord(
+                    candidate_id=str(self.product.pk),
+                    supplier_id=str(self.supplier.pk),
+                    supplier_version=self.supplier.version,
+                    product_version=self.product.version,
+                    assessment_id=None,
+                    assessment_version=None,
+                    readiness_outcome=None,
+                    eligibility_result="INFORMATION_REQUIRED",
+                    mandatory_findings=(),
+                    preferences_evaluated=False,
+                    preference_findings=(),
+                    preferences_met=0,
+                    preferences_total=0,
+                    explanation=(),
+                    warnings=(),
+                ),
+            ),
+        )
+
+        with patch(
+            "apps.matching.services.persister._supplier_snapshots_for",
+            return_value={(str(self.supplier.pk), self.supplier.version): other_sup_v},
+        ):
+            with self.assertRaises(ValidationError) as ctx:
+                DjangoMatchRunPersister().save_run(record)
+        self.assertEqual(ctx.exception.code, "supplier_snapshot_mismatch")
+        self.assertFalse(MatchRun.objects.exists())
+        self.assertFalse(MatchResult.objects.exists())

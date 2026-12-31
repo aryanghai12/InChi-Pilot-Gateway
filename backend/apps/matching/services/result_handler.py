@@ -45,6 +45,7 @@ from typing import Any, Protocol
 from django.db import transaction
 
 from apps.audit.services import record_event
+from apps.matching.schemas.matching_request import CONTRACT_VERSION
 
 AUDIT_ACTION = "match_run"
 ENGINE = "deterministic_rules"
@@ -69,6 +70,7 @@ class MatchResultRecord:
     preferences_total: int
     explanation: tuple[str, ...]
     warnings: tuple[dict[str, str], ...]
+    evidence_snapshot: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,8 @@ class MatchRunRecord:
         dict[str, str], ...
     ] = ()  # not-included report; never evaluated
     supplier_status_mapping_version: str = ""
+    contract_version: str = CONTRACT_VERSION
+    dictionary_version: str = ""
 
 
 class MatchRunPersister(Protocol):
@@ -108,7 +112,9 @@ class MatchRunPersister(Protocol):
         """Persist the run and results; return the saved run object (must have an `id`)."""
 
 
-def _result(item) -> MatchResultRecord:
+def _result(
+    item, evidence_snapshots: dict[str, tuple[dict[str, Any], ...]] | None = None
+) -> MatchResultRecord:
     return MatchResultRecord(
         candidate_id=item.candidate_id,
         supplier_id=item.supplier_id,
@@ -143,6 +149,7 @@ def _result(item) -> MatchResultRecord:
             {"flag": w.flag, "field": w.field, "message": w.message}
             for w in item.warnings
         ),
+        evidence_snapshot=tuple((evidence_snapshots or {}).get(item.candidate_id, ())),
     )
 
 
@@ -164,6 +171,8 @@ def build_run_record(outcome) -> MatchRunRecord:
     common = {
         "engine": ENGINE,
         "rules_version": outcome.rules_version,
+        "contract_version": getattr(outcome, "contract_version", "") or CONTRACT_VERSION,
+        "dictionary_version": getattr(outcome, "dictionary_version", ""),
         "evaluation_date": outcome.evaluation_date,
         "actor_id": outcome.actor_id,
         "correlation_id": outcome.correlation_id,
@@ -189,6 +198,7 @@ def build_run_record(outcome) -> MatchRunRecord:
             error_reference=outcome.error_reference,
             **common,
         )
+    evidence_snapshots = getattr(outcome, "evidence_snapshots", None) or {}
     return MatchRunRecord(
         status="completed",
         # The submitted requirement, not the engine's echo of it (#119).
@@ -198,7 +208,7 @@ def build_run_record(outcome) -> MatchRunRecord:
         candidates_information_required=response.count("INFORMATION_REQUIRED"),
         candidates_not_eligible=response.count("NOT_ELIGIBLE"),
         run_warnings=response.run_warnings,
-        results=tuple(_result(item) for item in response.results),
+        results=tuple(_result(item, evidence_snapshots) for item in response.results),
         **common,
     )
 

@@ -1,7 +1,21 @@
-from django.db import transaction
+import uuid
+
+from django.db import models, transaction
 
 from apps.demand.models import BuyerRequirementVersion
 from apps.matching.models import MatchResult, MatchRun
+from apps.matching.schemas.matching_request import CONTRACT_VERSION
+from apps.matching.services.supplier_selector import evidence_item_snapshot
+from apps.registry.models import EvidenceItem, ProductVersion, SupplierVersion
+
+
+def _parse_uuid(value) -> uuid.UUID | None:
+    if value is None:
+        return None
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, TypeError, AttributeError):
+        return None
 
 
 def requirement_snapshot_for(record):
@@ -12,10 +26,97 @@ def requirement_snapshot_for(record):
     the row with the run's version number is the content the engine evaluated, even if the
     requirement is edited while the run is in progress.
     """
+    if _parse_uuid(record.requirement_id) is None:
+        return None
     return BuyerRequirementVersion.objects.filter(
         requirement_id=record.requirement_id,
         version=record.requirement_version,
     ).first()
+
+
+def _supplier_snapshots_for(results) -> dict[tuple[str, int], SupplierVersion]:
+    pairs = {
+        (uid, item.supplier_version)
+        for item in results
+        if item.supplier_version is not None
+        and (uid := _parse_uuid(item.supplier_id)) is not None
+    }
+    if not pairs:
+        return {}
+    supplier_ids = {uid for uid, _ in pairs}
+    versions = {version for _, version in pairs}
+    return {
+        (str(sv.supplier_id), sv.version): sv
+        for sv in SupplierVersion.objects.filter(
+            supplier_id__in=supplier_ids, version__in=versions
+        )
+    }
+
+
+def _product_snapshots_for(results) -> dict[tuple[str, int], ProductVersion]:
+    pairs = {
+        (uid, item.product_version)
+        for item in results
+        if item.product_version is not None
+        and (uid := _parse_uuid(item.candidate_id)) is not None
+    }
+    if not pairs:
+        return {}
+    product_ids = {uid for uid, _ in pairs}
+    versions = {version for _, version in pairs}
+    return {
+        (str(pv.product_id), pv.version): pv
+        for pv in ProductVersion.objects.filter(
+            product_id__in=product_ids, version__in=versions
+        )
+    }
+
+
+def _fallback_evidence_snapshots(results, requirement_id) -> dict[tuple[str, str], list[dict]]:
+    """
+    Build evidence snapshots from current registry EvidenceItems when a caller
+    (such as seed_demo) constructs MatchResultRecord without pre-captured evidence.
+    """
+    missing = [item for item in results if not getattr(item, "evidence_snapshot", ())]
+    if not missing:
+        return {}
+    product_ids = {
+        uid for item in missing if (uid := _parse_uuid(item.candidate_id)) is not None
+    }
+    supplier_ids = {
+        uid for item in missing if (uid := _parse_uuid(item.supplier_id)) is not None
+    }
+    if not product_ids and not supplier_ids:
+        return {}
+
+    query = models.Q()
+    if product_ids:
+        query |= models.Q(product_id__in=product_ids)
+    if supplier_ids:
+        query |= models.Q(supplier_id__in=supplier_ids)
+
+    by_product: dict[str, list[EvidenceItem]] = {}
+    by_supplier: dict[str, list[EvidenceItem]] = {}
+    items = (
+        EvidenceItem.objects.filter(query)
+        .exclude(document_type="")
+        .prefetch_related("confirmed_failures")
+    )
+    for ev in items:
+        if ev.product_id is not None:
+            by_product.setdefault(str(ev.product_id), []).append(ev)
+        if ev.supplier_id is not None:
+            by_supplier.setdefault(str(ev.supplier_id), []).append(ev)
+
+    snapshots: dict[tuple[str, str], list[dict]] = {}
+    for item in missing:
+        cand_id = str(item.candidate_id)
+        sup_id = str(item.supplier_id)
+        combined = (*by_product.get(cand_id, ()), *by_supplier.get(sup_id, ()))
+        snapshots[(cand_id, sup_id)] = [
+            evidence_item_snapshot(ev, requirement_id) for ev in combined
+        ]
+    return snapshots
 
 
 class DjangoMatchRunPersister:
@@ -35,6 +136,10 @@ class DjangoMatchRunPersister:
                 "status": record.status,
                 "engine": record.engine,
                 "rules_version": record.rules_version,
+                "contract_version": (
+                    getattr(record, "contract_version", "") or CONTRACT_VERSION
+                ),
+                "dictionary_version": getattr(record, "dictionary_version", ""),
                 "evaluation_date": record.evaluation_date,
                 "actor_id": record.actor_id,
                 "correlation_id": record.correlation_id,
@@ -55,27 +160,53 @@ class DjangoMatchRunPersister:
             if run_id is not None:
                 run_values["id"] = run_id
             run = MatchRun.objects.create(**run_values)
-            MatchResult.objects.bulk_create(
-                [
-                    MatchResult(
-                        run=run,
-                        candidate_id=item.candidate_id,
-                        supplier_id=item.supplier_id,
-                        supplier_version=item.supplier_version,
-                        product_version=item.product_version,
-                        assessment_id=item.assessment_id,
-                        assessment_version=item.assessment_version,
-                        readiness_outcome=item.readiness_outcome,
-                        eligibility_result=item.eligibility_result,
-                        mandatory_findings=list(item.mandatory_findings),
-                        preferences_evaluated=item.preferences_evaluated,
-                        preference_findings=list(item.preference_findings),
-                        preferences_met=item.preferences_met,
-                        preferences_total=item.preferences_total,
-                        explanation=list(item.explanation),
-                        warnings=list(item.warnings),
-                    )
-                    for item in record.results
-                ]
+
+            supplier_snapshots = _supplier_snapshots_for(record.results)
+            product_snapshots = _product_snapshots_for(record.results)
+            fallback_evidence = _fallback_evidence_snapshots(
+                record.results, record.requirement_id
             )
+
+            for item in record.results:
+                supplier_snapshot = (
+                    supplier_snapshots.get((str(item.supplier_id), item.supplier_version))
+                    if item.supplier_version is not None
+                    else None
+                )
+                product_snapshot = (
+                    product_snapshots.get((str(item.candidate_id), item.product_version))
+                    if item.product_version is not None
+                    else None
+                )
+                raw_evidence = getattr(item, "evidence_snapshot", ())
+                evidence_snapshot = (
+                    list(raw_evidence)
+                    if raw_evidence
+                    else fallback_evidence.get(
+                        (str(item.candidate_id), str(item.supplier_id)), []
+                    )
+                )
+                # Save each result individually so MatchResult.save() enforces snapshot
+                # consistency checks (bulk_create would bypass save()).
+                MatchResult.objects.create(
+                    run=run,
+                    candidate_id=item.candidate_id,
+                    supplier_id=item.supplier_id,
+                    supplier_version=item.supplier_version,
+                    supplier_snapshot=supplier_snapshot,
+                    product_version=item.product_version,
+                    product_snapshot=product_snapshot,
+                    assessment_id=item.assessment_id,
+                    assessment_version=item.assessment_version,
+                    readiness_outcome=item.readiness_outcome,
+                    eligibility_result=item.eligibility_result,
+                    mandatory_findings=list(item.mandatory_findings),
+                    preferences_evaluated=item.preferences_evaluated,
+                    preference_findings=list(item.preference_findings),
+                    preferences_met=item.preferences_met,
+                    preferences_total=item.preferences_total,
+                    explanation=list(item.explanation),
+                    warnings=list(item.warnings),
+                    evidence_snapshot=evidence_snapshot,
+                )
         return run
