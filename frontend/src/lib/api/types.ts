@@ -537,6 +537,7 @@ export interface CriterionEvaluation {
   outcome: CriterionGateOutcome;
   required_value: string;
   declared_value: string;
+  reason_code?: string | null;
   detail: string;
 }
 
@@ -629,6 +630,7 @@ export interface ApiMandatoryFinding {
   rule: string;
   criterion_key: string;
   outcome: "PASS" | "FAIL" | "UNKNOWN" | string;
+  reason_code?: string | null;
   detail: string;
 }
 
