@@ -31,6 +31,8 @@ from apps.registry.models import (
     EvidenceItem,
     EvidenceSubjectType,
     ProductVersion,
+    Supplier,
+    SupplierStatus,
     SupplierVersion,
 )
 
@@ -152,12 +154,13 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
     def _record_all_versions(self):
         with transaction.atomic():
             req_v = BuyerRequirementVersion.record(self.requirement)
-            sup_v = SupplierVersion.record(self.supplier)
+            sup_v = SupplierVersion.record(self.product.supplier)
             prod_v = ProductVersion.record(self.product)
         return req_v, sup_v, prod_v
 
     def test_completed_run_persists_contract_version_and_immutable_snapshots(self):
         _, sup_v, prod_v = self._record_all_versions()
+        supplier = self.product.supplier
         evidence = EvidenceItem.objects.create(
             subject_type=EvidenceSubjectType.PRODUCT,
             subject_id=self.product.pk,
@@ -185,9 +188,9 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
         self.assertEqual(result.evidence_snapshot[0]["test_date"], "2026-12-01")
 
         # Mutate live records afterward; stored snapshots must remain untouched.
-        self.supplier.legal_name = "Changed Supplier Name"
-        self.supplier.version += 1
-        self.supplier.save()
+        supplier.legal_name = "Changed Supplier Name"
+        supplier.version += 1
+        supplier.save()
         self.product.product_name = "Changed Product Name"
         self.product.version += 1
         self.product.save()
@@ -218,6 +221,7 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
 
     def test_direct_persister_call_populates_snapshots_and_fallback_evidence(self):
         req_v, sup_v, prod_v = self._record_all_versions()
+        supplier = self.product.supplier
         EvidenceItem.objects.create(
             subject_type=EvidenceSubjectType.PRODUCT,
             subject_id=self.product.pk,
@@ -247,8 +251,8 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
             results=(
                 MatchResultRecord(
                     candidate_id=str(self.product.pk),
-                    supplier_id=str(self.supplier.pk),
-                    supplier_version=self.supplier.version,
+                    supplier_id=str(supplier.pk),
+                    supplier_version=supplier.version,
                     product_version=self.product.version,
                     assessment_id=None,
                     assessment_version=None,
@@ -277,10 +281,12 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
 
     def test_persister_enforces_match_result_snapshot_consistency_checks(self):
         self._record_all_versions()
-        other_supplier = self.supplier.__class__.objects.create(
+        supplier = self.product.supplier
+        other_supplier = Supplier.objects.create(
             legal_name="Other Supplier",
             country_of_registration="IN",
-            supplier_status="complete",
+            supplier_type="manufacturer",
+            record_status=SupplierStatus.COMPLETE,
             version=1,
         )
         with transaction.atomic():
@@ -306,8 +312,8 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
             results=(
                 MatchResultRecord(
                     candidate_id=str(self.product.pk),
-                    supplier_id=str(self.supplier.pk),
-                    supplier_version=self.supplier.version,
+                    supplier_id=str(supplier.pk),
+                    supplier_version=supplier.version,
                     product_version=self.product.version,
                     assessment_id=None,
                     assessment_version=None,
@@ -326,7 +332,7 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
 
         with patch(
             "apps.matching.services.persister._supplier_snapshots_for",
-            return_value={(str(self.supplier.pk), self.supplier.version): other_sup_v},
+            return_value={(str(supplier.pk), supplier.version): other_sup_v},
         ):
             with self.assertRaises(ValidationError) as ctx:
                 DjangoMatchRunPersister().save_run(record)
