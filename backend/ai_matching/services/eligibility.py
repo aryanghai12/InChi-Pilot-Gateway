@@ -45,6 +45,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from ai_matching.core.constants import (
+    DICTIONARY_EXTRANEOUS_MATTER_FORMS,
     DICTIONARY_PACKAGING_TYPE_CODES,
     DICTIONARY_PCT_MAX,
     DICTIONARY_PCT_MIN,
@@ -62,6 +63,9 @@ from ai_matching.core.constants import (
     REASON_PRODUCT_TYPE_MISMATCH,
     REASON_PRODUCT_TYPE_MISSING,
     REASON_UNIT_MISMATCH,
+    REASON_VALUE_INVALID,
+    REASON_VALUE_MATCH,
+    REASON_VALUE_MISMATCH,
     REASON_VALUE_MISSING,
     RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS,
     SOURCE_CHECKED_EVIDENCE_CONDITIONS,
@@ -742,6 +746,25 @@ def _unit_mismatch(
     return None
 
 
+def _extraneous_matter_not_applicable(values: dict[str, Any]) -> str | None:
+    """
+    AGF-A-005 (dictionary v0.9.2 §6, §7): reason for Unknown when the candidate's product type
+    and declared form are not an approved pair; None when they are. Nothing is inferred.
+    """
+    raw = values.get("declared_attributes", {}).get("spec.product_form")
+    if isinstance(raw, dict):
+        raw = raw.get("value")
+    form = _token(str(raw)) if raw is not None else ""
+    product_type = values["product_type"].code
+    if form in DICTIONARY_EXTRANEOUS_MATTER_FORMS.get(product_type, frozenset()):
+        return None
+    return (
+        "'spec.extraneous_matter' applies only to whole or cracked cumin and whole black pepper; "
+        f"the product is {product_type or 'of no recognised type'} with form "
+        f"{form or 'not declared'}."
+    )
+
+
 def evaluate_criterion(
     criterion: ParsedCriterion,
     values: dict[str, Any],
@@ -785,6 +808,10 @@ def evaluate_criterion(
                 f"The supplier has not declared '{key}'.",
                 reason_code=REASON_VALUE_MISSING if dict_spec else None,
             )
+        if dict_spec and key == "spec.extraneous_matter":
+            not_applicable = _extraneous_matter_not_applicable(values)
+            if not_applicable:
+                return result(CriterionOutcome.UNKNOWN, not_applicable)
         if criterion.unit is not None and actual_unit != criterion.unit:
             return result(
                 CriterionOutcome.UNKNOWN,
@@ -803,6 +830,7 @@ def evaluate_criterion(
                 return result(
                     CriterionOutcome.UNKNOWN,
                     f"Declared '{key}' is not a number, so it cannot be compared.",
+                    reason_code=REASON_VALUE_INVALID if dict_spec else None,
                 )
             if dict_spec and (
                 actual < DICTIONARY_PCT_MIN
@@ -813,6 +841,7 @@ def evaluate_criterion(
                     CriterionOutcome.UNKNOWN,
                     f"Declared '{key}' must be between {DICTIONARY_PCT_MIN} and "
                     f"{DICTIONARY_PCT_MAX} with at most 1 decimal place.",
+                    reason_code=REASON_VALUE_INVALID,
                 )
         else:
             actual = _token(str(actual_raw))
@@ -820,12 +849,15 @@ def evaluate_criterion(
                 return result(
                     CriterionOutcome.UNKNOWN,
                     f"Declared '{key}' code '{actual}' is not in the approved v0.9.2 vocabulary.",
+                    reason_code=REASON_VALUE_INVALID,
                 )
         unit = f" {criterion.unit}" if criterion.unit else ""
         passed = _compare(op, actual, criterion.target)
+        compared_code = REASON_VALUE_MATCH if passed else REASON_VALUE_MISMATCH
         return result(
             CriterionOutcome.PASS if passed else CriterionOutcome.FAIL,
             f"{key} {op} {_fmt(criterion.target)}{unit}: declared {_fmt(actual)}{unit}.",
+            reason_code=compared_code if dict_spec else None,
         )
 
     spec = criterion.field

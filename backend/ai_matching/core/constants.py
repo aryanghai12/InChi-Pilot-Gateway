@@ -256,7 +256,16 @@ DICTIONARY_PCT_MIN = Decimal("0.0")
 DICTIONARY_PCT_MAX = Decimal("100.0")
 DICTIONARY_PRODUCT_FORM_CODES = frozenset({"WHOLE", "CRACKED", "GROUND"})
 DICTIONARY_PACKAGING_TYPE_CODES = frozenset({"BAG", "CARTON", "DRUM", "BULK"})
+# AGF-A-005 applies only to these product type / product form pairs (dictionary v0.9.2 §6).
+DICTIONARY_EXTRANEOUS_MATTER_FORMS: dict[str, frozenset[str]] = {
+    "CUMIN_SEEDS": frozenset({"WHOLE", "CRACKED"}),
+    "BLACK_PEPPER": frozenset({"WHOLE"}),
+}
+# Dictionary v0.9.2 §13.3: one code for each attribute comparison.
+REASON_VALUE_MATCH = "VALUE_MATCH"
+REASON_VALUE_MISMATCH = "VALUE_MISMATCH"
 REASON_VALUE_MISSING = "VALUE_MISSING"
+REASON_VALUE_INVALID = "VALUE_INVALID"
 REASON_UNIT_MISMATCH = "UNIT_MISMATCH"
 
 

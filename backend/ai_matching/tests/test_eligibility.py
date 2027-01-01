@@ -1203,9 +1203,11 @@ class DictionaryAttributeTests(unittest.TestCase):
             with self.subTest(key=key, case="pass"):
                 f = self._eval(key, op, {"value": target}, {key: good})
                 self.assertEqual(f.outcome, CriterionOutcome.PASS)
+                self.assertEqual(f.reason_code, "VALUE_MATCH")
             with self.subTest(key=key, case="fail"):
                 f = self._eval(key, op, {"value": target}, {key: bad})
                 self.assertEqual(f.outcome, CriterionOutcome.FAIL)
+                self.assertEqual(f.reason_code, "VALUE_MISMATCH")
             with self.subTest(key=key, case="missing"):
                 f = self._eval(key, op, {"value": target}, {})
                 self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
@@ -1213,6 +1215,7 @@ class DictionaryAttributeTests(unittest.TestCase):
             with self.subTest(key=key, case="invalid_candidate_code"):
                 f = self._eval(key, op, {"value": target}, {key: invalid})
                 self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(f.reason_code, "VALUE_INVALID")
 
         # Even if a ParsedCriterion held the same invalid code on both sides, an
         # invalid candidate code still returns UNKNOWN.
@@ -1237,22 +1240,27 @@ class DictionaryAttributeTests(unittest.TestCase):
     ):
         for key in ("spec.moisture_content", "spec.extraneous_matter"):
             crit = {"value": 10.5, "unit": "PCT_MASS"}
+            form = {"spec.product_form": "WHOLE"}
             with self.subTest(key=key, case="pass"):
                 f = self._eval(
-                    key, "lte", crit, {key: {"value": 9.5, "unit": "PCT_MASS"}}
+                    key, "lte", crit, {**form, key: {"value": 9.5, "unit": "PCT_MASS"}}
                 )
                 self.assertEqual(f.outcome, CriterionOutcome.PASS)
+                self.assertEqual(f.reason_code, "VALUE_MATCH")
             with self.subTest(key=key, case="fail"):
                 f = self._eval(
-                    key, "lte", crit, {key: {"value": 11.0, "unit": "PCT_MASS"}}
+                    key, "lte", crit, {**form, key: {"value": 11.0, "unit": "PCT_MASS"}}
                 )
                 self.assertEqual(f.outcome, CriterionOutcome.FAIL)
+                self.assertEqual(f.reason_code, "VALUE_MISMATCH")
             with self.subTest(key=key, case="missing"):
-                f = self._eval(key, "lte", crit, {})
+                f = self._eval(key, "lte", crit, form)
                 self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
                 self.assertEqual(f.reason_code, "VALUE_MISSING")
             with self.subTest(key=key, case="wrong_unit"):
-                f = self._eval(key, "lte", crit, {key: {"value": 9.5, "unit": "GRAM"}})
+                f = self._eval(
+                    key, "lte", crit, {**form, key: {"value": 9.5, "unit": "GRAM"}}
+                )
                 self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
                 self.assertEqual(f.reason_code, "UNIT_MISMATCH")
             for bad_val in ("not_a_number", -0.1, 100.1, 9.55):
@@ -1261,9 +1269,48 @@ class DictionaryAttributeTests(unittest.TestCase):
                         key,
                         "lte",
                         crit,
-                        {key: {"value": bad_val, "unit": "PCT_MASS"}},
+                        {**form, key: {"value": bad_val, "unit": "PCT_MASS"}},
                     )
                     self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                    self.assertEqual(f.reason_code, "VALUE_INVALID")
+
+    def test_extraneous_matter_applies_only_to_approved_type_and_form_pairs(self):
+        """Dictionary v0.9.2 AGF-C-005: cumin WHOLE/CRACKED and black pepper WHOLE only."""
+        key = "spec.extraneous_matter"
+        for product_type, form, applicable in (
+            ("CUMIN_SEEDS", "WHOLE", True),
+            ("CUMIN_SEEDS", "CRACKED", True),
+            ("CUMIN_SEEDS", "GROUND", False),
+            ("BLACK_PEPPER", "WHOLE", True),
+            ("BLACK_PEPPER", "CRACKED", False),
+            ("BLACK_PEPPER", "GROUND", False),
+            ("CUMIN_SEEDS", None, False),
+            ("CUMIN_SEEDS", "POWDER", False),
+        ):
+            declared = {key: {"value": 1.0, "unit": "PCT_MASS"}}
+            if form is not None:
+                declared["spec.product_form"] = form
+            values = _values(
+                product_type_code=product_type, declared_attributes=declared
+            )
+            for limit, compared in (
+                (3, CriterionOutcome.PASS),
+                (0.5, CriterionOutcome.FAIL),
+            ):
+                with self.subTest(product_type=product_type, form=form, limit=limit):
+                    criterion = parse_criterion(
+                        key,
+                        "lte",
+                        {"value": limit, "unit": "PCT_MASS"},
+                        "p",
+                        dictionary_enabled=True,
+                    )
+                    f = evaluate_criterion(criterion, values, dictionary_enabled=True)
+                    self.assertEqual(
+                        f.outcome, compared if applicable else CriterionOutcome.UNKNOWN
+                    )
+                    if not applicable:
+                        self.assertIsNone(f.reason_code)
 
 
 if __name__ == "__main__":

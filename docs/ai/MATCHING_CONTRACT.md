@@ -47,8 +47,8 @@ Unknown fields are rejected at every level. Decimals travel as strings or number
 
 | Field | Type | Notes |
 |---|---|---|
-| `contract_version` | string | Must equal `0.7.0` |
-| `rules_version` | string | Must equal the engine's `RULES_VERSION` (`v2.2-rules-r7`), otherwise 422. Django stores it on every run, including failed ones (AC-18, D-26). |
+| `contract_version` | string | Must equal `0.8.0` |
+| `rules_version` | string | Must equal the engine's `RULES_VERSION` (`v2.2-rules-r8`), otherwise 422. Django stores it on every run, including failed ones (AC-18, D-26). |
 | `evaluation_date` | ISO date | Evidence expiry is judged against this date, so a run can be reproduced exactly |
 | `correlation_id` | string ≤ 100 | Optional |
 | `requirement` | `BuyerRequirementInput` | See below |
@@ -92,7 +92,7 @@ One product with its supplier (v2.2 §2.2):
   - the MOQ, capacity (with period) and lead-time values with their units;
   - `price_min`, `price_max`, `currency`, `price_basis`, `price_unit` (from `Product.price_unit`; empty when not recorded).
   - Countries (`supplier_country`, `origin`) are ISO 3166-1 alpha-2. Free text such as "India" is flagged `legacy_free_text_value` and never mapped (CFG-12).
-- **`declared_attributes`:** a bounded JSON object of declared `spec.*` attributes. Each value is a scalar or `{value, unit}`. The registry has no attribute store yet, so Django sends `{}` (O-1). Which attributes exist is the CFG-06/CFG-11 dictionary ([proposal](ATTRIBUTE_DICTIONARY_PROPOSAL.md), not approved).
+- **`declared_attributes`:** a bounded JSON object of declared `spec.*` attributes. Each value is a scalar or `{value, unit}`. The registry has no attribute store yet, so Django sends `{}` (O-1). Which attributes exist is the CFG-06/CFG-11 dictionary v0.9.2, conditionally approved and switched off (APR-14, §6).
 - **`evidence[]`:** `{evidence_type, condition, expiry_date, test_date, lot_number, reviewer_confirmed_failure}`. `test_date` and `lot_number` (0.7.0, NEW-40) are optional and come from `EvidenceItem`. `condition` is a v2.2 §7 code. `reviewer_confirmed_failure` is `null` or `{reason, audit_event_id}`: an objective failure an authorised Reviewer recorded (CFG-01) through `POST /api/v1/evidence/{id}/confirm-failure/` (stored as `registry.ConfirmedEvidenceFailure`). Django sends the latest confirmed failure of that evidence item, which applies to the document itself; the `criterion_id` the Reviewer cited is kept on the record for audit (O-7). From rules `v2.2-rules-r4` a document sent with a confirmed failure can never satisfy a criterion of its type, whatever its `condition` (APR-43 clarification 1; §6 rule 7). Django maps registry evidence as follows:
   - a `presence_status` of `not_provided` becomes `NOT_PROVIDED`;
   - a `review_status` that is already a v2.2 code (recorded explicitly through the registry verify action) passes through;
@@ -112,6 +112,7 @@ One product with its supplier (v2.2 §2.2):
 | `contract_version`, `status` | `status` is always `completed` on 200 |
 | `engine` | Always `deterministic_rules`. Django rejects anything else, so no alternative engine's output can be stored (D-26). |
 | `rules_version`, `evaluation_date`, `requirement_id`, `requirement_version` | Traceability (AC-18) |
+| `dictionary_version` | **0.8.0 (NEW-54).** `""` while the dictionary switch is off, `v0.9.2` when it is on. Django stores it on the run. |
 | `results[]` | One per evaluated candidate. Listed `ELIGIBLE`, then `INFORMATION_REQUIRED`, then `NOT_ELIGIBLE`, each group ordered by supplier ID and product ID. The order has **no ranking meaning**. |
 | `not_included[]` | **v1.3.** `{candidate_id, supplier_id, reason_code, detail}` for each candidate the engine did not evaluate because its category is Phase 2 (`category_not_active`, with the approved APR-16 `detail` "Category is not active for the MVP demonstration (Phase 2)."). No result and no Category Fail. Every submitted candidate is in exactly one of `results` and `not_included`. An unrecognised category is not Phase 2: it is evaluated and gives `UNKNOWN`. |
 | `run_warnings[]` | For example "No ELIGIBLE candidates" |
@@ -120,7 +121,7 @@ One product with its supplier (v2.2 §2.2):
 Each result has:
 - **Input versions:** `candidate_id`, `supplier_id`, `supplier_version`, `product_version`, `assessment_id`, `assessment_version` and `readiness_outcome`.
 - **`eligibility_result`:** `ELIGIBLE`, `INFORMATION_REQUIRED` or `NOT_ELIGIBLE` (v2.2 §5.1).
-- **`mandatory_findings[]`:** `{rule, criterion_key, outcome: PASS|UNKNOWN|FAIL, reason_code, detail}`, in the §6 rule order (MCH-005). `reason_code` is a string code or `null` (`PRODUCT_TYPE_MISSING` or `PRODUCT_TYPE_MISMATCH`, `NEW-51`; `MISSING_EVIDENCE`, `EVIDENCE_EXPIRED` or `EVIDENCE_SCOPE_MISMATCH`, `NEW-40`).
+- **`mandatory_findings[]`:** `{rule, criterion_key, outcome: PASS|UNKNOWN|FAIL, reason_code, detail}`, in the §6 rule order (MCH-005). `reason_code` is a string code or `null` (`PRODUCT_TYPE_MISSING` or `PRODUCT_TYPE_MISMATCH`, `NEW-51`; `MISSING_EVIDENCE`, `EVIDENCE_EXPIRED` or `EVIDENCE_SCOPE_MISMATCH`, `NEW-40`; the `VALUE_*` and `UNIT_MISMATCH` codes of §6 when the dictionary is on, `NEW-54`).
 - **Preference fields:**
   - `preferences_evaluated` is `true` only for `ELIGIBLE` results;
   - `preference_findings[]` is `{preference_key, outcome: MET|NOT_MET|UNKNOWN, detail}` (MCH-006);
@@ -184,7 +185,7 @@ An authorised retry is a new, independent run. No fallback or alternative engine
 
 **Caller errors never become a run:** a requirement whose status is not `READY_FOR_MATCHING` (there is no separate "Not Ready" status, v1.3), one that has readiness blockers, or one in a Phase 2 category (v1.3). These raise `InvalidMatchingPayloadError` before any request is sent.
 
-## 6. Rules: Baseline v2.2 §9.2 and §9.3 with the BNCS CFG directions and the product type gate (`v2.2-rules-r7`)
+## 6. Rules: Baseline v2.2 §9.2 and §9.3 with the BNCS CFG directions and the product type gate (`v2.2-rules-r8`)
 
 CFG-02 applies to every row: only a structured, comparable contradiction gives `FAIL`. Missing data, free text, incompatible units or periods and non-comparable values give `UNKNOWN`, and the engine never turns them into a Reviewer-confirmed failure. Nothing is converted (AC-16, AC-17, CFG-03). **The one exception is the product type gate:** BNCS decided (Q5) that a missing or mismatched product type gives `NOT_ELIGIBLE`, so it is `FAIL`, never `UNKNOWN`.
 
@@ -240,6 +241,17 @@ This says **how** a configured criterion is compared. **Which** criteria a requi
 
 Configured `moq`, `lead_time`, `capacity`, `price_*` and `product_category` criteria are reported under their v2.2 rule, as extra findings next to the built-in ones.
 
+**Dictionary v0.9.2 (NEW-54, APR-14; rules `v2.2-rules-r8`).** `MATCHING_DICTIONARY_ENABLED` on the engine is **off by default**, and only BNCS confirmation turns it on. While it is off, the table above applies unchanged. When it is on, `spec.*` criteria and preferences accept only these keys; grade, foreign matter and every other `spec.*` key are refused (422):
+
+| `criterion_key` | Operators | Value |
+|---|---|---|
+| `spec.product_form` | `equals`, `in` | `WHOLE`, `CRACKED`, `GROUND` |
+| `spec.packaging_type` | `equals`, `in` | `BAG`, `CARTON`, `DRUM`, `BULK` |
+| `spec.moisture_content` | `equals`, `lte`, `gte`, `between` | `PCT_MASS`, 0.0 to 100.0, at most one decimal; never rounded or converted |
+| `spec.extraneous_matter` | as moisture | as moisture. Applies only to cumin `WHOLE`/`CRACKED` and black pepper `WHOLE`; any other or undeclared form is `UNKNOWN`, without a code |
+
+Mandatory attribute findings carry a `reason_code` (dictionary §13.3): `VALUE_MATCH` (`PASS`), `VALUE_MISMATCH` (`FAIL`), and with `UNKNOWN`: `VALUE_MISSING`, `VALUE_INVALID` (type, range, precision or vocabulary) or `UNIT_MISMATCH`.
+
 Each of these is refused with 422 rather than guessed:
 - an unknown key;
 - a bare prefix (such as `spec.`);
@@ -274,6 +286,7 @@ The five interpretations listed in rules `v2.2-rules-r1` went to BNCS in the con
 - **`0.5.0` / `v2.2-rules-r5` (25 Dec 2026).** APR-15 (BNCS, 23 Dec 2026; NEW-34): an evidence criterion with `declaration_permitted: true` and no `verification` has no assurance level, so it is `UNKNOWN`; before r5 the engine read it as `presence`. Required and preferred evidence alike. No field changes, so the contract stays `0.5.0`. A requirement made Ready before Abhishek's Ready gate change (PR #183) with only `declaration_permitted` now gives `INFORMATION_REQUIRED` until its level is stated.
 - **`0.6.0` / `v2.2-rules-r6` (31 Dec 2026).** `NEW-51` (APR-20 A7, BNCS, 30 Dec 2026): adds `reason_code: str | None = None` to `mandatory_findings[]`. Missing candidate `product_type_code` emits `PRODUCT_TYPE_MISSING`; unrecognised or mismatched emits `PRODUCT_TYPE_MISMATCH`. Both remain `FAIL` / `NOT_ELIGIBLE` and the candidate is never excluded.
 - **`0.7.0` / `v2.2-rules-r7` (1 Jan 2027).** `NEW-40` (APR-45, APR-48; BNCS, 31 Dec 2026): laboratory report age, tested lot and three evidence reason codes (§6). Runs stored before this keep their own version.
+- **`0.8.0` / `v2.2-rules-r8` (1 Jan 2027).** `NEW-54` (APR-14; BNCS, 31 Dec 2026): the four non-grade dictionary v0.9.2 attributes, switched off by default (§6). With the switch off, results do not change.
 
 ## 8. Change log
 
@@ -287,6 +300,7 @@ The five interpretations listed in rules `v2.2-rules-r1` went to BNCS in the con
 
 | **0.6.0 (31 Dec 2026)** | **Additive.** Rules `v2.2-rules-r6` (`NEW-51`, APR-20 A7, 30 Dec 2026). **Added:** optional `reason_code` (`str \| null`) on `mandatory_findings[]`. Missing candidate `product_type_code` emits `PRODUCT_TYPE_MISSING`; unrecognised or different emits `PRODUCT_TYPE_MISMATCH`. Candidates are never excluded for product type. |
 | **0.7.0 (1 Jan 2027)** | **Additive.** Rules `v2.2-rules-r7` (`NEW-40`, APR-45, APR-48). **Added:** optional `test_date` and `lot_number` on `evidence[]`, optional `lot_number` on `evidence_criteria[]`, and the reason codes `MISSING_EVIDENCE`, `EVIDENCE_EXPIRED` and `EVIDENCE_SCOPE_MISMATCH` on `REQUIRED_EVIDENCE` findings. |
+| **0.8.0 (1 Jan 2027)** | **Additive.** Rules `v2.2-rules-r8` (`NEW-54`, APR-14). **Added:** `dictionary_version` on the response, and the reason codes `VALUE_MATCH`, `VALUE_MISMATCH`, `VALUE_MISSING`, `VALUE_INVALID` and `UNIT_MISMATCH` on attribute findings. Both apply only when `MATCHING_DICTIONARY_ENABLED` is on; it is off by default. |
 
 Breaking changes bump `contract_version` on both sides in the same PR. Abhishek reviews them, and Vishal reviews any data-field change. `test_contract.py` must keep passing.
 
