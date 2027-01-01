@@ -19,6 +19,8 @@
 | Products (`registry.Product`) | 6 | v1 (`ProductVersion` v1 recorded idempotently) | 3 `CUMIN_SEEDS` + 3 `BLACK_PEPPER`, all `AGRICULTURE_FOOD`, `ACTIVE`, origin `IN`, `USD`/`FOB`/`METRIC_TONNE`, lead time `15 DAYS` |
 | Buyer requirements (`demand.BuyerRequirement`) | 3 | v1 (`BuyerRequirementVersion` v1 recorded idempotently) | 2 `READY_FOR_MATCHING` (1 cumin seeds, 1 black pepper), 1 `DRAFT` (incomplete evidence criteria) |
 | Readiness assessments (`readiness.ReadinessAssessment`) | 5 | v1 | Linked to 5 of the 6 products (`20000000-0000-4000-8000-000000000002` intentionally has no Review Complete assessment) |
+| Evidence items (`registry.EvidenceItem`) | 4 | n/a | Metadata-only synthetic evidence records linked to products |
+| Assessment evidence links (`readiness.AssessmentEvidence`) | 2 | n/a | Links evidence records to readiness assessments |
 | Match runs (`matching.MatchRun`) | 7 | Linked to v1 inputs | Deterministic UUIDs `50000000-...-01` through `50000000-...-07`, `supplier_status_mapping_version = "mvp-supplier-status-v1"` |
 | Match results (`matching.MatchResult`) | 7 | 1 result per run | Synthetic findings using engine rule codes (`REQUIRED_EVIDENCE`, `COMMERCIAL_FIT`, `PRODUCT_TYPE`, etc.) |
 | Audit events (`audit.AuditEvent`) | 7+ | Immutable | One `match_run` audit event per seeded run (plus any subsequent API actions) |
@@ -49,5 +51,5 @@ What the seeded dataset **does** cover:
 - **No inactive Phase 2 categories seeded:** Legacy Phase 2 fixture (`20000000-...-07`, `Textiles`) was removed so all seeded products sit in the active `AGRICULTURE_FOOD` category.
 - **No archived suppliers or archived products seeded:** Dashboard exclusion of archived suppliers and archived products (APR-49, NEW-35) is verified by unit/API tests rather than the default seed dataset.
 - **No pre-seeded `LAB_REPORT` lot/date fixtures (`NEW-40`):** `test_date` and `lot_number` columns exist on `EvidenceItem` and `ConfirmedEvidenceFailure`, but `seed_demo` does not yet seed 90-day boundary (day 90 vs day 91) or cross-lot lab-report records.
-- **Historical `seed_demo` runs use `issue_029_synthetic_fixture`:** They are fixture records for demo/UI display, not live runs executed through the FastAPI matching engine (so `contract_version`, `dictionary_version`, and `evidence_snapshot` remain blank on pre-existing fixture runs until `persister.py` writes live runs).
-- **No real/personal data, no binary uploads, and no embeddings:** Evidence is metadata-only (D-10); embedding model remains TBD (D-11); no LLM is used (D-20).
+- **Historical `seed_demo` runs use `issue_029_synthetic_fixture`:** They are synthetic fixture records for demo/UI display, not live runs executed through the FastAPI matching engine. On a fresh seed, `seed_demo` saves through `DjangoMatchRunPersister`, so all 7 runs store `contract_version = "0.8.0"` and version links, and 6 of the 7 results store a populated `evidence_snapshot` (product `20000000-0000-4000-8000-000000000005` has no evidence). Only `dictionary_version` stays blank; runs seeded before PR #207 may lack these fields.
+- **No real/personal data, no binary uploads, and no embeddings:** Evidence is metadata-only (D-10); embedding model is **closed, not approved** (D-11); no LLM is used (D-20).
