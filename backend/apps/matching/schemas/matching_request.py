@@ -35,11 +35,14 @@ from typing import Any
 # 0.4.0 / r2 were finalised after PR #130 merged (v1.3-C8); 0.5.0 / r3 add the BNCS Q5
 # product type gate. r4 (contract unchanged): APR-43 clarification 1 on documents with a
 # Reviewer-confirmed failure (BNCS, 25 Dec 2026). r5 (contract unchanged): APR-15, a
-# declaration permission never sets the assurance level (NEW-34). 0.6.0 / r6 (NEW-51,
-# APR-20 A7, 30 Dec 2026): optional reason_code on mandatory_findings, with
-# PRODUCT_TYPE_MISSING and PRODUCT_TYPE_MISMATCH.
-CONTRACT_VERSION = "0.6.0"
-RULES_VERSION = "v2.2-rules-r6"
+# declaration permission never sets the assurance level (NEW-34).
+# 0.6.0 / r6 (NEW-51, APR-20 A7, 30 Dec 2026): optional reason_code on mandatory_findings,
+# with PRODUCT_TYPE_MISSING and PRODUCT_TYPE_MISMATCH. 0.7.0 / r7 (NEW-40, APR-48,
+# 31 Dec 2026): test_date and lot_number on evidence records, lot_number on evidence
+# criteria, 90-day lab validity, and MISSING_EVIDENCE / EVIDENCE_EXPIRED /
+# EVIDENCE_SCOPE_MISMATCH reason codes.
+CONTRACT_VERSION = "0.7.0"
+RULES_VERSION = "v2.2-rules-r7"
 
 EVIDENCE_PRESENCE = "presence"
 EVIDENCE_SOURCE_CHECK = "source_check"
@@ -87,6 +90,7 @@ class EvidenceCriterionPayload:
         None  # None: assurance level undefined -> finding Unknown (v1.3)
     )
     declaration_permitted: bool = False
+    lot_number: str = ""
 
 
 @dataclass(frozen=True)
@@ -134,6 +138,8 @@ class EvidencePayload:
     evidence_type: str
     condition: str
     expiry_date: str | None = None
+    test_date: str | None = None
+    lot_number: str = ""
     reviewer_confirmed_failure: ConfirmedEvidenceFailurePayload | None = None
 
 
