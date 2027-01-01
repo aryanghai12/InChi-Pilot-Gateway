@@ -275,6 +275,7 @@ class MatchingResponsePayload:
     run_warnings: tuple[str, ...]
     metrics: dict[str, int]
     not_included: tuple[NotIncludedPayload, ...] = ()
+    dictionary_version: str = ""
 
     def count(self, eligibility_result: str) -> int:
         return sum(
@@ -318,6 +319,13 @@ class MatchingResponsePayload:
             raise InvalidMatchingPayloadError(
                 "Engine response field 'response.run_warnings' must list text only."
             )
+        dictionary_version = data.get("dictionary_version", "")
+        if dictionary_version is None:
+            dictionary_version = ""
+        if not isinstance(dictionary_version, str):
+            raise InvalidMatchingPayloadError(
+                "Engine response field 'response.dictionary_version' must be a string."
+            )
 
         return cls(
             contract_version=data["contract_version"],
@@ -331,6 +339,7 @@ class MatchingResponsePayload:
             run_warnings=tuple(run_warnings),
             metrics=dict(_require(data, "metrics", dict, "response")),
             not_included=not_included,
+            dictionary_version=dictionary_version,
         )
 
     def check_matches_request(self, request) -> None:
