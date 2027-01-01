@@ -248,7 +248,10 @@ def run_matching(
             request
         )  # ISSUE #119: never trust the engine's copy of the IDs
         outcome = MatchRunOutcome(
-            status="completed", finished_at=timezone.now(), response=response, **base
+            status="completed",
+            finished_at=timezone.now(),
+            response=response,
+            **{**base, "dictionary_version": response.dictionary_version},
         )
     except MatchingEngineError as exc:
         engine_reference = (

@@ -1107,5 +1107,134 @@ class PreferenceTests(unittest.TestCase):
         self.assertEqual([r.outcome for r in results], [PreferenceOutcome.UNKNOWN])
 
 
+class DictionaryAttributeTests(unittest.TestCase):
+    """NEW-54 / APR-14 (BNCS, 31 Dec 2026): four non-grade attributes, switched OFF by default."""
+
+    def _eval(self, key, operator, value, declared, *, dictionary_enabled=True):
+        criterion = parse_criterion(
+            key, operator, value, "p", dictionary_enabled=dictionary_enabled
+        )
+        return evaluate_criterion(
+            criterion,
+            _values(declared_attributes=declared),
+            dictionary_enabled=dictionary_enabled,
+        )
+
+    def test_switch_is_off_by_default_and_preserves_existing_behaviour(self):
+        from ai_matching.core.config import dictionary_attributes_enabled
+
+        self.assertFalse(dictionary_attributes_enabled({}))
+        finding = self._eval(
+            "spec.grade",
+            "equals",
+            {"value": "GRADE_I"},
+            {"spec.grade": "GRADE_I"},
+            dictionary_enabled=False,
+        )
+        self.assertEqual(finding.outcome, CriterionOutcome.PASS)
+        self.assertIsNone(finding.reason_code)
+
+    def test_grade_and_unknown_keys_are_refused_when_dictionary_enabled(self):
+        for bad_key in (
+            "spec.grade",
+            "spec.foreign_matter",
+            "spec.brix",
+            "spec.AGF-A-001",
+            "spec.AGF-A-007",
+            "AGF-A-001",
+            "AGF-A-007",
+        ):
+            with (
+                self.subTest(key=bad_key),
+                self.assertRaises(InvalidRequestError),
+            ):
+                parse_criterion(
+                    bad_key,
+                    "equals",
+                    {"value": "X"},
+                    "requirement.mandatory_criteria.0",
+                    dictionary_enabled=True,
+                )
+
+    def test_unsupported_operators_and_invalid_pct_mass_inputs_refused(self):
+        invalid_cases = (
+            ("spec.product_form", "not_equals", {"value": "WHOLE"}),
+            ("spec.packaging_type", "lte", {"value": "PP_BAG"}),
+            ("spec.moisture_content", "not_equals", {"value": 10, "unit": "PCT_MASS"}),
+            ("spec.moisture_content", "lte", {"value": 10}),
+            ("spec.moisture_content", "lte", {"value": 10, "unit": "GRAM"}),
+            ("spec.moisture_content", "lte", {"value": -0.1, "unit": "PCT_MASS"}),
+            ("spec.moisture_content", "lte", {"value": 100.1, "unit": "PCT_MASS"}),
+            ("spec.moisture_content", "lte", {"value": 10.25, "unit": "PCT_MASS"}),
+            (
+                "spec.extraneous_matter",
+                "between",
+                {"value": [1.0, 2.55], "unit": "PCT_MASS"},
+            ),
+        )
+        for key, op, val in invalid_cases:
+            with (
+                self.subTest(key=key, op=op, val=val),
+                self.assertRaises(InvalidRequestError),
+            ):
+                parse_criterion(
+                    key,
+                    op,
+                    val,
+                    "requirement.mandatory_criteria.0",
+                    dictionary_enabled=True,
+                )
+
+    def test_code_attributes_positive_negative_and_missing(self):
+        for key, target, good, bad in (
+            ("spec.product_form", "WHOLE", "whole", "POWDER"),
+            ("spec.packaging_type", ["JUTE_BAG", "PP_BAG"], "pp_bag", "DRUM"),
+        ):
+            op = "in" if isinstance(target, list) else "equals"
+            with self.subTest(key=key, case="pass"):
+                f = self._eval(key, op, {"value": target}, {key: good})
+                self.assertEqual(f.outcome, CriterionOutcome.PASS)
+            with self.subTest(key=key, case="fail"):
+                f = self._eval(key, op, {"value": target}, {key: bad})
+                self.assertEqual(f.outcome, CriterionOutcome.FAIL)
+            with self.subTest(key=key, case="missing"):
+                f = self._eval(key, op, {"value": target}, {})
+                self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(f.reason_code, "VALUE_MISSING")
+
+    def test_pct_mass_attributes_positive_negative_missing_invalid_and_wrong_unit(
+        self,
+    ):
+        for key in ("spec.moisture_content", "spec.extraneous_matter"):
+            crit = {"value": 10.5, "unit": "PCT_MASS"}
+            with self.subTest(key=key, case="pass"):
+                f = self._eval(
+                    key, "lte", crit, {key: {"value": 9.5, "unit": "PCT_MASS"}}
+                )
+                self.assertEqual(f.outcome, CriterionOutcome.PASS)
+            with self.subTest(key=key, case="fail"):
+                f = self._eval(
+                    key, "lte", crit, {key: {"value": 11.0, "unit": "PCT_MASS"}}
+                )
+                self.assertEqual(f.outcome, CriterionOutcome.FAIL)
+            with self.subTest(key=key, case="missing"):
+                f = self._eval(key, "lte", crit, {})
+                self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(f.reason_code, "VALUE_MISSING")
+            with self.subTest(key=key, case="wrong_unit"):
+                f = self._eval(key, "lte", crit, {key: {"value": 9.5, "unit": "GRAM"}})
+                self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(f.reason_code, "UNIT_MISMATCH")
+            for bad_val in ("not_a_number", -0.1, 100.1, 9.55):
+                with self.subTest(key=key, case="invalid", val=bad_val):
+                    f = self._eval(
+                        key,
+                        "lte",
+                        crit,
+                        {key: {"value": bad_val, "unit": "PCT_MASS"}},
+                    )
+                    self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+
+
 if __name__ == "__main__":
     unittest.main()

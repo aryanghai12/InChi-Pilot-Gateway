@@ -413,7 +413,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [High] NEW-54: Dictionary attributes are not built
 
-**Status:** Open (raised 31 Dec 2026). Building is allowed; **activation is not**. If it is not finished by 3 January, report it as outstanding. NEW-49, NEW-50 and NEW-44 come first.
+**Status:** Partly resolved on `matching/new-54-dictionary-attributes` (1 Jan 2027). Engine allowlist, `PCT_MASS` validation, `MATCHING_DICTIONARY_ENABLED` switch (OFF by default), `dictionary_version` response field, and contract `0.8.0` / `v2.2-rules-r8` are implemented. Remaining: form/API input validation and attribute UI/storage (Priyanka, Abhishek, Vishal); **activation stays OFF** until BNCS verifies and confirms the files.
 **Labels:** `ai-matching` `M3` `M5` `M6` `severity:high` `owner:alok` · **Co-owners:** Vishal (storage), Abhishek (API), Priyanka (forms), Adrika (meaning) · **Tester:** Harish · **Refs:** APR-14, D-29, ISSUE-046, NEW-40, NEW-51, [record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §1 and §2, [NEW-32 pack](docs/source-documents/NEW32_APR14_Attribute_Dictionary_v0.9.2_DRAFT.pdf) §6
 
 **Description.** BNCS conditionally approved dictionary v0.9.2 on 31 December. The four non-grade attributes and their controls may be built: `spec.product_form`, `spec.moisture_content`, `spec.extraneous_matter`, `spec.packaging_type`. Nothing of this exists in the code, so every specification stays Unknown and no live result can be *Eligible*.
@@ -427,10 +427,10 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 - Do not build grade, foreign matter, AGF-A-001 or AGF-A-007. Do not use a reference limit as a rule.
 
 **Acceptance**
-- [ ] With the switch off, a run gives the same results as before (test).
-- [ ] With the switch on in a test: positive, negative, missing, invalid and wrong-unit cases for each attribute.
-- [ ] Grade and unknown keys are refused.
-- [ ] Contract and rules versions raised, and the consumers told.
+- [x] With the switch off, a run gives the same results as before (`test_switch_is_off_by_default_and_preserves_existing_behaviour`, `test_dictionary_switch_off_by_default_and_stores_version_only_when_on`).
+- [x] With the switch on in a test: positive, negative, missing, invalid and wrong-unit cases for each attribute (`DictionaryAttributeTests`).
+- [x] Grade and unknown keys are refused (`test_grade_and_unknown_keys_are_refused_when_dictionary_enabled`).
+- [x] Contract and rules versions raised (`0.8.0` / `v2.2-rules-r8`), and the consumers told.
 
 ---
 

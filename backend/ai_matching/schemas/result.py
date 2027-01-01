@@ -151,6 +151,7 @@ class MatchResponse(ContractModel):
     status: Literal[RunStatus.COMPLETED]
     engine: Literal[EngineMode.DETERMINISTIC_RULES]
     rules_version: Literal[RULES_VERSION]  # type: ignore[valid-type]
+    dictionary_version: str = ""
     evaluation_date: date
     requirement_id: Identifier
     requirement_version: int = Field(ge=1)

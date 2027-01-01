@@ -29,9 +29,11 @@ Status: Implemented for D-21 / D-26 (30 Nov 2026).
 
 from __future__ import annotations
 
+from ai_matching.core.config import dictionary_attributes_enabled
 from ai_matching.core.constants import (
     ACTIVE_CATEGORY_CODES,
     CONTRACT_VERSION,
+    DICTIONARY_VERSION,
     INACTIVE_CATEGORY_TEXT,
     NOT_INCLUDED_CATEGORY_NOT_ACTIVE,
     READY_FOR_MATCHING,
@@ -105,8 +107,15 @@ def _evaluate(
     candidate: PreparedCandidate,
     plan: RulePlan,
     preferences: tuple[ParsedPreference, ...],
+    *,
+    dictionary_enabled: bool = False,
 ) -> CandidateResult:
-    evaluation = evaluate_candidate(plan, candidate.values, request.evaluation_date)
+    evaluation = evaluate_candidate(
+        plan,
+        candidate.values,
+        request.evaluation_date,
+        dictionary_enabled=dictionary_enabled,
+    )
     findings = [
         MandatoryFinding(
             rule=f.rule,
@@ -119,7 +128,12 @@ def _evaluate(
     ]
     result = result_for(findings)
     preference_results = (
-        evaluate_preferences(preferences, candidate.values, request.evaluation_date)
+        evaluate_preferences(
+            preferences,
+            candidate.values,
+            request.evaluation_date,
+            dictionary_enabled=dictionary_enabled,
+        )
         if result == EligibilityResult.ELIGIBLE
         else None
     )
@@ -171,7 +185,10 @@ def _not_active(code: object, active_categories: frozenset[str]) -> bool:
 
 
 def run_pipeline(
-    request: MatchRequest, active_categories: frozenset[str] | None = None
+    request: MatchRequest,
+    active_categories: frozenset[str] | None = None,
+    *,
+    dictionary_enabled: bool | None = None,
 ) -> MatchResponse:
     """
     Run the deterministic rules engine. Returns a complete response or raises (no partial results).
@@ -182,6 +199,11 @@ def run_pipeline(
     """
     cid = request.correlation_id
     active = ACTIVE_CATEGORY_CODES if active_categories is None else active_categories
+    use_dictionary = (
+        dictionary_attributes_enabled()
+        if dictionary_enabled is None
+        else dictionary_enabled
+    )
 
     # 1 — requirement gate (v2.2 §9.2 rule 1, AC-12). Nothing is evaluated for a non-ready requirement.
     if normalise_status(request.requirement.requirement_status) != READY_FOR_MATCHING:
@@ -191,10 +213,15 @@ def run_pipeline(
     requirement = prepare_requirement(request.requirement)
     if _not_active(requirement.values.get("product_category"), active):
         raise CategoryNotActiveError()  # v1.3: blocked, never a Category Fail
-    plan = build_rule_plan(requirement, request.requirement.mandatory_criteria)
+    plan = build_rule_plan(
+        requirement,
+        request.requirement.mandatory_criteria,
+        dictionary_enabled=use_dictionary,
+    )
     preferences = parse_preferences(
         request.requirement.preference_criteria,
         requirement.values["preferred_evidence"],
+        dictionary_enabled=use_dictionary,
     )
 
     # 4–7 — every candidate, or none (D-26). Any unexpected error is a rule-evaluation failure.
@@ -214,7 +241,16 @@ def run_pipeline(
                     )
                 )
                 continue
-            results.append(_evaluate(request, source, candidate, plan, preferences))
+            results.append(
+                _evaluate(
+                    request,
+                    source,
+                    candidate,
+                    plan,
+                    preferences,
+                    dictionary_enabled=use_dictionary,
+                )
+            )
     except MatchingEngineException:
         raise
     except Exception as exc:
@@ -249,6 +285,7 @@ def run_pipeline(
         status=RunStatus.COMPLETED,
         engine=EngineMode.DETERMINISTIC_RULES,
         rules_version=RULES_VERSION,
+        dictionary_version=DICTIONARY_VERSION if use_dictionary else "",
         evaluation_date=request.evaluation_date,
         requirement_id=request.requirement.requirement_id,
         requirement_version=request.requirement.requirement_version,

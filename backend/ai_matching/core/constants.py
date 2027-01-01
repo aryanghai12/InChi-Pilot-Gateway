@@ -21,6 +21,7 @@ NOTE ON ARCHITECTURE & DECISIONS:
 # bounds are technical limits (THREAT_MODEL T-DS-01), not commercial policy.
 """
 
+from decimal import Decimal
 from enum import Enum
 
 # Django <-> engine contract version. Bump on any breaking change and record it
@@ -35,7 +36,9 @@ from enum import Enum
 # 0.6.0: optional reason_code on mandatory_findings (NEW-51, APR-20 A7, 30 Dec 2026).
 # 0.7.0: test_date and lot_number on evidence records and lot_number on evidence
 #        criteria (NEW-40, APR-48, BNCS 31 Dec 2026 direction).
-CONTRACT_VERSION = "0.7.0"
+# 0.8.0: optional dictionary_version on MatchResponse for NEW-54 (APR-14, switched off
+#        by default until BNCS activates dictionary v0.9.2).
+CONTRACT_VERSION = "0.8.0"
 
 # Version of the deterministic rule set implemented in services/eligibility.py and
 # services/preferences.py (Baseline v2.2 §9.2–§9.4). Bump whenever a rule's
@@ -53,7 +56,9 @@ CONTRACT_VERSION = "0.7.0"
 # r7: 90-day lab report test_date validity (day 0 to 90; future test_date invalid),
 # lot_number scope matching, and evidence reason codes MISSING_EVIDENCE,
 # EVIDENCE_EXPIRED, EVIDENCE_SCOPE_MISMATCH (NEW-40, APR-48, 31 Dec 2026).
-RULES_VERSION = "v2.2-rules-r7"
+# r8: conditionally approved v0.9.2 non-grade attribute allowlist and PCT_MASS validation
+# behind MATCHING_DICTIONARY_ENABLED (off by default; NEW-54, APR-14, 31 Dec 2026).
+RULES_VERSION = "v2.2-rules-r8"
 
 SERVICE_NAME = "inchi-ai-matching"
 
@@ -240,6 +245,19 @@ LAB_REPORT_MAX_AGE_DAYS = 90
 REASON_MISSING_EVIDENCE = "MISSING_EVIDENCE"
 REASON_EVIDENCE_EXPIRED = "EVIDENCE_EXPIRED"
 REASON_EVIDENCE_SCOPE_MISMATCH = "EVIDENCE_SCOPE_MISMATCH"
+
+# NEW-54 / APR-14 (BNCS, 31 Dec 2026): conditionally approved dictionary v0.9.2
+# non-grade attributes; switched OFF by default until BNCS verifies and activates.
+DICTIONARY_ENV = "MATCHING_DICTIONARY_ENABLED"
+DICTIONARY_VERSION = "v0.9.2"
+DICTIONARY_SHA256 = (
+    "f5f9d4f11fda27ca21117356265015f88c71358e66ff1de0ec5357055a5941b8"
+)
+DICTIONARY_PCT_UNIT = "PCT_MASS"
+DICTIONARY_PCT_MIN = Decimal("0.0")
+DICTIONARY_PCT_MAX = Decimal("100.0")
+REASON_VALUE_MISSING = "VALUE_MISSING"
+REASON_UNIT_MISMATCH = "UNIT_MISMATCH"
 
 
 # Operator emitted by Django for criteria recorded as free text. No rule can

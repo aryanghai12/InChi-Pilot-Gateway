@@ -426,6 +426,63 @@ class DjangoEngineContractTests(SimpleTestCase):
         self.assertEqual(by_id[c4.candidate_id].outcome, "UNKNOWN")
         self.assertEqual(by_id[c4.candidate_id].reason_code, "MISSING_EVIDENCE")
 
+    def test_dictionary_switch_off_by_default_and_stores_version_only_when_on(self):
+        """NEW-54: dictionary_version is empty when switch is off and v0.9.2 when on."""
+        from unittest.mock import patch
+
+        req = requirement(
+            mandatory_criteria=(
+                matching_request.MandatoryCriteriaPayload(
+                    criterion_key="spec.moisture_content",
+                    operator="lte",
+                    value={"value": 10.5, "unit": "PCT_MASS"},
+                ),
+            )
+        )
+        cand = candidate(
+            1,
+            declared_attributes={
+                "spec.moisture_content": {"value": 9.0, "unit": "PCT_MASS"}
+            },
+        )
+        body = build_matching_request(
+            req, [cand], EVALUATION_DATE, "corr-new54"
+        ).to_dict()
+
+        # Default (switch OFF): dictionary_version stays empty.
+        off_resp = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
+        self.assertEqual(off_resp.status_code, 200, off_resp.text)
+        off_parsed = MatchingResponsePayload.from_dict(off_resp.json())
+        self.assertEqual(off_parsed.dictionary_version, "")
+
+        # Switch ON: dictionary_version is v0.9.2 and unapproved grade key is refused.
+        with patch.dict("os.environ", {"MATCHING_DICTIONARY_ENABLED": "true"}):
+            on_resp = TestClient(engine_app, headers=engine_auth_headers()).post(
+                "/match", json=body
+            )
+            self.assertEqual(on_resp.status_code, 200, on_resp.text)
+            on_parsed = MatchingResponsePayload.from_dict(on_resp.json())
+            self.assertEqual(on_parsed.dictionary_version, "v0.9.2")
+
+            bad_req = requirement(
+                mandatory_criteria=(
+                    matching_request.MandatoryCriteriaPayload(
+                        criterion_key="spec.grade",
+                        operator="equals",
+                        value={"value": "GRADE_I"},
+                    ),
+                )
+            )
+            bad_body = build_matching_request(
+                bad_req, [cand], EVALUATION_DATE, "corr-new54-bad"
+            ).to_dict()
+            bad_resp = TestClient(engine_app, headers=engine_auth_headers()).post(
+                "/match", json=bad_body
+            )
+            self.assertEqual(bad_resp.status_code, 422)
+
 
 class ResponseValidationTests(SimpleTestCase):
     def _rejects(self, body):

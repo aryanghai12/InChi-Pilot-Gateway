@@ -45,6 +45,9 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from ai_matching.core.constants import (
+    DICTIONARY_PCT_MAX,
+    DICTIONARY_PCT_MIN,
+    DICTIONARY_PCT_UNIT,
     LAB_REPORT_MAX_AGE_DAYS,
     LEAD_TIME_UNIT_DAYS,
     MANUAL_REVIEW_OPERATOR,
@@ -56,6 +59,8 @@ from ai_matching.core.constants import (
     REASON_MISSING_EVIDENCE,
     REASON_PRODUCT_TYPE_MISMATCH,
     REASON_PRODUCT_TYPE_MISSING,
+    REASON_UNIT_MISMATCH,
+    REASON_VALUE_MISSING,
     RECEIVED_UNVERIFIED_EVIDENCE_CONDITIONS,
     SOURCE_CHECKED_EVIDENCE_CONDITIONS,
     CriterionOutcome,
@@ -95,12 +100,27 @@ OPERATORS: dict[str, frozenset[str]] = {
 }
 
 # Attribute criteria compare the candidate's declared_attributes[<criterion_key>].
-# Which `spec.*` attributes exist is the CFG-06/CFG-11 dictionary, still to be
-# approved by BNCS; the engine only defines how a configured one is compared.
+# When MATCHING_DICTIONARY_ENABLED is active (NEW-54, APR-14), only the four
+# conditionally approved non-grade v0.9.2 attributes are permitted.
 ATTRIBUTE_PREFIXES: dict[str, MatchingRule] = {
     "spec.": MatchingRule.TECHNICAL_SPECIFICATION,
     "export.": MatchingRule.EXPORT_LANGUAGE,
     "language.": MatchingRule.EXPORT_LANGUAGE,
+}
+
+APPROVED_DICTIONARY_ATTRIBUTES: dict[str, tuple[str, frozenset[str], str | None]] = {
+    "spec.product_form": ("code", frozenset({"equals", "in"}), None),
+    "spec.packaging_type": ("code", frozenset({"equals", "in"}), None),
+    "spec.moisture_content": (
+        "pct_mass",
+        frozenset({"equals", "lte", "gte", "between"}),
+        DICTIONARY_PCT_UNIT,
+    ),
+    "spec.extraneous_matter": (
+        "pct_mass",
+        frozenset({"equals", "lte", "gte", "between"}),
+        DICTIONARY_PCT_UNIT,
+    ),
 }
 
 
@@ -267,9 +287,89 @@ def _attribute_rule(criterion_key: str) -> MatchingRule | None:
     return None
 
 
-def _parse_attribute(
+def _has_at_most_one_decimal(value: Decimal) -> bool:
+    exp = value.normalize().as_tuple().exponent
+    return not (isinstance(exp, int) and exp < -1)
+
+
+def _pct_mass_decimal(raw: Any, path: str) -> Decimal:
+    value = _decimal(raw, path)
+    if value < DICTIONARY_PCT_MIN or value > DICTIONARY_PCT_MAX:
+        raise _invalid(
+            path,
+            f"Percentage '{path}' must be between {DICTIONARY_PCT_MIN} and {DICTIONARY_PCT_MAX}.",
+        )
+    if not _has_at_most_one_decimal(value):
+        raise _invalid(
+            path,
+            f"Percentage '{path}' must have at most 1 decimal place (no rounding).",
+        )
+    return value
+
+
+def _parse_dictionary_attribute(
     rule: MatchingRule, key: str, operator: str, value: dict[str, Any], path: str
 ) -> ParsedCriterion:
+    spec = APPROVED_DICTIONARY_ATTRIBUTES.get(key)
+    if spec is None:
+        raise _invalid(
+            path,
+            f"Attribute '{key}' is not an approved active dictionary v0.9.2 key "
+            "(grade, foreign matter and unapproved keys are refused).",
+        )
+    kind, allowed_ops, required_unit = spec
+    if operator not in allowed_ops:
+        raise _invalid(
+            path,
+            f"Operator '{operator}' is not supported for dictionary attribute '{key}'.",
+        )
+    if not isinstance(value, dict) or "value" not in value:
+        raise _invalid(path, "Criterion value must be an object with a 'value' entry.")
+    raw = value["value"]
+    unit = _token(str(value["unit"])) if value.get("unit") else None
+
+    if kind == "pct_mass":
+        if unit != required_unit:
+            raise _invalid(
+                path,
+                f"Unit for '{key}' must be '{required_unit}' (no conversion).",
+            )
+        if operator == "between":
+            if not isinstance(raw, list) or len(raw) != 2:
+                raise _invalid(path, "'between' expects 'value' as [minimum, maximum].")
+            low = _pct_mass_decimal(raw[0], path)
+            high = _pct_mass_decimal(raw[1], path)
+            if low > high:
+                raise _invalid(path, "'between' minimum must not exceed the maximum.")
+            return ParsedCriterion(rule, key, operator, target=(low, high), unit=unit)
+        return ParsedCriterion(
+            rule, key, operator, target=_pct_mass_decimal(raw, path), unit=unit
+        )
+
+    items = raw if isinstance(raw, list) else [raw]
+    if operator == "equals" and isinstance(raw, list):
+        raise _invalid(path, "Operator 'equals' expects a single value.")
+    if not items or not all(isinstance(i, str) and i.strip() for i in items):
+        raise _invalid(
+            path,
+            "'value' must be a non-empty code string (or a list for 'in').",
+        )
+    tokens = tuple(_token(str(i)) for i in items)
+    target = tokens if operator == "in" else tokens[0]
+    return ParsedCriterion(rule, key, operator, target=target, unit=unit)
+
+
+def _parse_attribute(
+    rule: MatchingRule,
+    key: str,
+    operator: str,
+    value: dict[str, Any],
+    path: str,
+    *,
+    dictionary_enabled: bool = False,
+) -> ParsedCriterion:
+    if dictionary_enabled and rule == MatchingRule.TECHNICAL_SPECIFICATION:
+        return _parse_dictionary_attribute(rule, key, operator, value, path)
     if operator not in OPERATORS[ATTRIBUTE]:
         raise _invalid(
             path, f"Operator '{operator}' is not supported for attribute '{key}'."
@@ -309,7 +409,12 @@ def _parse_attribute(
 
 
 def parse_criterion(
-    criterion_key: str, operator: str, value: dict[str, Any], path: str
+    criterion_key: str,
+    operator: str,
+    value: dict[str, Any],
+    path: str,
+    *,
+    dictionary_enabled: bool = False,
 ) -> ParsedCriterion:
     """Validate one configured criterion against the comparison vocabulary. Raises InvalidRequestError."""
     refuse_product_type_key(criterion_key, path)
@@ -324,7 +429,14 @@ def parse_criterion(
 
     attribute_rule = _attribute_rule(criterion_key)
     if attribute_rule is not None:
-        return _parse_attribute(attribute_rule, criterion_key, operator, value, path)
+        return _parse_attribute(
+            attribute_rule,
+            criterion_key,
+            operator,
+            value,
+            path,
+            dictionary_enabled=dictionary_enabled,
+        )
 
     field_spec = FIELD_REGISTRY.get(criterion_key)
     if field_spec is None:
@@ -399,11 +511,19 @@ def parse_criterion(
     return ParsedCriterion(field_spec.rule, criterion_key, operator, field_spec, target)
 
 
-def parse_mandatory_criteria(criteria: Sequence) -> tuple[ParsedCriterion, ...]:
+def parse_mandatory_criteria(
+    criteria: Sequence, *, dictionary_enabled: bool = False
+) -> tuple[ParsedCriterion, ...]:
     parsed = []
     for i, c in enumerate(criteria):
         path = f"requirement.mandatory_criteria.{i}"
-        criterion = parse_criterion(c.criterion_key, c.operator, c.value, path)
+        criterion = parse_criterion(
+            c.criterion_key,
+            c.operator,
+            c.value,
+            path,
+            dictionary_enabled=dictionary_enabled,
+        )
         if criterion.rule == MatchingRule.EXPORT_LANGUAGE:
             raise _invalid(
                 path,
@@ -467,7 +587,10 @@ def window_shorter_than_a_month(window: tuple[date, date] | None) -> bool:
 
 
 def build_rule_plan(
-    requirement: PreparedRequirement, mandatory_criteria: Sequence
+    requirement: PreparedRequirement,
+    mandatory_criteria: Sequence,
+    *,
+    dictionary_enabled: bool = False,
 ) -> RulePlan:
     """
     Validate the requirement once (v2.2 §9.1 minimum) and parse its configured criteria.
@@ -475,7 +598,9 @@ def build_rule_plan(
     the run fails (RequirementIncompleteError) instead of producing results.
     """
     values = requirement.values
-    configured = parse_mandatory_criteria(mandatory_criteria)
+    configured = parse_mandatory_criteria(
+        mandatory_criteria, dictionary_enabled=dictionary_enabled
+    )
 
     errors: dict[str, list[str]] = {}
     category = values.get("product_category")
@@ -592,12 +717,19 @@ def _unit_mismatch(
     return None
 
 
-def evaluate_criterion(criterion: ParsedCriterion, values: dict[str, Any]) -> Finding:
+def evaluate_criterion(
+    criterion: ParsedCriterion,
+    values: dict[str, Any],
+    *,
+    dictionary_enabled: bool = False,
+) -> Finding:
     """Evaluate one configured criterion (mandatory or preference) against a candidate."""
     key, op, rule = criterion.criterion_key, criterion.operator, criterion.rule
 
-    def result(outcome: CriterionOutcome, detail: str) -> Finding:
-        return Finding(rule, key, outcome, detail[:255])
+    def result(
+        outcome: CriterionOutcome, detail: str, reason_code: str | None = None
+    ) -> Finding:
+        return Finding(rule, key, outcome, detail[:255], reason_code=reason_code)
 
     if criterion.is_free_text:
         label = f" ('{criterion.description}')" if criterion.description else ""
@@ -607,6 +739,11 @@ def evaluate_criterion(criterion: ParsedCriterion, values: dict[str, Any]) -> Fi
         )
 
     if criterion.field is None:  # attribute criterion
+        dict_spec = (
+            APPROVED_DICTIONARY_ATTRIBUTES.get(key)
+            if dictionary_enabled and rule == MatchingRule.TECHNICAL_SPECIFICATION
+            else None
+        )
         raw = values.get("declared_attributes", {}).get(key)
         if isinstance(raw, dict):
             actual_raw, actual_unit = (
@@ -619,13 +756,16 @@ def evaluate_criterion(criterion: ParsedCriterion, values: dict[str, Any]) -> Fi
             isinstance(actual_raw, str) and not actual_raw.strip()
         ):
             return result(
-                CriterionOutcome.UNKNOWN, f"The supplier has not declared '{key}'."
+                CriterionOutcome.UNKNOWN,
+                f"The supplier has not declared '{key}'.",
+                reason_code=REASON_VALUE_MISSING if dict_spec else None,
             )
         if criterion.unit is not None and actual_unit != criterion.unit:
             return result(
                 CriterionOutcome.UNKNOWN,
                 f"'{key}' unit differs or is missing ({actual_unit or 'none'} vs {criterion.unit}); "
                 "no conversion is applied.",
+                reason_code=REASON_UNIT_MISMATCH if dict_spec else None,
             )
         numeric_target = isinstance(criterion.target, Decimal) or (
             isinstance(criterion.target, tuple)
@@ -638,6 +778,16 @@ def evaluate_criterion(criterion: ParsedCriterion, values: dict[str, Any]) -> Fi
                 return result(
                     CriterionOutcome.UNKNOWN,
                     f"Declared '{key}' is not a number, so it cannot be compared.",
+                )
+            if dict_spec and (
+                actual < DICTIONARY_PCT_MIN
+                or actual > DICTIONARY_PCT_MAX
+                or not _has_at_most_one_decimal(actual)
+            ):
+                return result(
+                    CriterionOutcome.UNKNOWN,
+                    f"Declared '{key}' must be between {DICTIONARY_PCT_MIN} and "
+                    f"{DICTIONARY_PCT_MAX} with at most 1 decimal place.",
                 )
         else:
             actual = _token(str(actual_raw))
@@ -1229,7 +1379,11 @@ def _commercial_fit(plan: RulePlan, values: dict[str, Any]) -> Finding:
 
 
 def evaluate_candidate(
-    plan: RulePlan, values: dict[str, Any], evaluation_date: date
+    plan: RulePlan,
+    values: dict[str, Any],
+    evaluation_date: date,
+    *,
+    dictionary_enabled: bool = False,
 ) -> CandidateEvaluation:
     """Run v2.2 §9.2 rules 2–9 for one candidate, in order. Returns findings, never a partial set."""
     findings: list[Finding] = []
@@ -1237,7 +1391,8 @@ def evaluate_candidate(
 
     def configured(rule: MatchingRule) -> None:
         findings.extend(
-            evaluate_criterion(c, values) for c in plan.configured_for(rule)
+            evaluate_criterion(c, values, dictionary_enabled=dictionary_enabled)
+            for c in plan.configured_for(rule)
         )
 
     # Rule 2 — category fit, always evaluated.

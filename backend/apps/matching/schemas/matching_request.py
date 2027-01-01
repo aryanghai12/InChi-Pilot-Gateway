@@ -41,8 +41,10 @@ from typing import Any
 # 31 Dec 2026): test_date and lot_number on evidence records, lot_number on evidence
 # criteria, 90-day lab validity, and MISSING_EVIDENCE / EVIDENCE_EXPIRED /
 # EVIDENCE_SCOPE_MISMATCH reason codes.
-CONTRACT_VERSION = "0.7.0"
-RULES_VERSION = "v2.2-rules-r7"
+# 0.8.0 / r8 (NEW-54, APR-14, 31 Dec 2026): optional dictionary_version on MatchResponse
+# and conditionally approved v0.9.2 non-grade attribute controls (off by default).
+CONTRACT_VERSION = "0.8.0"
+RULES_VERSION = "v2.2-rules-r8"
 
 EVIDENCE_PRESENCE = "presence"
 EVIDENCE_SOURCE_CHECK = "source_check"
