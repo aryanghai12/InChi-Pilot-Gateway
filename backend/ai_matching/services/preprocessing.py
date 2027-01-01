@@ -241,6 +241,7 @@ class EvidenceRequirement:
     verification: EvidenceVerification | None = None
     declaration_permitted: bool = False
     lot_number: str = ""
+    conflicting_lots: bool = False  # listed twice with different lots: never satisfied
 
 
 @dataclass(frozen=True)
@@ -585,7 +586,8 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
     One EvidenceRequirement per evidence type, sorted by type. When a type is listed
     twice, the stricter reading wins: a source check if either asks for one; otherwise
     an undefined assurance level if either leaves it undefined (v1.3: incomplete);
-    and a declaration only if every entry permits it (CFG-01).
+    and a declaration only if every entry permits it (CFG-01). Two different lots are
+    flagged as conflicting, so a report for one lot never passes for both (APR-48).
     """
     merged: dict[str, EvidenceRequirement] = {}
     for item in criteria:
@@ -611,13 +613,19 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
                 verification = None
             else:
                 verification = EvidenceVerification.PRESENCE
+            conflicting_lots = previous.conflicting_lots or bool(
+                previous.lot_number
+                and lot_number
+                and previous.lot_number.upper() != lot_number.upper()
+            )
             current = EvidenceRequirement(
                 evidence_type,
                 verification,
                 previous.declaration_permitted
                 and current.declaration_permitted
                 and verification != EvidenceVerification.SOURCE_CHECK,
-                lot_number=previous.lot_number or current.lot_number,
+                lot_number=previous.lot_number or lot_number,
+                conflicting_lots=conflicting_lots,
             )
         merged[evidence_type] = current
     return tuple(merged[key] for key in sorted(merged))

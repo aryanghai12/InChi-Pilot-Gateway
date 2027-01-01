@@ -301,6 +301,8 @@ class EvidencePayloadConfirmedFailureTests(SimpleTestCase):
         )
         self.assertEqual(
             same_lot.reviewer_confirmed_failure,
-            ConfirmedEvidenceFailurePayload(reason="Lot failed", audit_event_id="evt-lot"),
+            ConfirmedEvidenceFailurePayload(
+                reason="Lot failed", audit_event_id="evt-lot"
+            ),
         )
         self.assertIsNone(other_lot.reviewer_confirmed_failure)

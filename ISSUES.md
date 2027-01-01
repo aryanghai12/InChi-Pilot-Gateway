@@ -220,7 +220,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 **Acceptance**
 - [x] A confirmed failure changes only the requirement the Reviewer names (`test_another_requirement_for_the_same_evidence_type_is_not_affected`, run 25 Dec).
 - [x] The failure follows its evidence record and its supplier or product, and stays after expiry or a date correction ([25 Dec record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md); `test_correcting_the_dates_does_not_remove_the_failure`, run 25 Dec).
-- [x] The tested lot is added with NEW-40 (stored in `ConfirmedEvidenceFailure.lot_number` since PR #204; engine and selector lot-scope checks + tests added on `matching/new-40-lab-validity`).
+- [ ] The tested lot is added with NEW-40.
 - [x] Reviewer only, reason mandatory, audit event written.
 
 ---
@@ -346,8 +346,8 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Acceptance**
 - [x] Test date and lot number stored; migration with an impact note ([note](docs/data/NEW-50-NEW-40-migration-impact.md)).
-- [x] Tests at day 90 and day 91 against the run's evaluation date, for a different lot, and for missing evidence, each with its own code (`ai_matching/tests/test_eligibility.py`, `apps/matching/tests/test_contract.py`; contract `0.7.0`, rules `v2.2-rules-r7`).
-- [x] A confirmed failure is limited to the tested lot (NEW-39) (`test_confirmed_failure_with_lot_number_applies_only_to_matching_lot`, `test_confirmed_failure_only_fails_when_applicable_to_required_lot`).
+- [ ] Tests at day 90 and day 91 against the run's evaluation date, for a different lot, and for missing evidence, each with its own code.
+- [ ] A confirmed failure is limited to the tested lot (NEW-39).
 
 ---
 

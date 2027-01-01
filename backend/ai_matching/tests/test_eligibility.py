@@ -10,7 +10,7 @@ Architecture: Component B (FastAPI AI Matching Engine)
 """
 
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 from ai_matching.core.constants import (
     CriterionOutcome,
@@ -725,6 +725,103 @@ class ConfirmedFailureAmongSeveralDocumentsTests(unittest.TestCase):
         )
         self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
         self.assertEqual(assessment.reason_code, "EVIDENCE_SCOPE_MISMATCH")
+        self.assertIn("LOT-OTHER", assessment.detail)
+
+    def _assess(self, evidence_type, lot_number, *items):
+        evidence = _values(
+            evidence=[
+                {
+                    "evidence_type": evidence_type,
+                    "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    **item,
+                }
+                for item in items
+            ]
+        )["evidence"]
+        return assess_evidence(
+            EvidenceRequirement(
+                evidence_type,
+                EvidenceVerification.SOURCE_CHECK,
+                lot_number=lot_number,
+            ),
+            evidence,
+            TODAY,
+        )
+
+    def test_the_90_day_rule_covers_laboratory_reports_only(self):
+        """APR-45: an old test date expires a laboratory report, not other dated evidence."""
+        old = {"test_date": (TODAY - timedelta(days=91)).isoformat()}
+        for evidence_type in ("LAB_REPORT", "Test Report", "PRODUCT_TEST_REPORT"):
+            with self.subTest(evidence_type=evidence_type):
+                token = evidence_type.upper().replace(" ", "_")
+                assessment = self._assess(token, "", old)
+                self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(assessment.reason_code, "EVIDENCE_EXPIRED")
+        for evidence_type in ("ISO_CERTIFICATE", "EXPORT_LICENSE"):
+            with self.subTest(evidence_type=evidence_type):
+                assessment = self._assess(evidence_type, "", old)
+                self.assertEqual(assessment.outcome, CriterionOutcome.PASS)
+                self.assertIsNone(assessment.reason_code)
+
+    def test_a_report_for_another_lot_does_not_hide_the_expired_code(self):
+        """M6-AC1: a wrong-lot document is not in the applicable set."""
+        expired = {
+            "test_date": (TODAY - timedelta(days=91)).isoformat(),
+            "lot_number": "LOT-REQ",
+        }
+        other_lot = {"test_date": TODAY.isoformat(), "lot_number": "LOT-OTHER"}
+        assessment = self._assess("LAB_REPORT", "LOT-REQ", expired, other_lot)
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "EVIDENCE_EXPIRED")
+
+    def test_a_confirmed_failure_on_the_required_lot_fails_despite_another_lot(self):
+        """M6-AC1: FAIL when every document for the required lot has a confirmed failure."""
+        failed = {
+            "lot_number": "LOT-REQ",
+            "reviewer_confirmed_failure": {
+                "reason": "Synthetic reason",
+                "audit_event_id": "evt-req",
+            },
+        }
+        assessment = self._assess(
+            "LAB_REPORT", "LOT-REQ", failed, {"lot_number": "LOT-OTHER"}
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.FAIL)
+        self.assertIn("evt-req", assessment.detail)
+
+    def test_two_required_lots_are_never_satisfied_by_one_report(self):
+        """A type listed for two lots stays Unknown, in either order; the same lot twice is fine."""
+        for lots, expected in (
+            (("LOT-A", "LOT-B"), CriterionOutcome.UNKNOWN),
+            (("LOT-B", "LOT-A"), CriterionOutcome.UNKNOWN),
+            (("LOT-A", "lot-a"), CriterionOutcome.PASS),
+        ):
+            with self.subTest(lots=lots):
+                requirement = requirement_payload(
+                    evidence_criteria=[
+                        {
+                            "evidence_type": "LAB_REPORT",
+                            "classification": "mandatory",
+                            "verification": "source_check",
+                            "lot_number": lot,
+                        }
+                        for lot in lots
+                    ]
+                )
+                evidence = [
+                    {
+                        "evidence_type": "LAB_REPORT",
+                        "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                        "test_date": TODAY.isoformat(),
+                        "lot_number": "LOT-A",
+                    }
+                ]
+                [finding] = [
+                    f
+                    for f in _findings(requirement, evidence=evidence).findings
+                    if f.rule == MatchingRule.REQUIRED_EVIDENCE
+                ]
+                self.assertEqual(finding.outcome, expected)
 
 
 class AttributeCriterionTests(unittest.TestCase):
