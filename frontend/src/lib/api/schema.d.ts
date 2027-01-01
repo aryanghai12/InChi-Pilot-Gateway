@@ -109,8 +109,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Reviewer records final readiness outcome (Section 8.1).
-         *     Enforces deny_self_review policy: reviewer cannot approve their own submitted assessment.
+         * Complete Assessment Review
+         * @description Reviewer records final readiness outcome (Section 8.1) with deny_self_review. Per APR-47 (30 Dec 2026), ready_for_matching is refused (400 validation_error) if CR-05 is unanswered ('None' is valid) or responsible CR-14 evidence is missing, expired, or has an unresolved discrepancy (resolved via assessment-evidence update or evidence verify/ with a reason and audit event), or if the CR-14 answer names evidence not linked to CR-14 on this assessment; information_required and not_currently_eligible remain permitted.
          */
         post: operations["v1_assessments_complete_review_create"];
         delete?: never;
@@ -592,7 +592,7 @@ export interface paths {
         put?: never;
         /**
          * Record a disposition
-         * @description A Reviewer records a human decision with a mandatory reason on one evaluated candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP is allowed only for an ELIGIBLE result (M7-AC5); HOLD_FOR_INFORMATION and REJECT for any result. A later disposition on the same result is a new version that supersedes the previous one; nothing is overwritten. The disposition and its audit event commit together.
+         * @description A Reviewer records a human decision with a mandatory reason on one evaluated candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP is allowed only for an ELIGIBLE result from a current evaluation (M7-AC5, APR-20): if the requirement, supplier, product, readiness assessment, evidence or matching rules changed since the run, Accept returns 400 and asks for a new run. HOLD_FOR_INFORMATION and REJECT stay available for any completed result. A later disposition on the same result is a new version that supersedes the previous one; nothing is overwritten. The disposition and its audit event commit together.
          */
         post: operations["v1_matching_dispositions_create"];
         delete?: never;
@@ -955,6 +955,10 @@ export interface components {
          * @enum {string}
          */
         ActionEnum: "start_review" | "complete_review" | "submit_assessment" | "mark_ready" | "ready_for_matching";
+        AssessmentCompleteReviewRequest: {
+            readiness_outcome: components["schemas"]["ReadinessOutcomeEnum"];
+            reviewer_notes: string;
+        };
         AssessmentEvidence: {
             /** Format: uuid */
             readonly id: string;
@@ -1447,6 +1451,12 @@ export interface components {
             readonly outcome: string;
             readonly detail: string;
         };
+        /**
+         * @description * `optional` - Explicitly optional
+         *     * `undetermined_pending_apr14` - Mandatory applicability undetermined pending APR-14
+         * @enum {string}
+         */
+        MandatoryStatusEnum: "optional" | "undetermined_pending_apr14";
         /** @description One recorded disposition (M7-AC2): who decided what, when, why, on which run and result. */
         MatchDisposition: {
             /** Format: uuid */
@@ -1482,8 +1492,9 @@ export interface components {
         };
         /**
          * @description Record a disposition on one evaluated candidate (M7). The run must be completed (D-26: a
-         *     failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs an ELIGIBLE result
-         *     (M7-AC5). HOLD_FOR_INFORMATION and REJECT are allowed for any result.
+         *     failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs a current
+         *     ELIGIBLE result whose requirement, supplier, product, assessment, evidence and rules have
+         *     not changed since the run (M7-AC5, APR-20). HOLD_FOR_INFORMATION and REJECT stay available.
          */
         MatchDispositionCreateRequest: {
             /**
@@ -2155,6 +2166,8 @@ export interface components {
             version?: number;
             readonly completeness: number;
             readonly evidence_items: components["schemas"]["AssessmentEvidence"][];
+            /** @description Flags for expired or discrepant linked evidence (APR-47). A flag does not block by itself; the message says when the CR-14 gate blocks Ready for Matching on it. */
+            readonly evidence_warnings: components["schemas"]["ReadinessEvidenceWarning"][];
             /** Format: uuid */
             readonly created_by: string | null;
             /** Format: date-time */
@@ -2184,6 +2197,28 @@ export interface components {
             information_request_notes?: string;
             /** @description Optimistic concurrency tracking version. */
             version?: number;
+        };
+        /**
+         * @description Expired/discrepant warning for linked readiness evidence (APR-47).
+         *
+         *     A warning never blocks by itself; ``message`` says when the CR-14 gate blocks on the record.
+         */
+        ReadinessEvidenceWarning: {
+            /** Format: uuid */
+            readonly assessment_evidence_id: string;
+            readonly criterion_id: string;
+            readonly document_name: string;
+            readonly flag: string;
+            /** @description False when explicitly optional under Baseline v2.2 (CR-01, CR-05); null when mandatory applicability remains undetermined pending APR-14. */
+            readonly mandatory: boolean | null;
+            /**
+             * @description Distinguishes explicitly optional evidence from unmapped evidence awaiting APR-14.
+             *
+             *     * `optional` - Explicitly optional
+             *     * `undetermined_pending_apr14` - Mandatory applicability undetermined pending APR-14
+             */
+            readonly mandatory_status: components["schemas"]["MandatoryStatusEnum"];
+            readonly message: string;
         };
         /** @description Products per current readiness outcome: each product counts once, by its latest Review Complete assessment. Products of archived suppliers are excluded. Categorical counts only; no percentage or score. */
         ReadinessOutcomeCounts: {
@@ -2803,9 +2838,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReadinessAssessmentRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["ReadinessAssessmentRequest"];
-                "multipart/form-data": components["schemas"]["ReadinessAssessmentRequest"];
+                "application/json": components["schemas"]["AssessmentCompleteReviewRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssessmentCompleteReviewRequest"];
+                "multipart/form-data": components["schemas"]["AssessmentCompleteReviewRequest"];
             };
         };
         responses: {
@@ -2816,6 +2851,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReadinessAssessment"];
                 };
+            };
+            /** @description validation_error: CR-05 unanswered or CR-14 unresolved before ready_for_matching; invalid_transition: assessment is not Under Review. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted, or self-review attempted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3618,7 +3667,7 @@ export interface operations {
                     "application/json": components["schemas"]["MatchDisposition"];
                 };
             };
-            /** @description validation_error: unknown result, blank reason, unknown outcome, a failed run (D-26), or Accept for a candidate that is not ELIGIBLE (M7-AC5). */
+            /** @description validation_error: unknown result, blank reason, unknown outcome, a failed run (D-26), Accept for a candidate that is not ELIGIBLE (M7-AC5), or Accept when inputs or matching rules changed since the run (APR-20). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3720,7 +3769,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description conflict: the requirement version changed since the user loaded it. */
+            /** @description conflict: the requirement version changed since the user loaded it, or a supplier or product changed while matching was running. No run is saved. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3792,7 +3841,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description conflict: the requirement version changed since the user loaded it. */
+            /** @description conflict: the requirement version changed since the user loaded it, or a supplier or product changed while matching was running. No run is saved. */
             409: {
                 headers: {
                     [name: string]: unknown;
