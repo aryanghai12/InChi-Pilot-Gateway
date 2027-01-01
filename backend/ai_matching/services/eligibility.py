@@ -45,9 +45,11 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from ai_matching.core.constants import (
+    DICTIONARY_PACKAGING_TYPE_CODES,
     DICTIONARY_PCT_MAX,
     DICTIONARY_PCT_MIN,
     DICTIONARY_PCT_UNIT,
+    DICTIONARY_PRODUCT_FORM_CODES,
     LAB_REPORT_MAX_AGE_DAYS,
     LEAD_TIME_UNIT_DAYS,
     MANUAL_REVIEW_OPERATOR,
@@ -108,18 +110,32 @@ ATTRIBUTE_PREFIXES: dict[str, MatchingRule] = {
     "language.": MatchingRule.EXPORT_LANGUAGE,
 }
 
-APPROVED_DICTIONARY_ATTRIBUTES: dict[str, tuple[str, frozenset[str], str | None]] = {
-    "spec.product_form": ("code", frozenset({"equals", "in"}), None),
-    "spec.packaging_type": ("code", frozenset({"equals", "in"}), None),
+APPROVED_DICTIONARY_ATTRIBUTES: dict[
+    str, tuple[str, frozenset[str], str | None, frozenset[str] | None]
+] = {
+    "spec.product_form": (
+        "code",
+        frozenset({"equals", "in"}),
+        None,
+        DICTIONARY_PRODUCT_FORM_CODES,
+    ),
+    "spec.packaging_type": (
+        "code",
+        frozenset({"equals", "in"}),
+        None,
+        DICTIONARY_PACKAGING_TYPE_CODES,
+    ),
     "spec.moisture_content": (
         "pct_mass",
         frozenset({"equals", "lte", "gte", "between"}),
         DICTIONARY_PCT_UNIT,
+        None,
     ),
     "spec.extraneous_matter": (
         "pct_mass",
         frozenset({"equals", "lte", "gte", "between"}),
         DICTIONARY_PCT_UNIT,
+        None,
     ),
 }
 
@@ -317,7 +333,7 @@ def _parse_dictionary_attribute(
             f"Attribute '{key}' is not an approved active dictionary v0.9.2 key "
             "(grade, foreign matter and unapproved keys are refused).",
         )
-    kind, allowed_ops, required_unit = spec
+    kind, allowed_ops, required_unit, allowed_codes = spec
     if operator not in allowed_ops:
         raise _invalid(
             path,
@@ -355,6 +371,13 @@ def _parse_dictionary_attribute(
             "'value' must be a non-empty code string (or a list for 'in').",
         )
     tokens = tuple(_token(str(i)) for i in items)
+    if allowed_codes is not None:
+        invalid = [tok for tok in tokens if tok not in allowed_codes]
+        if invalid:
+            raise _invalid(
+                path,
+                f"Unsupported code(s) for '{key}': {', '.join(invalid)}.",
+            )
     target = tokens if operator == "in" else tokens[0]
     return ParsedCriterion(rule, key, operator, target=target, unit=unit)
 
@@ -793,6 +816,11 @@ def evaluate_criterion(
                 )
         else:
             actual = _token(str(actual_raw))
+            if dict_spec and dict_spec[3] is not None and actual not in dict_spec[3]:
+                return result(
+                    CriterionOutcome.UNKNOWN,
+                    f"Declared '{key}' code '{actual}' is not in the approved v0.9.2 vocabulary.",
+                )
         unit = f" {criterion.unit}" if criterion.unit else ""
         passed = _compare(op, actual, criterion.target)
         return result(

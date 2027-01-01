@@ -1158,8 +1158,11 @@ class DictionaryAttributeTests(unittest.TestCase):
 
     def test_unsupported_operators_and_invalid_pct_mass_inputs_refused(self):
         invalid_cases = (
+            ("spec.product_form", "equals", {"value": "POWDER"}),
+            ("spec.packaging_type", "equals", {"value": "PP_BAG"}),
+            ("spec.packaging_type", "in", {"value": ["BAG", "JUTE_BAG"]}),
             ("spec.product_form", "not_equals", {"value": "WHOLE"}),
-            ("spec.packaging_type", "lte", {"value": "PP_BAG"}),
+            ("spec.packaging_type", "lte", {"value": "BAG"}),
             ("spec.moisture_content", "not_equals", {"value": 10, "unit": "PCT_MASS"}),
             ("spec.moisture_content", "lte", {"value": 10}),
             ("spec.moisture_content", "lte", {"value": 10, "unit": "GRAM"}),
@@ -1185,10 +1188,16 @@ class DictionaryAttributeTests(unittest.TestCase):
                     dictionary_enabled=True,
                 )
 
-    def test_code_attributes_positive_negative_and_missing(self):
-        for key, target, good, bad in (
-            ("spec.product_form", "WHOLE", "whole", "POWDER"),
-            ("spec.packaging_type", ["JUTE_BAG", "PP_BAG"], "pp_bag", "DRUM"),
+    def test_code_attributes_positive_negative_missing_and_invalid(self):
+        for key, target, good, bad, invalid in (
+            ("spec.product_form", "WHOLE", "whole", "GROUND", "POWDER"),
+            (
+                "spec.packaging_type",
+                ["BAG", "CARTON"],
+                "carton",
+                "DRUM",
+                "PP_BAG",
+            ),
         ):
             op = "in" if isinstance(target, list) else "equals"
             with self.subTest(key=key, case="pass"):
@@ -1201,6 +1210,27 @@ class DictionaryAttributeTests(unittest.TestCase):
                 f = self._eval(key, op, {"value": target}, {})
                 self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
                 self.assertEqual(f.reason_code, "VALUE_MISSING")
+            with self.subTest(key=key, case="invalid_candidate_code"):
+                f = self._eval(key, op, {"value": target}, {key: invalid})
+                self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+
+        # Even if a ParsedCriterion held the same invalid code on both sides, an
+        # invalid candidate code still returns UNKNOWN.
+        from ai_matching.services.eligibility import ParsedCriterion
+
+        for key, invalid in (
+            ("spec.product_form", "POWDER"),
+            ("spec.packaging_type", "PP_BAG"),
+        ):
+            criterion = ParsedCriterion(
+                MatchingRule.TECHNICAL_SPECIFICATION, key, "equals", target=invalid
+            )
+            f = evaluate_criterion(
+                criterion,
+                _values(declared_attributes={key: invalid}),
+                dictionary_enabled=True,
+            )
+            self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
 
     def test_pct_mass_attributes_positive_negative_missing_invalid_and_wrong_unit(
         self,
