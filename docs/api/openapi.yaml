@@ -2965,9 +2965,9 @@ components:
           maxLength: 255
         lot_number:
           type: string
-          description: Optional tested lot identifier (NEW-39, NEW-40). Defaults to
-            the evidence item's lot_number when set; if sent, it must match when the
-            evidence item already states one.
+          description: Optional tested lot identifier (NEW-39, NEW-40). The evidence
+            item's lot_number is always the one stored; if sent, it must match it.
+            Record the lot on the evidence first.
           maxLength: 100
       required:
       - criterion_id
@@ -3036,7 +3036,8 @@ components:
             (APR-45, APR-48, NEW-40). Cannot be in the future.
         lot_number:
           type: string
-          description: Tested lot or batch identifier (APR-45, NEW-40).
+          description: Tested lot or batch identifier (APR-45, NEW-40). It cannot
+            be changed once a Reviewer has confirmed a failure for that lot (APR-43).
           maxLength: 100
         presence_status:
           type: string
@@ -3117,7 +3118,8 @@ components:
             (APR-45, APR-48, NEW-40). Cannot be in the future.
         lot_number:
           type: string
-          description: Tested lot or batch identifier (APR-45, NEW-40).
+          description: Tested lot or batch identifier (APR-45, NEW-40). It cannot
+            be changed once a Reviewer has confirmed a failure for that lot (APR-43).
           maxLength: 100
         presence_status:
           type: string
@@ -4187,7 +4189,8 @@ components:
             (APR-45, APR-48, NEW-40). Cannot be in the future.
         lot_number:
           type: string
-          description: Tested lot or batch identifier (APR-45, NEW-40).
+          description: Tested lot or batch identifier (APR-45, NEW-40). It cannot
+            be changed once a Reviewer has confirmed a failure for that lot (APR-43).
           maxLength: 100
         presence_status:
           type: string

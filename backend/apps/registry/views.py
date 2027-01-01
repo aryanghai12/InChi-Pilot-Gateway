@@ -479,17 +479,14 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
 
         with transaction.atomic():
             locked = EvidenceItem.objects.select_for_update().get(pk=evidence.pk)
-            if (
-                locked.lot_number
-                and requested_lot
-                and requested_lot != locked.lot_number
-            ):
+            # A failure for a lot the evidence does not state would never apply to it (APR-43).
+            if requested_lot and requested_lot != locked.lot_number:
                 raise ValidationError(
                     {
                         "lot_number": [
                             (
-                                f"Tested lot must match this evidence item's recorded lot number "
-                                f"({locked.lot_number})."
+                                "Tested lot must match this evidence item's recorded lot number "
+                                f"({locked.lot_number or 'none recorded'})."
                             )
                         ]
                     }
@@ -499,7 +496,7 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
                 "subject_id": locked.subject_id,
                 "issue_date": locked.issue_date,
                 "expiry_date": locked.expiry_date,
-                "lot_number": requested_lot or locked.lot_number,
+                "lot_number": locked.lot_number,
             }
             audit_changes = {
                 "criterion_id": {"before": None, "after": criterion_id},

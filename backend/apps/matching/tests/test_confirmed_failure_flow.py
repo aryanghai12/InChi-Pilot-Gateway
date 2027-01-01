@@ -194,6 +194,32 @@ class ConfirmedFailureReachesTheEngineTests(MatchRunApiBase):
                 )
                 self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")
 
+    def test_editing_the_lot_does_not_remove_the_failure(self):
+        evidence = self.add_evidence(
+            review_status="OFFICIAL_SOURCE_CHECKED", lot_number="LOT-1"
+        )
+        self.confirm(evidence)
+        analyst = self.client_as(self.users[Role.COMMERCIAL_ANALYST])
+        for lot_number in ("", "lot-1", "LOT-2"):
+            with self.subTest(lot_number=lot_number):
+                response = analyst.patch(
+                    f"/api/v1/evidence/{evidence.pk}/",
+                    {"lot_number": lot_number},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("lot_number", response.json()["field_errors"])
+        # Other edits, and sending the same lot again, still work.
+        response = analyst.patch(
+            f"/api/v1/evidence/{evidence.pk}/",
+            {"lot_number": "LOT-1", "document_name": "Renamed"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        result, finding = self.evidence_finding()
+        self.assertEqual(result["eligibility_result"], "NOT_ELIGIBLE")
+        self.assertEqual(finding["outcome"], "FAIL")
+
     def test_a_renewed_document_is_a_new_record_judged_on_its_own(self):
         self.confirm(self.add_evidence(expiry_date=date(2020, 1, 31)))
         self.assertEqual(self.evidence_finding()[1]["outcome"], "FAIL")

@@ -507,7 +507,10 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
         required=False,
         allow_blank=True,
         trim_whitespace=True,
-        help_text="Tested lot or batch identifier (APR-45, NEW-40).",
+        help_text=(
+            "Tested lot or batch identifier (APR-45, NEW-40). It cannot be changed once a Reviewer "
+            "has confirmed a failure for that lot (APR-43)."
+        ),
     )
 
     class Meta:
@@ -543,6 +546,20 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
         if value is not None and value > timezone.localdate():
             raise serializers.ValidationError(
                 "Laboratory test date cannot be in the future (APR-48)."
+            )
+        return value
+
+    def validate_lot_number(self, value):
+        # A confirmed failure applies to the lot it names. Changing that lot on the same record
+        # would silently drop the Reviewer's decision (APR-43, CFG-01).
+        if (
+            self.instance is not None
+            and value != self.instance.lot_number
+            and self.instance.confirmed_failures.exclude(lot_number="").exists()
+        ):
+            raise serializers.ValidationError(
+                "A Reviewer confirmed a failure for this lot, so it cannot be changed. Add the "
+                "other report as a new evidence record (APR-43)."
             )
         return value
 
@@ -742,8 +759,8 @@ class EvidenceConfirmFailureSerializer(serializers.Serializer):
         allow_blank=True,
         trim_whitespace=True,
         help_text=(
-            "Optional tested lot identifier (NEW-39, NEW-40). Defaults to the evidence item's "
-            "lot_number when set; if sent, it must match when the evidence item already states one."
+            "Optional tested lot identifier (NEW-39, NEW-40). The evidence item's lot_number is "
+            "always the one stored; if sent, it must match it. Record the lot on the evidence first."
         ),
     )
 

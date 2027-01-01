@@ -394,10 +394,18 @@ class ConfirmedFailureReadTests(ConfirmFailureApiBase):
         )
         self.assertEqual(listed.json()[0]["lot_number"], "LOT-001")
 
-        # Evidence without a recorded lot accepts an explicit lot_number on confirm-failure.
-        explicit = self.confirm(lot_number="  LOT-EXPLICIT  ")
+        # The same lot may be sent explicitly.
+        explicit = self.confirm(evidence=lab_evidence, lot_number="  LOT-001  ")
         self.assertEqual(explicit.status_code, status.HTTP_201_CREATED, explicit.json())
-        self.assertEqual(explicit.json()["lot_number"], "LOT-EXPLICIT")
+        self.assertEqual(explicit.json()["lot_number"], "LOT-001")
+
+    def test_a_lot_the_evidence_does_not_state_is_refused(self):
+        """Such a failure would be stored but never apply, so the evidence could still pass."""
+        response = self.confirm(lot_number="LOT-EXPLICIT")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("lot_number", response.json()["field_errors"])
+        self.assertFalse(self.evidence.confirmed_failures.exists())
+        self.assertFalse(self.failure_events().exists())
 
 
 @unittest.skipUnless(ENGINE_AVAILABLE, "FastAPI engine dependencies are not installed.")
