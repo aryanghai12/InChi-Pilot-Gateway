@@ -344,6 +344,35 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
         self.assertFalse(MatchRun.objects.exists())
         self.assertFalse(MatchResult.objects.exists())
 
+    def test_saved_match_run_records_dictionary_version_only_when_switch_is_on(self):
+        """NEW-54: saved MatchRun.dictionary_version is '' when off and 'v0.9.2' when on."""
+        from apps.matching.tests.test_confirmed_failure_flow import (
+            ENGINE_AVAILABLE,
+            REQUIRE_ENGINE_TESTS,
+            _InProcessRulesEngine,
+        )
+
+        if not (ENGINE_AVAILABLE or REQUIRE_ENGINE_TESTS):
+            self.skipTest("FastAPI engine dependencies are not installed.")
+
+        self._record_all_versions()
+        self.engine = _InProcessRulesEngine()
+
+        off_resp = self.start()
+        self.assertEqual(
+            off_resp.status_code, status.HTTP_201_CREATED, off_resp.content
+        )
+        off_run = MatchRun.objects.get(pk=off_resp.json()["id"])
+        self.assertEqual(off_run.dictionary_version, "")
+
+        with patch.dict("os.environ", {"MATCHING_DICTIONARY_ENABLED": "true"}):
+            on_resp = self.start()
+            self.assertEqual(
+                on_resp.status_code, status.HTTP_201_CREATED, on_resp.content
+            )
+            on_run = MatchRun.objects.get(pk=on_resp.json()["id"])
+            self.assertEqual(on_run.dictionary_version, "v0.9.2")
+
     def test_captured_empty_evidence_stays_empty(self):
         """Evidence added while the engine runs was not evaluated, so it is not in the result."""
         test = self

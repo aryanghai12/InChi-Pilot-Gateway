@@ -20,7 +20,7 @@ from apps.accounts.models import Role, User
 from apps.demand.models import BuyerRequirement, ProductCategory, RequirementStatus
 from apps.matching.services.supplier_selector import latest_review_complete_assessment
 from apps.readiness.models import ReadinessAssessment, ReadinessOutcome, WorkflowState
-from apps.registry.models import Product, Supplier, SupplierStatus
+from apps.registry.models import Product, ProductStatus, Supplier, SupplierStatus
 
 URL = "/api/v1/dashboard/summary/"
 EXCLUDED_KEYS = {
@@ -597,3 +597,31 @@ class CurrentReadinessPerProductTests(DashboardTestBase):
         self.supplier.record_status = SupplierStatus.ARCHIVED
         self.supplier.save()
         self.assert_history()
+
+    def test_archived_product_is_excluded_from_readiness_and_history(self):
+        self.review(ReadinessOutcome.INFORMATION_REQUIRED, self.a)
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.a)
+        self.review(ReadinessOutcome.READY_FOR_MATCHING, self.b)
+
+        before = self.get_summary()
+        self.assertEqual(before["readiness_outcomes"]["ready_for_matching"], 2)
+        self.assertEqual(
+            before["readiness_outcomes_history"]["information_required"], 1
+        )
+
+        self.a.record_status = ProductStatus.ARCHIVED
+        self.a.save()
+
+        after = self.get_summary()
+        self.assertEqual(
+            after["readiness_outcomes"],
+            {
+                "ready_for_matching": 1,
+                "information_required": 0,
+                "not_currently_eligible": 0,
+            },
+        )
+        self.assertEqual(
+            after["readiness_outcomes_history"],
+            dict.fromkeys(ReadinessOutcome.values, 0),
+        )

@@ -25,7 +25,7 @@ import os
 from dataclasses import dataclass
 from functools import lru_cache
 
-from ai_matching.core.constants import ENGINE_TOKEN_ENV
+from ai_matching.core.constants import DICTIONARY_ENV, ENGINE_TOKEN_ENV
 from ai_matching.core.exceptions import ConfigurationError
 
 
@@ -74,3 +74,13 @@ def configured_engine_token(environ: dict[str, str] | None = None) -> str:
     """
     env = os.environ if environ is None else environ
     return env.get(ENGINE_TOKEN_ENV, "").strip()
+
+
+def dictionary_attributes_enabled(environ: dict[str, str] | None = None) -> bool:
+    """
+    NEW-54 / APR-14 (BNCS, 31 Dec 2026): whether the four non-grade dictionary v0.9.2
+    attributes are active. Switched OFF by default until BNCS activates them.
+    """
+    env = os.environ if environ is None else environ
+    raw = env.get(DICTIONARY_ENV, "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}

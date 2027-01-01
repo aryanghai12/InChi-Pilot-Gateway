@@ -21,6 +21,7 @@ NOTE ON ARCHITECTURE & DECISIONS:
 # bounds are technical limits (THREAT_MODEL T-DS-01), not commercial policy.
 """
 
+from decimal import Decimal
 from enum import Enum
 
 # Django <-> engine contract version. Bump on any breaking change and record it
@@ -33,7 +34,11 @@ from enum import Enum
 # 0.5.0: product_type_code on the requirement and the candidate (BNCS Q5, Mohan Das
 #        review comments, December 2026).
 # 0.6.0: optional reason_code on mandatory_findings (NEW-51, APR-20 A7, 30 Dec 2026).
-CONTRACT_VERSION = "0.6.0"
+# 0.7.0: test_date and lot_number on evidence records and lot_number on evidence
+#        criteria (NEW-40, APR-48, BNCS 31 Dec 2026 direction).
+# 0.8.0: optional dictionary_version on MatchResponse for NEW-54 (APR-14, switched off
+#        by default until BNCS activates dictionary v0.9.2).
+CONTRACT_VERSION = "0.8.0"
 
 # Version of the deterministic rule set implemented in services/eligibility.py and
 # services/preferences.py (Baseline v2.2 §9.2–§9.4). Bump whenever a rule's
@@ -48,7 +53,12 @@ CONTRACT_VERSION = "0.6.0"
 # so it is Unknown; before r5 it was read as "presence" (APR-15, BNCS, 23 Dec 2026; NEW-34).
 # The contract is unchanged (0.5.0). r6: product-type failures emit reason codes
 # PRODUCT_TYPE_MISSING and PRODUCT_TYPE_MISMATCH (NEW-51, APR-20 A7, 30 Dec 2026).
-RULES_VERSION = "v2.2-rules-r6"
+# r7: 90-day lab report test_date validity (day 0 to 90; future test_date invalid),
+# lot_number scope matching, and evidence reason codes MISSING_EVIDENCE,
+# EVIDENCE_EXPIRED, EVIDENCE_SCOPE_MISMATCH (NEW-40, APR-48, 31 Dec 2026).
+# r8: conditionally approved v0.9.2 non-grade attribute allowlist and PCT_MASS validation
+# behind MATCHING_DICTIONARY_ENABLED (off by default; NEW-54, APR-14, 31 Dec 2026).
+RULES_VERSION = "v2.2-rules-r8"
 
 SERVICE_NAME = "inchi-ai-matching"
 
@@ -228,6 +238,35 @@ PRODUCT_TYPE_CODE_KEY = "product_type_code"
 # NEW-51 / APR-20 A7 (BNCS, 30 Dec 2026): finding reason codes for product type failures.
 REASON_PRODUCT_TYPE_MISSING = "PRODUCT_TYPE_MISSING"
 REASON_PRODUCT_TYPE_MISMATCH = "PRODUCT_TYPE_MISMATCH"
+
+# NEW-40 / APR-48 (BNCS, 30–31 Dec 2026): 90-day laboratory report validity and
+# evidence reason codes.
+LAB_REPORT_MAX_AGE_DAYS = 90
+REASON_MISSING_EVIDENCE = "MISSING_EVIDENCE"
+REASON_EVIDENCE_EXPIRED = "EVIDENCE_EXPIRED"
+REASON_EVIDENCE_SCOPE_MISMATCH = "EVIDENCE_SCOPE_MISMATCH"
+
+# NEW-54 / APR-14 (BNCS, 31 Dec 2026): conditionally approved dictionary v0.9.2
+# non-grade attributes; switched OFF by default until BNCS verifies and activates.
+DICTIONARY_ENV = "MATCHING_DICTIONARY_ENABLED"
+DICTIONARY_VERSION = "v0.9.2"
+DICTIONARY_SHA256 = "f5f9d4f11fda27ca21117356265015f88c71358e66ff1de0ec5357055a5941b8"
+DICTIONARY_PCT_UNIT = "PCT_MASS"
+DICTIONARY_PCT_MIN = Decimal("0.0")
+DICTIONARY_PCT_MAX = Decimal("100.0")
+DICTIONARY_PRODUCT_FORM_CODES = frozenset({"WHOLE", "CRACKED", "GROUND"})
+DICTIONARY_PACKAGING_TYPE_CODES = frozenset({"BAG", "CARTON", "DRUM", "BULK"})
+# AGF-A-005 applies only to these product type / product form pairs (dictionary v0.9.2 §6).
+DICTIONARY_EXTRANEOUS_MATTER_FORMS: dict[str, frozenset[str]] = {
+    "CUMIN_SEEDS": frozenset({"WHOLE", "CRACKED"}),
+    "BLACK_PEPPER": frozenset({"WHOLE"}),
+}
+# Dictionary v0.9.2 §13.3: one code for each attribute comparison.
+REASON_VALUE_MATCH = "VALUE_MATCH"
+REASON_VALUE_MISMATCH = "VALUE_MISMATCH"
+REASON_VALUE_MISSING = "VALUE_MISSING"
+REASON_VALUE_INVALID = "VALUE_INVALID"
+REASON_UNIT_MISMATCH = "UNIT_MISMATCH"
 
 
 # Operator emitted by Django for criteria recorded as free text. No rule can

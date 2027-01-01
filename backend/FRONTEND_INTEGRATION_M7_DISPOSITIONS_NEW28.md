@@ -15,7 +15,7 @@
 
 - Only a **Reviewer** can record one (M7-AC1). Every role can read them.
 - The reason is **mandatory** (M7-AC2). Actor, time, outcome, reason, run ID and result ID are stored and audited.
-- **`ACCEPT_FOR_FOLLOW_UP` only for an `ELIGIBLE` result** (M7-AC5). `HOLD_FOR_INFORMATION` and `REJECT` are allowed for any result.
+- **`ACCEPT_FOR_FOLLOW_UP` only for a current `ELIGIBLE` result** (M7-AC5, APR-20): the candidate must be `ELIGIBLE` and the buyer requirement, supplier, product, readiness assessment, supporting evidence (items, assessment links, and in-scope confirmed failures) and matching rules must all still match the versions evaluated in the run. Otherwise Accept returns `400` and asks for a new match run. `HOLD_FOR_INFORMATION` and `REJECT` stay allowed for any completed result.
 - A result of a **failed run** (D-26) cannot get a disposition.
 - **History is never overwritten** (v2.2 AC-21). A change of mind is a **new** disposition: it gets the next `version` and its `supersedes` points to the previous one. There is no edit or delete.
 - The system **never** records a disposition on its own (M7-AC4). A new run's results all have `current_disposition: null`.
@@ -100,7 +100,7 @@ A second disposition on the same result returns `"version": 2` and `"supersedes"
 | Status | `code` | When | Show |
 |---|---|---|---|
 | 400 | `validation_error` | `field_errors.reason`: blank reason | "A reason is required." |
-| 400 | `validation_error` | `field_errors.outcome`: unknown outcome, **or Accept on a result that is not `ELIGIBLE`** (M7-AC5) | The message; offer Hold or Reject |
+| 400 | `validation_error` | `field_errors.outcome`: unknown outcome, Accept on a result that is not `ELIGIBLE` (M7-AC5), **or Accept when inputs or rules changed since the run** (APR-20, NEW-52) | Show `field_errors.outcome`; run matching again before accepting, or offer Hold / Reject |
 | 400 | `validation_error` | `field_errors.match_result`: unknown result, or a result of a failed run (D-26) | The message |
 | 401 | `not_authenticated` | No session | Log out (existing `apiFetch` behaviour) |
 | 403 | `permission_denied` | Commercial Analyst or Platform Admin tried to POST | Access-denied state; keep the session |
@@ -200,7 +200,7 @@ The confirmation does **not** change existing runs (they are snapshots). Start a
 
 ## 6. Tips
 
-- Show the **Record disposition** control only to Reviewers (`/api/v1/auth/me/` role `reviewer`), and offer **Accept for Follow-up** only on `ELIGIBLE` results. The backend checks both again.
+- Show the **Record disposition** control only to Reviewers (`/api/v1/auth/me/` role `reviewer`), and offer **Accept for Follow-up** only on current `ELIGIBLE` results. The backend checks role, eligibility, and input/rule currency on POST (APR-20); if an input changed since the run, prompt the user to run matching again (Hold and Reject remain available).
 - Ask for confirmation before submitting a disposition or a confirmed failure (MVP_FEATURES M7).
 - Disable the submit button while the POST is in flight to avoid duplicate versions.
 - Always send `X-CSRFToken` on POST (`apiFetch` does this).

@@ -78,6 +78,12 @@ class EvidenceCriterionInput(ContractModel):
             "Yes or No that never sets the assurance level (APR-15)."
         ),
     )
+    lot_number: ShortText = Field(
+        default="",
+        description=(
+            "Optional required lot or batch identifier for tested evidence (NEW-40, APR-48)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _declaration_needs_presence_only(self) -> "EvidenceCriterionInput":

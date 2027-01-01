@@ -265,7 +265,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ### [Medium] NEW-52: A match can be accepted although its inputs or rules have changed
 
-**Status:** Open (raised 30 Dec 2026). No blocker.
+**Status:** Resolved on branch `fix/c5-new52-apr49` (1 Jan 2027). `MatchDispositionCreateSerializer.validate()` now enforces a current evaluation before `ACCEPT_FOR_FOLLOW_UP`, returning `400 validation_error` (`field_errors.outcome`) asking to run matching again whenever the matching rules (`RULES_VERSION`, `contract_version`, or `SUPPLIER_STATUS_MAPPING_VERSION`), buyer requirement version/status, supplier version/active status, product version/active status, latest Review Complete readiness assessment, or supporting evidence (`EvidenceItem` updates/adds/moves, `AssessmentEvidence` updates, or in-scope `ConfirmedEvidenceFailure`) changed since `run.started_at`. `HOLD_FOR_INFORMATION` and `REJECT` remain available. Verified in `apps/matching/tests/test_dispositions_api.py` (`DispositionStalenessTests`, SQLite) and regenerated `docs/api/openapi.yaml` on PostgreSQL.
 **Labels:** `api` `M7` `severity:medium` `owner:abhishek` · **Co-owners:** Alok (which inputs are material), Priyanka (message) · **Tester:** Harish · **Refs:** APR-20 (A6), M7-AC5, D-06
 
 **Description.** BNCS requires a current evaluation before a positive follow-up when material inputs or rules have changed. `MatchDispositionCreateSerializer.validate()` checks only that the run is completed and the result is `ELIGIBLE`. It does not compare the stored versions with the current ones.
@@ -273,23 +273,23 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 **Fix.** Before `ACCEPT_FOR_FOLLOW_UP`, compare the requirement, supplier, product and assessment versions and the rules version of the result with the current ones, and check whether its evidence has changed. If anything differs, refuse and ask for a new run. `HOLD_FOR_INFORMATION` and `REJECT` stay available.
 
 **Acceptance**
-- [ ] Accept is refused after a change to the requirement, supplier, product, assessment, evidence or rules version, one test each.
-- [ ] Accept works after a new run. Hold and Reject are not affected.
+- [x] Accept is refused after a change to the requirement, supplier, product, assessment, evidence or rules version, one test each (`DispositionStalenessTests` in `apps/matching/tests/test_dispositions_api.py`).
+- [x] Accept works after a new run. Hold and Reject are not affected (`test_accept_works_on_new_run_after_input_update`, `_assert_stale_blocks_accept_only`).
 
 ---
 
 ### [Medium] NEW-35: Dashboard readiness status counts every reviewed assessment
 
-**Status:** Partly resolved; the build is complete. Current status counts each product once, by its latest Review Complete assessment (PR #182). Earlier outcomes are a separate API field (PR #189, tests in PR #191) and a separate, labelled section on the screen (PR #193). **31 Dec: BNCS decided the rule (APR-49, [record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §3):** latest Review Complete once per product, earlier results as separate history, **no archived suppliers or products**, no backfill. Remaining: `products_with_current_outcome()` and `earlier_completed_reviews()` in `backend/apps/dashboard/queries.py` leave out archived suppliers but **still count archived products**. Remove the `UNAPPROVED` note there too. Harish also checks the screen with real history data. The demo data has one review per product, so its history shows 0.
-**Labels:** `api` `M9` `severity:medium` `owner:abhishek` · **Co-owners:** Vishal (query), Priyanka (labels) · **Tester:** Harish · **Refs:** APR-17, D-08
+**Status:** Partly resolved; the build is complete. Current status counts each product once, by its latest Review Complete assessment (PR #182). Earlier outcomes are a separate API field (PR #189, tests in PR #191) and a separate, labelled section on the screen (PR #193). **31 Dec: BNCS decided the rule (APR-49, [record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §3):** latest Review Complete once per product, earlier results as separate history, **no archived suppliers or products**, no backfill. On `fix/c5-new52-apr49` (`1 Jan 2027`), `backend/apps/dashboard/views.py` now excludes `ProductStatus.ARCHIVED` on `readiness_outcomes` and `readiness_outcomes_history` (`test_archived_product_is_excluded_from_readiness_and_history`) and clears the stale `UNAPPROVED` note. Remaining: `products_with_current_outcome()` and `earlier_completed_reviews()` in `backend/apps/dashboard/queries.py` (Vishal, C6) still need the archived-product filter and `UNAPPROVED` note cleanup in `queries.py` itself, and Harish checks the screen with real history data. The demo data has one review per product, so its history shows 0.
+**Labels:** `api` `M9` `severity:medium` `owner:abhishek` · **Co-owners:** Vishal (query), Priyanka (labels) · **Tester:** Harish · **Refs:** APR-17, APR-49, D-08
 
-**Description.** BNCS confirmed that current status counts only the latest Review Complete assessment, once **per product**, with history shown separately and labelled. Outcomes counted every reviewed assessment when this was raised. Archived suppliers are already excluded, and the queue already shows 20 rows, newest first.
+**Description.** BNCS confirmed that current status counts only the latest Review Complete assessment, once **per product**, with history shown separately and labelled. Outcomes counted every reviewed assessment when this was raised. Archived suppliers and archived products are excluded (`APR-49`), and the queue already shows 20 rows, newest first.
 
 **Acceptance**
-- [x] A product with two reviewed assessments is counted once, by the latest (`test_each_product_counts_once_by_its_latest_completed_review`, run 25 Dec).
+- [x] A product with two reviewed assessments is counted once, by the latest (`test_each_product_counts_once_by_its_latest_completed_review`, run 25 Dec; re-verified 1 Jan 2027).
 - [x] Historical counts are shown in a separate, labelled section and never added to current status (`dashboard-history.test.tsx`, in the 108-test run of 25 Dec).
 - [x] BNCS confirms the counting rule (APR-49, Mohan Das, 31 Dec 2026).
-- [ ] An archived product is in neither count, with a test.
+- [ ] An archived product is in neither count, with a test. *(API-side exclusion & `test_archived_product_is_excluded_from_readiness_and_history` added in `dashboard/views.py` on `fix/c5-new52-apr49`; `dashboard/queries.py` remains for Vishal C6.)*
 - [ ] The screen is checked with real history data, and the M9 row in `docs/qa/traceability.md` is updated.
 
 ---
@@ -409,11 +409,11 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 > **30 Dec (Aryan).** By 3 January: NEW-51, the engine side of NEW-40, the run records in NEW-50 with a demonstration for Albert, and the final Matching Rules Evaluation Pack (NEW-42).
 >
-> **26 Dec (Aryan).** Your engine parts of NEW-34 and NEW-39 are on `main` (PRs #185, #186; contract `0.5.0`, rules `v2.2-rules-r5`). PR #196 finished the rest: APR-16 text (NEW-47), category codes (NEW-04), certificate storage (ISSUE-030) and `docs/ai/HANDOVER.md`. **To do now, no blocker:** in this section, change the NEW-34 and NEW-39 notes that still say "to merge after". The notes below are kept as evidence.
+> **31 Dec – 1 Jan (Alok).** Engine + integration parts of NEW-50 (PR #207), NEW-51 (PR #206), and NEW-40 (`matching/new-40-lab-validity`, contract `0.7.0`, rules `v2.2-rules-r7`) are implemented. NEW-34 and NEW-39 engine changes are already on `main` (PRs #185, #186). Remaining for C7: final evaluation pack rerun and handover (NEW-42).
 
 ### [High] NEW-54: Dictionary attributes are not built
 
-**Status:** Open (raised 31 Dec 2026). Building is allowed; **activation is not**. If it is not finished by 3 January, report it as outstanding. NEW-49, NEW-50 and NEW-44 come first.
+**Status:** Partly resolved on `matching/new-54-dictionary-attributes` (1 Jan 2027). Engine allowlist, `PCT_MASS` validation, `MATCHING_DICTIONARY_ENABLED` switch (OFF by default), `dictionary_version` response field, and contract `0.8.0` / `v2.2-rules-r8` are implemented. Remaining: form/API input validation and attribute UI/storage (Priyanka, Abhishek, Vishal); **activation stays OFF** until BNCS verifies and confirms the files.
 **Labels:** `ai-matching` `M3` `M5` `M6` `severity:high` `owner:alok` · **Co-owners:** Vishal (storage), Abhishek (API), Priyanka (forms), Adrika (meaning) · **Tester:** Harish · **Refs:** APR-14, D-29, ISSUE-046, NEW-40, NEW-51, [record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §1 and §2, [NEW-32 pack](docs/source-documents/NEW32_APR14_Attribute_Dictionary_v0.9.2_DRAFT.pdf) §6
 
 **Description.** BNCS conditionally approved dictionary v0.9.2 on 31 December. The four non-grade attributes and their controls may be built: `spec.product_form`, `spec.moisture_content`, `spec.extraneous_matter`, `spec.packaging_type`. Nothing of this exists in the code, so every specification stays Unknown and no live result can be *Eligible*.
@@ -427,10 +427,10 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 - Do not build grade, foreign matter, AGF-A-001 or AGF-A-007. Do not use a reference limit as a rule.
 
 **Acceptance**
-- [ ] With the switch off, a run gives the same results as before (test).
-- [ ] With the switch on in a test: positive, negative, missing, invalid and wrong-unit cases for each attribute.
-- [ ] Grade and unknown keys are refused.
-- [ ] Contract and rules versions raised, and the consumers told.
+- [x] With the switch off, a run gives the same results as before (`test_switch_is_off_by_default_and_preserves_existing_behaviour`, `test_dictionary_switch_off_by_default_and_stores_version_only_when_on`).
+- [x] With the switch on in a test: positive, negative, missing, invalid and wrong-unit cases for each attribute (`DictionaryAttributeTests`).
+- [x] Grade and unknown keys are refused (`test_grade_and_unknown_keys_are_refused_when_dictionary_enabled`).
+- [x] Contract and rules versions raised (`0.8.0` / `v2.2-rules-r8`), and the consumers told.
 
 ---
 
