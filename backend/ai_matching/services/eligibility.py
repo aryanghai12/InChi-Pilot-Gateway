@@ -560,6 +560,7 @@ class RulePlan:
     delivery_window: tuple[date, date] | None = None
     # BNCS Q5: the required product type; None when the category has no approved product types.
     product_type: str | None = None
+    dictionary_enabled: bool = False
 
     def configured_for(self, rule: MatchingRule) -> tuple[ParsedCriterion, ...]:
         return tuple(c for c in self.configured if c.rule == rule)
@@ -645,6 +646,7 @@ def build_rule_plan(
             else None
         ),
         product_type=product_type,
+        dictionary_enabled=dictionary_enabled,
     )
 
 
@@ -1382,8 +1384,6 @@ def evaluate_candidate(
     plan: RulePlan,
     values: dict[str, Any],
     evaluation_date: date,
-    *,
-    dictionary_enabled: bool = False,
 ) -> CandidateEvaluation:
     """Run v2.2 §9.2 rules 2–9 for one candidate, in order. Returns findings, never a partial set."""
     findings: list[Finding] = []
@@ -1391,7 +1391,7 @@ def evaluate_candidate(
 
     def configured(rule: MatchingRule) -> None:
         findings.extend(
-            evaluate_criterion(c, values, dictionary_enabled=dictionary_enabled)
+            evaluate_criterion(c, values, dictionary_enabled=plan.dictionary_enabled)
             for c in plan.configured_for(rule)
         )
 

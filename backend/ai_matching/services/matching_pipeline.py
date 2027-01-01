@@ -110,12 +110,7 @@ def _evaluate(
     *,
     dictionary_enabled: bool = False,
 ) -> CandidateResult:
-    evaluation = evaluate_candidate(
-        plan,
-        candidate.values,
-        request.evaluation_date,
-        dictionary_enabled=dictionary_enabled,
-    )
+    evaluation = evaluate_candidate(plan, candidate.values, request.evaluation_date)
     findings = [
         MandatoryFinding(
             rule=f.rule,
