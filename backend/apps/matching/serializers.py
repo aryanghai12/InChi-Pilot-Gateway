@@ -44,7 +44,30 @@ class MandatoryFindingSerializer(serializers.Serializer):
     rule = serializers.CharField(read_only=True)
     criterion_key = serializers.CharField(read_only=True)
     outcome = serializers.CharField(read_only=True, help_text="PASS, UNKNOWN or FAIL.")
+    reason_code = serializers.SerializerMethodField(
+        help_text=(
+            "Machine-readable reason code (e.g. PRODUCT_TYPE_MISSING, PRODUCT_TYPE_MISMATCH; "
+            "NEW-51), or null."
+        )
+    )
     detail = serializers.CharField(read_only=True)
+
+    def get_reason_code(self, obj) -> str | None:
+        value = (
+            obj.get("reason_code")
+            if isinstance(obj, dict)
+            else getattr(obj, "reason_code", None)
+        )
+        return value or None
+
+
+class StoredVersionSnapshotSerializer(serializers.Serializer):
+    """Append-only copy of a record at the exact version evaluated (NEW-50, APR-46)."""
+
+    id = serializers.UUIDField(read_only=True)
+    version = serializers.IntegerField(read_only=True)
+    content = serializers.DictField(read_only=True)
+    created_at = serializers.DateTimeField(read_only=True)
 
 
 class PreferenceFindingSerializer(serializers.Serializer):
@@ -145,6 +168,21 @@ class MatchResultSerializer(serializers.ModelSerializer):
     preference_findings = PreferenceFindingSerializer(many=True, read_only=True)
     explanation = serializers.ListField(child=serializers.CharField(), read_only=True)
     warnings = ResultWarningSerializer(many=True, read_only=True)
+    supplier_snapshot = StoredVersionSnapshotSerializer(
+        read_only=True,
+        allow_null=True,
+        help_text="Stored supplier content at evaluation time, or null when never recorded.",
+    )
+    product_snapshot = StoredVersionSnapshotSerializer(
+        read_only=True,
+        allow_null=True,
+        help_text="Stored product content at evaluation time, or null when never recorded.",
+    )
+    evidence_snapshot = serializers.ListField(
+        child=serializers.DictField(),
+        read_only=True,
+        help_text="Evidence items evaluated for this candidate (NEW-50, APR-46).",
+    )
     current_disposition = serializers.SerializerMethodField(
         help_text=(
             "The latest disposition (highest version), or null when no person has decided yet. "
@@ -160,7 +198,10 @@ class MatchResultSerializer(serializers.ModelSerializer):
             "candidate_id",
             "supplier_id",
             "supplier_version",
+            "supplier_snapshot",
             "product_version",
+            "product_snapshot",
+            "evidence_snapshot",
             "assessment_id",
             "assessment_version",
             "readiness_outcome",
@@ -197,6 +238,11 @@ class MatchRunSerializer(serializers.ModelSerializer):
     requirement_title = serializers.CharField(
         source="requirement.requirement_title", read_only=True
     )
+    requirement_snapshot = StoredVersionSnapshotSerializer(
+        read_only=True,
+        allow_null=True,
+        help_text="Stored requirement content at evaluation time, or null when never recorded.",
+    )
     actor = serializers.UUIDField(source="actor_id", read_only=True, allow_null=True)
     candidates_not_included = serializers.SerializerMethodField()
     input_versions = InputVersionSerializer(many=True, read_only=True)
@@ -212,9 +258,12 @@ class MatchRunSerializer(serializers.ModelSerializer):
             "requirement_id",
             "requirement_title",
             "requirement_version",
+            "requirement_snapshot",
             "status",
             "engine",
             "rules_version",
+            "contract_version",
+            "dictionary_version",
             "evaluation_date",
             "supplier_status_mapping_version",
             "actor",

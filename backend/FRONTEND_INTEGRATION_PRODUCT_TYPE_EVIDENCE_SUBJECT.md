@@ -63,7 +63,7 @@ The older inputs still work during the cutover and give the same result: `{"supp
 
 **Update.** `PATCH` with `subject_type` + `subject_id` moves the evidence to another supplier or product; the legacy `supplier` / `product` fields follow automatically, and the audit event records the before and after of all four. Patching other fields leaves the link unchanged.
 
-**Response.** Every evidence item returns both forms: `subject_type`, `subject_id`, and the transitional `supplier`, `product`, `entity_type`, `entity_id`. Read `subject_type` / `subject_id`; the transitional fields will be removed after the cutover.
+**Response.** Every evidence item returns both forms: `subject_type`, `subject_id`, and the transitional `supplier`, `product`, `entity_type`, `entity_id`, along with `test_date` (nullable ISO date, cannot be in the future; `APR-48`, `NEW-40`) and `lot_number` (string, `default ""`; cannot be changed once a Reviewer has confirmed a failure for that lot, `APR-43`). Read `subject_type` / `subject_id`; the transitional fields will be removed after the cutover.
 
 **List filters.** `?subject_type=supplier|product` (case-insensitive) and `?subject_id=<uuid>`; an invalid value is 400. `?supplier_id=` and `?product_id=` still work.
 

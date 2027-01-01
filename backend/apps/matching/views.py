@@ -154,9 +154,13 @@ def start_match_run(requirement, *, version, actor, correlation_id):
 
 
 def _runs_with_results():
-    """Runs with their results and each result's dispositions, in a fixed number of queries."""
-    return MatchRun.objects.select_related("requirement", "actor").prefetch_related(
+    """Runs with their results, snapshots and each result's dispositions, in a fixed number of queries."""
+    return MatchRun.objects.select_related(
+        "requirement", "requirement_snapshot", "actor"
+    ).prefetch_related(
         "results",
+        "results__supplier_snapshot",
+        "results__product_snapshot",
         "results__dispositions",
         "results__dispositions__actor",
     )

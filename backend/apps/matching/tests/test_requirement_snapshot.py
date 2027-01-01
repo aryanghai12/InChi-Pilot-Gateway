@@ -26,10 +26,12 @@ from apps.matching.models import MatchResult, MatchRun
 from apps.matching.schemas.matching_request import CONTRACT_VERSION, RULES_VERSION
 from apps.matching.services.persister import DjangoMatchRunPersister
 from apps.matching.services.result_handler import MatchResultRecord, MatchRunRecord
-from apps.matching.tests.test_api import MatchRunApiBase, _RulesEngineStub
+from apps.matching.tests.test_api import RUNS, MatchRunApiBase, _RulesEngineStub
+from apps.readiness.models import ReadinessAssessment, ReadinessOutcome, WorkflowState
 from apps.registry.models import (
     EvidenceItem,
     EvidenceSubjectType,
+    Product,
     ProductVersion,
     Supplier,
     SupplierStatus,
@@ -396,11 +398,11 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
         self.assertEqual(MatchResult.objects.get().evidence_snapshot, [])
 
     def test_version_never_recorded_is_stored_with_the_run(self):
-        """The registry API does not record its edits yet; the run must still keep its input."""
+        """Legacy ORM changes without a recorded version are backfilled once a run uses them."""
         client = self.client_as(self.analyst)
         url = f"/api/v1/products/{self.product.pk}/"
-        edited = client.patch(url, {"product_name": "Edited before"}, format="json")
-        self.assertEqual(edited.status_code, status.HTTP_200_OK, edited.content)
+        Product.objects.filter(pk=self.product.pk).update(product_name="Edited before")
+        self.product.refresh_from_db()
         self.assertFalse(ProductVersion.objects.exists())
 
         response = self.start()
@@ -420,7 +422,11 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
         # A second run after the edit links to the new version; the old link is unchanged.
         self.assertEqual(self.start().status_code, status.HTTP_201_CREATED)
         self.assertEqual(
-            list(self.product.versions.values_list("content__product_name", flat=True)),
+            list(
+                self.product.versions.order_by("version").values_list(
+                    "content__product_name", flat=True
+                )
+            ),
             ["Edited before", "Edited after"],
         )
 
@@ -496,3 +502,217 @@ class ResultSnapshotAndValidationTests(MatchRunApiBase):
                 with self.assertRaises(ValidationError):
                     DjangoMatchRunPersister().save_run(record)
                 self.assertFalse(MatchRun.objects.exists())
+
+
+class RegistryVersionAndSnapshotApiTests(MatchRunApiBase):
+    """NEW-50 / APR-46: registry API records every version and match-run API exposes snapshots."""
+
+    def test_supplier_and_product_api_writes_record_append_only_versions(self):
+        client = self.client_as(self.analyst)
+
+        created_sup = client.post(
+            "/api/v1/suppliers/",
+            {
+                "legal_name": "Versioned Exports Ltd",
+                "country_of_registration": "IN",
+                "supplier_type": "manufacturer",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            created_sup.status_code, status.HTTP_201_CREATED, created_sup.json()
+        )
+        supplier_id = created_sup.json()["id"]
+
+        edited_sup = client.patch(
+            f"/api/v1/suppliers/{supplier_id}/",
+            {"version": 1, "trade_name": "Versioned Trade"},
+            format="json",
+        )
+        self.assertEqual(edited_sup.status_code, status.HTTP_200_OK, edited_sup.json())
+
+        completed_sup = client.post(
+            f"/api/v1/suppliers/{supplier_id}/complete/", {}, format="json"
+        )
+        self.assertEqual(
+            completed_sup.status_code, status.HTTP_200_OK, completed_sup.json()
+        )
+
+        created_prod = client.post(
+            "/api/v1/products/",
+            {
+                "supplier": supplier_id,
+                "product_name": "Versioned Cumin",
+                "product_category": "Agriculture and Food",
+                "product_type_code": "CUMIN_SEEDS",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            created_prod.status_code, status.HTTP_201_CREATED, created_prod.json()
+        )
+        product_id = created_prod.json()["id"]
+
+        edited_prod = client.patch(
+            f"/api/v1/products/{product_id}/",
+            {"version": 1, "product_name": "Updated Cumin"},
+            format="json",
+        )
+        self.assertEqual(
+            edited_prod.status_code, status.HTTP_200_OK, edited_prod.json()
+        )
+
+        archived_sup = client.post(
+            f"/api/v1/suppliers/{supplier_id}/archive/", {}, format="json"
+        )
+        self.assertEqual(
+            archived_sup.status_code, status.HTTP_200_OK, archived_sup.json()
+        )
+
+        supplier_versions = list(
+            SupplierVersion.objects.filter(supplier_id=supplier_id)
+            .order_by("version")
+            .values_list("version", "content__record_status", "content__trade_name")
+        )
+        self.assertEqual(
+            supplier_versions,
+            [
+                (1, "draft", ""),
+                (2, "draft", "Versioned Trade"),
+                (3, "complete", "Versioned Trade"),
+                (4, "archived", "Versioned Trade"),
+            ],
+        )
+
+        product_versions = list(
+            ProductVersion.objects.filter(product_id=product_id)
+            .order_by("version")
+            .values_list("version", "content__product_name")
+        )
+        self.assertEqual(
+            product_versions, [(1, "Versioned Cumin"), (2, "Updated Cumin")]
+        )
+
+    def test_run_api_returns_immutable_snapshots_and_versions_after_edits_and_archive(
+        self,
+    ):
+        client = self.client_as(self.analyst)
+
+        supplier_res = client.post(
+            "/api/v1/suppliers/",
+            {
+                "legal_name": "Initial Spice Co",
+                "country_of_registration": "IN",
+                "supplier_type": "manufacturer",
+            },
+            format="json",
+        ).json()
+        supplier_id = supplier_res["id"]
+        client.post(f"/api/v1/suppliers/{supplier_id}/complete/", {}, format="json")
+
+        product_res = client.post(
+            "/api/v1/products/",
+            {
+                "supplier": supplier_id,
+                "product_name": "Initial Cumin Lot",
+                "product_category": "Agriculture and Food",
+                "product_type_code": "CUMIN_SEEDS",
+            },
+            format="json",
+        ).json()
+        product_id = product_res["id"]
+
+        evidence_res = client.post(
+            "/api/v1/evidence/",
+            {
+                "subject_type": "product",
+                "subject_id": product_id,
+                "document_type": "LAB_REPORT",
+                "evidence_reference": "LAB-NEW50-1",
+                "test_date": "2026-12-01",
+                "lot_number": "LOT-ORIG",
+            },
+            format="json",
+        )
+        self.assertEqual(evidence_res.status_code, status.HTTP_201_CREATED)
+        evidence_id = evidence_res.json()["id"]
+
+        assessment = ReadinessAssessment.objects.create(
+            supplier_id=supplier_id,
+            created_by=self.analyst,
+            workflow_state=WorkflowState.REVIEW_COMPLETE,
+            readiness_outcome=ReadinessOutcome.READY_FOR_MATCHING,
+        )
+        assessment.linked_products.add(product_id)
+
+        req_res = client.post(
+            "/api/v1/requirements/",
+            {
+                "buyer_organisation_name": "Snapshot Buyer",
+                "target_market": "CN",
+                "product_category": "Agriculture and Food",
+                "product_type_code": "CUMIN_SEEDS",
+                "product_specifications": "Initial spec",
+                "quantity_value": "10.00",
+                "quantity_unit": "METRIC_TONNE",
+                "delivery_location": "Shanghai",
+            },
+            format="json",
+        )
+        self.assertEqual(req_res.status_code, status.HTTP_201_CREATED)
+        req_id = req_res.json()["id"]
+        self.assertEqual(
+            client.post(f"/api/v1/requirements/{req_id}/mark-ready/").status_code,
+            status.HTTP_200_OK,
+        )
+
+        run_response = client.post(RUNS, {"requirement_id": req_id}, format="json")
+        self.assertEqual(run_response.status_code, status.HTTP_201_CREATED)
+        run_id = run_response.json()["id"]
+
+        # Mutate every live input after the run.
+        client.patch(
+            f"/api/v1/suppliers/{supplier_id}/",
+            {"version": 2, "legal_name": "Edited Spice Co"},
+            format="json",
+        )
+        client.post(f"/api/v1/suppliers/{supplier_id}/archive/", {}, format="json")
+        client.patch(
+            f"/api/v1/products/{product_id}/",
+            {"version": 1, "product_name": "Edited Cumin Product"},
+            format="json",
+        )
+        client.patch(
+            f"/api/v1/evidence/{evidence_id}/",
+            {"lot_number": "LOT-MUTATED"},
+            format="json",
+        )
+        client.patch(
+            f"/api/v1/requirements/{req_id}/",
+            {"version": 2, "product_specifications": "Updated spec"},
+            format="json",
+        )
+
+        fetched = client.get(f"{RUNS}{run_id}/")
+        self.assertEqual(fetched.status_code, status.HTTP_200_OK)
+        body = fetched.json()
+        self.assertEqual(body["contract_version"], CONTRACT_VERSION)
+        self.assertEqual(body["dictionary_version"], "")
+        self.assertEqual(body["requirement_snapshot"]["version"], 2)
+        self.assertEqual(
+            body["requirement_snapshot"]["content"]["product_specifications"],
+            "Initial spec",
+        )
+
+        result = next(r for r in body["results"] if r["candidate_id"] == product_id)
+        self.assertEqual(result["supplier_snapshot"]["version"], 2)
+        self.assertEqual(
+            result["supplier_snapshot"]["content"]["legal_name"], "Initial Spice Co"
+        )
+        self.assertEqual(result["product_snapshot"]["version"], 1)
+        self.assertEqual(
+            result["product_snapshot"]["content"]["product_name"], "Initial Cumin Lot"
+        )
+        self.assertEqual(len(result["evidence_snapshot"]), 1)
+        self.assertEqual(result["evidence_snapshot"][0]["lot_number"], "LOT-ORIG")
+        self.assertEqual(result["evidence_snapshot"][0]["test_date"], "2026-12-01")

@@ -120,14 +120,22 @@ class SimultaneousChangeTests(TransactionTestCase):
             ("archive", SupplierStatus.ARCHIVED),
         ):
             with self.subTest(action=action):
-                Supplier.objects.update(version=1, record_status=SupplierStatus.DRAFT)
-                path = f"suppliers/{self.supplier.pk}/{action}/"
+                # A new supplier each time: stored versions are append-only (NEW-50), so a
+                # version number cannot be used twice.
+                supplier = Supplier.objects.create(
+                    legal_name=f"Synthetic {action}",
+                    country_of_registration="IN",
+                    supplier_type="manufacturer",
+                )
+                path = f"suppliers/{supplier.pk}/{action}/"
                 with self.second_request("post", path) as responses:
-                    Supplier.objects.update(trade_name="First", version=2)
+                    Supplier.objects.filter(pk=supplier.pk).update(
+                        trade_name="First", version=2
+                    )
                 self.assertEqual(responses[0].status_code, 200, responses[0].content)
-                self.supplier.refresh_from_db()
+                supplier.refresh_from_db()
                 self.assertEqual(
-                    (self.supplier.record_status, self.supplier.version), (expected, 3)
+                    (supplier.record_status, supplier.version), (expected, 3)
                 )
 
     def test_supplier_complete_checks_the_latest_values(self):
