@@ -1297,3 +1297,142 @@ class Cr14EvidenceGateTests(ReadinessWorkflowTestBase):
         )
         self.name_in_answer(assessment, item.pk.hex)
         self.assert_ready(assessment, allowed=True)
+
+
+class LabReport90DayReadinessTests(Cr14EvidenceGateTests):
+    """NEW-40 / APR-45 / APR-48 (BNCS 31 Dec §2): 90-day lab report test_date limit at readiness."""
+
+    def test_lab_report_day_90_passes_and_day_91_warns_and_blocks_ready_for_matching(
+        self,
+    ):
+        today = timezone.localdate()
+
+        # Day 90 is current: no warning and Ready for Matching succeeds.
+        current_assessment = self.review_case()
+        current_item = self.link(
+            current_assessment,
+            test_date=today - timedelta(days=90),
+            expiry_date=today + timedelta(days=180),
+            evidence_reference="LAB-90D",
+        )
+        self.verify(current_item, "third_party_report_source_checked")
+        detail_ok = self.client_as(self.reviewer).get(
+            f"{ASSESSMENTS}{current_assessment.pk}/"
+        )
+        self.assertEqual(detail_ok.json()["evidence_warnings"], [])
+        self.assert_ready(current_assessment, allowed=True)
+
+        # Day 91 is expired against the readiness-check date even with a future expiry_date
+        # or verified review_status, and can only be replaced by a fresh report or not_applicable.
+        stale_assessment = self.review_case()
+        stale_item = self.link(
+            stale_assessment,
+            test_date=today - timedelta(days=91),
+            expiry_date=today + timedelta(days=180),
+            evidence_reference="LAB-91D",
+        )
+        self.verify(stale_item, "third_party_report_source_checked")
+
+        detail_stale = self.client_as(self.reviewer).get(
+            f"{ASSESSMENTS}{stale_assessment.pk}/"
+        )
+        (warning,) = detail_stale.json()["evidence_warnings"]
+        self.assertEqual(warning["flag"], "expired_evidence")
+        self.assertIn("older than 90 days", warning["message"])
+        self.assertIn("blocks Ready for Matching", warning["message"])
+        self.assert_ready(stale_assessment, allowed=False)
+
+        # Naming a renewed fresh lab report clears the CR-14 block.
+        renewed = self.link(
+            stale_assessment,
+            test_date=today,
+            evidence_reference="LAB-NEW",
+        )
+        self.name_in_answer(stale_assessment, renewed.pk)
+        self.assert_ready(stale_assessment, allowed=True)
+
+    def test_other_lab_report_names_expire_after_90_days_while_non_lab_docs_do_not(
+        self,
+    ):
+        today = timezone.localdate()
+        old_test_date = today - timedelta(days=91)
+
+        for doc_type, expected_allowed in (
+            ("Test Report", False),
+            ("PRODUCT_TEST_REPORT", False),
+            ("Laboratory Analysis", False),
+            ("ISO_9001", True),
+        ):
+            with self.subTest(document_type=doc_type):
+                assessment = self.review_case()
+                item = EvidenceItem.objects.create(
+                    product=self.product,
+                    document_type=doc_type,
+                    evidence_reference=f"DOC-{doc_type[:12]}",
+                    document_name=f"Synthetic {doc_type}",
+                    test_date=old_test_date,
+                )
+                link_resp = self.client_as(self.analyst).post(
+                    "/api/v1/assessment-evidence/",
+                    {
+                        "assessment": str(assessment.pk),
+                        "criterion_id": "CR-14",
+                        "evidence_item": str(item.pk),
+                        "document_name": item.document_name,
+                    },
+                    format="json",
+                )
+                self.assertEqual(
+                    link_resp.status_code, status.HTTP_201_CREATED, link_resp.content
+                )
+                self.verify(item, "official_source_checked")
+                self.assert_ready(assessment, allowed=expected_allowed)
+
+    def test_not_applicable_clears_91_day_lab_report_on_readiness(self):
+        today = timezone.localdate()
+        assessment = self.review_case()
+        stale_item = self.link(
+            assessment,
+            test_date=today - timedelta(days=91),
+            evidence_reference="LAB-91D-NA",
+        )
+        self.assert_ready(assessment, allowed=False)
+        self.verify(stale_item, "not_applicable")
+        self.assert_ready(assessment, allowed=True)
+
+    def test_future_test_date_warns_and_blocks_cr14_ready_for_matching(self):
+        today = timezone.localdate()
+        future_date = today + timedelta(days=1)
+        assessment = self.review_case()
+        future_item = self.link(
+            assessment,
+            test_date=future_date,
+            evidence_reference="LAB-FUTURE",
+        )
+        self.verify(future_item, "third_party_report_source_checked")
+
+        detail = self.client_as(self.reviewer).get(f"{ASSESSMENTS}{assessment.pk}/")
+        (warning,) = detail.json()["evidence_warnings"]
+        self.assertEqual(warning["flag"], "evidence_discrepancy")
+        self.assertIn("future test date", warning["message"])
+        self.assertIn("blocks Ready for Matching", warning["message"])
+        self.assert_ready(assessment, allowed=False)
+
+    def test_optional_91_day_lab_report_warns_without_blocking(self):
+        today = timezone.localdate()
+        assessment = self.review_case()
+        self.link(
+            assessment,
+            criterion_id="CR-05",
+            test_date=today - timedelta(days=91),
+            evidence_reference="LAB-OPT-91D",
+        )
+        detail = self.client_as(self.reviewer).get(f"{ASSESSMENTS}{assessment.pk}/")
+        (warning,) = detail.json()["evidence_warnings"]
+        self.assertEqual(warning["flag"], "expired_evidence")
+        self.assertFalse(warning["mandatory"])
+        self.assertEqual(warning["mandatory_status"], "optional")
+        self.assertIn(
+            "older than 90 days; flagged without blocking", warning["message"]
+        )
+        self.assert_ready(assessment, allowed=True)

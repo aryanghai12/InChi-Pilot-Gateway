@@ -309,7 +309,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-**Also co-owner of:** NEW-50 (API `SupplierVersion.record()` / `ProductVersion.record()` on create, edit, complete and archive + snapshot/`contract_version`/`dictionary_version` API exposure done on `feat/c5-new50-new40-new51`), NEW-40 (API `test_date` incl. future-date rejection + `lot_number` on `/evidence/` and `confirm-failure/` done on `feat/c5-new50-new40-new51`), NEW-51 (`MandatoryFindingSerializer.reason_code` API exposure done on `feat/c5-new50-new40-new51`), ISSUE-046 (criteria validation, after APR-14), NEW-04 (serializers).
+**Also co-owner of:** NEW-50 (API `SupplierVersion.record()` / `ProductVersion.record()` on create, edit, complete and archive + snapshot/`contract_version`/`dictionary_version` API exposure done in PR #214), NEW-40 (API `test_date` incl. future-date rejection + `lot_number` on `/evidence/` and `confirm-failure/` done in PR #214; readiness 90-day lab report `test_date` check done on `fix/c5-readiness-90day-compose-dict`), NEW-51 (`MandatoryFindingSerializer.reason_code` API exposure done in PR #214), NEW-54 (`MATCHING_DICTIONARY_ENABLED` passed through `docker-compose.yml` defaulting to `false` in `.env.example`; attribute forms/API/storage handed over as outstanding per 1 Jan close-out), ISSUE-046 (criteria validation, after APR-14), NEW-04 (serializers).
 
 ---
 
