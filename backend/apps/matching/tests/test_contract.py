@@ -354,6 +354,78 @@ class DjangoEngineContractTests(SimpleTestCase):
             by_id[candidate(4).candidate_id].reason_code, "PRODUCT_TYPE_MISMATCH"
         )
 
+    def test_lab_report_validity_and_lot_reason_codes_round_trip_through_real_engine(
+        self,
+    ):
+        """NEW-40: day 90 passes; day 91 -> EVIDENCE_EXPIRED; wrong lot -> EVIDENCE_SCOPE_MISMATCH; missing -> MISSING_EVIDENCE."""
+        req = requirement(
+            evidence_criteria=(
+                matching_request.EvidenceCriterionPayload(
+                    evidence_type="LAB_REPORT",
+                    classification="mandatory",
+                    verification="source_check",
+                    lot_number="LOT-100",
+                ),
+            )
+        )
+        c1 = candidate(
+            1,
+            evidence=(
+                matching_request.EvidencePayload(
+                    evidence_type="LAB_REPORT",
+                    condition="THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    test_date="2026-09-02",  # exactly 90 days before 2026-12-01
+                    lot_number="LOT-100",
+                ),
+            ),
+        )
+        c2 = candidate(
+            2,
+            evidence=(
+                matching_request.EvidencePayload(
+                    evidence_type="LAB_REPORT",
+                    condition="THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    test_date="2026-09-01",  # 91 days before 2026-12-01
+                    lot_number="LOT-100",
+                ),
+            ),
+        )
+        c3 = candidate(
+            3,
+            evidence=(
+                matching_request.EvidencePayload(
+                    evidence_type="LAB_REPORT",
+                    condition="THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    test_date="2026-11-20",
+                    lot_number="LOT-999",
+                ),
+            ),
+        )
+        c4 = candidate(4, evidence=())
+
+        body = build_matching_request(
+            req, [c1, c2, c3, c4], EVALUATION_DATE, "corr-new40"
+        ).to_dict()
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        parsed = MatchingResponsePayload.from_dict(response.json())
+        by_id = {
+            r.candidate_id: next(
+                f for f in r.mandatory_findings if f.rule == "REQUIRED_EVIDENCE"
+            )
+            for r in parsed.results
+        }
+        self.assertEqual(by_id[c1.candidate_id].outcome, "PASS")
+        self.assertIsNone(by_id[c1.candidate_id].reason_code)
+        self.assertEqual(by_id[c2.candidate_id].outcome, "UNKNOWN")
+        self.assertEqual(by_id[c2.candidate_id].reason_code, "EVIDENCE_EXPIRED")
+        self.assertEqual(by_id[c3.candidate_id].outcome, "UNKNOWN")
+        self.assertEqual(by_id[c3.candidate_id].reason_code, "EVIDENCE_SCOPE_MISMATCH")
+        self.assertEqual(by_id[c4.candidate_id].outcome, "UNKNOWN")
+        self.assertEqual(by_id[c4.candidate_id].reason_code, "MISSING_EVIDENCE")
+
 
 class ResponseValidationTests(SimpleTestCase):
     def _rejects(self, body):
