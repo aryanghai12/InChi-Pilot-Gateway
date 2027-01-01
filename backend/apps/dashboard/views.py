@@ -13,9 +13,11 @@ Every figure is a live query on stored records; nothing is cached, estimated or 
 | assessments_needing_review | ReadinessAssessment | workflow_state in (submitted, under_review); supplier not archived |
 | assessments_by_state       | ReadinessAssessment | grouped by workflow_state; supplier not archived              |
 | readiness_outcomes         | Product           | outcome of the product's latest review_complete assessment,     |
-|                            |                   | grouped; never-reviewed products and archived suppliers excluded |
+|                            |                   | grouped; never-reviewed products, archived suppliers and        |
+|                            |                   | archived products excluded (APR-49)                             |
 | readiness_outcomes_history | Product reviews   | outcome of every earlier review_complete assessment of a        |
-|                            |                   | product, grouped; its latest one and archived suppliers excluded |
+|                            |                   | product, grouped; its latest one, archived suppliers and        |
+|                            |                   | archived products excluded (APR-49)                             |
 | open_requirements          | BuyerRequirement  | requirement_status in (draft, ready_for_matching)               |
 | requirements_by_status     | BuyerRequirement  | all records, grouped by requirement_status                      |
 | work_queue                 | both              | open assessments (submitted, under_review, information_required)|
@@ -31,8 +33,9 @@ are not linked to suppliers and are unaffected.
 readiness_outcomes counts products: each product once, by its latest completed review (APR-17,
 BNCS, 23 Dec 2026; NEW-35). Earlier reviews are history: readiness_outcomes_history counts them
 apart, once per product and review (review outcomes, not unique products), and they are never
-added to current status. UNAPPROVED: this is the team's proposed interpretation, agreed with
-Adrika on 25 Dec 2026; BNCS asked for history separately but did not define how to count it. Every other
+added to current status. On 31 Dec 2026 BNCS approved this rule (APR-49): count only the latest
+Review Complete assessment once per exact product, treat earlier results as separate audit
+history, exclude archived suppliers and archived products, and do not backfill. Every other
 assessment figure counts records: a supplier with two assessments adds two. Excluded by SCR-01 scope (Adrika, 29 Nov 2026): numeric readiness
 averages, match percentages or counts, and opportunity counts (D-24).
 
@@ -55,7 +58,7 @@ from apps.dashboard.queries import (
 from apps.dashboard.serializers import DashboardSummarySerializer
 from apps.demand.models import BuyerRequirement, RequirementStatus
 from apps.readiness.models import ReadinessAssessment, ReadinessOutcome, WorkflowState
-from apps.registry.models import Product, Supplier, SupplierStatus
+from apps.registry.models import Product, ProductStatus, Supplier, SupplierStatus
 
 WORK_QUEUE_LIMIT = 20  # D-08 / APR-17: 20 rows, newest first
 
@@ -192,12 +195,16 @@ def build_dashboard_summary(now=None):
             assessments, "workflow_state", WorkflowState.choices
         ),
         "readiness_outcomes": counts_by(
-            products_with_current_outcome(),
+            products_with_current_outcome().exclude(
+                record_status=ProductStatus.ARCHIVED
+            ),
             "current_outcome",
             ReadinessOutcome.choices,
         ),
         "readiness_outcomes_history": counts_by(
-            earlier_completed_reviews(),
+            earlier_completed_reviews().exclude(
+                product__record_status=ProductStatus.ARCHIVED
+            ),
             "readinessassessment__readiness_outcome",
             ReadinessOutcome.choices,
         ),
