@@ -362,6 +362,43 @@ class ConfirmedFailureReadTests(ConfirmFailureApiBase):
                 actions = [event["action"] for event in response.json()["results"]]
                 self.assertIn("confirm_evidence_failure", actions)
 
+    def test_lot_number_scope_inherited_validated_and_returned(self):
+        lab_evidence = EvidenceItem.objects.create(
+            supplier=self.supplier,
+            document_type="PHYTOSANITARY_CERTIFICATE",
+            evidence_reference="SYNTHETIC-LAB-LOT",
+            lot_number="LOT-001",
+        )
+
+        # Mismatched lot_number is refused (400) and stores nothing.
+        mismatch = self.confirm(evidence=lab_evidence, lot_number="LOT-999")
+        self.assertEqual(mismatch.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("lot_number", mismatch.json()["field_errors"])
+        self.assertFalse(lab_evidence.confirmed_failures.exists())
+
+        # Omitting lot_number inherits the evidence item's recorded tested lot.
+        inherited = self.confirm(evidence=lab_evidence)
+        self.assertEqual(
+            inherited.status_code, status.HTTP_201_CREATED, inherited.json()
+        )
+        self.assertEqual(inherited.json()["lot_number"], "LOT-001")
+        inherited_failure = ConfirmedEvidenceFailure.objects.get(
+            pk=inherited.json()["id"]
+        )
+        self.assertEqual(
+            inherited_failure.audit_event.changes["lot_number"],
+            {"before": None, "after": "LOT-001"},
+        )
+        listed = self.client_as(self.reviewer).get(
+            self.url(evidence=lab_evidence, suffix="confirmed-failures")
+        )
+        self.assertEqual(listed.json()[0]["lot_number"], "LOT-001")
+
+        # Evidence without a recorded lot accepts an explicit lot_number on confirm-failure.
+        explicit = self.confirm(lot_number="  LOT-EXPLICIT  ")
+        self.assertEqual(explicit.status_code, status.HTTP_201_CREATED, explicit.json())
+        self.assertEqual(explicit.json()["lot_number"], "LOT-EXPLICIT")
+
 
 @unittest.skipUnless(ENGINE_AVAILABLE, "FastAPI engine dependencies are not installed.")
 class NonEvidenceCriteriaAgreeWithEngineTests(SimpleTestCase):

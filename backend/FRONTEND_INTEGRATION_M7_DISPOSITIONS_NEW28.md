@@ -150,7 +150,8 @@ Content-Type: application/json
 {
   "requirement_id": "requirement-uuid",
   "criterion_id": "BUY-022",
-  "reason": "Issuing authority register shows this certificate number was revoked."
+  "reason": "Issuing authority register shows this certificate number was revoked.",
+  "lot_number": "LOT-001"
 }
 ```
 
@@ -159,6 +160,7 @@ Content-Type: application/json
 | `criterion_id` | Required. A structured ID: letters, digits and `_ . : -` only, no spaces, starts and ends with a letter or digit, at most 100 characters. Valid: `BUY-022`, `CR-07`, `ISO_9001`, `REQUIRED_EVIDENCE:ISO_9001`. Refused: free text (`"certificate looks wrong"`), and the engine's non-evidence criteria `product_category`, `category_code`, `origin_country`, `supplier_country`, `moq`, `capacity`, `lead_time`, `price_min`, `price_max`, `requested_quantity_vs_capacity`, `requested_quantity_vs_moq`, `max_lead_time`, `target_price_max` and anything starting `spec.`, `export.` or `language.` (CFG-02). |
 | `requirement_id` | **Required** (APR-43, NEW-39). The buyer requirement the failure applies to. It must ask for this evidence's document type as **mandatory** evidence; otherwise 400 `field_errors.requirement_id`. Other requirements are not affected. |
 | `reason` | Required. Trimmed; blank is rejected; at most **255** characters (the engine's limit). |
+| `lot_number` | Optional (NEW-40, APR-43). Defaults to the evidence item's recorded `lot_number`. If sent when the evidence item already states a `lot_number`, it must match (400 `field_errors.lot_number`). |
 
 The evidence item must have a document type; otherwise 400 `field_errors.document_type`.
 
@@ -173,6 +175,7 @@ The evidence item must have a document type; otherwise 400 `field_errors.documen
   "subject_id": "product-uuid",
   "issue_date": "2026-06-01",
   "expiry_date": "2027-05-31",
+  "lot_number": "LOT-001",
   "criterion_id": "BUY-022",
   "reviewer": "user-uuid",
   "reviewer_email": "reviewer@example.test",
@@ -206,5 +209,5 @@ The confirmation does **not** change existing runs (they are snapshots). Start a
 
 - The three roles and the matrix are approved as built (D-22, D-09: APR-01, APR-02); the disposition `Superseded` state from D-06 is not built.
 - A confirmed failure cannot be withdrawn through the API (append-only). Add the renewed document as a new evidence record instead.
-- The tested lot in APR-43 is not built yet (NEW-40).
+- `lot_number` is recorded in the evidence item and confirmed-failure scope APIs (`NEW-40`); the engine 90-day and lot evaluation rules are tracked under `NEW-40` with Alok.
 - The opportunity created from an accepted disposition (M8) is not built (scope pending D-24).

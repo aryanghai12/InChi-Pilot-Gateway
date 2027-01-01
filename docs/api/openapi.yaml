@@ -1130,18 +1130,20 @@ paths:
   /api/v1/evidence/{id}/confirm-failure/:
     post:
       operationId: v1_evidence_confirm_failure_create
-      description: 'NEW-28 / CFG-01: a Reviewer records an objective confirmed failure
-        of this mandatory evidence for one buyer requirement and one structured evidence
-        criterion, with a mandatory reason. It applies only to that requirement, while
-        the evidence keeps the same supplier or product. It stays with the evidence
-        record: it does not end on expiry or when the dates are corrected, and a renewed
-        document is added as a new evidence record (APR-43). Reviewer only (APR-02).
-        Free-text or non-evidence criteria (category, MOQ, capacity, lead time, price,
-        country, spec.*, export.*, language.*) are refused (CFG-02). The audit event
-        and the record commit together; the record is append-only. Later match runs
-        of that requirement send it to the engine: a document with a confirmed failure
-        can no longer satisfy the criterion, and the result is Fail only when every
-        document of that type has one in scope (APR-43, rules r4 and later).'
+      description: 'NEW-28 / CFG-01 / NEW-40: a Reviewer records an objective confirmed
+        failure of this mandatory evidence for one buyer requirement and one structured
+        evidence criterion, with a mandatory reason and optional tested lot_number
+        (defaults to the evidence item''s lot_number when recorded). It applies only
+        to that requirement and tested lot, while the evidence keeps the same supplier
+        or product. It stays with the evidence record: it does not end on expiry or
+        when the dates are corrected, and a renewed document is added as a new evidence
+        record (APR-43). Reviewer only (APR-02). Free-text or non-evidence criteria
+        (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*)
+        are refused (CFG-02). The audit event and the record commit together; the
+        record is append-only. Later match runs of that requirement send it to the
+        engine: a document with a confirmed failure can no longer satisfy the criterion,
+        and the result is Fail only when every document of that type has one in scope
+        (APR-43, rules r4 and later).'
       summary: Confirm an evidence failure
       parameters:
       - in: path
@@ -1177,7 +1179,8 @@ paths:
         '400':
           description: 'validation_error: blank or free-text criterion_id, a non-evidence
             criterion, blank or over-long reason, evidence without a usable document
-            type, or a requirement that is unknown or does not ask for this evidence.'
+            type, a lot_number mismatch against the evidence item, or a requirement
+            that is unknown or does not ask for this evidence.'
   /api/v1/evidence/{id}/confirmed-failures/:
     get:
       operationId: v1_evidence_confirmed_failures_list
@@ -2790,6 +2793,11 @@ components:
           format: date
           readOnly: true
           nullable: true
+        lot_number:
+          type: string
+          readOnly: true
+          description: Tested lot identifier limiting a lab-report failure to that
+            lot (NEW-39, NEW-40).
         criterion_id:
           type: string
           readOnly: true
@@ -2820,6 +2828,7 @@ components:
       - expiry_date
       - id
       - issue_date
+      - lot_number
       - reason
       - requirement
       - reviewer
@@ -2950,6 +2959,12 @@ components:
           minLength: 1
           description: Mandatory objective reason, at most 255 characters.
           maxLength: 255
+        lot_number:
+          type: string
+          description: Optional tested lot identifier (NEW-39, NEW-40). Defaults to
+            the evidence item's lot_number when set; if sent, it must match when the
+            evidence item already states one.
+          maxLength: 100
       required:
       - criterion_id
       - reason
@@ -3009,6 +3024,16 @@ components:
           type: string
           format: date
           nullable: true
+        test_date:
+          type: string
+          format: date
+          nullable: true
+          description: Laboratory report test date used for the 90-day validity window
+            (APR-45, APR-48, NEW-40). Cannot be in the future.
+        lot_number:
+          type: string
+          description: Tested lot or batch identifier (APR-45, NEW-40).
+          maxLength: 100
         presence_status:
           type: string
           maxLength: 50
@@ -3080,6 +3105,16 @@ components:
           type: string
           format: date
           nullable: true
+        test_date:
+          type: string
+          format: date
+          nullable: true
+          description: Laboratory report test date used for the 90-day validity window
+            (APR-45, APR-48, NEW-40). Cannot be in the future.
+        lot_number:
+          type: string
+          description: Tested lot or batch identifier (APR-45, NEW-40).
+          maxLength: 100
         presence_status:
           type: string
           minLength: 1
@@ -3228,6 +3263,12 @@ components:
           type: string
           readOnly: true
           description: PASS, UNKNOWN or FAIL.
+        reason_code:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Machine-readable reason code (e.g. PRODUCT_TYPE_MISSING, PRODUCT_TYPE_MISMATCH;
+            NEW-51), or null.
         detail:
           type: string
           readOnly: true
@@ -3235,6 +3276,7 @@ components:
       - criterion_key
       - detail
       - outcome
+      - reason_code
       - rule
     MandatoryStatusEnum:
       enum:
@@ -3368,10 +3410,31 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        supplier_snapshot:
+          allOf:
+          - $ref: '#/components/schemas/StoredVersionSnapshot'
+          readOnly: true
+          nullable: true
+          description: Stored supplier content at evaluation time, or null when never
+            recorded.
         product_version:
           type: integer
           readOnly: true
           nullable: true
+        product_snapshot:
+          allOf:
+          - $ref: '#/components/schemas/StoredVersionSnapshot'
+          readOnly: true
+          nullable: true
+          description: Stored product content at evaluation time, or null when never
+            recorded.
+        evidence_snapshot:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+          description: Evidence items evaluated for this candidate (NEW-50, APR-46).
         assessment_id:
           type: string
           readOnly: true
@@ -3434,6 +3497,7 @@ components:
       - current_disposition
       - disposition_count
       - eligibility_result
+      - evidence_snapshot
       - explanation
       - id
       - mandatory_findings
@@ -3441,9 +3505,11 @@ components:
       - preferences_evaluated
       - preferences_met
       - preferences_total
+      - product_snapshot
       - product_version
       - readiness_outcome
       - supplier_id
+      - supplier_snapshot
       - supplier_version
       - warnings
     MatchRun:
@@ -3470,6 +3536,13 @@ components:
         requirement_version:
           type: integer
           readOnly: true
+        requirement_snapshot:
+          allOf:
+          - $ref: '#/components/schemas/StoredVersionSnapshot'
+          readOnly: true
+          nullable: true
+          description: Stored requirement content at evaluation time, or null when
+            never recorded.
         status:
           allOf:
           - $ref: '#/components/schemas/StatusEnum'
@@ -3478,6 +3551,12 @@ components:
           type: string
           readOnly: true
         rules_version:
+          type: string
+          readOnly: true
+        contract_version:
+          type: string
+          readOnly: true
+        dictionary_version:
           type: string
           readOnly: true
         evaluation_date:
@@ -3554,7 +3633,9 @@ components:
       - candidates_not_eligible
       - candidates_not_included
       - candidates_submitted
+      - contract_version
       - correlation_id
+      - dictionary_version
       - engine
       - error_code
       - error_message
@@ -3565,6 +3646,7 @@ components:
       - id
       - input_versions
       - requirement_id
+      - requirement_snapshot
       - requirement_title
       - requirement_version
       - results
@@ -4092,6 +4174,16 @@ components:
           type: string
           format: date
           nullable: true
+        test_date:
+          type: string
+          format: date
+          nullable: true
+          description: Laboratory report test date used for the 90-day validity window
+            (APR-45, APR-48, NEW-40). Cannot be in the future.
+        lot_number:
+          type: string
+          description: Tested lot or batch identifier (APR-45, NEW-40).
+          maxLength: 100
         presence_status:
           type: string
           minLength: 1
@@ -4961,6 +5053,31 @@ components:
       description: |-
         * `completed` - Completed
         * `failed` - Failed
+    StoredVersionSnapshot:
+      type: object
+      description: Append-only copy of a record at the exact version evaluated (NEW-50,
+        APR-46).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+        content:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - content
+      - created_at
+      - id
+      - version
     SubjectTypeEnum:
       enum:
       - supplier

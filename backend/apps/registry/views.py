@@ -22,8 +22,10 @@ from apps.registry.models import (
     EvidenceSubjectType,
     Product,
     ProductTypeCode,
+    ProductVersion,
     Supplier,
     SupplierStatus,
+    SupplierVersion,
 )
 from apps.registry.serializers import (
     ConfirmedEvidenceFailureSerializer,
@@ -104,6 +106,7 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
         supplier = serializer.save(created_by=user)
+        SupplierVersion.record(supplier)
         record_event(
             actor=user,
             action="create",
@@ -117,6 +120,7 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         correlation_id = getattr(self.request, "correlation_id", "")
         before = capture_field_state(serializer.instance, serializer.validated_data)
         supplier = serializer.save()
+        SupplierVersion.record(supplier)
         changes = build_field_diff(before, supplier)
 
         record_event(
@@ -173,6 +177,7 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         supplier.record_status = SupplierStatus.COMPLETE
         supplier.version += 1
         supplier.save(update_fields=["record_status", "version", "updated_at"])
+        SupplierVersion.record(supplier)
 
         correlation_id = getattr(request, "correlation_id", "")
         record_event(
@@ -204,6 +209,7 @@ class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         supplier.record_status = SupplierStatus.ARCHIVED
         supplier.version += 1
         supplier.save(update_fields=["record_status", "version", "updated_at"])
+        SupplierVersion.record(supplier)
 
         correlation_id = getattr(request, "correlation_id", "")
         record_event(
@@ -265,6 +271,7 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         user = self.request.user if self.request.user.is_authenticated else None
         correlation_id = getattr(self.request, "correlation_id", "")
         product = serializer.save(created_by=user)
+        ProductVersion.record(product)
         record_event(
             actor=user,
             action="create",
@@ -278,6 +285,7 @@ class ProductViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         correlation_id = getattr(self.request, "correlation_id", "")
         before = capture_field_state(serializer.instance, serializer.validated_data)
         product = serializer.save()
+        ProductVersion.record(product)
         changes = build_field_diff(before, product)
 
         record_event(
@@ -431,18 +439,18 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
     @extend_schema(
         summary="Confirm an evidence failure",
         description=(
-            "NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory "
-            "evidence for one buyer requirement and one structured evidence criterion, with a "
-            "mandatory reason. It applies only to that requirement, while the evidence keeps the "
-            "same supplier or product. It stays with the evidence record: it does not end on "
-            "expiry or when the dates are corrected, and a renewed document is added as a new "
-            "evidence record (APR-43). Reviewer only "
-            "(APR-02). Free-text or non-evidence criteria (category, MOQ, capacity, lead "
-            "time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit "
-            "event and the record commit together; the record is append-only. Later match runs of "
-            "that requirement send it to the engine: a document with a confirmed failure can no "
-            "longer satisfy the criterion, and the result is Fail only when every document of that "
-            "type has one in scope (APR-43, rules r4 and later)."
+            "NEW-28 / CFG-01 / NEW-40: a Reviewer records an objective confirmed failure of this "
+            "mandatory evidence for one buyer requirement and one structured evidence criterion, "
+            "with a mandatory reason and optional tested lot_number (defaults to the evidence item's "
+            "lot_number when recorded). It applies only to that requirement and tested lot, while "
+            "the evidence keeps the same supplier or product. It stays with the evidence record: it "
+            "does not end on expiry or when the dates are corrected, and a renewed document is added "
+            "as a new evidence record (APR-43). Reviewer only (APR-02). Free-text or non-evidence "
+            "criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, "
+            "language.*) are refused (CFG-02). The audit event and the record commit together; the "
+            "record is append-only. Later match runs of that requirement send it to the engine: a "
+            "document with a confirmed failure can no longer satisfy the criterion, and the result is "
+            "Fail only when every document of that type has one in scope (APR-43, rules r4 and later)."
         ),
         request=EvidenceConfirmFailureSerializer,
         responses={
@@ -450,8 +458,9 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
             400: OpenApiResponse(
                 description=(
                     "validation_error: blank or free-text criterion_id, a non-evidence criterion, "
-                    "blank or over-long reason, evidence without a usable document type, or a "
-                    "requirement that is unknown or does not ask for this evidence."
+                    "blank or over-long reason, evidence without a usable document type, a "
+                    "lot_number mismatch against the evidence item, or a requirement that is "
+                    "unknown or does not ask for this evidence."
                 )
             ),
         },
@@ -466,15 +475,47 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
         criterion_id = data.validated_data["criterion_id"]
         requirement = data.validated_data["requirement"]
         reason = data.validated_data["reason"]
+        requested_lot = data.validated_data.get("lot_number", "")
 
         with transaction.atomic():
             locked = EvidenceItem.objects.select_for_update().get(pk=evidence.pk)
+            if (
+                locked.lot_number
+                and requested_lot
+                and requested_lot != locked.lot_number
+            ):
+                raise ValidationError(
+                    {
+                        "lot_number": [
+                            (
+                                f"Tested lot must match this evidence item's recorded lot number "
+                                f"({locked.lot_number})."
+                            )
+                        ]
+                    }
+                )
             scope = {
                 "subject_type": locked.subject_type,
                 "subject_id": locked.subject_id,
                 "issue_date": locked.issue_date,
                 "expiry_date": locked.expiry_date,
+                "lot_number": requested_lot or locked.lot_number,
             }
+            audit_changes = {
+                "criterion_id": {"before": None, "after": criterion_id},
+                "document_type": {"before": None, "after": locked.document_type},
+                "requirement": {"before": None, "after": str(requirement.pk)},
+                **{
+                    name: {"before": None, "after": str(value) if value else None}
+                    for name, value in scope.items()
+                    if name != "lot_number"
+                },
+            }
+            if scope["lot_number"]:
+                audit_changes["lot_number"] = {
+                    "before": None,
+                    "after": scope["lot_number"],
+                }
             # The audit event comes first: the record must point at it (NOT NULL), and both
             # roll back together if either write fails (ISSUE-006).
             audit_event = record_event(
@@ -483,15 +524,7 @@ class EvidenceItemViewSet(AtomicMutationMixin, viewsets.ModelViewSet):
                 obj=locked,
                 outcome="success",
                 reason=reason,
-                changes={
-                    "criterion_id": {"before": None, "after": criterion_id},
-                    "document_type": {"before": None, "after": locked.document_type},
-                    "requirement": {"before": None, "after": str(requirement.pk)},
-                    **{
-                        name: {"before": None, "after": str(value) if value else None}
-                        for name, value in scope.items()
-                    },
-                },
+                changes=audit_changes,
                 correlation_id=getattr(request, "correlation_id", ""),
                 raise_on_error=True,
             )
