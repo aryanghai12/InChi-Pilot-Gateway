@@ -45,7 +45,7 @@ What the seeded dataset **does** cover:
 
 ## 3. Known Gaps & Limits
 
-- **Dataset size wording conflict (`DS-32`):** The seeded volume (3 suppliers, 6 products, 3 requirements, 7 runs) satisfies Baseline v2.2 §3.2, but `M11-AC3` asks for a larger dataset. This is tracked as a wording conflict for BNCS, not a data defect.
+- **Dataset size (`DS-32`, decided 31 Dec 2026):** BNCS confirmed there is **no numerical quota** ([final direction](../governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)). Use the existing synthetic dataset (3 suppliers, 6 products, 3 requirements, 7 runs) with no bulk data creation; this document records its size, version, origin, coverage, and the cases it does not cover.
 - **No inactive Phase 2 categories seeded:** Legacy Phase 2 fixture (`20000000-...-07`, `Textiles`) was removed so all seeded products sit in the active `AGRICULTURE_FOOD` category.
 - **No archived suppliers or archived products seeded:** Dashboard exclusion of archived suppliers and archived products (APR-49, NEW-35) is verified by unit/API tests rather than the default seed dataset.
 - **No pre-seeded `LAB_REPORT` lot/date fixtures (`NEW-40`):** `test_date` and `lot_number` columns exist on `EvidenceItem` and `ConfirmedEvidenceFailure`, but `seed_demo` does not yet seed 90-day boundary (day 90 vs day 91) or cross-lot lab-report records.
