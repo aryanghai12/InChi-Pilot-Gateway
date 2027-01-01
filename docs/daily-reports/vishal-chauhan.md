@@ -3,7 +3,7 @@
 Data and Platform Services Engineer
 
 
-## Week 9 - 21 December-25 December 2026
+## After Week 8 - 21 December-25 December 2026
 
 _This week follows the approved eight-week programme. The extension is requested, not confirmed. Some items finish live-application work planned for Weeks 4 to 6._
 
@@ -36,15 +36,16 @@ _This week follows the approved eight-week programme. The extension is requested
 - Not run by me: browser tests
 
 **Blocked, dependencies and decisions needed**
-- NEW-40 (laboratory test date and lot number) - waiting on BNCS approval of the attribute dictionary (APR-14) - since 2026-12-23 - raised in `ISSUES.md`
-- Readiness history counting rule is UNAPPROVED - waiting on BNCS - since 2026-12-25 - raised in PR #189
-- ISSUE-042: record the decision on the `database/` folder - waiting on Aryan - since 2026-12-24 - raised in `ISSUES.md`
-- ISSUE-030: how certificates are stored - waiting on Adrika and Alok - since 2026-12-24 - raised in `ISSUES.md`
-- NEW-04: codes of the four inactive categories - waiting on Alok - since 2026-12-24 - raised in `ISSUES.md`
+- None of the earlier blockers listed here remain open on the data side (updated 1 January 2027):
+  - **NEW-40** (`test_date` and `lot_number` schema): unblocked by APR-45 / APR-48 and merged in [PR #204](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/204); only which commodity attributes require a laboratory report remains subject to APR-14.
+  - **Readiness history counting rule (NEW-35):** approved by BNCS on 31 December 2026 (**APR-49**); `dashboard/queries.py` updated to exclude archived products and remove the old `UNAPPROVED` note.
+  - **ISSUE-042 (`database/` folder decision):** closed on 25 December 2026 (`TD-14` keeps `database/` as a project record).
+  - **ISSUE-030 (certificate storage):** resolved on 25 December 2026 ([PR #196](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/196), [PR #198](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/198) — certificates stay as evidence items linked to the product).
+  - **NEW-04 (inactive category codes):** resolved on 26 December 2026 ([PR #196](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/196), [PR #198](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/198) — engine shares the registry category codes).
 
-**Next week**
-- Recheck PR #192 after Abhishek's fixes - NEW-19
-- Update the status of my remaining issues in `ISSUES.md` - NEW-04, NEW-36, ISSUE-030, ISSUE-032
+**Next**
+- Completed after 25 December: NEW-50 and NEW-40 database layer merged in [PR #204](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/204) (31 Dec 2026); NEW-50 backup/restore version-link proof, `dashboard/queries.py` APR-49 cleanup, and demo data summary opened in [PR #216](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/216) (1 Jan 2027).
+- Pending final handover: get [PR #216](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/216) merged, and review demo data coverage with Harish.
 
 ## Week 8 - 14 December-18 December 2026
 
