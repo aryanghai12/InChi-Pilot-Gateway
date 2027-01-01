@@ -15,8 +15,9 @@ M6 match-run API (IF-08): start, list, read and retry match runs.
 M7 dispositions (DEP-04), /api/v1/matching/dispositions/:
 
 * Only a Reviewer records a disposition (M7-AC1; policy "disposition", APR-03, D-06);
-  every role reads them. The run must be completed (D-26) and ACCEPT_FOR_FOLLOW_UP needs an
-  ELIGIBLE result (M7-AC5). The system never records one itself (M7-AC4).
+  every role reads them. The run must be completed (D-26) and ACCEPT_FOR_FOLLOW_UP needs a
+  current ELIGIBLE result whose inputs and matching rules have not changed since the run
+  (M7-AC5, APR-20). The system never records one itself (M7-AC4).
 * History is append-only (v2.2 AC-21): a new disposition on the same result gets the next
   version and supersedes the previous one; PUT, PATCH and DELETE return 405. The disposition
   and its audit event commit together (M7-AC2, ISSUE-006).
@@ -414,10 +415,12 @@ class MatchDispositionViewSet(
         description=(
             "A Reviewer records a human decision with a mandatory reason on one evaluated "
             "candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP is allowed "
-            "only for an ELIGIBLE result (M7-AC5); HOLD_FOR_INFORMATION and REJECT for any "
-            "result. A later disposition on the same result is a new version that supersedes "
-            "the previous one; nothing is overwritten. The disposition and its audit event "
-            "commit together."
+            "only for an ELIGIBLE result from a current evaluation (M7-AC5, APR-20): if the "
+            "requirement, supplier, product, readiness assessment, evidence or matching rules "
+            "changed since the run, Accept returns 400 and asks for a new run. "
+            "HOLD_FOR_INFORMATION and REJECT stay available for any completed result. A later "
+            "disposition on the same result is a new version that supersedes the previous one; "
+            "nothing is overwritten. The disposition and its audit event commit together."
         ),
         request=MatchDispositionCreateSerializer,
         responses={
@@ -425,7 +428,8 @@ class MatchDispositionViewSet(
             400: OpenApiResponse(
                 description=(
                     "validation_error: unknown result, blank reason, unknown outcome, a failed "
-                    "run (D-26), or Accept for a candidate that is not ELIGIBLE (M7-AC5)."
+                    "run (D-26), Accept for a candidate that is not ELIGIBLE (M7-AC5), or Accept "
+                    "when inputs or matching rules changed since the run (APR-20)."
                 )
             ),
             409: OpenApiResponse(

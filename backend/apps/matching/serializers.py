@@ -8,13 +8,34 @@ INFORMATION_REQUIRED, NOT_ELIGIBLE and PASS / UNKNOWN / FAIL. There are no score
 
 M7 dispositions (DEP-04): a Reviewer's human decision on one evaluated candidate. History is
 append-only (v2.2 AC-21): a change is a new version that supersedes the previous one. The
-outcome codes are decided (D-06); only the Reviewer records one (APR-03).
+outcome codes are decided (D-06); only the Reviewer records one (APR-03), and
+ACCEPT_FOR_FOLLOW_UP requires an ELIGIBLE result from a current evaluation (APR-20).
 """
 
+import uuid
+
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.audit.models import AuditEvent
+from apps.demand.models import RequirementStatus
 from apps.matching.models import MatchDisposition, MatchResult, MatchRun
+from apps.matching.schemas.matching_request import CONTRACT_VERSION, RULES_VERSION
+from apps.matching.services.supplier_selector import (
+    SUPPLIER_STATUS_MAPPING_VERSION,
+    latest_review_complete_assessment,
+    supplier_is_active,
+)
+from apps.readiness.models import AssessmentEvidence, ReadinessOutcome
+from apps.registry.models import (
+    ConfirmedEvidenceFailure,
+    EvidenceItem,
+    EvidenceSubjectType,
+    Product,
+    ProductStatus,
+    Supplier,
+)
 
 
 class MandatoryFindingSerializer(serializers.Serializer):
@@ -240,15 +261,138 @@ class MatchRunRetrySerializer(serializers.Serializer):
     )
 
 
+def _parse_uuid(value):
+    if not value:
+        return None
+    try:
+        return uuid.UUID(str(value).strip())
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def _evidence_changed_since_run(run, supplier, product, assessment_uuid):
+    """True when candidate evidence, in-scope confirmed failures, or assessment links changed."""
+    subject_filter = Q()
+    candidate_ids = set()
+    if supplier is not None:
+        candidate_ids.add(str(supplier.pk))
+        subject_filter |= Q(supplier_id=supplier.pk) | Q(
+            subject_type=EvidenceSubjectType.SUPPLIER, subject_id=supplier.pk
+        )
+    if product is not None:
+        candidate_ids.add(str(product.pk))
+        subject_filter |= Q(product_id=product.pk) | Q(
+            subject_type=EvidenceSubjectType.PRODUCT, subject_id=product.pk
+        )
+
+    if subject_filter:
+        candidate_evidence = EvidenceItem.objects.filter(subject_filter)
+        if candidate_evidence.filter(updated_at__gt=run.started_at).exists():
+            return True
+        if ConfirmedEvidenceFailure.objects.filter(
+            evidence_item__in=candidate_evidence,
+            requirement_id=run.requirement_id,
+            confirmed_at__gt=run.started_at,
+        ).exists():
+            return True
+        for changes in AuditEvent.objects.filter(
+            object_type="evidenceitem",
+            action="update",
+            timestamp__gt=run.started_at,
+        ).values_list("changes", flat=True):
+            if isinstance(changes, dict) and any(
+                isinstance(changes.get(key), dict)
+                and changes[key].get("before") in candidate_ids
+                for key in ("supplier", "product", "subject_id")
+            ):
+                return True
+
+    return (
+        assessment_uuid is not None
+        and AssessmentEvidence.objects.filter(
+            assessment_id=assessment_uuid,
+            updated_at__gt=run.started_at,
+        ).exists()
+    )
+
+
+def _stale_accept_reasons(result):
+    """Inputs or rules that changed since the run, blocking ACCEPT_FOR_FOLLOW_UP (APR-20)."""
+    run = result.run
+    requirement = run.requirement
+    reasons = []
+
+    if (
+        run.rules_version != RULES_VERSION
+        or (run.contract_version and run.contract_version != CONTRACT_VERSION)
+        or (
+            run.supplier_status_mapping_version
+            and run.supplier_status_mapping_version != SUPPLIER_STATUS_MAPPING_VERSION
+        )
+    ):
+        reasons.append("the matching rules")
+
+    if (
+        requirement.version != run.requirement_version
+        or requirement.requirement_status != RequirementStatus.READY_FOR_MATCHING
+    ):
+        reasons.append("the buyer requirement")
+
+    supplier_uuid = _parse_uuid(result.supplier_id)
+    supplier = (
+        Supplier.objects.filter(pk=supplier_uuid).first() if supplier_uuid else None
+    )
+    if (
+        supplier is None
+        or result.supplier_version is None
+        or supplier.version != result.supplier_version
+        or not supplier_is_active(supplier)
+    ):
+        reasons.append("the supplier")
+
+    product_uuid = _parse_uuid(result.candidate_id)
+    product = Product.objects.filter(pk=product_uuid).first() if product_uuid else None
+    if (
+        product is None
+        or result.product_version is None
+        or product.version != result.product_version
+        or product.record_status == ProductStatus.ARCHIVED
+        or (supplier is not None and product.supplier_id != supplier.pk)
+    ):
+        reasons.append("the product")
+
+    assessment_uuid = _parse_uuid(result.assessment_id)
+    if product is not None:
+        current_assessment = latest_review_complete_assessment(
+            product.readiness_assessments.prefetch_related("linked_products"),
+            product.id,
+        )
+        if (
+            current_assessment is None
+            or result.assessment_id != current_assessment.assessment_id
+            or result.assessment_version is None
+            or current_assessment.assessment_version != result.assessment_version
+            or current_assessment.readiness_outcome
+            != ReadinessOutcome.READY_FOR_MATCHING
+        ):
+            reasons.append("the readiness assessment")
+
+    if _evidence_changed_since_run(run, supplier, product, assessment_uuid):
+        reasons.append("the supporting evidence")
+
+    return reasons
+
+
 class MatchDispositionCreateSerializer(serializers.Serializer):
     """
     Record a disposition on one evaluated candidate (M7). The run must be completed (D-26: a
-    failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs an ELIGIBLE result
-    (M7-AC5). HOLD_FOR_INFORMATION and REJECT are allowed for any result.
+    failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs a current
+    ELIGIBLE result whose requirement, supplier, product, assessment, evidence and rules have
+    not changed since the run (M7-AC5, APR-20). HOLD_FOR_INFORMATION and REJECT stay available.
     """
 
     match_result = serializers.PrimaryKeyRelatedField(
-        queryset=MatchResult.objects.select_related("run"),
+        queryset=MatchResult.objects.select_related("run", "run__requirement"),
         help_text="ID of the MatchResult (one candidate in one run).",
     )
     outcome = serializers.ChoiceField(
@@ -274,19 +418,31 @@ class MatchDispositionCreateSerializer(serializers.Serializer):
                     ]
                 }
             )
-        if (
-            attrs["outcome"] == MatchDisposition.Outcome.ACCEPT_FOR_FOLLOW_UP
-            and result.eligibility_result != MatchResult.EligibilityResult.ELIGIBLE
-        ):
-            raise serializers.ValidationError(
-                {
-                    "outcome": [
-                        (
-                            "Accept for Follow-up is allowed only for an ELIGIBLE candidate "
-                            f"(M7-AC5). This candidate is {result.eligibility_result}; use Hold "
-                            "for Information or Reject."
-                        )
-                    ]
-                }
-            )
+        if attrs["outcome"] == MatchDisposition.Outcome.ACCEPT_FOR_FOLLOW_UP:
+            if result.eligibility_result != MatchResult.EligibilityResult.ELIGIBLE:
+                raise serializers.ValidationError(
+                    {
+                        "outcome": [
+                            (
+                                "Accept for Follow-up is allowed only for an ELIGIBLE candidate "
+                                f"(M7-AC5). This candidate is {result.eligibility_result}; use Hold "
+                                "for Information or Reject."
+                            )
+                        ]
+                    }
+                )
+            stale_reasons = _stale_accept_reasons(result)
+            if stale_reasons:
+                changed = ", ".join(stale_reasons)
+                raise serializers.ValidationError(
+                    {
+                        "outcome": [
+                            (
+                                "Accept for Follow-up requires a current evaluation, but "
+                                f"{changed} changed since this match run (APR-20). Run matching "
+                                "again before accepting, or use Hold for Information or Reject."
+                            )
+                        ]
+                    }
+                )
         return attrs

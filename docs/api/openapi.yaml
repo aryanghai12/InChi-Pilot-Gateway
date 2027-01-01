@@ -1305,12 +1305,15 @@ paths:
           description: ''
     post:
       operationId: v1_matching_dispositions_create
-      description: A Reviewer records a human decision with a mandatory reason on
+      description: 'A Reviewer records a human decision with a mandatory reason on
         one evaluated candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP
-        is allowed only for an ELIGIBLE result (M7-AC5); HOLD_FOR_INFORMATION and
-        REJECT for any result. A later disposition on the same result is a new version
-        that supersedes the previous one; nothing is overwritten. The disposition
-        and its audit event commit together.
+        is allowed only for an ELIGIBLE result from a current evaluation (M7-AC5,
+        APR-20): if the requirement, supplier, product, readiness assessment, evidence
+        or matching rules changed since the run, Accept returns 400 and asks for a
+        new run. HOLD_FOR_INFORMATION and REJECT stay available for any completed
+        result. A later disposition on the same result is a new version that supersedes
+        the previous one; nothing is overwritten. The disposition and its audit event
+        commit together.'
       summary: Record a disposition
       tags:
       - v1
@@ -1337,7 +1340,8 @@ paths:
           description: ''
         '400':
           description: 'validation_error: unknown result, blank reason, unknown outcome,
-            a failed run (D-26), or Accept for a candidate that is not ELIGIBLE (M7-AC5).'
+            a failed run (D-26), Accept for a candidate that is not ELIGIBLE (M7-AC5),
+            or Accept when inputs or matching rules changed since the run (APR-20).'
         '409':
           description: 'conflict: another disposition for the same result was saved
             at the same time.'
@@ -3325,8 +3329,9 @@ components:
       type: object
       description: |-
         Record a disposition on one evaluated candidate (M7). The run must be completed (D-26: a
-        failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs an ELIGIBLE result
-        (M7-AC5). HOLD_FOR_INFORMATION and REJECT are allowed for any result.
+        failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs a current
+        ELIGIBLE result whose requirement, supplier, product, assessment, evidence and rules have
+        not changed since the run (M7-AC5, APR-20). HOLD_FOR_INFORMATION and REJECT stay available.
       properties:
         match_result:
           type: string
