@@ -22,6 +22,7 @@ from apps.demand.models import (
     BuyerRequirementVersion,
     RequirementStatus,
 )
+from apps.registry.dictionary_attributes import attribute_criterion_errors
 from apps.registry.models import ProductTypeCode
 from config.exceptions import InvalidTransition
 
@@ -181,6 +182,93 @@ def required_evidence_errors(required_evidence):
     ]
 
 
+# ---------------------------------------------------------------------------------------
+# ISSUE-046: one documented criteria format (docs/ai/MATCHING_CONTRACT.md §6). An entry is
+# either readable text, which a Reviewer judges, or a structured comparison the engine knows.
+# Must equal the engine's vocabulary (test_criteria_validation checks it).
+CRITERION_TEXT_KEYS = ("name", "text", "description", "document_name", "label")
+_CODE_OPERATORS = frozenset({"equals", "not_equals", "in"})
+_NUMBER_OPERATORS = frozenset({"equals", "lte", "gte"})
+CRITERION_OPERATORS = {
+    "product_category": _CODE_OPERATORS,
+    "origin_country": _CODE_OPERATORS,
+    "supplier_country": _CODE_OPERATORS,
+    "moq": _NUMBER_OPERATORS,
+    "capacity": _NUMBER_OPERATORS,
+    "lead_time": _NUMBER_OPERATORS,
+    "price_min": _NUMBER_OPERATORS,
+    "price_max": _NUMBER_OPERATORS,
+}
+# CFG-10: export-market and language conditions are preferences, never mandatory.
+PREFERENCE_ONLY_KEYS = frozenset({"origin_country", "supplier_country"})
+PREFERENCE_ONLY_PREFIXES = ("export.", "language.")
+MANUAL_REVIEW_OPERATOR = "manual_review"
+
+
+def _structured_criterion_errors(key, operator, value, preferred):
+    if not isinstance(operator, str) or not isinstance(value, dict):
+        return ["needs an 'operator' and a 'value' object."]
+    if operator == MANUAL_REVIEW_OPERATOR:
+        return []
+    if key.startswith("spec."):
+        return attribute_criterion_errors(key, operator, value)
+    if key.startswith(PREFERENCE_ONLY_PREFIXES) or key in PREFERENCE_ONLY_KEYS:
+        if not preferred:
+            return [f"'{key}' can only be a preference (CFG-10)."]
+        if key not in PREFERENCE_ONLY_KEYS:
+            return [] if "value" in value else ["needs a 'value' entry."]
+    if key not in CRITERION_OPERATORS:
+        return [f"'{key}' is not a supported criterion."]
+    if operator not in CRITERION_OPERATORS[key]:
+        return [f"operator '{operator}' is not supported for '{key}'."]
+    return [] if "value" in value else ["needs a 'value' entry."]
+
+
+def _criterion_entry_errors(entry, preferred):
+    if not isinstance(entry, dict):
+        return ["must be an object."]
+    key_name = "preference_key" if preferred else "criterion_key"
+    key = entry.get(key_name)
+    if key is not None:
+        if not isinstance(key, str) or not key.strip():
+            return [f"'{key_name}' must be text."]
+        value = entry.get("value")
+        operator = entry.get("operator")
+        if preferred and isinstance(value, dict):
+            operator = value.get("operator")
+            if operator is None and str(value.get("text") or "").strip():
+                return []
+        return _structured_criterion_errors(key, operator, value, preferred)
+    if any(
+        isinstance(entry.get(name), str) and entry[name].strip()
+        for name in CRITERION_TEXT_KEYS
+    ):
+        return []
+    return [f"needs a readable 'name' or a '{key_name}'."]
+
+
+def criteria_errors(mandatory_criteria, preferred_criteria):
+    """Field errors for the two criteria lists (empty when both are valid)."""
+    errors = {}
+    for field, entries, preferred in (
+        ("mandatory_criteria", mandatory_criteria, False),
+        ("preferred_criteria", preferred_criteria, True),
+    ):
+        if entries in (None, ""):
+            continue
+        if not isinstance(entries, list):
+            errors[field] = ["Send a list of criteria."]
+            continue
+        problems = [
+            f"Criterion {position}: {problem}"
+            for position, entry in enumerate(entries, start=1)
+            for problem in _criterion_entry_errors(entry, preferred)
+        ]
+        if problems:
+            errors[field] = problems
+    return errors
+
+
 def ready_gate_errors(product_category, required_evidence, product_type_code):
     """
     The v1.3 Ready-for-Matching conditions as field errors: C4 (active category) under
@@ -223,6 +311,10 @@ def check_ready_gate(requirement):
         requirement.product_category,
         requirement.required_evidence,
         requirement.product_type_code,
+    )
+    # An invalid stored buyer input blocks readiness (BNCS, 31 Dec 2026, record §2).
+    errors.update(
+        criteria_errors(requirement.mandatory_criteria, requirement.preferred_criteria)
     )
     if reasons or errors:
         blocking = list(reasons) + [

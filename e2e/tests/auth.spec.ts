@@ -17,7 +17,8 @@ test.describe("M1-AC2 unauthenticated access @smoke", () => {
   for (const path of ["/suppliers", "/products", "/readiness", "/requirements", "/matching", "/opportunities", "/audit"]) {
     test(`M1-AC2 anonymous ${path} redirects to login`, async ({ page }) => {
       await page.goto(path);
-      await expect(page).toHaveURL(url => url.pathname === "/login" && url.searchParams.get("next") === path, { timeout: 10_000 });
+      // The string form retries; a predicate fails at once when a second redirect replaces the first.
+      await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`, { timeout: 10_000 });
     });
   }
 });

@@ -11,6 +11,7 @@ from apps.matching.services.request_builder import (
 )
 from apps.readiness.models import EvidenceCondition
 from apps.registry.controlled_values import legacy_fields, normalise_unit
+from apps.registry.dictionary_attributes import declared_attribute_errors
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
     CurrencyCode,
@@ -189,6 +190,22 @@ PRODUCT_CONTROLLED_FIELDS = {
 }
 
 
+class DictionaryAttributeSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+    codes = serializers.ListField(child=serializers.CharField())
+    unit = serializers.CharField(allow_blank=True)
+    operators = serializers.ListField(child=serializers.CharField())
+
+
+class DictionaryAttributesSerializer(serializers.Serializer):
+    """Whether the dictionary attributes are active and, if so, how to enter them (NEW-54)."""
+
+    enabled = serializers.BooleanField()
+    dictionary_version = serializers.CharField(allow_blank=True)
+    attributes = DictionaryAttributeSerializer(many=True)
+
+
 class ProductSerializer(serializers.ModelSerializer):
     """
     M3: Serializer for Product Catalogue.
@@ -227,6 +244,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "translation_status",
             "origin",
             "specifications",
+            "declared_attributes",
             "moq_value",
             "moq_unit",
             "price_min",
@@ -257,6 +275,15 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def get_legacy_fields(self, obj) -> list[str]:
         return legacy_fields(obj, PRODUCT_CONTROLLED_FIELDS)
+
+    def validate_declared_attributes(self, value):
+        # A full-form save that sends the stored value back is not a change.
+        if self.instance is not None and value == self.instance.declared_attributes:
+            return value
+        errors = declared_attribute_errors(value)
+        if errors:
+            raise serializers.ValidationError(errors)
+        return value
 
     def to_internal_value(self, data):
         data_copy = data.copy() if hasattr(data, "copy") else dict(data)

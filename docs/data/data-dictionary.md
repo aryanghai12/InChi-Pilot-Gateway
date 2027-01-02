@@ -127,6 +127,7 @@ BuyerRequirementVersion ──< MatchRun   (the exact content the run used)
 | `translation_status` | varchar(30) | No | `not_provided` (default), `provided_unreviewed` or `reviewed` |
 | `origin` | varchar(100) | `""` | Country of origin as an ISO alpha-2 code. Empty means nobody has entered it; no country is assumed |
 | `specifications` | text | `""` | Product specification |
+| `declared_attributes` | jsonb | `{}` | Values of the four non-grade attributes of dictionary v0.9.2. **Switched off:** the API refuses values until BNCS activates the dictionary (NEW-54, APR-14) |
 | `moq_value` | numeric(12,2) | `NULL` | Minimum order quantity |
 | `moq_unit` | varchar(30) | `""` | Unit of `moq_value`, see [Approved values](#approved-values) |
 | `price_min` | numeric(12,2) | `NULL` | Lowest indicative price |
@@ -176,7 +177,7 @@ One row for each recorded version of a product (NEW-50, APR-46).
 
 **Database rules:** each version number is used once per product. The trigger `trg_product_version_immutability` refuses `UPDATE` and `DELETE`. A product with a stored version cannot be deleted.
 
-**Open:** the API does not write these rows on create, edit, complete or archive yet (NEW-50, Abhishek). Today only the migration and `seed_demo` write them.
+The API writes a row on every create, edit, complete and archive, in the same transaction (PR #214).
 
 ### `registry_evidenceitem`
 
@@ -194,7 +195,7 @@ Details about a document. The document itself is never stored (D-10).
 | `document_name` | varchar(255) | `""` | Name of the document |
 | `issue_date` | date | `NULL` | Date issued |
 | `expiry_date` | date | `NULL` | Date it expires |
-| `test_date` | date | `NULL` | Date of the laboratory test (APR-45). The 90-day rule is not built yet (NEW-40) |
+| `test_date` | date | `NULL` | Date of the laboratory test (APR-45). The report counts from day 0 to day 90. A future date is refused (NEW-40) |
 | `lot_number` | varchar(100) | `""` | Lot or batch that was tested |
 | `presence_status` | varchar(50) | No | Whether the document was provided. Free text, default `provided`. Matching treats `not_provided`, `missing` and `absent` as not provided |
 | `review_status` | varchar(50) | No | `unreviewed` (default) until someone verifies it, then one of the [evidence conditions](#evidence-conditions). The choice of conditions is UNAPPROVED |
@@ -227,7 +228,7 @@ Records that a Reviewer confirmed that a piece of evidence fails a mandatory cri
 
 **Database rules:** `criterion_id` and `reason` cannot be blank, and `audit_event_id` is unique. The requirement and subject are filled together or not at all. The application does not delete the linked evidence, requirement, reviewer or audit event. The application refuses changes and deletions; the database has no trigger for this table.
 
-**Open:** the `confirm-failure/` API does not fill `lot_number` yet (NEW-40).
+The `confirm-failure/` API copies the lot of the evidence (PR #214).
 
 ---
 

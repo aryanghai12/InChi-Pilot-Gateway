@@ -941,6 +941,26 @@ paths:
           description: Not authenticated.
         '403':
           description: Role not permitted by policy 'dashboard.view'.
+  /api/v1/dictionary-attributes/:
+    get:
+      operationId: v1_dictionary_attributes_list
+      description: Whether the dictionary v0.9.2 attributes are active, and how to
+        enter them. They are off until BNCS activates them (APR-14); the list is then
+        empty and the API refuses these values.
+      summary: Dictionary Attributes
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DictionaryAttributes'
+          description: ''
   /api/v1/evidence/:
     get:
       operationId: v1_evidence_list
@@ -1814,8 +1834,8 @@ paths:
       operationId: v1_requirements_update
       description: Saves the edit as a new version. Changing any field of a Ready
         for Matching requirement, except owner or requirement_notes, returns it to
-        Draft; use mark-ready/ to check it again. The edit is still refused if the
-        result would not pass the Ready gate (ISSUE-008).
+        Draft; use mark-ready/ to check it again. An edit that breaks the Ready gate
+        is saved as Draft, not refused (ISSUE-008, NEW-46).
       parameters:
       - in: path
         name: id
@@ -1851,8 +1871,8 @@ paths:
       operationId: v1_requirements_partial_update
       description: Saves the edit as a new version. Changing any field of a Ready
         for Matching requirement, except owner or requirement_notes, returns it to
-        Draft; use mark-ready/ to check it again. The edit is still refused if the
-        result would not pass the Ready gate (ISSUE-008).
+        Draft; use mark-ready/ to check it again. An edit that breaks the Ready gate
+        is saved as Draft, not refused (ISSUE-008, NEW-46).
       parameters:
       - in: path
         name: id
@@ -2906,6 +2926,46 @@ components:
       - total_products
       - total_suppliers
       - work_queue
+    DictionaryAttribute:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        codes:
+          type: array
+          items:
+            type: string
+        unit:
+          type: string
+        operators:
+          type: array
+          items:
+            type: string
+      required:
+      - codes
+      - key
+      - label
+      - operators
+      - unit
+    DictionaryAttributes:
+      type: object
+      description: Whether the dictionary attributes are active and, if so, how to
+        enter them (NEW-54).
+      properties:
+        enabled:
+          type: boolean
+        dictionary_version:
+          type: string
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DictionaryAttribute'
+      required:
+      - attributes
+      - dictionary_version
+      - enabled
     EligibilityResultEnum:
       enum:
       - ELIGIBLE
@@ -4238,6 +4298,7 @@ components:
           maxLength: 100
         specifications:
           type: string
+        declared_attributes: {}
         moq_value:
           type: string
           format: decimal
@@ -4481,6 +4542,7 @@ components:
           maxLength: 100
         specifications:
           type: string
+        declared_attributes: {}
         moq_value:
           type: string
           format: decimal
@@ -4644,6 +4706,7 @@ components:
           maxLength: 100
         specifications:
           type: string
+        declared_attributes: {}
         moq_value:
           type: string
           format: decimal
@@ -4937,8 +5000,9 @@ components:
     ReadinessOutcomeCounts:
       type: object
       description: 'Products per current readiness outcome: each product counts once,
-        by its latest Review Complete assessment. Products of archived suppliers are
-        excluded. Categorical counts only; no percentage or score.'
+        by its latest Review Complete assessment. Products of archived suppliers and
+        archived products are excluded. Categorical counts only; no percentage or
+        score.'
       properties:
         ready_for_matching:
           type: integer
@@ -4970,8 +5034,9 @@ components:
       type: object
       description: 'History, not current status: earlier Review Complete assessments
         per outcome, counted once per product and review. Each product''s latest review
-        is left out (it is in readiness_outcomes), and so are products of archived
-        suppliers. Show it in a separate, labelled section and never add it to readiness_outcomes.'
+        is left out (it is in readiness_outcomes), and so are archived products and
+        products of archived suppliers. Show it in a separate, labelled section and
+        never add it to readiness_outcomes.'
       properties:
         ready_for_matching:
           type: integer

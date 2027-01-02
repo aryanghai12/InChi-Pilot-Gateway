@@ -9,6 +9,7 @@ from apps.demand.models import (
     RequirementStatus,
 )
 from apps.demand.services import (
+    criteria_errors,
     edit_returns_to_draft,
     product_type_code_errors,
     ready_gate_errors,
@@ -120,6 +121,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             gate = ready_gate_errors(
                 obj.product_category, obj.required_evidence, obj.product_type_code
             )
+            gate.update(criteria_errors(obj.mandatory_criteria, obj.preferred_criteria))
             cached = list(reasons) + [
                 message for messages in gate.values() for message in messages
             ]
@@ -261,6 +263,13 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             errors["delivery_window_end"] = [
                 "Delivery window end date cannot precede start date."
             ]
+
+        # ISSUE-046: an unreadable or unsupported criterion is refused when it is sent.
+        errors.update(
+            criteria_errors(
+                attrs.get("mandatory_criteria"), attrs.get("preferred_criteria")
+            )
+        )
 
         # ISSUE-007: status changes only through POST mark-ready / close (apps/demand/services.py).
         # On update, a PATCH that tries to change requirement_status is rejected (400

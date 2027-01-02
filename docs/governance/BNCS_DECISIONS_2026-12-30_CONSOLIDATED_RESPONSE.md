@@ -137,6 +137,8 @@ Read in the code on `main` at `296d2a2` on 30 December 2026. This is a source ch
 | A3: live *Eligible* result | **Not possible** while the dictionary is not approved | NEW-32 |
 | R8: development tools outside the runtime image | The final stage of `frontend/Dockerfile` copies only the standalone build. No built image was inspected | — |
 
+**Update, 2 January 2027:** everything in this table that can be built without a further BNCS decision is now built; the table above is the earlier state. Current state: [register](REGISTERS.md#11-business-decisions) and [audit](AUDIT_2027-01-02.md).
+
 ## 12. Notes for the record
 
 - **Two versions of the request.** The PDF that was sent has 8 items, and proposed 31 January 2027. The [repository draft](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) of 26 December has 9. **Its item 9, how readiness history is counted (APR-49), is not in the sent request, so BNCS has not answered it.** The same applies to the seed size (DS-32). No further request may be sent, so both go into the final status list (DS-33).

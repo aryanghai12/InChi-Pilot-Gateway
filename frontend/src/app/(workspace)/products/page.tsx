@@ -8,7 +8,7 @@ import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import {
   Product,
   ProductRequest,
-  ProductCategory,
+  CurrentUser,
   ProductTypeCode,
   TranslationStatus,
   MoqUnit,
@@ -33,7 +33,33 @@ import { Select } from "@/components/forms/Select";
 import { Textarea } from "@/components/forms/Textarea";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { PageNotice } from "@/components/feedback/PageNotice";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
+import {
+  EMPTY_PRODUCT_TERMS,
+  ProductTerms,
+  ProductTermsFields,
+  productTermsFrom,
+  productTermsPayload,
+} from "@/components/records/ProductTermsFields";
+import { forUpdate, withStoredOption } from "@/lib/api/display";
+import { useDictionaryAttributes } from "@/lib/requirements/dictionary";
+
+const EMPTY_PRODUCT = {
+  supplier_id: "",
+  product_name: "",
+  product_category: PRODUCT_CATEGORIES[0] as string,
+  product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
+  description: "",
+  specifications: "",
+  origin: "",
+  minimum_order_quantity: "",
+  minimum_order_unit: "METRIC_TONNE",
+  indicative_price_min: "",
+  indicative_price_max: "",
+  product_name_zh: "",
+  short_description_zh: "",
+};
 
 export default function ProductsPage() {
   const queryClient = useQueryClient();
@@ -48,7 +74,24 @@ export default function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<(Product & { supplier_name?: string }) | null>(null);
 
   useEscapeKey(Boolean(selectedProduct), () => setSelectedProduct(null));
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
   useEscapeKey(isAddModalOpen, () => setIsAddModalOpen(false));
+
+  const { data: currentUser } = useQuery<CurrentUser | null>({
+    queryKey: ["currentUser"],
+    queryFn: async () => {
+      try {
+        return await apiFetch<CurrentUser>("/api/v1/auth/me/");
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const canEdit = currentUser?.role === "commercial_analyst";
+  const dictionaryAttributes = useDictionaryAttributes();
 
   // Form Field Errors
   const [formErrors, setFormErrors] = useState<Record<string, string[]>>({});
@@ -80,36 +123,28 @@ export default function ProductsPage() {
   });
 
   // Form State for New Product
-  const [formData, setFormData] = useState({
-    supplier_id: "",
-    product_name: "",
-    product_category: PRODUCT_CATEGORIES[0],
-    product_type_code: "CUMIN_SEEDS" as ProductTypeCode,
-    description: "",
-    specifications: "",
-    origin: "",
-    minimum_order_quantity: "",
-    minimum_order_unit: "METRIC_TONNE",
-    indicative_price_min: "",
-    indicative_price_max: "",
-    currency: "USD",
-    price_basis: "FOB",
-    lead_time_value: "",
-    lead_time_unit: "DAYS",
-    product_name_zh: "",
-    short_description_zh: "",
-  });
+  const [formData, setFormData] = useState(EMPTY_PRODUCT);
+  const [terms, setTerms] = useState<ProductTerms>(EMPTY_PRODUCT_TERMS);
 
   // Backend Mutation: POST /api/v1/products/
   const createProductMutation = useMutation({
     mutationFn: (payload: ProductRequest) =>
-      apiFetch<Product>("/api/v1/products/", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
+      editingProduct
+        ? apiFetch<Product>(`/api/v1/products/${encodeURIComponent(editingProduct.id)}/`, {
+            method: "PATCH",
+            body: JSON.stringify({ ...forUpdate(payload), version: editingProduct.version }),
+          })
+        : apiFetch<Product>("/api/v1/products/", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          }),
     onSuccess: (newProduct) => {
       queryClient.invalidateQueries({ queryKey: ["all_products"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
       setIsAddModalOpen(false);
+      setEditingProduct(null);
+      setFormData(EMPTY_PRODUCT);
+      setTerms(EMPTY_PRODUCT_TERMS);
       setFormErrors({});
       setNotification({
         type: "success",
@@ -248,7 +283,18 @@ export default function ProductsPage() {
 
     let transStatus: TranslationStatus = "not_provided";
     if (formData.product_name_zh.trim() || formData.short_description_zh.trim()) {
-      transStatus = "provided_unreviewed";
+      // A translation stays reviewed only while its text is unchanged (M3-AC4).
+      const unchanged =
+        editingProduct &&
+        formData.product_name_zh === (editingProduct.product_name_zh || "") &&
+        formData.short_description_zh === (editingProduct.short_description_zh || "");
+      transStatus = unchanged ? editingProduct.translation_status : "provided_unreviewed";
+    }
+
+    const termsResult = productTermsPayload(terms, dictionaryAttributes);
+    if (termsResult.errors.length > 0) {
+      setFormErrors({ declared_attributes: termsResult.errors });
+      return;
     }
 
     const payload: ProductRequest = {
@@ -260,13 +306,10 @@ export default function ProductsPage() {
       specifications: formData.specifications.trim() || undefined,
       origin: formData.origin.trim() || undefined,
       moq_value: formData.minimum_order_quantity ? String(formData.minimum_order_quantity) : null,
-      moq_unit: (formData.minimum_order_unit || "METRIC_TONNE").toUpperCase() as MoqUnit,
+      moq_unit: (formData.minimum_order_unit || "METRIC_TONNE") as MoqUnit,
       price_min: formData.indicative_price_min ? String(formData.indicative_price_min) : null,
       price_max: formData.indicative_price_max ? String(formData.indicative_price_max) : null,
-      currency: formData.currency || "USD",
-      price_basis: formData.price_basis || "FOB",
-      lead_time_value: formData.lead_time_value ? Number(formData.lead_time_value) : null,
-      lead_time_unit: "DAYS",
+      ...termsResult.payload,
       product_name_zh: formData.product_name_zh.trim() || undefined,
       short_description_zh: formData.short_description_zh.trim() || undefined,
       translation_status: transStatus,
@@ -277,9 +320,39 @@ export default function ProductsPage() {
 
   const handleOpenAddModal = () => {
     setFormErrors({});
-    if (!formData.supplier_id && suppliers.length > 0) {
-      setFormData((prev) => ({ ...prev, supplier_id: suppliers[0].id || suppliers[0].supplier_id || "" }));
-    }
+    const keepEntered = !editingProduct;
+    setEditingProduct(null);
+    if (!keepEntered) setTerms(EMPTY_PRODUCT_TERMS);
+    setFormData((prev) => {
+      const base = keepEntered ? prev : EMPTY_PRODUCT;
+      return {
+        ...base,
+        supplier_id: base.supplier_id || suppliers[0]?.id || suppliers[0]?.supplier_id || "",
+      };
+    });
+    setIsAddModalOpen(true);
+  };
+
+  const handleOpenEditModal = (product: Product) => {
+    setFormErrors({});
+    setEditingProduct(product);
+    setFormData({
+      supplier_id: product.supplier || product.supplier_id,
+      product_name: product.product_name,
+      product_category: product.product_category,
+      product_type_code: (product.product_type_code || "CUMIN_SEEDS") as ProductTypeCode,
+      description: product.description || "",
+      specifications: product.specifications || "",
+      origin: product.origin || "",
+      minimum_order_quantity: product.moq_value != null ? String(product.moq_value) : "",
+      minimum_order_unit: product.moq_unit || "METRIC_TONNE",
+      indicative_price_min: product.price_min != null ? String(product.price_min) : "",
+      indicative_price_max: product.price_max != null ? String(product.price_max) : "",
+      product_name_zh: product.product_name_zh || "",
+      short_description_zh: product.short_description_zh || "",
+    });
+    setTerms(productTermsFrom(product));
+    setSelectedProduct(null);
     setIsAddModalOpen(true);
   };
 
@@ -301,13 +374,7 @@ export default function ProductsPage() {
       </div>
 
       {/* Notification */}
-      {notification && (
-        <AlertBanner
-          type={notification.type}
-          title={notification.title}
-          message={notification.message}
-        />
-      )}
+      <PageNotice notice={notification} aboveDialog={Boolean(selectedProduct) || isAddModalOpen} onDismiss={() => setNotification(null)} />
 
       {/* Stats Summary */}
       <div className={styles.statsRow}>
@@ -449,8 +516,9 @@ export default function ProductsPage() {
                   suppliers.find((s) => (s.id || s.supplier_id) === (p.supplier || p.supplier_id))?.legal_name ||
                   "Registered Supplier";
                 let badgeClass = styles.transMissing;
-                if (p.translation_status === "Reviewed") badgeClass = styles.transReviewed;
-                else if (p.translation_status === "Provided – unreviewed") badgeClass = styles.transUnreviewed;
+                const translation = p.translation_status.toLowerCase().replace(/[^a-z]+/g, "_");
+                if (translation === "reviewed") badgeClass = styles.transReviewed;
+                else if (translation === "provided_unreviewed") badgeClass = styles.transUnreviewed;
 
                 return (
                   <tr key={p.id || p.product_id || `product-${idx}`}>
@@ -482,17 +550,19 @@ export default function ProductsPage() {
                           {p.minimum_order_quantity.toLocaleString()} {p.minimum_order_unit || ""}
                         </span>
                       ) : (
-                        <span style={{ color: "var(--color-text-muted)" }}>Negotiable</span>
+                        <span style={{ color: "var(--color-text-muted)" }}>Not provided</span>
                       )}
                     </td>
                     <td>
                       {p.indicative_price_min && p.indicative_price_max ? (
                         <span>
                           {p.currency || "USD"} {p.indicative_price_min} – {p.indicative_price_max}{" "}
-                          <small style={{ color: "var(--color-text-muted)" }}>({p.price_basis || "FOB"})</small>
+                          <small style={{ color: "var(--color-text-muted)" }}>
+                            ({p.price_basis || "basis not provided"}, {p.price_unit ? `per ${p.price_unit}` : "unit not provided"})
+                          </small>
                         </span>
                       ) : (
-                        <span style={{ color: "var(--color-text-muted)" }}>On Inquiry</span>
+                        <span style={{ color: "var(--color-text-muted)" }}>Not provided</span>
                       )}
                     </td>
                     <td>
@@ -506,7 +576,7 @@ export default function ProductsPage() {
                     </td>
                     <td>
                       <span className={`${styles.translationBadge} ${badgeClass}`}>
-                        {p.translation_status}
+                        {p.translation_status.replace(/_/g, " ")}
                       </span>
                     </td>
                     <td>
@@ -604,19 +674,47 @@ export default function ProductsPage() {
                 <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>MOQ:</span>{" "}
                   <span style={{ fontSize: "0.875rem" }}>
-                    {selectedProduct.minimum_order_quantity} {selectedProduct.minimum_order_unit}
+                    {selectedProduct.minimum_order_quantity
+                      ? `${selectedProduct.minimum_order_quantity} ${selectedProduct.minimum_order_unit}`
+                      : "Not provided"}
                   </span>
                 </div>
                 <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Lead Time:</span>{" "}
                   <span style={{ fontSize: "0.875rem" }}>
-                    {selectedProduct.lead_time_value} {selectedProduct.lead_time_unit}
+                    {selectedProduct.lead_time_value
+                      ? `${selectedProduct.lead_time_value} ${selectedProduct.lead_time_unit}`
+                      : "Not provided"}
                   </span>
                 </div>
+                <div>
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>Capacity:</span>{" "}
+                  <span style={{ fontSize: "0.875rem" }}>
+                    {selectedProduct.capacity_quantity
+                      ? `${selectedProduct.capacity_quantity} ${selectedProduct.capacity_unit} per ${selectedProduct.capacity_period}`
+                      : "Not provided"}
+                  </span>
+                </div>
+                {dictionaryAttributes
+                  .filter((attribute) => selectedProduct.declared_attributes?.[attribute.key])
+                  .map((attribute) => (
+                    <div key={attribute.key}>
+                      <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--color-text-muted)" }}>{attribute.label}:</span>{" "}
+                      <span style={{ fontSize: "0.875rem" }}>
+                        {selectedProduct.declared_attributes![attribute.key].value}
+                        {attribute.unit && " % (m/m)"}
+                      </span>
+                    </div>
+                  ))}
               </div>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.5rem" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1.5rem" }}>
+              {canEdit && (
+                <Button variant="primary" onClick={() => handleOpenEditModal(selectedProduct)}>
+                  Edit Product
+                </Button>
+              )}
               <Button variant="secondary" onClick={() => setSelectedProduct(null)}>
                 Close
               </Button>
@@ -633,10 +731,10 @@ export default function ProductsPage() {
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-label="Add Product to Catalogue"
+            aria-label={editingProduct ? "Edit Product" : "Add Product to Catalogue"}
           >
             <div className={styles.modalHeader}>
-              <h2 className={styles.modalTitle}>Add Product to Catalogue</h2>
+              <h2 className={styles.modalTitle}>{editingProduct ? "Edit Product" : "Add Product to Catalogue"}</h2>
               <button
                 className={styles.closeButton}
                 onClick={() => setIsAddModalOpen(false)}
@@ -659,6 +757,7 @@ export default function ProductsPage() {
               <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
                 <FormField label="Supplier Organisation" required errors={formErrors.supplier}>
                   <Select
+                    disabled={Boolean(editingProduct)}
                     value={formData.supplier_id}
                     onChange={(e) => setFormData({ ...formData, supplier_id: e.target.value })}
                   >
@@ -696,9 +795,9 @@ export default function ProductsPage() {
                   <FormField label="Product Category" required errors={formErrors.product_category}>
                     <Select
                       value={formData.product_category}
-                      onChange={(e) => setFormData({ ...formData, product_category: e.target.value as ProductCategory })}
+                      onChange={(e) => setFormData({ ...formData, product_category: e.target.value })}
                     >
-                      {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                      {withStoredOption(ACTIVE_PRODUCT_CATEGORY_OPTIONS, formData.product_category).map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
@@ -763,7 +862,7 @@ export default function ProductsPage() {
                       value={formData.minimum_order_unit}
                       onChange={(e) => setFormData({ ...formData, minimum_order_unit: e.target.value })}
                     >
-                      {APPROVED_UNIT_OPTIONS.map((u) => (
+                      {withStoredOption(APPROVED_UNIT_OPTIONS, formData.minimum_order_unit).map((u) => (
                         <option key={u.value} value={u.value}>
                           {u.label}
                         </option>
@@ -793,6 +892,25 @@ export default function ProductsPage() {
                     />
                   </FormField>
                 </div>
+
+                <ProductTermsFields
+                  idPrefix="product"
+                  terms={terms}
+                  onChange={setTerms}
+                  errors={formErrors}
+                  attributes={dictionaryAttributes}
+                />
+
+                <FormField
+                  label="Mandarin Short Description (中文简述)"
+                  hint="Optional per M3-AC4"
+                  errors={formErrors.short_description_zh}
+                >
+                  <Input
+                    value={formData.short_description_zh}
+                    onChange={(e) => setFormData({ ...formData, short_description_zh: e.target.value })}
+                  />
+                </FormField>
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1.5rem" }}>
@@ -800,7 +918,7 @@ export default function ProductsPage() {
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" isLoading={createProductMutation.isPending}>
-                  Save Product to Catalogue
+                  {editingProduct ? "Save Changes" : "Save Product to Catalogue"}
                 </Button>
               </div>
             </form>
