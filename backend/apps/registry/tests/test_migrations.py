@@ -1,11 +1,17 @@
+from typing import ClassVar
+
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
 
 class EvidenceSubjectMigrationTests(TransactionTestCase):
-    migrate_from = [("registry", "0003_confirmedevidencefailure_and_more")]
-    migrate_to = [("registry", "0004_evidence_subject_and_product_type_code")]
+    migrate_from: ClassVar[list] = [
+        ("registry", "0003_confirmedevidencefailure_and_more")
+    ]
+    migrate_to: ClassVar[list] = [
+        ("registry", "0004_evidence_subject_and_product_type_code")
+    ]
 
     def setUp(self):
         executor = MigrationExecutor(connection)
@@ -48,11 +54,15 @@ class EvidenceSubjectMigrationTests(TransactionTestCase):
         self.assertEqual(supplier_evidence.subject_type, "supplier")
         self.assertEqual(supplier_evidence.subject_id, self.supplier_id)
         self.assertEqual(supplier_evidence.supplier_id, self.supplier_id)
-        self.assertEqual(supplier_evidence.evidence_reference, "MIGRATION-SUPPLIER-EVIDENCE")
+        self.assertEqual(
+            supplier_evidence.evidence_reference, "MIGRATION-SUPPLIER-EVIDENCE"
+        )
         self.assertEqual(product_evidence.subject_type, "product")
         self.assertEqual(product_evidence.subject_id, self.product_id)
         self.assertEqual(product_evidence.product_id, self.product_id)
-        self.assertEqual(product_evidence.evidence_reference, "MIGRATION-PRODUCT-EVIDENCE")
+        self.assertEqual(
+            product_evidence.evidence_reference, "MIGRATION-PRODUCT-EVIDENCE"
+        )
 
     def tearDown(self):
         MigrationExecutor(connection).migrate(self.migrate_targets)

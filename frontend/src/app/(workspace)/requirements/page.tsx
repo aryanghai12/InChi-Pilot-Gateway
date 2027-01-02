@@ -1062,15 +1062,15 @@ export default function RequirementsPage() {
                 </div>
               </div>
 
-              {/* Required Evidence & Assurance Level (NEW-33 / UNAPPROVED – DEP-13) */}
+              {/* Required Evidence & Assurance Level (APR-15 / NEW-34) */}
               <div className={styles.criteriaBox}>
                 <div className={styles.criteriaHeader}>
                   <span style={{ fontWeight: 700, fontSize: "0.875rem", color: "var(--color-text-main)" }}>
-                    Required Evidence &amp; Assurance Level (UNAPPROVED – DEP-13)
+                    Required Evidence &amp; Assurance Level
                   </span>
                 </div>
                 <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                  Mandatory evidence must specify an accepted assurance level (`presence`, `source_check`, or `declaration_permitted`) before Ready for Matching.
+                  Mandatory evidence must specify an accepted verification level (`presence` or `source_check`) and a separate Yes or No for self-declaration permitted (`declaration_permitted`) before Ready for Matching.
                 </p>
 
                 {formErrors.required_evidence && formErrors.required_evidence.length > 0 && (

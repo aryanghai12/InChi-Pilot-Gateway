@@ -65,7 +65,10 @@ class PreferenceResult:
 
 
 def parse_preferences(
-    preferences: Sequence, preferred_evidence: Sequence[EvidenceRequirement]
+    preferences: Sequence,
+    preferred_evidence: Sequence[EvidenceRequirement],
+    *,
+    dictionary_enabled: bool = False,
 ) -> tuple[ParsedPreference, ...]:
     """Validate every preference once per run. A structured preference with a bad operator or value fails the run."""
     parsed: list[ParsedPreference] = []
@@ -82,6 +85,7 @@ def parse_preferences(
                 operator,
                 {k: v for k, v in value.items() if k != "operator"},
                 f"requirement.preference_criteria.{i}",
+                dictionary_enabled=dictionary_enabled,
             )
             parsed.append(ParsedPreference(pref.preference_key, criterion=criterion))
         else:
@@ -113,12 +117,16 @@ def evaluate_preferences(
     preferences: Sequence[ParsedPreference],
     values: dict[str, Any],
     evaluation_date: date,
+    *,
+    dictionary_enabled: bool = False,
 ) -> tuple[PreferenceResult, ...]:
     """Evaluate preferences for one ELIGIBLE candidate. Callers must not call this for other results."""
     results: list[PreferenceResult] = []
     for pref in preferences:
         if pref.criterion is not None:
-            finding = evaluate_criterion(pref.criterion, values)
+            finding = evaluate_criterion(
+                pref.criterion, values, dictionary_enabled=dictionary_enabled
+            )
             results.append(
                 PreferenceResult(
                     pref.preference_key, _OUTCOME_MAP[finding.outcome], finding.detail

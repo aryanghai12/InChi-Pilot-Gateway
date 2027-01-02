@@ -140,8 +140,6 @@ export default function OpportunitiesPage() {
     retry: false,
   });
 
-  const [isEndpointPending, setIsEndpointPending] = useState(false);
-
   const {
     data: remoteOpportunities = [],
     isLoading,
@@ -155,14 +153,11 @@ export default function OpportunitiesPage() {
         const res = await apiFetch<Opportunity[] | PaginatedResponse<Opportunity>>(
           "/api/v1/opportunities/"
         );
-        setIsEndpointPending(false);
         return unwrapPaginated(res);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
-          setIsEndpointPending(true);
           return [];
         }
-        setIsEndpointPending(false);
         throw err;
       }
     },
@@ -418,14 +413,6 @@ export default function OpportunitiesPage() {
           type="warning"
           title="Synthetic Demo Data: Not Persisted"
           message="Displaying synthetic demo fixture for UI walkthrough only. No changes are saved to the server."
-        />
-      )}
-
-      {isEndpointPending && !isDemoPreview && (
-        <AlertBanner
-          type="warning"
-          title="Backend M8 Endpoint Pending"
-          message="Not yet available: /api/v1/opportunities/ returned 404 (backend M8 API is pending D-24/D-07)."
         />
       )}
 

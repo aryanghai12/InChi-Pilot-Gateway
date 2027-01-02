@@ -11,7 +11,7 @@ AC-18; MCH-003).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.6.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # declared_attributes holds supplier-declared technical attributes compared by
@@ -67,6 +67,14 @@ class EvidenceInput(ContractModel):
         description="v2.2 §7 evidence condition code, e.g. DOCUMENT_RECEIVED_UNVERIFIED."
     )
     expiry_date: date | None = None
+    test_date: date | None = Field(
+        default=None,
+        description="Laboratory report test date for the 90-day validity window (NEW-40, APR-48).",
+    )
+    lot_number: ShortText = Field(
+        default="",
+        description="Tested lot or batch identifier (NEW-40, APR-48).",
+    )
     reviewer_confirmed_failure: ConfirmedEvidenceFailure | None = None
 
 

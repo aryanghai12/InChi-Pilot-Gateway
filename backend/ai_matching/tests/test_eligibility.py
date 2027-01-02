@@ -10,7 +10,7 @@ Architecture: Component B (FastAPI AI Matching Engine)
 """
 
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 from ai_matching.core.constants import (
     CriterionOutcome,
@@ -608,6 +608,221 @@ class ConfirmedFailureAmongSeveralDocumentsTests(unittest.TestCase):
         assessment = assess_evidence(EvidenceRequirement("TEST_REPORT"), item, TODAY)
         self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
 
+    def test_lab_report_day_0_to_90_is_current_and_day_91_is_expired(self):
+        """NEW-40 / APR-48: day 0 and day 90 pass; day 91 gives UNKNOWN + EVIDENCE_EXPIRED."""
+        for age_days, expected_outcome, expected_code in (
+            (0, CriterionOutcome.PASS, None),
+            (90, CriterionOutcome.PASS, None),
+            (91, CriterionOutcome.UNKNOWN, "EVIDENCE_EXPIRED"),
+        ):
+            test_date = TODAY - timedelta(days=age_days)
+            with self.subTest(age_days=age_days):
+                items = _values(
+                    evidence=[
+                        {
+                            "evidence_type": "LAB_REPORT",
+                            "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                            "test_date": test_date.isoformat(),
+                            "lot_number": "LOT-A1",
+                        }
+                    ]
+                )["evidence"]
+                assessment = assess_evidence(
+                    EvidenceRequirement(
+                        "LAB_REPORT",
+                        EvidenceVerification.SOURCE_CHECK,
+                        lot_number="LOT-A1",
+                    ),
+                    items,
+                    TODAY,
+                )
+                self.assertEqual(assessment.outcome, expected_outcome)
+                self.assertEqual(assessment.reason_code, expected_code)
+
+    def test_future_test_date_is_invalid_and_stays_unknown(self):
+        """NEW-40 / 31 Dec direction: a future test date is invalid and cannot satisfy."""
+        future = TODAY + timedelta(days=1)
+        items = _values(
+            evidence=[
+                {
+                    "evidence_type": "LAB_REPORT",
+                    "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    "test_date": future.isoformat(),
+                    "lot_number": "LOT-A1",
+                }
+            ]
+        )["evidence"]
+        assessment = assess_evidence(
+            EvidenceRequirement(
+                "LAB_REPORT",
+                EvidenceVerification.SOURCE_CHECK,
+                lot_number="LOT-A1",
+            ),
+            items,
+            TODAY,
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertIn("future", assessment.detail)
+
+    def test_lot_mismatch_gives_unknown_with_evidence_scope_mismatch(self):
+        """NEW-40 / APR-48: a different tested lot gives UNKNOWN + EVIDENCE_SCOPE_MISMATCH."""
+        items = _values(
+            evidence=[
+                {
+                    "evidence_type": "LAB_REPORT",
+                    "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    "test_date": TODAY.isoformat(),
+                    "lot_number": "LOT-OTHER",
+                }
+            ]
+        )["evidence"]
+        assessment = assess_evidence(
+            EvidenceRequirement(
+                "LAB_REPORT",
+                EvidenceVerification.SOURCE_CHECK,
+                lot_number="LOT-REQ",
+            ),
+            items,
+            TODAY,
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "EVIDENCE_SCOPE_MISMATCH")
+
+    def test_missing_evidence_emits_missing_evidence_reason_code(self):
+        """NEW-40 / 31 Dec direction: missing evidence gives UNKNOWN + MISSING_EVIDENCE."""
+        assessment = assess_evidence(
+            EvidenceRequirement("LAB_REPORT", EvidenceVerification.SOURCE_CHECK),
+            (),
+            TODAY,
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "MISSING_EVIDENCE")
+
+    def test_confirmed_failure_only_fails_when_applicable_to_required_lot(self):
+        """NEW-39 / NEW-40: a confirmed failure on a different lot does not fail the required lot."""
+        items = _values(
+            evidence=[
+                {
+                    "evidence_type": "LAB_REPORT",
+                    "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    "test_date": TODAY.isoformat(),
+                    "lot_number": "LOT-OTHER",
+                    "reviewer_confirmed_failure": {
+                        "reason": "Contaminated sample",
+                        "audit_event_id": "evt-lot-other",
+                    },
+                }
+            ]
+        )["evidence"]
+        assessment = assess_evidence(
+            EvidenceRequirement(
+                "LAB_REPORT",
+                EvidenceVerification.SOURCE_CHECK,
+                lot_number="LOT-REQ",
+            ),
+            items,
+            TODAY,
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "EVIDENCE_SCOPE_MISMATCH")
+        self.assertIn("LOT-OTHER", assessment.detail)
+
+    def _assess(self, evidence_type, lot_number, *items):
+        evidence = _values(
+            evidence=[
+                {
+                    "evidence_type": evidence_type,
+                    "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    **item,
+                }
+                for item in items
+            ]
+        )["evidence"]
+        return assess_evidence(
+            EvidenceRequirement(
+                evidence_type,
+                EvidenceVerification.SOURCE_CHECK,
+                lot_number=lot_number,
+            ),
+            evidence,
+            TODAY,
+        )
+
+    def test_the_90_day_rule_covers_laboratory_reports_only(self):
+        """APR-45: an old test date expires a laboratory report, not other dated evidence."""
+        old = {"test_date": (TODAY - timedelta(days=91)).isoformat()}
+        for evidence_type in ("LAB_REPORT", "Test Report", "PRODUCT_TEST_REPORT"):
+            with self.subTest(evidence_type=evidence_type):
+                token = evidence_type.upper().replace(" ", "_")
+                assessment = self._assess(token, "", old)
+                self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(assessment.reason_code, "EVIDENCE_EXPIRED")
+        for evidence_type in ("ISO_CERTIFICATE", "EXPORT_LICENSE"):
+            with self.subTest(evidence_type=evidence_type):
+                assessment = self._assess(evidence_type, "", old)
+                self.assertEqual(assessment.outcome, CriterionOutcome.PASS)
+                self.assertIsNone(assessment.reason_code)
+
+    def test_a_report_for_another_lot_does_not_hide_the_expired_code(self):
+        """M6-AC1: a wrong-lot document is not in the applicable set."""
+        expired = {
+            "test_date": (TODAY - timedelta(days=91)).isoformat(),
+            "lot_number": "LOT-REQ",
+        }
+        other_lot = {"test_date": TODAY.isoformat(), "lot_number": "LOT-OTHER"}
+        assessment = self._assess("LAB_REPORT", "LOT-REQ", expired, other_lot)
+        self.assertEqual(assessment.outcome, CriterionOutcome.UNKNOWN)
+        self.assertEqual(assessment.reason_code, "EVIDENCE_EXPIRED")
+
+    def test_a_confirmed_failure_on_the_required_lot_fails_despite_another_lot(self):
+        """M6-AC1: FAIL when every document for the required lot has a confirmed failure."""
+        failed = {
+            "lot_number": "LOT-REQ",
+            "reviewer_confirmed_failure": {
+                "reason": "Synthetic reason",
+                "audit_event_id": "evt-req",
+            },
+        }
+        assessment = self._assess(
+            "LAB_REPORT", "LOT-REQ", failed, {"lot_number": "LOT-OTHER"}
+        )
+        self.assertEqual(assessment.outcome, CriterionOutcome.FAIL)
+        self.assertIn("evt-req", assessment.detail)
+
+    def test_two_required_lots_are_never_satisfied_by_one_report(self):
+        """A type listed for two lots stays Unknown, in either order; the same lot twice is fine."""
+        for lots, expected in (
+            (("LOT-A", "LOT-B"), CriterionOutcome.UNKNOWN),
+            (("LOT-B", "LOT-A"), CriterionOutcome.UNKNOWN),
+            (("LOT-A", "lot-a"), CriterionOutcome.PASS),
+        ):
+            with self.subTest(lots=lots):
+                requirement = requirement_payload(
+                    evidence_criteria=[
+                        {
+                            "evidence_type": "LAB_REPORT",
+                            "classification": "mandatory",
+                            "verification": "source_check",
+                            "lot_number": lot,
+                        }
+                        for lot in lots
+                    ]
+                )
+                evidence = [
+                    {
+                        "evidence_type": "LAB_REPORT",
+                        "condition": "THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                        "test_date": TODAY.isoformat(),
+                        "lot_number": "LOT-A",
+                    }
+                ]
+                [finding] = [
+                    f
+                    for f in _findings(requirement, evidence=evidence).findings
+                    if f.rule == MatchingRule.REQUIRED_EVIDENCE
+                ]
+                self.assertEqual(finding.outcome, expected)
+
 
 class AttributeCriterionTests(unittest.TestCase):
     def _eval(self, key, operator, value, declared):
@@ -890,6 +1105,212 @@ class PreferenceTests(unittest.TestCase):
             ]
         )
         self.assertEqual([r.outcome for r in results], [PreferenceOutcome.UNKNOWN])
+
+
+class DictionaryAttributeTests(unittest.TestCase):
+    """NEW-54 / APR-14 (BNCS, 31 Dec 2026): four non-grade attributes, switched OFF by default."""
+
+    def _eval(self, key, operator, value, declared, *, dictionary_enabled=True):
+        criterion = parse_criterion(
+            key, operator, value, "p", dictionary_enabled=dictionary_enabled
+        )
+        return evaluate_criterion(
+            criterion,
+            _values(declared_attributes=declared),
+            dictionary_enabled=dictionary_enabled,
+        )
+
+    def test_switch_is_off_by_default_and_preserves_existing_behaviour(self):
+        from ai_matching.core.config import dictionary_attributes_enabled
+
+        self.assertFalse(dictionary_attributes_enabled({}))
+        finding = self._eval(
+            "spec.grade",
+            "equals",
+            {"value": "GRADE_I"},
+            {"spec.grade": "GRADE_I"},
+            dictionary_enabled=False,
+        )
+        self.assertEqual(finding.outcome, CriterionOutcome.PASS)
+        self.assertIsNone(finding.reason_code)
+
+    def test_grade_and_unknown_keys_are_refused_when_dictionary_enabled(self):
+        for bad_key in (
+            "spec.grade",
+            "spec.foreign_matter",
+            "spec.brix",
+            "spec.AGF-A-001",
+            "spec.AGF-A-007",
+            "AGF-A-001",
+            "AGF-A-007",
+        ):
+            with (
+                self.subTest(key=bad_key),
+                self.assertRaises(InvalidRequestError),
+            ):
+                parse_criterion(
+                    bad_key,
+                    "equals",
+                    {"value": "X"},
+                    "requirement.mandatory_criteria.0",
+                    dictionary_enabled=True,
+                )
+
+    def test_unsupported_operators_and_invalid_pct_mass_inputs_refused(self):
+        invalid_cases = (
+            ("spec.product_form", "equals", {"value": "POWDER"}),
+            ("spec.packaging_type", "equals", {"value": "PP_BAG"}),
+            ("spec.packaging_type", "in", {"value": ["BAG", "JUTE_BAG"]}),
+            ("spec.product_form", "not_equals", {"value": "WHOLE"}),
+            ("spec.packaging_type", "lte", {"value": "BAG"}),
+            ("spec.moisture_content", "not_equals", {"value": 10, "unit": "PCT_MASS"}),
+            ("spec.moisture_content", "lte", {"value": 10}),
+            ("spec.moisture_content", "lte", {"value": 10, "unit": "GRAM"}),
+            ("spec.moisture_content", "lte", {"value": -0.1, "unit": "PCT_MASS"}),
+            ("spec.moisture_content", "lte", {"value": 100.1, "unit": "PCT_MASS"}),
+            ("spec.moisture_content", "lte", {"value": 10.25, "unit": "PCT_MASS"}),
+            (
+                "spec.extraneous_matter",
+                "between",
+                {"value": [1.0, 2.55], "unit": "PCT_MASS"},
+            ),
+        )
+        for key, op, val in invalid_cases:
+            with (
+                self.subTest(key=key, op=op, val=val),
+                self.assertRaises(InvalidRequestError),
+            ):
+                parse_criterion(
+                    key,
+                    op,
+                    val,
+                    "requirement.mandatory_criteria.0",
+                    dictionary_enabled=True,
+                )
+
+    def test_code_attributes_positive_negative_missing_and_invalid(self):
+        for key, target, good, bad, invalid in (
+            ("spec.product_form", "WHOLE", "whole", "GROUND", "POWDER"),
+            (
+                "spec.packaging_type",
+                ["BAG", "CARTON"],
+                "carton",
+                "DRUM",
+                "PP_BAG",
+            ),
+        ):
+            op = "in" if isinstance(target, list) else "equals"
+            with self.subTest(key=key, case="pass"):
+                f = self._eval(key, op, {"value": target}, {key: good})
+                self.assertEqual(f.outcome, CriterionOutcome.PASS)
+                self.assertEqual(f.reason_code, "VALUE_MATCH")
+            with self.subTest(key=key, case="fail"):
+                f = self._eval(key, op, {"value": target}, {key: bad})
+                self.assertEqual(f.outcome, CriterionOutcome.FAIL)
+                self.assertEqual(f.reason_code, "VALUE_MISMATCH")
+            with self.subTest(key=key, case="missing"):
+                f = self._eval(key, op, {"value": target}, {})
+                self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(f.reason_code, "VALUE_MISSING")
+            with self.subTest(key=key, case="invalid_candidate_code"):
+                f = self._eval(key, op, {"value": target}, {key: invalid})
+                self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(f.reason_code, "VALUE_INVALID")
+
+        # Even if a ParsedCriterion held the same invalid code on both sides, an
+        # invalid candidate code still returns UNKNOWN.
+        from ai_matching.services.eligibility import ParsedCriterion
+
+        for key, invalid in (
+            ("spec.product_form", "POWDER"),
+            ("spec.packaging_type", "PP_BAG"),
+        ):
+            criterion = ParsedCriterion(
+                MatchingRule.TECHNICAL_SPECIFICATION, key, "equals", target=invalid
+            )
+            f = evaluate_criterion(
+                criterion,
+                _values(declared_attributes={key: invalid}),
+                dictionary_enabled=True,
+            )
+            self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+
+    def test_pct_mass_attributes_positive_negative_missing_invalid_and_wrong_unit(
+        self,
+    ):
+        for key in ("spec.moisture_content", "spec.extraneous_matter"):
+            crit = {"value": 10.5, "unit": "PCT_MASS"}
+            form = {"spec.product_form": "WHOLE"}
+            with self.subTest(key=key, case="pass"):
+                f = self._eval(
+                    key, "lte", crit, {**form, key: {"value": 9.5, "unit": "PCT_MASS"}}
+                )
+                self.assertEqual(f.outcome, CriterionOutcome.PASS)
+                self.assertEqual(f.reason_code, "VALUE_MATCH")
+            with self.subTest(key=key, case="fail"):
+                f = self._eval(
+                    key, "lte", crit, {**form, key: {"value": 11.0, "unit": "PCT_MASS"}}
+                )
+                self.assertEqual(f.outcome, CriterionOutcome.FAIL)
+                self.assertEqual(f.reason_code, "VALUE_MISMATCH")
+            with self.subTest(key=key, case="missing"):
+                f = self._eval(key, "lte", crit, form)
+                self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(f.reason_code, "VALUE_MISSING")
+            with self.subTest(key=key, case="wrong_unit"):
+                f = self._eval(
+                    key, "lte", crit, {**form, key: {"value": 9.5, "unit": "GRAM"}}
+                )
+                self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                self.assertEqual(f.reason_code, "UNIT_MISMATCH")
+            for bad_val in ("not_a_number", -0.1, 100.1, 9.55):
+                with self.subTest(key=key, case="invalid", val=bad_val):
+                    f = self._eval(
+                        key,
+                        "lte",
+                        crit,
+                        {**form, key: {"value": bad_val, "unit": "PCT_MASS"}},
+                    )
+                    self.assertEqual(f.outcome, CriterionOutcome.UNKNOWN)
+                    self.assertEqual(f.reason_code, "VALUE_INVALID")
+
+    def test_extraneous_matter_applies_only_to_approved_type_and_form_pairs(self):
+        """Dictionary v0.9.2 AGF-C-005: cumin WHOLE/CRACKED and black pepper WHOLE only."""
+        key = "spec.extraneous_matter"
+        for product_type, form, applicable in (
+            ("CUMIN_SEEDS", "WHOLE", True),
+            ("CUMIN_SEEDS", "CRACKED", True),
+            ("CUMIN_SEEDS", "GROUND", False),
+            ("BLACK_PEPPER", "WHOLE", True),
+            ("BLACK_PEPPER", "CRACKED", False),
+            ("BLACK_PEPPER", "GROUND", False),
+            ("CUMIN_SEEDS", None, False),
+            ("CUMIN_SEEDS", "POWDER", False),
+        ):
+            declared = {key: {"value": 1.0, "unit": "PCT_MASS"}}
+            if form is not None:
+                declared["spec.product_form"] = form
+            values = _values(
+                product_type_code=product_type, declared_attributes=declared
+            )
+            for limit, compared in (
+                (3, CriterionOutcome.PASS),
+                (0.5, CriterionOutcome.FAIL),
+            ):
+                with self.subTest(product_type=product_type, form=form, limit=limit):
+                    criterion = parse_criterion(
+                        key,
+                        "lte",
+                        {"value": limit, "unit": "PCT_MASS"},
+                        "p",
+                        dictionary_enabled=True,
+                    )
+                    f = evaluate_criterion(criterion, values, dictionary_enabled=True)
+                    self.assertEqual(
+                        f.outcome, compared if applicable else CriterionOutcome.UNKNOWN
+                    )
+                    if not applicable:
+                        self.assertIsNone(f.reason_code)
 
 
 if __name__ == "__main__":

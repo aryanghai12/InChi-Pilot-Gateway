@@ -13,7 +13,7 @@ eligibility result, bypasses a mandatory rule or invokes an alternative engine.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0.
+Status: Contract 0.6.0.
 """
 
 
@@ -57,7 +57,8 @@ class CategoryNotActiveError(MatchingEngineException):
 
     code = "category_not_active"
     http_status = 409
-    default_message = "The buyer requirement's category is not active for the MVP; no match run can be created."
+    # APR-16 text (core.constants.INACTIVE_CATEGORY_TEXT), then what happens.
+    default_message = "Category is not active for the MVP demonstration (Phase 2). No match run is created."
 
 
 class RequirementIncompleteError(MatchingEngineException):

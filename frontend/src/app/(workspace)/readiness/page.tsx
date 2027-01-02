@@ -282,6 +282,9 @@ function normalizeApiAssessment(rawInput: SupplierAssessment | Record<string, un
       typeof raw.information_request_notes === "string"
         ? raw.information_request_notes
         : undefined,
+    evidence_warnings: Array.isArray(raw.evidence_warnings)
+      ? (raw.evidence_warnings as SupplierAssessment["evidence_warnings"])
+      : undefined,
     completeness: (raw.completeness as CompletenessStatus) || comp.completeness,
     missing_items: Array.isArray(raw.missing_items) ? (raw.missing_items as string[]) : comp.missingItems,
     answers,
@@ -553,16 +556,19 @@ export default function ReadinessPage() {
       });
     },
     onError: (err) => {
-      const submissionReasons =
-        err instanceof ApiError && Array.isArray(err.fieldErrors?.submission)
-          ? err.fieldErrors.submission.filter(Boolean).join(" ")
+      const fieldMessages =
+        err instanceof ApiError && err.fieldErrors
+          ? Object.values(err.fieldErrors)
+              .flat()
+              .filter(Boolean)
+              .join(" ")
           : "";
       const baseMessage =
         err instanceof ApiError ? err.message : "Server rejected this workflow transition.";
       setNotification({
         type: "error",
         title: "Assessment Action Failed",
-        message: submissionReasons ? `${baseMessage} ${submissionReasons}` : baseMessage,
+        message: fieldMessages ? `${baseMessage} ${fieldMessages}` : baseMessage,
       });
     },
   });
@@ -1294,6 +1300,27 @@ export default function ReadinessPage() {
                       </p>
                     </div>
                   )}
+
+                  {/* Non-blocking evidence warnings (APR-47 / NEW-49) */}
+                  {Array.isArray(activeAssessment.evidence_warnings) &&
+                    activeAssessment.evidence_warnings.length > 0 && (
+                      <div className={`${styles.bannerBox} ${styles.bannerWarning}`} role="status">
+                        <div className={styles.bannerTitle}>
+                          Evidence Warnings
+                        </div>
+                        <ul style={{ margin: 0, paddingLeft: "1.1rem", fontSize: "0.8125rem" }}>
+                          {activeAssessment.evidence_warnings.map((w, idx) => {
+                            const text =
+                              typeof w === "string"
+                                ? w
+                                : [w.criterion_id, w.document_name, w.message || w.reason || w.code]
+                                    .filter(Boolean)
+                                    .join(" — ");
+                            return <li key={idx}>{text || "Linked evidence requires attention."}</li>;
+                          })}
+                        </ul>
+                      </div>
+                    )}
 
                   {/* Clarification Note if More Info Required */}
                   {activeAssessment.status === "Information Required" &&

@@ -85,8 +85,26 @@ class CodeNormalisationTests(unittest.TestCase):
 
     def test_category_display_name_maps_to_reference_code(self):
         self.assertEqual(pp.normalise_category("Electronic Goods").code, "ELECTRONICS")
-        self.assertEqual(pp.normalise_category("Minerals & Metals").code, "MINERALS")
+        self.assertEqual(
+            pp.normalise_category("Minerals & Metals").code, "MINERALS_METALS"
+        )
         self.assertIsNone(pp.normalise_category("Spaceships").code)
+
+    def test_d02_category_codes_are_the_registry_codes(self):
+        """NEW-04: the canonical codes equal the registry's; the shorter names stay accepted."""
+        for raw, code in (
+            ("MINERALS_METALS", "MINERALS_METALS"),
+            ("MINERALS", "MINERALS_METALS"),
+            ("Minerals and Metals", "MINERALS_METALS"),
+            ("MARINE_PRODUCTS", "MARINE_PRODUCTS"),
+            ("MARINE", "MARINE_PRODUCTS"),
+            ("Marine Products", "MARINE_PRODUCTS"),
+            ("CHEMICALS", "CHEMICALS"),
+            ("PETROLEUM_PRODUCTS", "PETROLEUM_PRODUCTS"),
+            ("AGRICULTURE_FOOD", "AGRICULTURE_FOOD"),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(pp.normalise_category(raw).code, code)
 
     def test_active_mvp_category_code_and_spellings(self):
         """Configuration v1.3: Agriculture & Food is AGRICULTURE_FOOD, in the v1.4 list."""

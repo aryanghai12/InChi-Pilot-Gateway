@@ -10,7 +10,7 @@
 | **What this is not** | **Not final MVP acceptance and not project closure** (stated in the message). |
 | **Final record** | [Version 1.2 (final), 23 December 2026](../source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf). It contains the six corrections (§2) and the outcome of every item. The [corrected working copy](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf) and the reviewed copy stay on file as history. |
 | **Signature** | None is required, as reported by the coordinator on 23 December 2026: Mohan Das asked for the document to be corrected and finalised, with no further signature or approval. The written basis on file is the message in §1; this last point is not itself in writing. |
-| **Still to come** | The BNCS answer on Attribute Dictionary v0.9 (APR-14), the extension with its end date (APR-44) and the name of the Programme Sponsor. |
+| **Still to come** | At the time: APR-14, APR-44 and the Programme Sponsor. **Answered on 30 December 2026** ([record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)), except APR-14, which is still not approved. |
 | **Amends** | The [17 December record](BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md): see §4 |
 | **Registered in** | [REGISTERS §1.1, §1.1c, §6, §7](REGISTERS.md#11c-approval-request-v12-items-apr), [ISSUES.md](../../ISSUES.md) (NEW-34 to NEW-43) |
 
@@ -98,6 +98,8 @@ BNCS answered these items one by one. With the corrections made, they are **deci
 
 **Update, 24 December (`main` at `c54f264`).** PRs #165 and #166 merged on 23 December after this check. **APR-42 is built** (contract `0.5.0`, rules `v2.2-rules-r3`; NEW-38 closed). **APR-19 is partly built:** matching has no default condition and the Record Condition screen always sends one; the verify API still falls back to a default (NEW-37). The table above keeps the position of 23 December.
 
+**Update, 25 December.** Mohan Das approved three clarifications of APR-43: see the [25 December record](BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md).
+
 ## 4. Approval status of every item
 
 BNCS answered "Approved with targeted mandatory corrections", and the corrections are made. The coordinator reports that no further signature or approval is needed. The items are therefore recorded as follows:
@@ -154,6 +156,29 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 - **Condition 5:** also needs the review-stage rule for complete answers (APR-07, NEW-44).
 - **Condition 7:** verified by Ajendra on `main` at `c54f264` ([PR #143 review](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/143)). The register entry is in open PR #170.
 - **Condition 8:** reassessed by Ajendra in the same review: no production findings, and 4 development-only findings rated Low. The register entry is in open PR #170.
+
+**Update, 25 December** (`main` at `14980b1`; Aryan's reading, not a verification by the named verifiers):
+
+- **Condition 1:** PR #143 merged on 24 December. Adrika still has to verify the record.
+- **Condition 2:** not enforced. The settings are in [INTEGRATION_PLAN §10](INTEGRATION_PLAN.md#10-main-branch-settings-new-41).
+- **Condition 3:** the APR-20 wording is drafted, not approved. The dictionary is not approved.
+- **Condition 5:** APR-15, 18, 19 and 43 are built (PRs #178, #179, #182, #183, #185, #186), and APR-07 for submission (PR #167). APR-17 is built (PRs #182, #189, #193), but BNCS still has to confirm how history is counted (NEW-35). Still missing: the review-stage rule (NEW-44) and the tested lot (NEW-40).
+- **Conditions 7 and 8:** the register entries are on `main` (PR #170). R8 still needs a BNCS answer.
+- **Condition 9:** Vishal recorded a passed restore and concurrency test on 24 December (PR #176). Harish verified it on PostgreSQL on 25 December (PR #190). Ajendra still has to verify it.
+- **Condition 12:** drafts of the governance pack are filed ([handover index](handover-index.md)).
+
+**Update, 26 December** (`main` at `1311507`):
+
+- **Condition 2:** set. GitHub now requires one approval, nine passing checks and an up-to-date branch. Ajendra still has to verify it.
+- **Condition 9:** Ajendra reviewed the evidence on 25 December and confirmed the restore and the triggers after restore ([PR #184](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184), register entry in PR #195). Ajendra named one gap, a rollback test not run on PostgreSQL. CI does run it on PostgreSQL 17, so the register text needs a correction. BNCS decides whether R10 closes.
+
+**Update later on 26 December** (`main` at `6a9f4a4`):
+
+- **Condition 2:** Ajendra retested the ruleset: enforced (NEW-41 closed).
+- **Condition 3:** Adrika confirmed the APR-20 wording. BNCS has not approved it yet.
+- **Condition 9:** Ajendra corrected the register text in PR #195, which is still open.
+
+**Update, 30 December** (`main` at `296d2a2`): conditions 2, 7 and 8 are recorded by Ajendra (PR #195). APR-20 is approved (condition 3); the dictionary is not. BNCS set new conditions for the build and wants one handover by 3 January 2027. The current position is in the [final status list](handover-index.md#final-status-list).
 
 What each member does next is in [INTEGRATION_PLAN §9](INTEGRATION_PLAN.md#9-what-each-member-does-next).
 

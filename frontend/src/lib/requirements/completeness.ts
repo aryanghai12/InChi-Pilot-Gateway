@@ -72,7 +72,7 @@ export const ACTIVE_PRODUCT_CATEGORY_OPTIONS: ProductCategoryOption[] =
   PRODUCT_CATEGORY_OPTIONS.filter((opt) => opt.isActiveMvp);
 
 /**
- * UNAPPROVED – DEP-13 / NEW-34 (APR-15, v1.3-C3, CFG-01):
+ * APR-15 / NEW-34 (v1.3-C3, CFG-01):
  * Separate explicit choices for a requirement's `required_evidence` entry:
  * - `verification`: `"presence"` or `"source_check"` (no default; never includes declaration)
  * - `declaration_permitted`: explicit `"true"` or `"false"` (no default)

@@ -32,7 +32,7 @@ lists; the adapter maps each entry without inventing rules:
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.5.0.
+Status: Contract 0.6.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # The requirement must be Ready for Matching (v2.2 §9.2 rule 1, AC-12).
@@ -205,12 +205,18 @@ def _evidence(entries: Any) -> tuple[EvidenceCriterionPayload, ...]:
         else:
             evidence_type, classification = entry, "mandatory"
         if isinstance(evidence_type, str) and evidence_type.strip():
+            lot_number = (
+                str(entry.get("lot_number") or "").strip()
+                if isinstance(entry, dict)
+                else ""
+            )
             result.append(
                 EvidenceCriterionPayload(
                     evidence_type=evidence_type.strip(),
                     classification=classification,
                     verification=verification,
                     declaration_permitted=declaration_permitted,
+                    lot_number=lot_number,
                 )
             )
     return tuple(result)

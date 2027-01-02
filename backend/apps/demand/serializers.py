@@ -21,7 +21,6 @@ from apps.registry.controlled_values import (
 from apps.registry.models import ProductTypeCode
 from config.exceptions import InvalidTransition, ensure_version_current
 
-
 REQUIREMENT_CONTROLLED_FIELDS = {
     "product_category": "category",
     "target_market": "country",
@@ -279,11 +278,19 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             elif requested == RequirementStatus.CLOSED:
                 raise InvalidTransition("A requirement cannot be created Closed.")
 
-        # Full validation gate when target status is Ready for Matching
-        status_val = attrs.get(
-            "requirement_status",
-            getattr(self.instance, "requirement_status", RequirementStatus.DRAFT),
-        )
+        # Full validation gate when the saved record will remain or start as Ready for Matching.
+        # NEW-46 (TD-14, Adrika 25 Dec 2026): a material edit on a Ready requirement returns it to
+        # Draft in update(), so gate-breaking edits must save as Draft rather than fail with 400.
+        # Non-material edits (owner, notes) keep Ready and still pass the gate; POST as Ready still
+        # checks the full gate.
+        if self.instance is not None:
+            status_val = (
+                RequirementStatus.DRAFT
+                if edit_returns_to_draft(self.instance, attrs)
+                else self.instance.requirement_status
+            )
+        else:
+            status_val = attrs.get("requirement_status", RequirementStatus.DRAFT)
         if status_val == RequirementStatus.READY_FOR_MATCHING:
             target_mkt = attrs.get(
                 "target_market", getattr(self.instance, "target_market", "")

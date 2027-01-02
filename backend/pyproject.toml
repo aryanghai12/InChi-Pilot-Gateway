@@ -1,0 +1,10 @@
+# Tool configuration only. This file does not make backend/ an installable package.
+#
+# Ruff (NEW-19): run from backend/ as `ruff check .` and `ruff format --check .`.
+# The rule set is Ruff's default; the version is pinned in requirements-dev.txt.
+[tool.ruff]
+# Applied Django migrations are never edited (AGENTS.md §C6), so Ruff neither lints
+# nor reformats them. force-exclude keeps that true when a migration path is passed
+# explicitly (for example by an editor or a pre-commit hook).
+extend-exclude = ["**/migrations/**"]
+force-exclude = true

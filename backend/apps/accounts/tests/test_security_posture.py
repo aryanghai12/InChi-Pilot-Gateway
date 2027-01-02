@@ -661,6 +661,7 @@ class SecurityPostureTests(TestCase):
         # Root .env.example must keep DJANGO_DEBUG=False and must never name an embedding model or
         # turn on a provider (D-11 closed, NEW-29). The EMBEDDING_* lines may be removed entirely.
         self.assertIn("DJANGO_DEBUG=False", env_example)
+        self.assertIn("MATCHING_DICTIONARY_ENABLED=false", env_example)
         self.assertNotRegex(env_example, r"(?m)^EMBEDDING_MODEL_NAME=\S")
         self.assertNotRegex(env_example, r"(?m)^EMBEDDING_PROVIDER=(?!none\s*$)")
 
@@ -1218,11 +1219,14 @@ class SecurityPostureTests(TestCase):
         for manifest in (
             "backend/requirements.txt",
             "backend/requirements-dev.txt",
-            "database/requirements.txt",
             "backend/ai_matching/requirements.txt",
             "backend/ai_matching/requirements-dev.txt",
         ):
             self.assertIn(manifest, sec_ci)
+        # TD-14 (amended 25 Dec 2026): database/ is kept as a project record. While its
+        # manifest exists it must still be audited; if it is ever removed it may leave the loop.
+        if (repo_root / "database" / "requirements.txt").exists():
+            self.assertIn("database/requirements.txt", sec_ci)
         # NEW-29: the semantic manifest is gone, so the audit loop no longer lists it.
         self.assertNotIn("requirements-semantic.txt", sec_ci)
         self.assertIn("npm audit --omit=dev --audit-level=high", sec_ci)
@@ -1273,6 +1277,11 @@ class SecurityPostureTests(TestCase):
         self.assertIn(
             matching_env.get("EMBEDDING_MODEL_NAME"),
             (None, "", "${EMBEDDING_MODEL_NAME:-}"),
+        )
+        # NEW-54 / APR-14: v0.9.2 dictionary attributes must stay OFF by default in Compose.
+        self.assertEqual(
+            matching_env.get("MATCHING_DICTIONARY_ENABLED"),
+            "${MATCHING_DICTIONARY_ENABLED:-false}",
         )
 
         fe_env = compose["services"]["frontend"]["environment"]
@@ -1979,18 +1988,27 @@ class Week7RetestAndHardeningTests(TestCase):
 
     @requires_repo_checkout
     def test_sec_36_database_restore_and_trigger_evidence_present(self):
-        """SEC-TEST-35 (ISSUE-032, PR #123): DB backup & restore trigger proof."""
+        """SEC-TEST-35 (ISSUE-032, ISSUE-042, R10): application DB restore and trigger proof.
+
+        Points at the application database evidence (PR #176), not the standalone
+        database/ project, so retiring database/ does not remove this check.
+        """
         from pathlib import Path
 
         repo_root = Path(__file__).resolve().parent.parent.parent.parent.parent
-        db_docs = repo_root / "database" / "docs"
-        backup_doc = (db_docs / "backup-recovery.md").read_text(encoding="utf-8")
-        evidence_doc = (db_docs / "test-evidence.md").read_text(encoding="utf-8")
+        data_docs = repo_root / "docs" / "data"
+        script = (data_docs / "check-backup-restore.sh").read_text(encoding="utf-8")
+        evidence_doc = (data_docs / "application-restore-evidence.md").read_text(
+            encoding="utf-8"
+        )
 
-        self.assertIn("--exit-on-error", backup_doc)
-        self.assertIn("readiness_audit_event", backup_doc)
-        self.assertIn("pg_restore", evidence_doc)
-        self.assertIn("non-internal triggers", evidence_doc)
+        self.assertIn("umask 077", script)
+        self.assertIn("pg_restore --exit-on-error", script)
+        for protected_table in ("audit_auditevent", "demand_buyerrequirementversion"):
+            self.assertIn(protected_table, script)
+            self.assertIn(protected_table, evidence_doc)
+        self.assertIn("Refused by the trigger", evidence_doc)
+        self.assertIn("TRUNCATE", evidence_doc)
 
     def test_sec_37_audit_policy_and_matching_engine_boundaries(self):
         """SEC-TEST-36 (PR #110): Audit history role scoping (AUDIT_FULL_VISIBILITY_ROLES)."""

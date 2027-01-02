@@ -34,7 +34,14 @@ PostgreSQL 17 with pgvector, run as the `db` service in [`docker-compose.yml`](.
 
 **Migration notes** (what each change does to existing data): [requirement versions](../docs/data/ISSUE-008-migration-impact.md), [approved codes and origin](../docs/data/NEW-04-ISSUE-030-migration-impact.md), [evidence linked by ID](../docs/data/NEW-36-migration-impact.md), [scope of a confirmed failure](../docs/data/NEW-39-migration-impact.md)
 
-## Latest changes (25 December 2026)
+## Latest changes (26 December 2026)
+
+- **Product certificates:** stored as evidence linked to the product, not as a product field ([data dictionary](../docs/data/data-dictionary.md#registry_evidenceitem)).
+- **Category codes:** the four inactive codes are confirmed.
+- **Latest review of a product:** the dashboard and matching now always pick the same one, even when two reviews have the same time and version.
+- No table, migration or index changed.
+
+## Changes on 25 December 2026
 
 - **Performance check of the live application:** fast at pilot size. The indexes suggested in the [Week 6 review](docs/week6-index-review.md) were tested and are not needed now.
 - **Database diagram:** added for all application tables.

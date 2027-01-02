@@ -1,5 +1,19 @@
 # Requirements-to-test traceability (M11-AC2)
 
+## Close-out retest on 1 January 2027
+
+See the [QA close-out record](closure-2027-01-01.md) for the tested revision, commands,
+results and remaining checks. The rows below supersede the corresponding status rows
+from earlier runs. Historical results stay attached to their original revisions.
+
+| Area | Verified scope and remaining dependency |
+|---|---|
+| M4-AC7 / NEW-44 / APR-47 | PostgreSQL tests cover blank CR-05 allowed at submission and refused at Ready for Matching, with explicit `None` accepted. |
+| M4-AC2/3 / AC-07, AC-08 / NEW-49 / APR-47 | PR #202 enforces the CR-14 evidence gate. The readiness API tests cover missing and expired evidence, unresolved discrepancies, reasoned audit resolution and optional expiry warnings. W4-04 remains skipped for commodity-specific mandatory mappings under APR-14. |
+| M5-AC2/3 / NEW-46 | The approved gate-breaking edit is saved as Draft. The version history test verifies the retained version, audit transition and matching refusal. |
+| M6 / AC-13 / APR-42 / NEW-51 | The real-engine QA test distinguishes missing, invalid and valid-but-mismatched candidate types. Otherwise included candidates stay in the results and return `FAIL` / `NOT_ELIGIBLE` with `PRODUCT_TYPE_MISSING` or `PRODUCT_TYPE_MISMATCH` as applicable. Django endpoint tests assert the missing and mismatched codes in storage and the API. UI verification is tracked in the close-out record. |
+| M9 / NEW-35 / APR-49 | The dashboard API counts the latest completed review once per product and excludes archived suppliers and products. Earlier outcomes are separate history. PR #216 aligns the query helpers with that filter. |
+
 ## Independent verification on 25 December 2026
 
 This section supersedes older status columns for the listed requirements. The earlier matrices preserve the findings at their original dates. See the [execution record](closure-2026-12-25.md) and [test identifiers, counts and skip reasons](evidence/closure-2026-12-25.json). Source was the GitHub main archive at `da3e179` with the local QA changes. PR #184 at `6dca065` supplied the updated work list. The NEW-35 row was retested on `main` at `8c168e7` with these QA changes.
@@ -13,10 +27,10 @@ The table uses test name prefixes in [Week 4](../../e2e/backend/test_week4_workf
 | M4, AC-04, NEW-43, APR-07 | test_new43, test_m4_ac1, frontend/src/lib/readiness/evaluation.test.ts | PASS for blank CR-05 allowed and blank CR-11 refused. Browser submission still needs rehearsal |
 | AC-05, NEW-36, APR-18 | test_m4_ac05, test_new36, apps/readiness/test_evidence_links.py | PASS for unverified default and record identity. Same label with another ID is refused, then the actual link succeeds. No backfill to test: `readiness.0002` keeps existing rows unlinked by design ([migration impact](../data/NEW-36-migration-impact.md)) |
 | AC-06, SEC-02, NEW-37, APR-19 | test_sec02_explicit_evidence_condition_by_pilot_role, test_new37 | PASS under APR-01/02 for Analyst and Admin writes, Reviewer denial and preserving the prior review when the new condition is omitted, null or empty. Contributor is outside the approved pilot |
-| AC-07, AC-08 | test_m4_ac07_ac08 | BLOCKED for two conditions. Adrika must designate mandatory evidence under NEW-45. Do not infer it from a label |
+| AC-07, AC-08 | test_m4_ac07_ac08 | Blocked at this baseline. See the 1 January retest for the CR-14 controls merged in #202. The commodity-specific mapping portion of W4-04 remains outstanding under APR-14. |
 | AC-09 | test_m4_ac05, test_new37 | Partial. Metadata checks cannot establish all supplier and factory screen labels |
 | AC-10, M4-AC4 | test_w6_retest_new24, test_week4_blocked_contracts | Edit lock passes. Immutable assessment history and reassessment actions remain unverified |
-| M5, AC-11, NEW-34, APR-15 | test_new34 in Weeks 4 and 5, test_m5_ac2_ready_gate | PASS for Ready validation and real engine. Declaration permission does not supply an assurance level. NEW-46 remains a separate decision |
+| M5, AC-11, NEW-34, APR-15 | test_new34 in Weeks 4 and 5, test_m5_ac2_ready_gate | PASS for Ready validation and real engine. Declaration permission does not supply an assurance level. See the 1 January retest for NEW-46. |
 | M5-AC4 | test_week4_blocked_contracts | BLOCKED for active criteria version selection. D-23 category decisions do not provide a version-selection API |
 | M6, AC-12 | test_w5_integration_requirement_not_ready, test_edited_requirement_cannot_be_matched_until_ready_again | PASS for refusing non-Ready input and requiring a new Ready transition |
 | AC-13, NEW-38, BNCS Q5 | test_new38_product_type_gate, test_w5_false_mandatory | PASS for exact match, mismatch, blank and unrecognised case. Contract 0.5.0 rule 2a explicitly fails missing product type |
@@ -27,7 +41,7 @@ The table uses test name prefixes in [Week 4](../../e2e/backend/test_week4_workf
 | AC-20 | test_accept_only_for_eligible_hold_and_reject_for_any_result | Partial. Disposition acceptance does not prove continued supplier eligibility on a different requirement |
 | M8 | test_w6_r7_unmounted_routes | D-24 Phase 2. Unmounted route check passes. No pipeline acceptance |
 | AC-22, SEC-01, SEC-03 | test_w6_r2, test_sec03, registry-api.spec.ts | PASS for tested three-role permissions and unchanged records after denied edits. APR-01/02 supersede Viewer and Contributor scenarios. No owner-only restriction inferred |
-| M9, NEW-35, APR-17 | test_new35, test_w6_dashboard_volume, seeded M9 | PASS for latest completed review per product, archived exclusion and the seeded Compose metrics including the larger dataset. PASS on SQLite for separate historical counts in the API (`readiness_outcomes_history`, PR #189): an earlier completed review is counted once and archived suppliers are excluded. The counting method is the team's UNAPPROVED interpretation. FAIL for the screen, which does not show historical counts yet |
+| M9, NEW-35, APR-17 | test_new35, test_w6_dashboard_volume, seeded M9 | PASS at this baseline for latest completed review per product and the seeded metrics. Separate history counts passed on SQLite through the API (PR #189). The screen failed at this baseline because it did not display history. See the 1 January retest for the later screen and APR-49 results. |
 | M10, AC-23, SEC-06 | test_w6_r1, test_w6_r3, seeded M10, test_m10_ac2_database_trigger | PASS for journey audit, three-role Compose visibility and application read-only checks. Partial for exhaustive UTC and summary content. Both raw mutation checks passed on PostgreSQL |
 | AC-24 | test_w5_explanations_cite_findings | Partial. Text in engine output does not establish colour-independent rendering of every screen state |
 | M11, AC-25, ISSUE-043 | test_w6_issue029, test_w6_r5_issue043, seeded ISSUE-043 | PASS for stored result classes. ISSUE-043 passed on Compose with all 90 IDs visible once across three lists, 30 per list |

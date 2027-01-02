@@ -2,6 +2,30 @@
 
 # Progress Log — Priyanka Singh (Frontend)
 
+
+## Week 8 - 14 December-18 December 2026
+
+**Completed**
+- Aligned category form options and match-run guard with CR v1.3 (`AGRICULTURE_FOOD` active MVP) and kept backend category wire values (merged) - `2e9c33a`, `b6500aa`, `a1fb5a4`.
+- Added provisional DEP-13 evidence assurance-level selector and field error display (`NEW-33`, merged) - `963ec0d`.
+- Wired M6 matching runs/retry, D-06 codes, Week 8 handover guide, and regenerated `schema.d.ts` from OpenAPI (merged, `5113c0c`, `5e4ef85`, dated 19 Dec immediately after Week 8).
+
+**Meetings, reviews and coordination**
+- Aligned with Aryan, Vishal, Abhishek, and Alok on CR v1.3 active category (`AGRICULTURE_FOOD`), M6 matching integration, and OpenAPI sync.
+
+**In progress**
+- M7 dispositions and NEW-28 Confirm Failure UI - carried into Week 9 (`PR #155`).
+
+**Tests and validation**
+- None re-run retroactively for Week 8; prior recorded check on `2e9c33a` (from Week 7 log): `typecheck` (0 errors), `lint` (0 errors/warnings), `vitest run` (12 files, 84/84 passed).
+
+**Blocked, dependencies and decisions needed**
+- `product_type_code` and evidence `subject_type`/`subject_id` API fields (`NEW-04`) - waiting on Vishal & Abhishek (`PR #159`/`#160`) - carried to Week 9.
+- Attribute dictionary (`APR-14` / `ISSUE-046`) - waiting on BNCS approval.
+
+**Next week**
+- Complete M7 dispositions and NEW-28 UI (`PR #155`), wire `product_type_code` and evidence subject fields after `#160` merges, and align readiness/dashboard screens with BNCS v1.2 decisions.
+
 ### Week 7 Progress Report
 
 - **Completed work with evidence:**

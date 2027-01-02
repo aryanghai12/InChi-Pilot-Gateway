@@ -380,6 +380,15 @@ export interface AssessmentHistoryEntry {
   outcome?: AssessmentOutcome;
 }
 
+export interface ReadinessEvidenceWarning {
+  criterion_id?: string;
+  evidence_id?: string;
+  document_name?: string;
+  reason?: string;
+  message?: string;
+  code?: string;
+}
+
 export interface SupplierAssessment {
   assessment_id: string;
   supplier_id: string;
@@ -393,6 +402,7 @@ export interface SupplierAssessment {
   outcome: AssessmentOutcome;
   outcome_reason?: string;
   information_request_notes?: string;
+  evidence_warnings?: (string | ReadinessEvidenceWarning)[];
   missing_items?: string[];
   blocking_items?: string[];
   submitted_by?: string;
@@ -453,9 +463,10 @@ export interface RequirementCriterion {
 }
 
 /**
- * UNAPPROVED – DEP-13 (v1.3-C3 / CFG-01):
- * Mandatory evidence items must specify `verification` (`"presence"` | `"source_check"`)
- * OR `declaration_permitted: true` (never `"source_check"` + `declaration_permitted: true`).
+ * APR-15 / NEW-34 (v1.3-C3 / CFG-01):
+ * Mandatory evidence items must specify both:
+ * - `verification`: `"presence"` or `"source_check"` (two levels; no default)
+ * - `declaration_permitted`: separate explicit boolean (`true` or `false`; never `"source_check"` + `true`)
  */
 export type EvidenceAssuranceVerification = "presence" | "source_check";
 
@@ -526,6 +537,7 @@ export interface CriterionEvaluation {
   outcome: CriterionGateOutcome;
   required_value: string;
   declared_value: string;
+  reason_code?: string | null;
   detail: string;
 }
 
@@ -618,6 +630,7 @@ export interface ApiMandatoryFinding {
   rule: string;
   criterion_key: string;
   outcome: "PASS" | "FAIL" | "UNKNOWN" | string;
+  reason_code?: string | null;
   detail: string;
 }
 

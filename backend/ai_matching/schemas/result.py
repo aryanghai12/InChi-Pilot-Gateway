@@ -18,7 +18,7 @@ is in exactly one of `results` and `not_included`.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.6.0 (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from datetime import date
@@ -46,6 +46,7 @@ class MandatoryFinding(ContractModel):
     rule: MatchingRule
     criterion_key: Identifier
     outcome: CriterionOutcome
+    reason_code: Code | None = None
     detail: ShortText = ""
 
 
@@ -150,6 +151,7 @@ class MatchResponse(ContractModel):
     status: Literal[RunStatus.COMPLETED]
     engine: Literal[EngineMode.DETERMINISTIC_RULES]
     rules_version: Literal[RULES_VERSION]  # type: ignore[valid-type]
+    dictionary_version: str = ""
     evaluation_date: date
     requirement_id: Identifier
     requirement_version: int = Field(ge=1)

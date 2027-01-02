@@ -23,7 +23,15 @@ from rest_framework import status
 from apps.accounts.models import Role
 from apps.audit.models import AuditEvent
 from apps.matching.models import MatchDisposition, MatchResult, MatchRun
+from apps.matching.schemas.matching_request import CONTRACT_VERSION, RULES_VERSION
 from apps.matching.tests.test_api import RUNS, MatchRunApiBase
+from apps.readiness.models import (
+    AssessmentEvidence,
+    ReadinessAssessment,
+    ReadinessOutcome,
+    WorkflowState,
+)
+from apps.registry.models import EvidenceItem, ProductStatus
 
 DISPOSITIONS = "/api/v1/matching/dispositions/"
 ELIGIBLE = MatchResult.EligibilityResult.ELIGIBLE
@@ -421,3 +429,249 @@ class CurrentDispositionOnRunsTests(DispositionApiBase):
             self.decide(result, REJECT)
         self.start()
         self.assertEqual(list_queries(), baseline)
+
+
+class DispositionStalenessTests(DispositionApiBase):
+    """APR-20 (A6) / NEW-52: ACCEPT_FOR_FOLLOW_UP needs a current evaluation."""
+
+    def _assert_stale_blocks_accept_only(self, expected_phrase, result=None):
+        before = MatchDisposition.objects.count()
+        response = self.decide(result=result, outcome=ACCEPT)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(body["code"], "validation_error")
+        message = " ".join(body["field_errors"]["outcome"])
+        self.assertIn(expected_phrase, message)
+        self.assertIn("Run matching again", message)
+        self.assertEqual(MatchDisposition.objects.count(), before)
+
+        for fallback_outcome in (HOLD, REJECT):
+            with self.subTest(fallback_outcome=fallback_outcome):
+                self.assertEqual(
+                    self.decide(result=result, outcome=fallback_outcome).status_code,
+                    status.HTTP_201_CREATED,
+                )
+
+    def _start_for_product(self, evidence=None, assessment_link=None):
+        started = timezone.now() - timedelta(seconds=10)
+        with patch(
+            "apps.matching.services.matching_service.timezone.now",
+            return_value=started,
+        ):
+            run = MatchRun.objects.get(pk=self.start().json()["id"])
+        if evidence is not None:
+            EvidenceItem.objects.filter(pk=evidence.pk).update(
+                updated_at=started - timedelta(seconds=5)
+            )
+        if assessment_link is not None:
+            AssessmentEvidence.objects.filter(pk=assessment_link.pk).update(
+                updated_at=started - timedelta(seconds=5)
+            )
+        return run, run.results.get(candidate_id=str(self.product.pk))
+
+    def test_accept_refused_after_requirement_edit(self):
+        response = self.client_as(self.analyst).patch(
+            f"/api/v1/requirements/{self.requirement.pk}/",
+            {
+                "version": self.requirement.version,
+                "product_specifications": "Updated organic cumin seeds",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self._assert_stale_blocks_accept_only("the buyer requirement")
+
+    def test_accept_refused_after_supplier_edit(self):
+        supplier = self.product.supplier
+        response = self.client_as(self.analyst).patch(
+            f"/api/v1/suppliers/{supplier.pk}/",
+            {"version": supplier.version, "trade_name": "Updated Synthetic Exports"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self._assert_stale_blocks_accept_only("the supplier")
+
+    def test_accept_refused_after_product_edit_or_archive(self):
+        response = self.client_as(self.analyst).patch(
+            f"/api/v1/products/{self.product.pk}/",
+            {
+                "version": self.product.version,
+                "product_type_code": "CUMIN_SEEDS",
+                "record_status": ProductStatus.ARCHIVED,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self._assert_stale_blocks_accept_only("the product")
+
+    def test_accept_refused_after_newer_readiness_assessment(self):
+        newer = ReadinessAssessment.objects.create(
+            supplier=self.product.supplier,
+            created_by=self.analyst,
+            workflow_state=WorkflowState.REVIEW_COMPLETE,
+            readiness_outcome=ReadinessOutcome.READY_FOR_MATCHING,
+        )
+        newer.linked_products.add(self.product)
+        ReadinessAssessment.objects.filter(pk=newer.pk).update(
+            created_at=timezone.now() + timedelta(seconds=5)
+        )
+        self._assert_stale_blocks_accept_only("the readiness assessment")
+
+    def test_accept_refused_after_evidence_verify(self):
+        evidence = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="PHYTOSANITARY_CERTIFICATE",
+            evidence_reference="SYNTHETIC-EV-NEW52-VERIFY",
+        )
+        _, result = self._start_for_product(evidence=evidence)
+        verified = self.client_as(self.analyst).post(
+            f"/api/v1/evidence/{evidence.pk}/verify/",
+            {
+                "condition": "official_source_checked",
+                "reason": "Checked against official register.",
+            },
+            format="json",
+        )
+        self.assertEqual(verified.status_code, status.HTTP_200_OK, verified.json())
+        self._assert_stale_blocks_accept_only("the supporting evidence", result=result)
+
+    def test_accept_refused_after_evidence_added_after_run(self):
+        _, result = self._start_for_product()
+        EvidenceItem.objects.create(
+            supplier=self.product.supplier,
+            document_type="QUALITY_CERTIFICATE",
+            evidence_reference="SYNTHETIC-EV-NEW52-ADD",
+        )
+        self._assert_stale_blocks_accept_only("the supporting evidence", result=result)
+
+    def test_accept_refused_after_evidence_moved_off_product(self):
+        other_product = self.make_candidate("Other Supplier", "Other Cumin")
+        evidence = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="PHYTOSANITARY_CERTIFICATE",
+            evidence_reference="SYNTHETIC-EV-NEW52-MOVE",
+        )
+        _, result = self._start_for_product(evidence=evidence)
+        moved = self.client_as(self.analyst).patch(
+            f"/api/v1/evidence/{evidence.pk}/",
+            {"subject_type": "product", "subject_id": str(other_product.pk)},
+            format="json",
+        )
+        self.assertEqual(moved.status_code, status.HTTP_200_OK, moved.json())
+        self._assert_stale_blocks_accept_only("the supporting evidence", result=result)
+
+    def test_accept_refused_after_assessment_evidence_updated(self):
+        assessment = ReadinessAssessment.objects.get(pk=self.eligible.assessment_id)
+        link = AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-14",
+            document_name="Phyto doc",
+        )
+        _, result = self._start_for_product(assessment_link=link)
+        AssessmentEvidence.objects.filter(pk=link.pk).update(
+            notes="Updated after match run",
+            updated_at=timezone.now() + timedelta(seconds=1),
+        )
+        self._assert_stale_blocks_accept_only("the supporting evidence", result=result)
+
+    def test_accept_respects_apr43_confirmed_failure_requirement_scope(self):
+        evidence = EvidenceItem.objects.create(
+            product=self.product,
+            document_type="PHYTOSANITARY_CERTIFICATE",
+            evidence_reference="SYNTHETIC-EV-NEW52-FAIL",
+        )
+        other_requirement = self.make_requirement(requirement_title="Other buyer req")
+        _, first_result = self._start_for_product(evidence=evidence)
+
+        other_confirm = self.client_as(self.reviewer).post(
+            f"/api/v1/evidence/{evidence.pk}/confirm-failure/",
+            {
+                "requirement_id": str(other_requirement.pk),
+                "criterion_id": "BUY-022",
+                "reason": "Failed only for the other buyer requirement.",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            other_confirm.status_code, status.HTTP_201_CREATED, other_confirm.json()
+        )
+        self.assertEqual(
+            self.decide(result=first_result, outcome=ACCEPT).status_code,
+            status.HTTP_201_CREATED,
+        )
+
+        _, second_result = self._start_for_product(evidence=evidence)
+        in_scope_confirm = self.client_as(self.reviewer).post(
+            f"/api/v1/evidence/{evidence.pk}/confirm-failure/",
+            {
+                "requirement_id": str(self.requirement.pk),
+                "criterion_id": "BUY-022",
+                "reason": "Confirmed failure in scope for this requirement.",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            in_scope_confirm.status_code,
+            status.HTTP_201_CREATED,
+            in_scope_confirm.json(),
+        )
+        self._assert_stale_blocks_accept_only(
+            "the supporting evidence", result=second_result
+        )
+
+    def test_accept_refused_after_rules_or_contract_version_changes(self):
+        supplier = self.product.supplier
+        for label, field_override in (
+            ("rules_version", {"rules_version": "v2.2-rules-r4"}),
+            ("contract_version", {"contract_version": "0.5.0"}),
+        ):
+            with self.subTest(changed=label):
+                now = timezone.now()
+                stale_run = MatchRun.objects.create(
+                    requirement=self.requirement,
+                    requirement_version=self.requirement.version,
+                    status=MatchRun.Status.COMPLETED,
+                    engine="deterministic_rules",
+                    rules_version=field_override.get("rules_version", RULES_VERSION),
+                    contract_version=field_override.get(
+                        "contract_version", CONTRACT_VERSION
+                    ),
+                    evaluation_date=now.date(),
+                    started_at=now,
+                    finished_at=now,
+                )
+                stale_result = MatchResult.objects.create(
+                    run=stale_run,
+                    candidate_id=str(self.product.pk),
+                    supplier_id=str(supplier.pk),
+                    supplier_version=supplier.version,
+                    product_version=self.product.version,
+                    assessment_id=self.eligible.assessment_id,
+                    assessment_version=self.eligible.assessment_version,
+                    readiness_outcome=self.eligible.readiness_outcome,
+                    eligibility_result=ELIGIBLE,
+                )
+                self._assert_stale_blocks_accept_only(
+                    "the matching rules", result=stale_result
+                )
+
+    def test_accept_works_on_new_run_after_input_update(self):
+        supplier = self.product.supplier
+        edited = self.client_as(self.analyst).patch(
+            f"/api/v1/suppliers/{supplier.pk}/",
+            {"version": supplier.version, "trade_name": "Renewed Synthetic Exports"},
+            format="json",
+        )
+        self.assertEqual(edited.status_code, status.HTTP_200_OK, edited.json())
+        self.assertEqual(
+            self.decide(outcome=ACCEPT).status_code, status.HTTP_400_BAD_REQUEST
+        )
+
+        new_run = self.start()
+        self.assertEqual(new_run.status_code, status.HTTP_201_CREATED, new_run.json())
+        new_result = MatchResult.objects.get(pk=new_run.json()["results"][0]["id"])
+        accepted = self.decide(result=new_result, outcome=ACCEPT)
+        self.assertEqual(accepted.status_code, status.HTTP_201_CREATED, accepted.json())
+        self.assertEqual(
+            self.decide(outcome=ACCEPT).status_code, status.HTTP_400_BAD_REQUEST
+        )

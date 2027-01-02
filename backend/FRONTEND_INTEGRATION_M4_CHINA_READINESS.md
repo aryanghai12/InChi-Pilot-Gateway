@@ -47,7 +47,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
 | `POST` | `/api/v1/assessments/{id}/submit/` | `draft`/`information_required` → `submitted` (validates Section 6.1 gate) | Commercial Analyst |
 | `POST` | `/api/v1/assessments/{id}/start-review/` | `submitted` → `under_review`; sets `reviewer` to the caller | Reviewer (Non-submitter) |
 | `POST` | `/api/v1/assessments/{id}/request-information/` | `under_review` → `information_required` | Reviewer |
-| `POST` | `/api/v1/assessments/{id}/complete-review/` | `under_review` → `review_complete`; records the outcome | Reviewer (Non-submitter) |
+| `POST` | `/api/v1/assessments/{id}/complete-review/` | `under_review` → `review_complete`; records the outcome (blocks `ready_for_matching` if `CR-05` is blank, CR-14 evidence is missing, expired or in discrepancy, or `CR-14 == "Yes"` has no audited resolution) | Reviewer (Non-submitter) |
 | `GET` | `/api/v1/assessments/criteria/` | Get full 18-question reference metadata | Admin, Analyst, Reviewer |
 | `GET` | `/api/v1/assessment-evidence/` | List evidence items attached to assessments | Admin, Analyst, Reviewer |
 | `POST` | `/api/v1/assessment-evidence/` | Upload / attach evidence record to assessment | Commercial Analyst |
@@ -107,7 +107,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
 | **CR-17** | What logistics route, dispatch point and proposed Incoterm are available? | Text / Unknown | Yes | Yes | Unknown is allowed but may block a requirement with mandatory delivery terms. |
 | **CR-18** | Has the contributor declared all known limitations and discrepancies? | Checkbox + text | Yes | Yes | Submission blocked until checked. Notes required when any limitation exists. |
 
-> CR-05 is "Required" in the §6 table but is not in the §6.1 gate list; the gate follows §6.1. This is an open question for Adrika.
+> **APR-47 / NEW-44 & NEW-49 (decided 30 Dec 2026) + NEW-40 (31 Dec 2026):** `CR-05` remains optional at `submit/` and `submission-gate/` (§6.1 / `APR-07`), but `complete-review/` blocks `outcome: "ready_for_matching"` (`400 validation_error`, `field_errors.CR-05`) until `CR-05` is answered (`"None"` is valid); `information_required` and `not_currently_eligible` remain allowed. Similarly, `CR-14` evidence defects (`expired`, `discrepancy`, or `not_provided` on records linked to `CR-14`) block `ready_for_matching` regardless of whether `CR-14` is answered `"Yes"`, `"No"`, or `"Unknown"`, and `CR-14 == "Yes"` requires a reasoned audit resolution off `discrepancy` or `expired` via either `PATCH /api/v1/assessment-evidence/{id}/` or `POST /api/v1/evidence/{id}/verify/` (`not_provided` never clears CR-14; `information_required` and `not_currently_eligible` remain allowed). Under `NEW-40` (`APR-45`, `APR-48`), laboratory reports also count as expired at the readiness check when their linked `EvidenceItem.test_date` is older than 90 calendar days (measured to the check date), and any future `test_date` warns as invalid and blocks `CR-14`. Naming another record in the CR-14 answer does not clear an open discrepancy, but a renewed document linked to `CR-14` can replace an expired or missing one. If the answer names a record (`assessment_evidence_id` or `evidence_id`) that is not linked to `CR-14` on this assessment, `ready_for_matching` is refused with `field_errors.CR-14`: evidence of another criterion never counts for `CR-14`. Expired, future-dated or discrepant `AssessmentEvidence` items are flagged in `evidence_warnings`. A flag does not block by itself; its `message` says "blocks Ready for Matching" when the CR-14 gate blocks on that record, so do not title the list "non-blocking". Flags distinguish explicitly optional criteria (`CR-01`, `CR-05`: `mandatory: false`, `mandatory_status: "optional"`) from unmapped evidence awaiting `APR-14` (`mandatory: null`, `mandatory_status: "undetermined_pending_apr14"`).
 
 ## 5. Request & Response Payload Examples
 
@@ -159,6 +159,7 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
   "version": 1,
   "completeness": 35,
   "evidence_items": [],
+  "evidence_warnings": [],
   "created_by": "466c4233-363b-4fa5-b475-52d2ba4b257e",
   "created_at": "2026-11-19T14:30:00Z",
   "updated_at": "2026-11-19T14:35:00Z"
@@ -173,6 +174,17 @@ Module M4 evaluates Indian exporters against the China trade compliance baseline
   "blocking_reasons": [
     "Mandatory criterion CR-06 must be answered.",
     "CR-18 China Readiness Assessment Limitation Confirmation must be explicitly confirmed."
+  ],
+  "evidence_warnings": [
+    {
+      "assessment_evidence_id": "2c845123-0000-0000-0000-000000000001",
+      "criterion_id": "CR-05",
+      "document_name": "export-history.pdf",
+      "flag": "expired_evidence",
+      "mandatory": false,
+      "mandatory_status": "optional",
+      "message": "Optional evidence 'export-history.pdf' on CR-05 is expired (flagged without blocking)."
+    }
   ],
   "completeness": 88,
   "workflow_state": "draft"
@@ -292,6 +304,15 @@ export interface ReadinessAssessment {
   version: number;
   completeness: number; // 0 to 100
   evidence_items: AssessmentEvidence[];
+  evidence_warnings: Array<{
+    assessment_evidence_id: string;
+    criterion_id: string;
+    document_name: string;
+    flag: "expired_evidence" | "evidence_discrepancy";
+    mandatory: boolean | null;
+    mandatory_status: "optional" | "undetermined_pending_apr14";
+    message: string;
+  }>;
   created_by?: string | null;
   created_at: string;
   updated_at: string;

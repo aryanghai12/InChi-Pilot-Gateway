@@ -6,7 +6,7 @@ service token.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0.
+Status: Contract 0.6.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # TD-13 (ARCHITECTURE.md §9; ISSUE-048, O-3; decided by Ajendra and Abhishek, 21 Dec 2026):

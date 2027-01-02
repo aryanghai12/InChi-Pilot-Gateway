@@ -218,4 +218,92 @@ describe("Readiness Reviewer decision request bodies", () => {
       await screen.findByText(/CR-08 requires a linked evidence record ID\./i)
     ).toBeDefined();
   });
+
+  it("displays non-blocking evidence_warnings banner when returned by API (APR-47 / NEW-49)", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me/")) {
+        return jsonResponse({ id: "u1", email: "analyst@bncs.local", role: "commercial_analyst" });
+      }
+      if (url.includes("/api/v1/assessments/")) {
+        return jsonResponse({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [
+            {
+              ...UNDER_REVIEW_ASSESSMENT,
+              status: "draft",
+              evidence_warnings: [
+                {
+                  criterion_id: "CR-13",
+                  document_name: "Optional Lab Report",
+                  message: "Document is expired (non-blocking warning).",
+                },
+              ],
+            },
+          ],
+        });
+      }
+      return jsonResponse({ count: 0, next: null, previous: null, results: [] });
+    });
+
+    renderWithQuery(<ReadinessPage />);
+
+    const openBtn = await screen.findByRole("button", { name: "Open Assessment" });
+    fireEvent.click(openBtn);
+
+    expect(await screen.findByText("Evidence Warnings")).toBeDefined();
+    expect(
+      await screen.findByText(/CR-13 — Optional Lab Report — Document is expired/i)
+    ).toBeDefined();
+  });
+
+  it("shows complete-review field_errors verbatim for APR-47 checks (NEW-44 / NEW-49)", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/api/v1/auth/me/")) {
+        return jsonResponse({ id: "rev-1", email: "reviewer@bncs.local", role: "reviewer" });
+      }
+      if (url.includes("/api/v1/assessments/asm-1/complete-review/")) {
+        return jsonResponse(
+          {
+            code: "validation_error",
+            message: "Readiness checks failed.",
+            field_errors: {
+              readiness_outcome: ["CR-05 must be answered before Ready for Matching."],
+            },
+          },
+          400
+        );
+      }
+      if (url.includes("/api/v1/assessments/")) {
+        return jsonResponse({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [UNDER_REVIEW_ASSESSMENT],
+        });
+      }
+      return jsonResponse({ count: 0, next: null, previous: null, results: [] });
+    });
+
+    renderWithQuery(<ReadinessPage />);
+
+    const openBtn = await screen.findByRole("button", { name: "Open Assessment" });
+    fireEvent.click(openBtn);
+
+    const decisionTab = await screen.findByRole("button", { name: /Reviewer Decision/i });
+    fireEvent.click(decisionTab);
+
+    const notesBox = await screen.findByPlaceholderText(/All mandatory baseline criteria verified/i);
+    fireEvent.change(notesBox, { target: { value: "Attempting Ready for Matching" } });
+
+    const submitBtn = screen.getByRole("button", { name: "Record Assessment Outcome" });
+    fireEvent.click(submitBtn);
+
+    expect(
+      await screen.findByText(/CR-05 must be answered before Ready for Matching\./i)
+    ).toBeDefined();
+  });
 });

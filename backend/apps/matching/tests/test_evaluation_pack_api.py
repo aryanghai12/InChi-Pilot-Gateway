@@ -46,6 +46,7 @@ from apps.matching.schemas.matching_response import (
     EngineErrorPayload,
     MatchingResponsePayload,
 )
+from apps.matching.serializers import MandatoryFindingSerializer
 from apps.matching.services.matching_service import SAFE_FAILURE_MESSAGE
 from apps.matching.tests.test_api import MatchRunApiBase
 from apps.registry.models import EvidenceItem
@@ -276,7 +277,14 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
         [request] = self.engine.requests
         self.assertEqual(request.requirement.product_type_code, CUMIN)
         self.assertEqual(request.candidates[0].product_type_code, CUMIN)
-        self.assertEqual(self.product_type_finding(result)["outcome"], "PASS")
+        finding = self.product_type_finding(result)
+        self.assertEqual(finding["outcome"], "PASS")
+        self.assertIsNone(finding["reason_code"])
+        stored = MatchResult.objects.get(candidate_id=str(self.product.pk))
+        [stored_pt] = [
+            f for f in stored.mandatory_findings if f["rule"] == "PRODUCT_TYPE"
+        ]
+        self.assertIsNone(stored_pt["reason_code"])
 
     def test_ev18_mismatched_product_type_is_not_eligible_through_the_endpoint(self):
         """EV-18: a black pepper product against a cumin seeds requirement; stored with its finding."""
@@ -285,16 +293,47 @@ class EvaluationPackApplicationCases(MatchRunApiBase):
         self.assertEqual(result["eligibility_result"], "NOT_ELIGIBLE")
         finding = self.product_type_finding(result)
         self.assertEqual(finding["outcome"], "FAIL")
+        self.assertEqual(finding["reason_code"], "PRODUCT_TYPE_MISMATCH")
         self.assertIn(PEPPER, finding["detail"])
         stored = MatchResult.objects.get(candidate_id=str(self.product.pk))
         self.assertEqual(stored.eligibility_result, "NOT_ELIGIBLE")
+        [stored_pt] = [
+            f for f in stored.mandatory_findings if f["rule"] == "PRODUCT_TYPE"
+        ]
+        self.assertEqual(stored_pt["reason_code"], "PRODUCT_TYPE_MISMATCH")
 
     def test_ev18_product_without_a_product_type_is_not_eligible(self):
         """BNCS: a missing product type is NOT_ELIGIBLE, never INFORMATION_REQUIRED."""
         self.set_product_type(self.product, "")
-        result = self.only_result()
+        response = self.start()
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.content
+        )
+        body = response.json()
+        self.assertEqual(body["excluded_candidates"], [])
+        [result] = body["results"]
         self.assertEqual(result["eligibility_result"], "NOT_ELIGIBLE")
-        self.assertEqual(self.product_type_finding(result)["outcome"], "FAIL")
+        finding = self.product_type_finding(result)
+        self.assertEqual(finding["outcome"], "FAIL")
+        self.assertEqual(finding["reason_code"], "PRODUCT_TYPE_MISSING")
+        stored = MatchResult.objects.get(candidate_id=str(self.product.pk))
+        [stored_pt] = [
+            f for f in stored.mandatory_findings if f["rule"] == "PRODUCT_TYPE"
+        ]
+        self.assertEqual(stored_pt["reason_code"], "PRODUCT_TYPE_MISSING")
+
+    def test_mandatory_finding_serializer_returns_null_reason_code_for_legacy_rows(
+        self,
+    ):
+        serialized = MandatoryFindingSerializer(
+            {
+                "rule": "CATEGORY_FIT",
+                "criterion_key": "category_code",
+                "outcome": "PASS",
+                "detail": "Legacy stored finding without reason_code key.",
+            }
+        ).data
+        self.assertIsNone(serialized["reason_code"])
 
     # APR-19 ------------------------------------------------------------------------------
 

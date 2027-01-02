@@ -23,8 +23,8 @@ _COUNTRY_CODE = re.compile(r"[A-Z]{2}")
 class ProductCategoryCode(models.TextChoices):
     """
     The five categories approved under D-02. Only AGRICULTURE_FOOD is active in the MVP
-    (CFG-04); the others are storable but never matched. The codes of the four inactive
-    categories are proposed: Alok to confirm them against the engine's list.
+    (CFG-04); the others are storable but never matched. Alok confirmed the codes of the four
+    inactive categories against the engine's list on 25 Dec 2026.
     """
 
     AGRICULTURE_FOOD = "AGRICULTURE_FOOD", "Agriculture & Food"

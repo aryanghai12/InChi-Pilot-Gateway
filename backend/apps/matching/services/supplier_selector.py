@@ -44,7 +44,7 @@ exact-match gate (missing or different gives NOT_ELIGIBLE).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.5.0 (payload mapping and CFG-05 inclusion logic).
+Status: Contract 0.6.0 (payload mapping and CFG-05 inclusion logic).
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database
@@ -151,8 +151,9 @@ def latest_review_complete_assessment(
     `assessments` are apps.readiness ReadinessAssessment rows the caller loaded (for example the
     product's `readiness_assessments`, or all of the supplier's). Only those whose
     `linked_products` include `product_id` count. "Latest" is the newest created_at, then the
-    highest version. Its outcome is returned as recorded; prefilter_candidates() decides
-    whether it is ready.
+    highest version, then the highest ID (only so that a tie always gives the same answer; the
+    dashboard uses the same order). Its outcome is returned as recorded; prefilter_candidates()
+    decides whether it is ready.
     """
     wanted = str(product_id)
     complete = [
@@ -163,7 +164,7 @@ def latest_review_complete_assessment(
     ]
     if not complete:
         return None
-    latest = max(complete, key=lambda a: (a.created_at, a.version or 0))
+    latest = max(complete, key=lambda a: (a.created_at, a.version or 0, str(a.id)))
     return CandidateAssessment(
         str(latest.id), latest.version, latest.readiness_outcome, latest.workflow_state
     )
@@ -260,8 +261,67 @@ def _evidence_payload(item, requirement_id=None) -> EvidencePayload:
         evidence_type=item.document_type or "",
         condition=evidence_condition(item),
         expiry_date=item.expiry_date.isoformat() if item.expiry_date else None,
+        test_date=(
+            item.test_date.isoformat() if getattr(item, "test_date", None) else None
+        ),
+        lot_number=getattr(item, "lot_number", "") or "",
         reviewer_confirmed_failure=_confirmed_failure(item, requirement_id),
     )
+
+
+def evidence_item_snapshot(item, requirement_id=None) -> dict:
+    """
+    Plain-JSON snapshot of one EvidenceItem at evaluation time (NEW-50, APR-46).
+    Preserves lot, test/expiry dates, review status, and scoped confirmed failure.
+    """
+    confirmed = _confirmed_failure(item, requirement_id)
+    subject_type = getattr(item, "subject_type", "") or (
+        "product" if getattr(item, "product_id", None) else "supplier"
+    )
+    subject_id = (
+        getattr(item, "subject_id", None)
+        or getattr(item, "product_id", None)
+        or getattr(item, "supplier_id", None)
+    )
+    return {
+        "id": str(item.id),
+        "subject_type": subject_type,
+        "subject_id": str(subject_id) if subject_id is not None else "",
+        "document_type": item.document_type or "",
+        "evidence_reference": getattr(item, "evidence_reference", "") or "",
+        "presence_status": getattr(item, "presence_status", "") or "",
+        "review_status": getattr(item, "review_status", "") or "",
+        "condition": evidence_condition(item),
+        "issue_date": (
+            item.issue_date.isoformat() if getattr(item, "issue_date", None) else None
+        ),
+        "expiry_date": (
+            item.expiry_date.isoformat() if getattr(item, "expiry_date", None) else None
+        ),
+        "test_date": (
+            item.test_date.isoformat() if getattr(item, "test_date", None) else None
+        ),
+        "lot_number": getattr(item, "lot_number", "") or "",
+        "updated_at": (
+            item.updated_at.isoformat() if getattr(item, "updated_at", None) else None
+        ),
+        "reviewer_confirmed_failure": (
+            {"reason": confirmed.reason, "audit_event_id": confirmed.audit_event_id}
+            if confirmed is not None
+            else None
+        ),
+    }
+
+
+def evidence_snapshot_for_product(product, requirement_id=None) -> tuple[dict, ...]:
+    """Snapshot all typed evidence items evaluated for one candidate product and its supplier."""
+    supplier = product.supplier
+    items = (
+        item
+        for item in (*product.evidence_items.all(), *supplier.evidence_items.all())
+        if item.document_type
+    )
+    return tuple(evidence_item_snapshot(item, requirement_id) for item in items)
 
 
 def candidate_from_product(

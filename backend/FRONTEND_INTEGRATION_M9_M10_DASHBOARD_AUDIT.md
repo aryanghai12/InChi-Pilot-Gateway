@@ -102,19 +102,17 @@ Commercial Analysts now get **200**, no longer 403. `login`, `user` and `access_
 | `total_products` | Products whose parent supplier is not archived. |
 | `assessments_needing_review` | Assessments in `submitted` or `under_review`, excluding archived suppliers. |
 | `assessments_by_state` | Assessments per `workflow_state`, excluding archived suppliers. |
-| `readiness_outcomes` | Products per outcome of their latest Review Complete assessment, excluding archived suppliers. Products never reviewed are not counted. |
-| `readiness_outcomes_history` | Outcomes of each product's earlier Review Complete assessments, once per product and review, excluding archived suppliers. |
+| `readiness_outcomes` | Products per outcome of their latest Review Complete assessment, excluding archived suppliers and archived products (APR-49). Products never reviewed are not counted. |
+| `readiness_outcomes_history` | Outcomes of each product's earlier Review Complete assessments, once per product and review, excluding archived suppliers and archived products (APR-49). |
 | `open_requirements` | Requirements in `draft` or `ready_for_matching`. |
 | `requirements_by_status` | All requirements per `requirement_status`. |
 | `work_queue` | Assessments in `submitted`, `under_review`, `information_required` (archived suppliers excluded) and requirements in `draft`, `ready_for_matching`; most recently updated first; at most 20 rows. |
 
-Archived suppliers appear only as the `archived` count in `suppliers_by_status`. Every other supplier, product and assessment figure, and the work queue, leaves them out, so the numbers agree with each other.
+Archived suppliers appear only as the `archived` count in `suppliers_by_status`. Readiness outcome counts and history exclude both archived suppliers and archived products (`APR-49`).
 
 `readiness_outcomes` counts **products**: each product once, by the outcome of its latest Review Complete assessment (APR-17, BNCS 23 Dec 2026; NEW-35, PR #182). Earlier reviews are not counted there; products never reviewed are left out. Other assessment figures count records.
 
-`readiness_outcomes_history` counts those earlier reviews (PR #189). It counts **review outcomes, not products**: a product reviewed three times adds two, and one earlier review of two products adds one for each. Do not add it to `readiness_outcomes`, and do not label it as a number of products.
-
-**UNAPPROVED:** this way of counting history is the team's proposed interpretation, agreed with Adrika on 25 Dec 2026. BNCS asked for history separately but did not define how to count it.
+`readiness_outcomes_history` counts those earlier reviews (PR #189). It counts **review outcomes, not products**: a product reviewed three times adds two, and one earlier review of two products adds one for each. Do not add it to `readiness_outcomes`, and do not label it as a number of products. On 31 Dec 2026 BNCS approved this rule (`APR-49`): count only the latest Review Complete assessment once per exact product, treat earlier results as separate audit history, exclude archived suppliers/products, and do not backfill.
 
 ### C. Work queue columns (SCR-01: Record ID | Type | State | Owner | Age | Action)
 

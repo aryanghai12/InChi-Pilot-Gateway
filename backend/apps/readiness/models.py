@@ -1,6 +1,9 @@
 import uuid
-from django.db import models
+from typing import ClassVar
+
 from django.conf import settings
+from django.db import models
+
 from apps.registry.models import EvidenceItem, EvidenceSubjectType, Product, Supplier
 
 
@@ -8,6 +11,7 @@ class WorkflowState(models.TextChoices):
     """
     Agreed M4 Workflow States per Mentor Baseline v2.2 §4.
     """
+
     DRAFT = "draft", "Draft"
     SUBMITTED = "submitted", "Submitted"
     UNDER_REVIEW = "under_review", "Under Review"
@@ -21,6 +25,7 @@ class ReadinessOutcome(models.TextChoices):
     Agreed M4 Final Readiness Outcomes per Mentor Baseline v2.2 §8.1.
     Strictly qualitative categorical outcomes — NO percentage or point scores.
     """
+
     READY_FOR_MATCHING = "ready_for_matching", "Ready for matching"
     INFORMATION_REQUIRED = "information_required", "Information required"
     NOT_CURRENTLY_ELIGIBLE = "not_currently_eligible", "Not currently eligible"
@@ -30,12 +35,22 @@ class EvidenceCondition(models.TextChoices):
     """
     9 Categorical Evidence Conditions per Mentor Baseline v2.2 §7.
     """
+
     NOT_PROVIDED = "not_provided", "Not Provided"
     SELF_DECLARED = "self_declared", "Self Declared"
-    DOCUMENT_RECEIVED_UNVERIFIED = "document_received_unverified", "Document Received (Unverified)"
+    DOCUMENT_RECEIVED_UNVERIFIED = (
+        "document_received_unverified",
+        "Document Received (Unverified)",
+    )
     OFFICIAL_SOURCE_CHECKED = "official_source_checked", "Official Source Checked"
-    THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED = "third_party_report_received_unverified", "Third Party Report Received (Unverified)"
-    THIRD_PARTY_REPORT_SOURCE_CHECKED = "third_party_report_source_checked", "Third Party Report Source Checked"
+    THIRD_PARTY_REPORT_RECEIVED_UNVERIFIED = (
+        "third_party_report_received_unverified",
+        "Third Party Report Received (Unverified)",
+    )
+    THIRD_PARTY_REPORT_SOURCE_CHECKED = (
+        "third_party_report_source_checked",
+        "Third Party Report Source Checked",
+    )
     EXPIRED = "expired", "Expired"
     DISCREPANCY = "discrepancy", "Discrepancy"
     NOT_APPLICABLE = "not_applicable", "Not Applicable"
@@ -132,7 +147,7 @@ class ReadinessAssessment(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering: ClassVar[list] = ["-created_at"]
         verbose_name = "Readiness Assessment"
         verbose_name_plural = "Readiness Assessments"
 
@@ -216,9 +231,10 @@ class ReadinessAssessment(models.Model):
 
         subject = (link.subject_type, link.subject_id)
         evidence = link.evidence_item
-        if subject != (evidence.subject_type, evidence.subject_id) or not self.covers_subject(
-            *subject
-        ):
+        if subject != (
+            evidence.subject_type,
+            evidence.subject_id,
+        ) or not self.covers_subject(*subject):
             return (
                 f"The evidence selected for criterion {criterion_id} is no longer about this "
                 "assessment's supplier or linked products. Select it again or choose another record."
@@ -244,10 +260,22 @@ class ReadinessAssessment(models.Model):
 
         norm = self.get_normalized_answers()
         mandatory_criteria = [
-            "CR-01", "CR-02", "CR-04",
-            "CR-06", "CR-07", "CR-08", "CR-09", "CR-10",
-            "CR-11", "CR-12", "CR-13", "CR-14", "CR-15",
-            "CR-16", "CR-17", "CR-18"
+            "CR-01",
+            "CR-02",
+            "CR-04",
+            "CR-06",
+            "CR-07",
+            "CR-08",
+            "CR-09",
+            "CR-10",
+            "CR-11",
+            "CR-12",
+            "CR-13",
+            "CR-14",
+            "CR-15",
+            "CR-16",
+            "CR-17",
+            "CR-18",
         ]
 
         for qid in mandatory_criteria:
@@ -267,12 +295,23 @@ class ReadinessAssessment(models.Model):
         cr18 = norm.get("CR-18")
         cr18_confirmed = False
         if cr18:
-            resp = cr18.get("response") or cr18.get("value") if isinstance(cr18, dict) else cr18
-            if str(resp).lower().strip() in ("confirmed", "yes", "true", "acknowledged"):
+            resp = (
+                cr18.get("response") or cr18.get("value")
+                if isinstance(cr18, dict)
+                else cr18
+            )
+            if str(resp).lower().strip() in (
+                "confirmed",
+                "yes",
+                "true",
+                "acknowledged",
+            ):
                 cr18_confirmed = True
 
         if not cr18_confirmed:
-            reasons.append("CR-18 China Readiness Assessment Limitation Confirmation must be explicitly confirmed.")
+            reasons.append(
+                "CR-18 China Readiness Assessment Limitation Confirmation must be explicitly confirmed."
+            )
 
         # v2.2 §6.1: "Every referenced document has an Evidence record".
         for qid, val in norm.items():
@@ -319,7 +358,9 @@ class AssessmentEvidence(models.Model):
         default="",
     )
     subject_id = models.UUIDField(null=True, blank=True)
-    document_name = models.CharField(max_length=255, help_text="A label only. Never used to find evidence.")
+    document_name = models.CharField(
+        max_length=255, help_text="A label only. Never used to find evidence."
+    )
     evidence_condition = models.CharField(
         max_length=50,
         choices=EvidenceCondition.choices,
@@ -336,13 +377,17 @@ class AssessmentEvidence(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["criterion_id", "-created_at"]
+        ordering: ClassVar[list] = ["criterion_id", "-created_at"]
         verbose_name = "Assessment Evidence"
         verbose_name_plural = "Assessment Evidence Items"
-        constraints = [
+        constraints: ClassVar[list] = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(evidence_item__isnull=True, subject_type="", subject_id__isnull=True)
+                    models.Q(
+                        evidence_item__isnull=True,
+                        subject_type="",
+                        subject_id__isnull=True,
+                    )
                     | models.Q(
                         evidence_item__isnull=False,
                         subject_type__in=EvidenceSubjectType.values,

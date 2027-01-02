@@ -19,7 +19,7 @@ docs/ai/PREPROCESSING.md.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0.
+Status: Contract 0.6.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # BNCS CFG-03 (approved): the canonical quantity units are PIECE, KILOGRAM,
@@ -132,9 +132,11 @@ V22_CATEGORY_CODES = frozenset(
 )
 # "Field Dictionary v1.4" categories used by apps.demand, plus PETROLEUM_PRODUCTS, the one
 # D-02 shortlist category (BNCS, 19 Nov) that v1.4 does not list. The five D-02 categories
-# are AGRICULTURE_FOOD, MINERALS, MARINE, CHEMICALS and PETROLEUM_PRODUCTS. AGRICULTURE_FOOD
-# is the BNCS code confirmed in configuration v1.3 and the only active one; every other
-# code is Phase 2 for the MVP, so it must be recognised to be excluded with a reason (v1.3-C4).
+# use the registry's codes (apps.registry.controlled_values.ProductCategoryCode; NEW-04,
+# confirmed 25 Dec 2026, checked by test_contract.py): AGRICULTURE_FOOD, MINERALS_METALS,
+# MARINE_PRODUCTS, CHEMICALS and PETROLEUM_PRODUCTS. AGRICULTURE_FOOD is the BNCS code
+# confirmed in configuration v1.3 and the only active one; every other code is Phase 2 for
+# the MVP, so it must be recognised to be excluded with a reason (v1.3-C4).
 V14_CATEGORY_CODES = frozenset(
     {
         "AGRICULTURE_FOOD",
@@ -142,8 +144,8 @@ V14_CATEGORY_CODES = frozenset(
         "ENGINEERING",
         "ELECTRONICS",
         "CHEMICALS",
-        "MINERALS",
-        "MARINE",
+        "MINERALS_METALS",
+        "MARINE_PRODUCTS",
         "PETROLEUM_PRODUCTS",
     }
 )
@@ -170,11 +172,12 @@ CATEGORY_ALIASES: dict[str, str] = {
     "ELECTRONIC_GOODS": "ELECTRONICS",
     "CHEMICALS": "CHEMICALS",
     # Seed display name is "Minerals and Metals"; frontend type uses "Minerals & Metals".
-    "MINERALS": "MINERALS",
-    "MINERALS_AND_METALS": "MINERALS",
-    "MINERALS_METALS": "MINERALS",
-    "MARINE": "MARINE",
-    "MARINE_PRODUCTS": "MARINE",
+    # Canonical codes are the registry's (NEW-04); the shorter names stay accepted.
+    "MINERALS_METALS": "MINERALS_METALS",
+    "MINERALS": "MINERALS_METALS",
+    "MINERALS_AND_METALS": "MINERALS_METALS",
+    "MARINE_PRODUCTS": "MARINE_PRODUCTS",
+    "MARINE": "MARINE_PRODUCTS",
     # D-02 shortlist category not in the v1.4 dictionary (Phase 2 for the MVP)
     "PETROLEUM_PRODUCTS": "PETROLEUM_PRODUCTS",
     "PETROLEUM_PRODUCT": "PETROLEUM_PRODUCTS",
@@ -222,6 +225,8 @@ class PreparedEvidence:
     condition: EvidenceCondition | None
     expiry_date: date | None
     confirmed_failure: tuple[str, str] | None = None
+    test_date: date | None = None
+    lot_number: str = ""
 
 
 @dataclass(frozen=True)
@@ -235,6 +240,8 @@ class EvidenceRequirement:
     evidence_type: str
     verification: EvidenceVerification | None = None
     declaration_permitted: bool = False
+    lot_number: str = ""
+    conflicting_lots: bool = False  # listed twice with different lots: never satisfied
 
 
 @dataclass(frozen=True)
@@ -548,6 +555,8 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
                 (normalise_text(failure.reason), failure.audit_event_id)
                 if failure
                 else None,
+                test_date=item.test_date,
+                lot_number=normalise_text(item.lot_number),
             )
         )
     values["evidence"] = tuple(evidence)
@@ -577,7 +586,8 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
     One EvidenceRequirement per evidence type, sorted by type. When a type is listed
     twice, the stricter reading wins: a source check if either asks for one; otherwise
     an undefined assurance level if either leaves it undefined (v1.3: incomplete);
-    and a declaration only if every entry permits it (CFG-01).
+    and a declaration only if every entry permits it (CFG-01). Two different lots are
+    flagged as conflicting, so a report for one lot never passes for both (APR-48).
     """
     merged: dict[str, EvidenceRequirement] = {}
     for item in criteria:
@@ -587,8 +597,12 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
         # replaces it. A criterion that only permits a declaration has no level, so it stays
         # undefined (Unknown). Before r5 it was read as "presence".
         verification = item.verification
+        lot_number = normalise_text(item.lot_number)
         current = EvidenceRequirement(
-            evidence_type, verification, item.declaration_permitted
+            evidence_type,
+            verification,
+            item.declaration_permitted,
+            lot_number=lot_number,
         )
         previous = merged.get(evidence_type)
         if previous is not None:
@@ -599,12 +613,19 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
                 verification = None
             else:
                 verification = EvidenceVerification.PRESENCE
+            conflicting_lots = previous.conflicting_lots or bool(
+                previous.lot_number
+                and lot_number
+                and previous.lot_number.upper() != lot_number.upper()
+            )
             current = EvidenceRequirement(
                 evidence_type,
                 verification,
                 previous.declaration_permitted
                 and current.declaration_permitted
                 and verification != EvidenceVerification.SOURCE_CHECK,
+                lot_number=previous.lot_number or lot_number,
+                conflicting_lots=conflicting_lots,
             )
         merged[evidence_type] = current
     return tuple(merged[key] for key in sorted(merged))
