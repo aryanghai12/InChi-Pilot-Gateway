@@ -42,7 +42,7 @@ The full lists are in the [known limitations](known-limitations.md), [ISSUES.md]
 
 | Check | Result |
 |---|---|
-| Backend | 627 passed; 2 more pass only with the project settings, not in the fast run |
+| Backend | 629 passed |
 | Matching engine | 221 passed |
 | QA suites across components | 308 passed, 5 skipped |
 | Frontend | 123 passed; type check and lint clean |

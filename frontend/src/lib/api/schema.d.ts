@@ -804,7 +804,7 @@ export interface paths {
          *     Protected strictly by central RBAC policy (RolePermission).
          */
         get: operations["v1_requirements_retrieve"];
-        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. The edit is still refused if the result would not pass the Ready gate (ISSUE-008). */
+        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. An edit that breaks the Ready gate is saved as Draft, not refused (ISSUE-008, NEW-46). */
         put: operations["v1_requirements_update"];
         post?: never;
         /**
@@ -816,7 +816,7 @@ export interface paths {
         delete: operations["v1_requirements_destroy"];
         options?: never;
         head?: never;
-        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. The edit is still refused if the result would not pass the Ready gate (ISSUE-008). */
+        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. An edit that breaks the Ready gate is saved as Draft, not refused (ISSUE-008, NEW-46). */
         patch: operations["v1_requirements_partial_update"];
         trace?: never;
     };

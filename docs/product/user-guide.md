@@ -1,6 +1,6 @@
 # User guide
 
-**Draft, 2 January 2027**, for the code of PR #220. Use synthetic data only.
+**Draft, 2 January 2027.** Use synthetic data only.
 
 The pilot helps BNCS staff record suppliers and products, check if they are ready for China, record what buyers need, and compare the two with fixed rules. It supports a decision. It does not make one.
 
@@ -35,6 +35,7 @@ Only Complete suppliers take part in matching. **Archive** takes a supplier out 
 2. Choose the product type: cumin seeds or black pepper. Matching compares it exactly.
 3. Enter quantity, price, capacity and lead time, each with its unit. The system never converts a unit or a currency.
 4. Leave the origin empty if you do not know it. It is then shown as "Not provided".
+5. You may enter the name and a short description in Chinese. The system does not translate. New or changed text is marked *Provided – unreviewed*.
 
 ### 3. Add evidence (Analyst)
 
@@ -45,6 +46,8 @@ Only Complete suppliers take part in matching. **Archive** takes a supplier out 
 5. Record the condition of the evidence, with a reason. Until then it proves nothing in matching.
 
 The **Evidence** page lists all evidence.
+
+**Reviewer:** if a document clearly fails, select **Confirm Failure** next to it and choose the requirement. This cannot be undone.
 
 ### 4. Check readiness for China
 
@@ -57,11 +60,13 @@ The **Evidence** page lists all evidence.
 ### 5. Record a buyer requirement (Analyst)
 
 1. Open **Buyer Requirements** and select **Capture Requirement**.
-2. Enter the buyer, market, product type, specifications, quantity, delivery place and price limits.
+2. Enter the buyer, title, market, product type, specifications, quantity and delivery place. Price limits are optional; currency starts as USD and price basis as FOB.
 3. For each document the buyer needs, choose the accepted level and say if a self-declaration is enough.
 4. Save it as Draft. Then select **Manage** and **Promote to Ready for Matching**. The screen names what is missing.
 
-If you change a Ready requirement in a way that matters for matching, it returns to Draft.
+The system checks only that the delivery place is filled in. It does not check that the place is in China.
+
+Any change to a Ready requirement returns it to Draft, except a change to the owner or the notes. Then promote it again.
 
 ### 6. Run matching (Analyst or Reviewer)
 
@@ -76,7 +81,7 @@ Open **Match Desk**, choose a Ready requirement and select **Execute Candidate M
 
 The order is neutral. It is not a ranking. Open a candidate to see the reason for each finding.
 
-**Today no live result can be Eligible.** Specifications cannot be compared until BNCS activates the product attributes.
+**Today no live result can be Eligible.** Specifications cannot be compared until BNCS completes its checks and the product attributes are switched on.
 
 If a run fails, you see an error reference and no results. Select **Retry Match Run** after the problem is solved.
 

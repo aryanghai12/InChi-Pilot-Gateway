@@ -63,8 +63,8 @@ export default function ReportsPage() {
   const exportScopeLabel = isAdmin ? "Full System Audit CSV" : "Business Record Activity CSV";
 
   const handleExportCSV = () => {
-    // A leading = + - or @ would run as a formula when the file is opened in a spreadsheet.
-    const cell = (value: string) => `"${value.replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    // A leading = + - @, tab or return can run as a formula when a spreadsheet opens the file.
+    const cell = (value: string) => `"${value.replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
     const rows = auditEvents.map((e) =>
       [
         e.timestamp || "",

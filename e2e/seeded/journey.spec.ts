@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Page } from "@playwright/test";
-import { expect, login, test } from "../support/api";
+import { errorBody, expect, login, mutate, test } from "../support/api";
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name }).first();
 const openTab = (page: Page, name: RegExp) => page.getByRole("dialog").getByRole("button", { name }).click();
@@ -108,6 +108,39 @@ test("M2-AC2 M3-AC1 M5-AC2 M6-AC1 M7-AC1 the whole journey through the screens",
     await expect(reviewer.getByRole("article").first()).toContainText(/Demo .*(Cumin|Spice)/i);
     // APR-20 A7: preferences are shown for Eligible candidates only.
     await expect(reviewer.getByText(/Met \d+ of \d+/)).toHaveCount(0);
+
+    // M7-AC1: an Analyst can read the result but not decide, on the screen or through the API.
+    const reason = `QA hold ${mark}: specification evidence is missing`;
+    const open = async (target: Page) => {
+      await target.getByRole("tab", { name: /Information Required/ }).click();
+      await target.getByRole("article").first().getByRole("button", { name: /Inspect Breakdown/ }).click();
+      return target.getByRole("region", { name: "Reviewer Disposition Actions" });
+    };
+    const readOnly = await open(page);
+    await expect(readOnly.getByRole("button", { name: /Hold for Information/ })).toBeDisabled();
+
+    const desk = await open(reviewer);
+    await desk.getByRole("button", { name: /Hold for Information/ }).click();
+    await desk.locator("#disposition-rationale").fill(reason);
+    await desk.getByRole("button", { name: "Save Reviewer Disposition" }).click();
+    const saved = reviewer.waitForResponse((r) =>
+      r.url().endsWith("/api/v1/matching/dispositions/") && r.request().method() === "POST");
+    await desk.getByRole("button", { name: /Confirm & Save/ }).click();
+    const response = await saved;
+    expect(response.status()).toBe(201);
+    await expect(reviewer.getByText("Reviewer Disposition Recorded")).toBeVisible();
+
+    const { match_result } = response.request().postDataJSON();
+    const denied = await mutate(page.request, "POST", "/api/v1/matching/dispositions/", {
+      match_result, outcome: "REJECT", reason: "An Analyst must not decide",
+    });
+    await errorBody(denied, 403, "permission_denied");
+
+    await reviewer.reload();
+    await pick(reviewer);
+    await reviewer.getByRole("tab", { name: /Information Required/ }).click();
+    await expect(reviewer.getByRole("article").first()).toContainText("Hold for Information");
+    await expect((await open(reviewer)).locator("#disposition-rationale")).toHaveValue(reason);
     await context.close();
   });
 });

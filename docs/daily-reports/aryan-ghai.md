@@ -24,7 +24,7 @@ _BNCS allowed completion and handover until 3 January 2027 (D-30). This report f
 - One handover to BNCS - NEW-53 - the final commit, the regression on it, the demonstration, UAT and the signed statements are missing.
 
 **Tests and validation**
-- 2 Jan, code of PR #220, PostgreSQL 17: backend apps -> 627 passed, 2 failed (only with a fast test password hasher; the same file passes with the project settings); engine -> 221 passed; QA suites -> 308 passed, 5 skipped; Vitest -> 123 passed; typecheck, lint, Ruff -> clean.
+- 2 Jan, code of PR #220, PostgreSQL 17: backend apps -> 629 passed with the project settings (an earlier fast run had 2 failures, explained in the [audit](../governance/AUDIT_2027-01-02.md#the-two-failures-in-the-first-backend-run)); engine -> 221 passed; QA suites -> 308 passed, 5 skipped; Vitest -> 123 passed; typecheck, lint, Ruff -> clean.
 - Playwright -> 53 regular tests passed on native services; 6 seeded tests passed on Docker Compose.
 - Docker Compose, both products through the API, with denied access, engine failure and retry -> passed.
 - Not run: a walkthrough by hand, UAT, and the regression on a final commit.

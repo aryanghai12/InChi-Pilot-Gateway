@@ -34,7 +34,7 @@ BNCS asked for one list with three states. This is the position on 2 January 202
 
 | Item | Version and evidence | Owner | What is missing |
 |---|---|---|---|
-| Journey from sign-in to audit history (M1 to M7, M9, M10) on the screens | PR #220; backend 627, engine 221, QA 308, frontend 123, browser 59 tests passed; Compose run for both products ([audit](AUDIT_2027-01-02.md)) | All | Independent check, walkthrough by hand, UAT. Automated tests alone are not acceptance evidence |
+| Journey from sign-in to audit history (M1 to M7, M9, M10) on the screens | PR #220; backend 629, engine 221, QA 308, frontend 123, browser 59 tests passed; Compose run for both products ([audit](AUDIT_2027-01-02.md)) | All | Independent check, walkthrough by hand, UAT. Automated tests alone are not acceptance evidence |
 | Corrections of the screens (NEW-55 to NEW-58) and validation of criteria (ISSUE-046) | PR #220 | Priyanka, Abhishek | Harish's retest |
 | Four non-grade product attributes, **switched off** (APR-14, NEW-54) | PRs #212, #220; tests with the switch on and off | Alok, Vishal, Abhishek, Priyanka | Harish's test |
 | Matching engine (APR-27) | Contract `0.8.0`, rules `v2.2-rules-r8`; [test report](../ai/TEST_REPORT_v1.3.md) | Alok | Run on the final commit; BNCS acceptance |

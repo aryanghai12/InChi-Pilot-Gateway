@@ -498,7 +498,7 @@ export interface BuyerRequirement {
   requirement_id: string; // BUY-001
   buyer_organisation_name: string; // BUY-002
   buyer_reference?: string; // BUY-003
-  owner_user_id?: string; // BUY-004
+  owner?: string | null; // BUY-004
   target_market: string; // BUY-005 (Target market != delivery destination)
   product_category_id: ProductCategory; // BUY-006 (One of the 7 working categories)
   product_type_code?: ProductTypeCode | "";
@@ -531,7 +531,6 @@ export interface BuyerRequirement {
   created_at?: string; // BUY-031
   updated_at?: string; // BUY-031
   created_by?: string; // BUY-031
-  updated_by?: string; // BUY-031
 }
 
 /**

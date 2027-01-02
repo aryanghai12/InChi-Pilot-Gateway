@@ -18,7 +18,7 @@ from earlier runs. Historical results stay attached to their original revisions.
 
 | Area | Scope |
 |---|---|
-| M2-AC2, M3-AC1, M5-AC2, M6-AC1, M7-AC1 | `e2e/seeded/journey.spec.ts`: one journey through the screens, from supplier to the Reviewer's view of the results |
+| M2-AC2, M3-AC1, M5-AC2, M6-AC1, M7-AC1 | `e2e/seeded/journey.spec.ts`: one journey through the screens, from supplier to the Reviewer's decision. The Reviewer saves *Hold for Information* and it is still there after a reload. The Analyst's button is disabled and the API answers 403 |
 | M6-AC3 / APR-20 A7 | Preferences are shown only for Eligible candidates (`record-screens.test.tsx`, `journey.spec.ts`). Closes the open defect of 1 January; retest pending |
 | M5 / ISSUE-046 | `test_criteria_validation.py`: a criterion that the engine cannot read gives 400 on save and at the Ready gate |
 | M3, M6 / NEW-54 | `test_dictionary_attributes.py`: switch off (refused, nothing sent) and on (valid, invalid, grade refused) |

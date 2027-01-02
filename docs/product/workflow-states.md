@@ -30,15 +30,15 @@ Matching reads *Complete* as *Active*. A product is *Active* or *Archived*.
 | From | To | Who | Condition |
 |---|---|---|---|
 | — | Draft | Analyst | — |
-| Draft | Ready for Matching | Analyst | Buyer, market, active category, product type, quantity with unit, delivery place and specifications. Price fields if a price is given. Valid criteria. An accepted level for each mandatory document |
+| Draft | Ready for Matching | Analyst | Buyer, market, active category, product type, quantity with unit, delivery place and specifications. Currency and price basis if a price is given. Valid criteria. An accepted level for each mandatory document |
 | Ready for Matching | Draft | System | Any edit except to the owner or the notes |
 | Ready for Matching | Closed | Analyst | — |
 
-A Closed requirement does not open again. Every save keeps the earlier version.
+A Closed requirement does not open again. Every save keeps the earlier version. The delivery place only has to be filled in: the system does not check that it is in China.
 
 ## Evidence
 
-Evidence starts as *unreviewed*. The Analyst or Administrator records one of the nine conditions of Baseline v2.2 §7, with a reason. Only a Reviewer can confirm that a document fails. That applies to one requirement, and to one lot if a lot is given (APR-43). It cannot be undone; a corrected document is a new record.
+Evidence starts as *unreviewed*. The Analyst or Administrator records one of the nine conditions of Baseline v2.2 §7, with a reason. Only a Reviewer can confirm that a document fails. That applies to one requirement, and to one lot if a lot is given (APR-43). It cannot be undone; a corrected document is a new record. A laboratory report counts for 90 days from its test date; other evidence uses its expiry date.
 
 ## Match run and decision
 
