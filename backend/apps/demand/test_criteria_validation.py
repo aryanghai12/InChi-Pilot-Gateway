@@ -9,13 +9,18 @@ from rest_framework.test import APIClient
 
 from ai_matching.core import constants
 from ai_matching.core.exceptions import InvalidRequestError
-from ai_matching.schemas.buyer import MandatoryCriteriaInput, PreferenceCriteriaInput
+from ai_matching.schemas.buyer import (
+    BuyerRequirementInput,
+    MandatoryCriteriaInput,
+    PreferenceCriteriaInput,
+)
 from ai_matching.services.eligibility import (
     FIELD_REGISTRY,
     OPERATORS,
     parse_mandatory_criteria,
 )
 from ai_matching.services.preferences import parse_preferences
+from ai_matching.services.preprocessing import prepare_requirement
 from apps.accounts.models import Role
 from apps.demand.models import BuyerRequirement, RequirementStatus
 from apps.demand.services import (
@@ -27,7 +32,11 @@ from apps.demand.services import (
     PREFERENCE_ONLY_KEYS,
     criteria_errors,
 )
-from apps.matching.services.request_builder import _mandatory_criteria, _preferences
+from apps.matching.services.request_builder import (
+    _mandatory_criteria,
+    _preferences,
+    requirement_payload_from_model,
+)
 
 
 class CriteriaFormatTests(SimpleTestCase):
@@ -106,6 +115,10 @@ REFUSED = [
     ("lead_time", "lte", {"value": "soon", "unit": "DAYS"}),
     ("moq", "lte", {"value": 5}),
     ("moq", "lte", {"value": 5, "unit": "BOXES"}),
+    ("moq", "lte", {"value": 5, "unit": []}),
+    ("capacity", "gte", {"value": 5, "unit": {}}),
+    ("price_max", "lte", {**PRICE, "price_unit": {}}),
+    ("price_max", "lte", {**PRICE, "price_unit": ["KILOGRAM"]}),
     ("moq", "lte", {"value": "many", "unit": "KILOGRAM"}),
     ("moq", "lte", {"value": None, "unit": "KILOGRAM"}),
     ("moq", "lte", {"value": True, "unit": "KILOGRAM"}),
@@ -242,12 +255,21 @@ class CriteriaValueTests(SimpleTestCase):
         )
 
 
+# Valid alone. Together the engine gets the key evidence.TEST_REPORT twice.
+EVIDENCE_PREFERENCE = [
+    {"preference_key": "evidence.TEST_REPORT", "value": {"text": "x"}}
+]
+PREFERRED_EVIDENCE = [{"document_name": "Test Report", "classification": "preferred"}]
+
+
 class CriteriaApiTests(TestCase):
     """Refused on save and, for a requirement stored earlier, at the Ready gate."""
 
     BAD = (
         [_mandatory("lead_time", "lte", {"value": 7, "unit": "WEEKS"})],
         [_mandatory("lead_time", "lte", DAYS)] * 2,
+        [_mandatory("moq", "lte", {"value": 5, "unit": []})],
+        [_mandatory("price_max", "lte", {**PRICE, "price_unit": {}})],
     )
 
     def setUp(self):
@@ -300,6 +322,79 @@ class CriteriaApiTests(TestCase):
                 requirement.refresh_from_db()
                 self.assertEqual(
                     requirement.requirement_status, RequirementStatus.DRAFT
+                )
+
+    def test_a_preference_and_preferred_evidence_cannot_share_a_key(self):
+        both = {
+            "preferred_criteria": EVIDENCE_PREFERENCE,
+            "required_evidence": PREFERRED_EVIDENCE,
+        }
+        url = "/api/v1/requirements/"
+        response = self.client.post(url, {**self.fields, **both}, format="json")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("preferred_criteria", response.json()["field_errors"])
+
+        # The second input is refused when it arrives in a later edit, in either order.
+        for first, second in (tuple(both), tuple(both)[::-1]):
+            with self.subTest(second=second):
+                created = self.client.post(
+                    url, {**self.fields, first: both[first]}, format="json"
+                )
+                self.assertEqual(created.status_code, 201, created.content)
+                body = created.json()
+                response = self.client.patch(
+                    f"{url}{body['id']}/",
+                    {second: both[second], "version": body["version"]},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn("preferred_criteria", response.json()["field_errors"])
+
+        stored = BuyerRequirement.objects.create(
+            **self.fields, **both, created_by=self.user
+        )
+        response = self.mark_ready(stored)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("preferred_criteria", response.json()["field_errors"])
+        stored.refresh_from_db()
+        self.assertEqual(stored.requirement_status, RequirementStatus.DRAFT)
+
+    def test_the_shared_key_is_found_exactly_when_the_engine_finds_it(self):
+        mandatory = {
+            "document_name": "test-report",
+            "classification": "mandatory",
+            "verification": "presence",
+            "declaration_permitted": False,
+        }
+        for evidence, refused in (
+            ([], False),
+            (PREFERRED_EVIDENCE, True),
+            ([{"evidence_type": "TEST_REPORT", "is_mandatory": False}], True),
+            ([{"document_name": "Other", "classification": "preferred"}], False),
+            ([mandatory], False),
+            # A type that is mandatory and preferred counts only as mandatory.
+            ([mandatory, *PREFERRED_EVIDENCE], False),
+        ):
+            with self.subTest(evidence=evidence):
+                requirement = BuyerRequirement.objects.create(
+                    **self.fields,
+                    preferred_criteria=EVIDENCE_PREFERENCE,
+                    required_evidence=evidence,
+                    created_by=self.user,
+                )
+                payload = asdict(requirement_payload_from_model(requirement))
+                prepared = prepare_requirement(BuyerRequirementInput(**payload))
+                try:
+                    parse_preferences(
+                        BuyerRequirementInput(**payload).preference_criteria,
+                        prepared.values["preferred_evidence"],
+                    )
+                    engine_refuses = False
+                except InvalidRequestError:
+                    engine_refuses = True
+                self.assertEqual(engine_refuses, refused)
+                self.assertEqual(
+                    self.mark_ready(requirement).status_code, 400 if refused else 200
                 )
 
     def test_a_valid_criterion_reaches_ready(self):

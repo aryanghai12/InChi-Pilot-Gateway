@@ -11,8 +11,10 @@ from apps.demand.models import (
 from apps.demand.services import (
     criteria_errors,
     edit_returns_to_draft,
+    evidence_preference_errors,
     product_type_code_errors,
     ready_gate_errors,
+    requirement_criteria_errors,
 )
 from apps.registry.controlled_values import (
     legacy_fields,
@@ -121,7 +123,7 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
             gate = ready_gate_errors(
                 obj.product_category, obj.required_evidence, obj.product_type_code
             )
-            gate.update(criteria_errors(obj.mandatory_criteria, obj.preferred_criteria))
+            gate.update(requirement_criteria_errors(obj))
             cached = list(reasons) + [
                 message for messages in gate.values() for message in messages
             ]
@@ -270,6 +272,15 @@ class BuyerRequirementSerializer(serializers.ModelSerializer):
                 attrs.get("mandatory_criteria"), attrs.get("preferred_criteria")
             )
         )
+        # The two inputs can arrive in different edits, so the stored one counts too.
+        if "preferred_criteria" in attrs or "required_evidence" in attrs:
+            for field, messages in evidence_preference_errors(
+                *(
+                    attrs.get(name, getattr(self.instance, name, None))
+                    for name in ("preferred_criteria", "required_evidence")
+                )
+            ).items():
+                errors.setdefault(field, []).extend(messages)
 
         # ISSUE-007: status changes only through POST mark-ready / close (apps/demand/services.py).
         # On update, a PATCH that tries to change requirement_status is rejected (400

@@ -23,6 +23,7 @@ from apps.demand.models import (
     BuyerRequirementVersion,
     RequirementStatus,
 )
+from apps.matching.services.request_builder import preferred_evidence_keys
 from apps.registry.controlled_values import (
     APPROVED_LEAD_TIME_UNIT,
     APPROVED_UNITS,
@@ -285,7 +286,8 @@ def _number_value_errors(key, value):
         unit_key = "price_unit"
     else:
         unit_key = "unit"
-    if normalise_unit(value.get(unit_key)) not in APPROVED_UNITS:
+    unit = value.get(unit_key)
+    if not isinstance(unit, str) or normalise_unit(unit) not in APPROVED_UNITS:
         problems.append(f"'{key}' needs an approved '{unit_key}' (CFG-03).")
     if key == "capacity" and _token(value.get("period") or "MONTH") not in (
         "MONTH",
@@ -397,6 +399,41 @@ def _repeated_keys(entries, preferred):
     return repeated
 
 
+def evidence_preference_errors(preferred_criteria, required_evidence):
+    """
+    Preferences whose key the engine also makes from a preferred evidence entry. Both together
+    fail the run, although each is valid alone.
+    """
+    if not isinstance(preferred_criteria, list):
+        return {}
+    used = {
+        entry["preference_key"]
+        for entry in preferred_criteria
+        if isinstance(entry, dict) and isinstance(entry.get("preference_key"), str)
+    }
+    repeated = sorted(used & preferred_evidence_keys(required_evidence))
+    if not repeated:
+        return {}
+    return {
+        "preferred_criteria": [
+            f"'{key}' is already preferred in required_evidence. Keep only one of them."
+            for key in repeated
+        ]
+    }
+
+
+def requirement_criteria_errors(requirement):
+    """All criteria errors of a stored requirement."""
+    errors = criteria_errors(
+        requirement.mandatory_criteria, requirement.preferred_criteria
+    )
+    for field, messages in evidence_preference_errors(
+        requirement.preferred_criteria, requirement.required_evidence
+    ).items():
+        errors.setdefault(field, []).extend(messages)
+    return errors
+
+
 def criteria_errors(mandatory_criteria, preferred_criteria):
     """Field errors for the two criteria lists (empty when both are valid)."""
     errors = {}
@@ -470,9 +507,7 @@ def check_ready_gate(requirement):
         requirement.product_type_code,
     )
     # An invalid stored buyer input blocks readiness (BNCS, 31 Dec 2026, record §2).
-    errors.update(
-        criteria_errors(requirement.mandatory_criteria, requirement.preferred_criteria)
-    )
+    errors.update(requirement_criteria_errors(requirement))
     if reasons or errors:
         blocking = list(reasons) + [
             message for messages in errors.values() for message in messages

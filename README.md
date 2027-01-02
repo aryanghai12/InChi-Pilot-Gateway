@@ -150,7 +150,7 @@ Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository
 
 | Suite | Command | Latest result (2 Jan 2027, code of PR #224; frontend and Compose: PR #220) |
 |---|---|---|
-| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 641 passed on PostgreSQL |
+| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 643 passed on PostgreSQL |
 | Migrations | `cd backend && SECRET_KEY=local USE_SQLITE=True python manage.py makemigrations --check --dry-run` | no changes |
 | Matching engine | `cd backend && python -m pytest ai_matching/tests` | 221 passed |
 | Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 123 passed |

@@ -37,7 +37,7 @@ BNCS asked for one list with three states. This is the position on 2 January 202
 
 | Item | Version and evidence | Owner | What is missing |
 |---|---|---|---|
-| Journey from sign-in to audit history (M1 to M7, M9, M10) on the screens | PRs #220, #224; backend 641, engine 221, QA 308, frontend 123, browser 59 tests passed ([audit](AUDIT_2027-01-02.md)); Compose run for both products on the code of PR #220; Harish's [scripted runs](../qa/closure-2027-01-02.md) | All | Walkthrough by hand on the final commit, UAT. Automated tests alone are not acceptance evidence |
+| Journey from sign-in to audit history (M1 to M7, M9, M10) on the screens | PRs #220, #224; backend 643, engine 221, QA 308, frontend 123, browser 59 tests passed ([audit](AUDIT_2027-01-02.md)); Compose run for both products on the code of PR #220; Harish's [scripted runs](../qa/closure-2027-01-02.md) | All | Walkthrough by hand on the final commit, UAT. Automated tests alone are not acceptance evidence |
 | Validation of buyer criteria (ISSUE-046) | PRs #220, #224 ([audit](AUDIT_2027-01-02.md#correction-after-harishs-test)) | Abhishek, Aryan | Harish's retest |
 | Matching engine (APR-27) | Contract `0.8.0`, rules `v2.2-rules-r8`; [test report](../ai/TEST_REPORT_v1.3.md) | Alok | Run on the final commit; BNCS acceptance |
 | Product and UX pack, user guide (APR-38, ISSUE-021) | [Drafts](../product/README.md) by Aryan, PR #220 | Adrika | Adrika's confirmation; UAT findings |

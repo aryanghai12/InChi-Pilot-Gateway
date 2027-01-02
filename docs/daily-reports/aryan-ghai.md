@@ -26,7 +26,7 @@ _BNCS allowed completion and handover until 3 January 2027 (D-30). This report f
 
 **Tests and validation**
 - 2 Jan, code of PR #220, PostgreSQL 17: backend apps -> 629 passed with the project settings (an earlier fast run had 2 failures, explained in the [audit](../governance/AUDIT_2027-01-02.md#the-two-failures-in-the-first-backend-run)); engine -> 221 passed; QA suites -> 308 passed, 5 skipped; Vitest -> 123 passed; typecheck, lint, Ruff -> clean.
-- 2 Jan, code of PR #224, PostgreSQL 17: backend apps -> 641 passed; engine -> 221 passed; QA suites -> 308 passed, 5 skipped; Playwright on native services -> 53 regular and 6 seeded passed; Ruff -> clean. Compose not repeated.
+- 2 Jan, code of PR #224, PostgreSQL 17: backend apps -> 643 passed; engine -> 221 passed; QA suites -> 308 passed, 5 skipped; Playwright on native services -> 53 regular and 6 seeded passed; Ruff -> clean. Compose not repeated.
 - Code of PR #220: Playwright -> 53 regular tests passed on native services; 6 seeded tests passed on Docker Compose.
 - Docker Compose, both products through the API, with denied access, engine failure and retry -> passed.
 - Not run: a walkthrough by hand, UAT, and the regression on a final commit.
