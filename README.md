@@ -39,7 +39,7 @@ Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
 ## Current status
 
-Position on **2 January 2027**, `main` at `b1220f8` plus PRs #219, #220, #223 and #224: the matching journey is built end to end and passes automated tests on the full Compose stack ([audit](docs/governance/AUDIT_2027-01-02.md)), but **no person has demonstrated it yet, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
+Position on **2 January 2027**, `main` at `b1220f8` plus PRs #219, #220 and #222 to #224: the matching journey is built end to end and passes automated tests on the full Compose stack ([audit](docs/governance/AUDIT_2027-01-02.md)), but **no person has demonstrated it yet, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
 
 - **BNCS response, 30 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)): the last decision request is answered. BNCS approved the acceptance wording, the match-run model, the readiness checks and the reason codes, and wants one handover by **3 January 2027**. **Final direction, 31 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)): the attribute dictionary (APR-14) is conditionally approved, but not active. The earlier approvals are in the [23 December record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md).
 - **Built since then:** everything BNCS decided on 30 and 31 December: checks before Ready for Matching, version history, laboratory report age and lot, reason codes, and a current evaluation before Accept.

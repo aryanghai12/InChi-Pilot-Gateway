@@ -222,8 +222,8 @@ BNCS approved the sequence on 23 Dec (APR-41). On 30 Dec it set the end: **one h
 | — | Done 31 Dec: storage for supplier and product versions, run versions, evidence state, test date and lot (PR #204; NEW-50, NEW-40) | Vishal | — |
 | — | Done 31 Dec to 1 Jan: version history and run records (NEW-50), checks before Ready for Matching and the edit back to Draft (NEW-44, NEW-46, NEW-49), reason codes (NEW-51), laboratory reports (NEW-40), check before Accept (NEW-52), archived products left out (NEW-35), the engine part of the attributes (NEW-54). PRs #202 to #216 | Abhishek, Vishal, Alok, Priyanka | — |
 | — | Done 1 Jan: independent regression and retests ([QA record](../qa/closure-2027-01-01.md), PR #217) | Harish | — |
-| — | Done 2 Jan (PRs #219, #220 and #223 merged): corrected screens, criteria checks, attribute forms and storage (off), drafts of the product pack, Compose check ([audit](AUDIT_2027-01-02.md), PR #220) | Aryan | — |
-| 1 | Review and merge PRs #224 (ISSUE-046), #222, #221 and #203 | Abhishek, Harish, owners | — |
+| — | Done 2 Jan (PRs #219, #220, #222 and #223 merged): corrected screens, criteria checks, attribute forms and storage (off), drafts of the product pack, Compose check ([audit](AUDIT_2027-01-02.md), PR #220) | Aryan | — |
+| 1 | Review and merge PRs #224 (ISSUE-046), #221 and #203 | Abhishek, Harish, owners | — |
 | 2 | Retest of ISSUE-046; demonstration of the run records; check of the product drafts | Harish; Alok; Adrika | Row 1 |
 | 3 | Final commit, full regression on PostgreSQL and Compose, live demonstration with a recording, UAT | Harish, Adrika | Rows 1 and 2, as far as finished |
 | 4 | Final packs, attestations, build tag and **one submission by 3 January 2027** (NEW-53) | Pack owners, Aryan | Row 3 |
@@ -238,14 +238,14 @@ Updated 2 January 2027. Everything is due by **3 January 2027**. Details and acc
 
 | Member | To do now | Waiting for |
 |---|---|---|
-| **Aryan** | Name the final commit. Update the [final status list](handover-index.md#final-status-list) on it and send the one submission (NEW-53). Ask for missing weekly reports (NEW-08) | Merge of PRs #203, #221, #222 and #224; final packs |
+| **Aryan** | Name the final commit. Update the [final status list](handover-index.md#final-status-list) on it and send the one submission (NEW-53). Ask for missing weekly reports (NEW-08) | Merge of PRs #203, #221 and #224; final packs |
 | **Abhishek** | Review PR #224 (ISSUE-046). Update PR #203 and get it approved | — |
 | **Vishal** | Nothing open. PRs #194 and #220 are merged | — |
 | **Alok** | Confirm the criteria rules in PR #224. Demonstrate the run records (NEW-50). Run the evaluation pack on the final commit (NEW-42) | The final commit |
 | **Adrika** | Correct and confirm the [product drafts](../product/README.md) (ISSUE-021). Final copy of v1.3 (NEW-32). UAT with Harish. Reports for Weeks 5 to 8 | The final commit, for UAT |
-| **Priyanka** | Merge PRs #222 (npm findings outside R8) and #221 (reports) | — |
+| **Priyanka** | Get PR #221 (reports) approved and merged | — |
 | **Harish** | Retest ISSUE-046 after PR #224. Walk through the [runbook](demo-runbook.md) by hand for both products | The final commit, for the regression, UAT record and QA report |
-| **Ajendra** | Record the four npm findings fixed by PR #222, when it is merged | The final commit, for scans, risk statement and attestation |
+| **Ajendra** | Record the four npm findings fixed by PR #222 | The final commit, for scans, risk statement and attestation |
 
 If time runs out, report what is left as outstanding. Do not skip the regression on the final commit.
 

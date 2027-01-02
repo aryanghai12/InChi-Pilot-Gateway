@@ -36,7 +36,7 @@ _BNCS allowed completion and handover until 3 January 2027 (D-30). This report f
 - Weekly reports: Adrika Weeks 5 to 8 - NEW-08.
 
 **Next week**
-- Merge PRs #203, #221, #222 and #224 after review, name the final commit and send the handover by 3 January - NEW-53.
+- Merge PRs #203, #221 and #224 after review, name the final commit and send the handover by 3 January - NEW-53.
 
 ## After Week 8 - 21-25 December 2026
 

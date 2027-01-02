@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Re-verified on** | **2 January 2027**, `main` at `b1220f8` (PRs #201 to #218) plus PR #220. Every open issue was checked against the code. Closed: NEW-35, NEW-39, NEW-40, NEW-44, NEW-46, NEW-51 and NEW-52. Added and closed: NEW-55 to NEW-58. **Later on 2 January:** PRs #194, #219 and #223 merged. ISSUE-046 was closed too early and is open again: Harish found a gap, which PR #224 fixes. Earlier audits: 30, 26, 25, 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
+| **Re-verified on** | **2 January 2027**, `main` at `b1220f8` (PRs #201 to #218) plus PR #220. Every open issue was checked against the code. Closed: NEW-35, NEW-39, NEW-40, NEW-44, NEW-46, NEW-51 and NEW-52. Added and closed: NEW-55 to NEW-58. **Later on 2 January:** PRs #194, #219, #222 and #223 merged. ISSUE-046 was closed too early and is open again: Harish found a gap, which PR #224 fixes. Earlier audits: 30, 26, 25, 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
 | **How verified** | Run on 2 January 2027 on the code of PR #224, PostgreSQL 17: backend apps **641 passed**, `ai_matching` **221 passed**, QA suites **308 passed, 5 skipped**, Vitest **123 passed**, Playwright **53 and 6 passed**. The four Compose services were built and started for the code of PR #220, and the journey was run on them for both products; this was not repeated since. Details and limits: [audit of 2 January](docs/governance/AUDIT_2027-01-02.md). **Not done:** a walkthrough by hand, UAT, and the regression on the final commit. |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
@@ -47,7 +47,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 ### [High] NEW-53: One final handover to BNCS by 3 January 2027
 
-**Status:** Open (raised 30 Dec 2026). Status list, packs, registers and runbook updated on 2 Jan 2027 for the code of PR #220. **Remaining:** merge the open PRs (#203, #221, #222, #224), name the final commit, run the regression, the demonstration and UAT on it, and send the submission. Replaces the open part of NEW-03.
+**Status:** Open (raised 30 Dec 2026). Status list, packs, registers and runbook updated on 2 Jan 2027 for the code of PR #220. **Remaining:** merge the open PRs (#203, #221, #224), name the final commit, run the regression, the demonstration and UAT on it, and send the submission. Replaces the open part of NEW-03.
 **Labels:** `governance` `M11` `severity:high` `owner:aryan` · **Co-owners:** all pack owners · **Recipient:** BNCS Product Authority (Mohan Das) · **Refs:** [30 Dec record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §10, D-30, APR-14, 21, 27, 35 to 39, R8, R10
 
 **Description.** BNCS wants one indexed submission and no further revision requests. Each item needs a version or repository reference, an owner, a status and a link to evidence. There is one final status list: completed and verified; completed but unverified; outstanding, with impact, next action, evidence and proposed BNCS owner.
@@ -112,7 +112,7 @@ PR #195 merged on 26 Dec.
 
 **To do now, by 3 January:**
 - PR #219 (R8 entry, sign-off names, retests of the new checks) merged on 2 Jan.
-- When PR #222 is merged, record the four npm findings outside R8 as fixed (`REMEDIATION_REGISTER.md`, `RESIDUAL_RISK_STATEMENT.md`). Only the four R8 findings then remain.
+- PR #222 merged on 2 Jan. Record the four npm findings outside R8 as fixed (`REMEDIATION_REGISTER.md`, `RESIDUAL_RISK_STATEMENT.md`). Only the four R8 findings then remain.
 - Final scans and the security attestation on the final commit.
 
 ---
@@ -178,7 +178,7 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 No open issue as primary owner (NEW-48 closed 30 Dec, PR #199).
 
-**To do now, by 3 January:** merge PR #222, which fixes the four development findings outside R8, and PR #221 (weekly reports). R8: the built image contains no `jsdom`, `parse5` or `vitest` (checked 2 Jan). No major upgrades this week.
+**To do now, by 3 January:** get PR #221 (weekly reports) approved and merged. PR #222, which fixes the four development findings outside R8, merged on 2 Jan. R8: the built image contains no `jsdom`, `parse5` or `vitest` (checked 2 Jan). No major upgrades this week.
 
 ---
 
