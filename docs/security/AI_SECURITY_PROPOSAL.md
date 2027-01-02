@@ -6,7 +6,7 @@
 | **Submitted to** | **Aryan Ghai** — Technical Project Coordinator, Product Operations & Integration Governance (`AGENTS.md §C1`) |
 | **Technical Owners** | **Alok Tiwari** (AI Matching & Data Intelligence — Component B & `apps/matching`), **Abhishek Kumar** (Application Backend & Access Control — APIs, Auth, Throttling), **Vishal Chauhan** (Data & Audit Storage), **Priyanka Singh** (Frontend UI), **Harish Pal** (QA Automation) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §3, §9, §14; [`../../AGENTS.md`](../../AGENTS.md) §A, §B, §C; [`THREAT_MODEL.md`](THREAT_MODEL.md); [`REMEDIATION_REGISTER.md`](REMEDIATION_REGISTER.md) |
-| **Document Status** | Close-out Handover Sync (Updated 2 Jan 2027 against `main` `e9d42ac`: contract `0.8.0`, rules `v2.2-rules-r8`, `X-Engine-Token` `TD-13`, `NEW-29` semantic removal verified, `NEW-50` version snapshots, `NEW-51` reason codes, `NEW-40` 90-day/lot checks, `NEW-52` stale-Accept block, and `NEW-54` dictionary attributes switched off by default) |
+| **Document Status** | Close-out Handover Sync (Updated 2 Jan 2027 against `main` `d560d90`: contract `0.8.0`, rules `v2.2-rules-r8`, `X-Engine-Token` `TD-13`, `NEW-29` semantic removal verified, `NEW-50` version snapshots, `NEW-51` reason codes, `NEW-40` 90-day/lot checks, `NEW-52` stale-Accept block, and `NEW-54` dictionary attributes switched off by default) |
 
 ---
 

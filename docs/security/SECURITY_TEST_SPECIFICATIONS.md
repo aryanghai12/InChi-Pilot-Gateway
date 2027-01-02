@@ -6,7 +6,7 @@
 | **Co-Author & Automation Lead** | Harish Pal (QA and Test Automation Engineer) |
 | **Enforcement & Implementation** | Abhishek Kumar (Backend), Vishal Chauhan (Database), Alok Tiwari (AI) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §12, §14.3; [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8 |
-| **Status** | Close-out Handover Baseline (Covers `test_sec_01`–`test_sec_42`, `PR109ReviewFollowUpTests`, `Week7RetestAndHardeningTests`, and `ClosureVerificationSecurityTests`; updated 2 Jan 2027 on `main` `b1220f8`) |
+| **Status** | Close-out Handover Baseline (Covers `test_sec_01`–`test_sec_42`, `PR109ReviewFollowUpTests`, `Week7RetestAndHardeningTests`, and `ClosureVerificationSecurityTests`; updated 2 Jan 2027 on `main` `d560d90`) |
 
 ---
 
@@ -128,10 +128,10 @@ apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01.
 apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
 apps/accounts/tests/test_security_posture.py::Week7RetestAndHardeningTests::test_sec_34..test_sec_37b (5 tests) PASSED
 apps/accounts/tests/test_security_posture.py::ClosureVerificationSecurityTests::test_sec_38..test_sec_42 (5 tests) PASSED
-67 passed, 5 subtests passed (repository checkout, SQLite; re-run 2 Jan 2027 on `main` `b1220f8` + close-out branch)
+67 passed, 5 subtests passed (repository checkout, SQLite; re-run 2 Jan 2027 on `main` `d560d90`)
 ```
 
-**Week 8 re-run (16 Dec 2026, `main` `379b814`):** `62 passed, 5 subtests passed`. **Close-out re-run (2 Jan 2027, `main` `e9d42ac` + `ClosureVerificationSecurityTests`):** `67 passed, 5 subtests passed` (repository checkout, SQLite).
+**Week 8 re-run (16 Dec 2026, `main` `379b814`):** `62 passed, 5 subtests passed`. **Final close-out re-run (2 Jan 2027, `main` `d560d90`):** `67 passed, 5 subtests passed` locally on SQLite (PostgreSQL raw-SQL trigger checks execute in CI, which passed on `d560d90`).
 
 ### 4.1 Checks that run only from a repository checkout
 
