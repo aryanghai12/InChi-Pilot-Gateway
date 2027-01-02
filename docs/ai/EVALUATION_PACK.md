@@ -18,19 +18,19 @@
 | 1 | Rename to "Deterministic Matching Engine Evaluation Pack"; not an AI evaluation pack | Done | Title and the "What is evaluated" row |
 | 2 | EV-13: an evidence criterion without an approved assurance level keeps the requirement out of READY_FOR_MATCHING, so no run is created; UNKNOWN only as the defence for legacy data | Done | EV-13 (§3.2), application level |
 | 3 | Product type a mandatory structured registry field; black pepper against a cumin requirement gives Product Type FAIL and NOT_ELIGIBLE; update EV-18 | **Done in the engine and the Django integration, merged in PR #165 (merge commit `50006af`, on `main` by 24 Dec 2026).** `product_type_code` on product and requirement (Vishal, PR #159) and the API and Ready gate (Abhishek, PR #160) are on `main`; PR #165 added the engine gate (contract `0.5.0`, rules `v2.2-rules-r3`) and sends both values. Post-merge regression: [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §6. EV-18 is back in the tests at engine and application level. The product and buyer requirement forms ask for the product type (Priyanka, PR #155). Aryan recorded the decision on 24 Dec 2026 (BNCS Q5, CRQ-004). | EV-18 (§3.1), §6 P-03 |
-| 4 | Actual cumin and black pepper ELIGIBLE, INFORMATION_REQUIRED and NOT_ELIGIBLE cases; ELIGIBLE with preference evaluation | INFORMATION_REQUIRED and NOT_ELIGIBLE: done (EV-01 to EV-17, both products). **ELIGIBLE: pending** the attribute dictionary approval, because until then the specification is always UNKNOWN (§2). | §3.1, §6 P-01 |
-| 5 | PASS, FAIL and UNKNOWN cases for each approved attribute | **Pending** the dictionary approval (CFG-06/CFG-11, v1.3-C6) | §6 P-02 |
-| 6 | One immutable run = one requirement version against one supplier-product snapshot; batch runs, separately traceable candidates | **Proposed reading for BNCS to confirm yes or no** (§4) | §4 |
+| 4 | Actual cumin and black pepper ELIGIBLE, INFORMATION_REQUIRED and NOT_ELIGIBLE cases; ELIGIBLE with preference evaluation | INFORMATION_REQUIRED and NOT_ELIGIBLE: done (EV-01 to EV-17, both products). **ELIGIBLE: pending** BNCS activation of the dictionary attributes, because until then the specification is always UNKNOWN (§2). | §3.1, §6 P-01 |
+| 5 | PASS, FAIL and UNKNOWN cases for each approved attribute | **Done in tests with the switch on** for the four conditionally approved non-grade attributes (EV-30). **Live cases pending** BNCS activation (APR-14). Grade is not built: BNCS has not confirmed its standard | EV-30 (§3.3), §6 P-02 |
+| 6 | One immutable run = one requirement version against one supplier-product snapshot; batch runs, separately traceable candidates | **Decided:** BNCS approved this model with binding conditions on 30 Dec 2026 (APR-46) | §4 |
 | 7 | Separate the fixed as-of date from the true execution timestamp | Done | EV-27 (§3.3), §5 |
 | 8 | D-26 through the application endpoint and persistent storage | Done | EV-25 (§3.3), application level |
 | 9 | AC-25 through the integrated application, including the UI | **Pending:** the matching screen against the live API (Priyanka) and the end-to-end UI run (Harish) | §6 P-04 |
 | 10 | Repository PR with the test file, the pack, the head commit SHA, the command and fresh CI output | This document and both test files are in the PR; the head SHA and the CI run of that commit are in the PR description | §7 |
-| 11 | Re-run in the approved CI environment | CI runs both files on PostgreSQL (`ci.yml`: `pytest apps`, `pytest ai_matching/tests`); the local run in §7 is supporting developer evidence only | §7 |
+| 11 | Re-run in the approved CI environment | CI runs both files on PostgreSQL (`ci.yml`: `pytest apps`, `pytest ai_matching/tests`); the latest run is linked in §7. Earlier local runs are supporting developer evidence only ([TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md)) | §7 |
 | 12 | Inter 12-point, black, white and grey | **Re-exported, 23 Dec 2026.** With Inter now installed, the Word file was rebuilt in Inter 12 pt (code in Consolas), black, white and grey only, with repeated table headers. The PDF is saved from it, and its embedded fonts are checked, before resubmission. | n/a |
 
 ## 2. Why no cumin or black pepper candidate is ELIGIBLE yet
 
-The CFG-06/CFG-11 attribute dictionary for cumin seeds and black pepper is not approved (D-29, v1.3-C6), so no specification attribute can be configured. The requirement's specification is therefore free text, and rule 3 gives UNKNOWN (CFG-02). Under v2.2 §9.3 the best possible result is INFORMATION_REQUIRED. This is the approved behaviour, not a defect. The ELIGIBLE path itself is shown by the v2.2 §11 worked example A in its own category (§3.4).
+BNCS **conditionally approved** the CFG-06/CFG-11 attribute dictionary v0.9.2 for cumin seeds and black pepper on 31 December 2026 (APR-14, D-29, [31 Dec record](../governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)). Its four non-grade attributes are built in the engine but **not active**: `MATCHING_DICTIONARY_ENABLED` stays off until BNCS verifies the files and confirms the definitions and evidence mappings. The forms, API and storage for these attributes are also still to be built (NEW-54). Until then, a requirement's specification is free text, and rule 3 gives UNKNOWN (CFG-02). Under v2.2 §9.3 the best possible result is INFORMATION_REQUIRED. This is the approved behaviour, not a defect. The ELIGIBLE path itself is shown by the v2.2 §11 worked example A in its own category (§3.4).
 
 ## 3. Cases
 
@@ -106,13 +106,13 @@ Preferences are not evaluated in any of these cases, because no result is ELIGIB
 | Dispositions (M7) | `apps/matching/tests/test_dispositions_api.py` |
 | Explanations | `test_explanation_states_why_and_has_no_score_or_percentage` |
 
-## 4. Match run granularity (proposed reading for BNCS to confirm)
+## 4. Match run granularity (decided, APR-46)
 
 BNCS directed: "one immutable match run represents one buyer-requirement version against one supplier-product snapshot. A batch may initiate multiple individual runs, but candidate records must remain separately traceable."
 
-**Proposed reading, for BNCS to confirm yes or no:** `MatchRun` is the **batch**: one requirement version against the admitted candidates of one request. Each `MatchResult` is the **immutable individual run** the direction describes: one requirement version × one supplier-product snapshot, with its own input versions (supplier version, product version, the assessment and its version), its own findings and explanation, and its own disposition history. Candidates left out are listed on the batch with a reason. A changed input needs a new batch (v2.2 AC-21).
+**Approved by BNCS with binding conditions on 30 December 2026** (APR-46, [30 Dec record](../governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §3): `MatchRun` is the **batch**: one requirement version against the admitted candidates of one request. Each `MatchResult` is the **immutable individual run** the direction describes: one requirement version × one supplier-product snapshot, with its own input versions (supplier version, product version, the assessment and its version), its own findings and explanation, and its own disposition history. Candidates left out are listed on the batch with a reason. A changed input needs a new batch (v2.2 AC-21).
 
-If BNCS answers **yes**, nothing changes. If **no** (a separate stored run per candidate), the change belongs to the models (Vishal), the API (Abhishek) and the UI (Priyanka); nothing is changed before the answer.
+The conditions are tracked in NEW-50. Each new run stores its contract, rules and dictionary versions, and each result links to the exact supplier and product versions and keeps the evidence state it used (PRs #204, #207 and #214). **Remaining:** Alok demonstrates the model, and Albert records the verification.
 
 ## 5. As-of date and execution timestamp
 
@@ -125,11 +125,11 @@ If BNCS answers **yes**, nothing changes. If **no** (a separate stored run per c
 
 | ID | Item | Waiting on | What changes |
 |---|---|---|---|
-| P-01 | ELIGIBLE cases for cumin seeds and black pepper, with preference evaluation | BNCS approval of the attribute dictionary (D-29, v1.3-C6) | Cases with approved attributes that PASS; preferences are evaluated |
-| P-02 | PASS, FAIL and UNKNOWN cases for each approved attribute | Same as P-01 | One case per outcome per approved attribute |
+| P-01 | ELIGIBLE cases for cumin seeds and black pepper, with preference evaluation | BNCS activation of dictionary v0.9.2 (APR-14; conditionally approved 31 Dec 2026), and the attribute forms, API and storage (NEW-54) | Live cases with active attributes that PASS; preferences are evaluated |
+| P-02 | PASS, FAIL and UNKNOWN cases for each approved attribute | Tests with the switch on: **done** for the four non-grade attributes (EV-30, `DictionaryAttributeTests`). Live cases: same as P-01. Grade waits for BNCS to confirm its standard | One live case per outcome per active attribute |
 | P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | **Done.** Engine and integration (PR #165; fields #159, API and Ready gate #160; form inputs #155); BNCS Q5 recorded by Aryan as CRQ-004 (24 Dec 2026) | EV-18 in the tests (done); the forms let users record it (done) |
 | P-04 | AC-25 through the integrated application, including the UI | Owners: Priyanka (matching screen against the live API) and Harish (end-to-end UI run); `seed_demo` (Vishal, done). Target date to be agreed with Aryan. | The same journey shown through the UI |
-| P-05 | Run granularity | BNCS yes or no on the proposed reading (§4) | Nothing if yes; models, API and UI if no |
+| P-05 | Run granularity | **Decided** (APR-46, 30 Dec 2026; §4). Remaining: Alok's demonstration and Albert's verification (NEW-50) | The verification is recorded |
 | P-06 | Final acceptance run | Engine and integration work for `NEW-50`, `NEW-51`, `NEW-40` and `NEW-54` (off by default) is merged on `main` (`bf73822`, contract `0.8.0`, rules `v2.2-rules-r8`). Latest PostgreSQL CI evidence is recorded in §7 and [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §8 ([CI run 53237169662](https://github.com/aryanghai12/InChi-Pilot-Gateway/actions/runs/53237169662?pr=218), tested SHA `9f0c1bdcbf9b0e87c9573c6edbee596d365f7639`). **Pending:** final-build verification by Harish and the open live/UI cases (`P-01`, `P-02`, `P-04`, plus BNCS activation of APR-14). | §7 updated with the PostgreSQL CI evidence |
 
 ## 7. How to run
@@ -159,7 +159,7 @@ python -m pytest --ds=config.settings apps/matching/tests/test_evaluation_pack_a
 
 ## 8. Limitations
 
-- No cumin or black pepper candidate can be ELIGIBLE until the dictionary is approved (§2).
+- No cumin or black pepper candidate can be ELIGIBLE in a live run until BNCS activates the dictionary attributes (§2).
 - Product type is compared from contract `0.5.0`, and the product and requirement forms ask for it (PR #155).
 - The evidence covers the engine, its API and the Django endpoint with storage; not the UI.
 - These are behaviour checks on small synthetic cases, not an accuracy evaluation; the engine has nothing probabilistic to measure.

@@ -4,9 +4,9 @@
 |---|---|
 | **Purpose** | The "referenced test report" for the Configuration Request v1.3 closure package ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) §1A), for the C7 matching code. |
 | **Runs** | §1–§3: 14 December 2026, PR #130 branch **before merge**. **§4: 16 December 2026, after PR #130 merged:** on `main` at `379b814`, then with the versions finalised (v1.3-C8). **§5: 22 December 2026, integration** on `main` at `6f81990`, after the storage and API merged, then with the last semantic files removed (NEW-29). **§6: 24 December 2026, post-merge regression of contract `0.5.0`** on `main` at `c54f264`, after PR #165 merged (contract O-10). **§7: 25 December 2026, final regression** on `main` at `1311507` and with the follow-up branch `fix/alok-issues-2026-12-25`. |
-| **Versions under test** | Pre-merge and on `main`: rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Finalised: rules `v2.2-rules-r2`, contract `0.4.0`. §6: contract `0.5.0`, rules `v2.2-rules-r3`. §7: contract `0.5.0`, rules `v2.2-rules-r5`. |
-| **Environment** | Local Windows, Python 3.12 virtual environment with `backend/requirements-dev.txt` and `backend/ai_matching/requirements-dev.txt`; Django on SQLite (`USE_SQLITE=True`); `REQUIRE_ENGINE_TESTS=1`. |
-| **Not run** | PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright E2E. |
+| **Versions under test** | Pre-merge and on `main`: rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Finalised: rules `v2.2-rules-r2`, contract `0.4.0`. §6: contract `0.5.0`, rules `v2.2-rules-r3`. §7: contract `0.5.0`, rules `v2.2-rules-r5`. §8: contract `0.8.0`, rules `v2.2-rules-r8`. |
+| **Environment** | §1–§7: local Windows, Python 3.12 virtual environment with `backend/requirements-dev.txt` and `backend/ai_matching/requirements-dev.txt`; Django on SQLite (`USE_SQLITE=True`); `REQUIRE_ENGINE_TESTS=1`. |
+| **Not run** | §1–§7: PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright E2E. §8 adds a PostgreSQL CI run and a local Docker Compose smoke check. |
 
 ## 1. Commands and results
 
