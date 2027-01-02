@@ -196,4 +196,16 @@ By 2 January 2027, the following C7 and integrated changes merged into `main` (`
 | **NEW-40 & NEW-39** (PR merged 1 Jan; API lot scope PR #214): 90-day laboratory report `test_date` validity (day 0–90; future `test_date` invalid/`UNKNOWN`), tested `lot_number` scope, and `MISSING_EVIDENCE` / `EVIDENCE_EXPIRED` / `EVIDENCE_SCOPE_MISMATCH` | `0.7.0` / `v2.2-rules-r7` | `ai_matching/tests/test_eligibility.py`, `test_contract.py::test_lab_report_validity_and_lot_reason_codes_round_trip_through_real_engine`, `test_confirmed_failure_flow.py` |
 | **NEW-54** (PR #212): 4 non-grade v0.9.2 attributes (`spec.product_form`, `spec.packaging_type`, `spec.moisture_content`, `spec.extraneous_matter`), v0.9.2 vocabulary, `PCT_MASS` `0.0–100.0` (1 decimal), grade/unknown refusal, behind `MATCHING_DICTIONARY_ENABLED` (OFF by default; `MatchRun.dictionary_version == ""` when off, `"v0.9.2"` when on) | `0.8.0` / `v2.2-rules-r8` | `ai_matching/tests/test_eligibility.py::DictionaryAttributeTests`, `test_contract.py::test_dictionary_switch_off_by_default_and_stores_version_only_when_on`, `test_requirement_snapshot.py::test_saved_match_run_records_dictionary_version_only_when_switch_is_on` |
 
-Local Docker Compose smoke verification on `main` (`dd20a6a`, 1 Jan 2027) confirmed `db` (PostgreSQL 17 + pgvector), `matching`, `backend`, and `frontend` healthy, `seed_demo` idempotent, and a live `CUMIN_SEEDS` match run executing against `v2.2-rules-r8` (`0` eligible, `2` info required, `3` not eligible, `1` not included). Final Linux/PostgreSQL CI results for this baseline are recorded in the `NEW-42` PR.
+### 8.1 PostgreSQL CI run (2 January 2027)
+
+- **CI run:** [CI run 53237169662](https://github.com/aryanghai12/InChi-Pilot-Gateway/actions/runs/53237169662?pr=218) (`PostgreSQL 17`, `REQUIRE_ENGINE_TESTS=1`)
+- **Tested commit SHA:** `9f0c1bdcbf9b0e87c9573c6edbee596d365f7639` (on `main` `bf73822`)
+- **Backend app suites (`pytest --ds=config.settings apps`):** `602 passed, 376 warnings in 221.91s`
+- **Matching engine tests (`pytest ai_matching/tests`):** `221 passed, 1 warning in 1.20s`
+- **QA cross-stack suites (`test_controls.py`, `test_week4_workflows.py`, `test_week5_matching.py`, `test_week6_regression.py`):** `308 passed, 5 skipped, 203 warnings in 21.73s`
+  - Skips (all pre-existing blocked items in `e2e/backend/test_week4_workflows.py`): `2` at line 438 (`W4-04`, `NEW-45` mandatory assessment evidence applicability); `1` at line 858 (`M4-AC4` `AC-10` immutable submission/history API absent); `1` at line 858 (`M4 v2.2 8.1` assignment/reassessment/archive contracts absent); `1` at line 858 (`M5-AC4` `D-23` reference/criteria-version API absent).
+- **Database model & seed regression (`pytest --ds=config.settings apps/demand/tests`):** `11 passed in 1.61s`
+
+### 8.2 Supporting local Docker Compose smoke check (`dd20a6a`, 1 January 2027)
+
+Separate from the Linux/PostgreSQL CI run above, a local Docker Compose smoke check on `main` at `dd20a6a` (1 Jan 2027) confirmed `db` (PostgreSQL 17 + pgvector), `matching`, `backend`, and `frontend` healthy, `seed_demo` idempotent, and a live `CUMIN_SEEDS` match run executing against `v2.2-rules-r8` (`0` eligible, `2` info required, `3` not eligible, `1` not included). This smoke check does not replace full PostgreSQL CI or UI E2E verification.

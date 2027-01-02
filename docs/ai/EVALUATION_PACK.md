@@ -130,7 +130,7 @@ If BNCS answers **yes**, nothing changes. If **no** (a separate stored run per c
 | P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | **Done.** Engine and integration (PR #165; fields #159, API and Ready gate #160; form inputs #155); BNCS Q5 recorded by Aryan as CRQ-004 (24 Dec 2026) | EV-18 in the tests (done); the forms let users record it (done) |
 | P-04 | AC-25 through the integrated application, including the UI | Owners: Priyanka (matching screen against the live API) and Harish (end-to-end UI run); `seed_demo` (Vishal, done). Target date to be agreed with Aryan. | The same journey shown through the UI |
 | P-05 | Run granularity | BNCS yes or no on the proposed reading (§4) | Nothing if yes; models, API and UI if no |
-| P-06 | Final acceptance run | Engine and integration work for `NEW-50`, `NEW-51`, `NEW-40` and `NEW-54` (off by default) is merged on `main` (`bf73822`, contract `0.8.0`, rules `v2.2-rules-r8`; [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §8). Live *Eligible* cases (P-01, P-02) stay open pending BNCS activation of APR-14. Final CI evidence on this PR's head commit is verified by Harish and returned to BNCS (NEW-42). | §7 updated with the final CI evidence |
+| P-06 | Final acceptance run | Engine and integration work for `NEW-50`, `NEW-51`, `NEW-40` and `NEW-54` (off by default) is merged on `main` (`bf73822`, contract `0.8.0`, rules `v2.2-rules-r8`). Latest PostgreSQL CI evidence is recorded in §7 and [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §8 ([CI run 53237169662](https://github.com/aryanghai12/InChi-Pilot-Gateway/actions/runs/53237169662?pr=218), tested SHA `9f0c1bdcbf9b0e87c9573c6edbee596d365f7639`). **Pending:** final-build verification by Harish and the open live/UI cases (`P-01`, `P-02`, `P-04`, plus BNCS activation of APR-14). | §7 updated with the PostgreSQL CI evidence |
 
 ## 7. How to run
 
@@ -155,7 +155,7 @@ python -m pytest --ds=config.settings apps/matching/tests/test_evaluation_pack_a
 | EV-29 | `test_eligibility.py` (lab report day 0/90/91, future `test_date`, lot mismatch, `MISSING_EVIDENCE`); `test_contract.py::test_lab_report_validity_and_lot_reason_codes_round_trip_through_real_engine` |
 | EV-30 | `test_eligibility.py::DictionaryAttributeTests`; `test_contract.py::test_dictionary_switch_off_by_default_and_stores_version_only_when_on`; `test_requirement_snapshot.py::test_saved_match_run_records_dictionary_version_only_when_switch_is_on` |
 
-**Baseline as of 2 January 2027 (`main` at `bf73822`, contract `0.8.0`, rules `v2.2-rules-r8`):** see [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §8. The acceptance run is the CI run on PostgreSQL of the PR's head commit, recorded with its SHA in the PR description. **Not run by C7:** Playwright UI E2E (P-04).
+**PostgreSQL CI run (2 January 2027, contract `0.8.0`, rules `v2.2-rules-r8`, `REQUIRE_ENGINE_TESTS=1`):** [CI run 53237169662](https://github.com/aryanghai12/InChi-Pilot-Gateway/actions/runs/53237169662?pr=218) on tested SHA `9f0c1bdcbf9b0e87c9573c6edbee596d365f7639` (on `main` `bf73822`) → backend apps `602 passed`; matching engine `221 passed`; QA cross-stack `308 passed, 5 skipped` (all 5 skips are pre-existing blocked items in `e2e/backend/test_week4_workflows.py`; see [TEST_REPORT_v1.3.md](TEST_REPORT_v1.3.md) §8); database regression `11 passed`; frontend, e2e, Ruff, OpenAPI drift, and security checks passed. **Pending:** final-build verification and open live/UI cases (`P-01`, `P-02`, `P-04`).
 
 ## 8. Limitations
 
