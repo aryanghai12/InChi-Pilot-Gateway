@@ -1050,25 +1050,32 @@ class TestReviewerDecision(decisions.DispositionApiBase):
 
 
 @pytest.mark.parametrize(
-    "code,expected",
+    "code,expected,reason_code",
     [
-        ("CUMIN_SEEDS", "ELIGIBLE"),
-        ("BLACK_PEPPER", "NOT_ELIGIBLE"),
-        ("", "NOT_ELIGIBLE"),
-        ("cumin_seeds", "NOT_ELIGIBLE"),
+        pytest.param("CUMIN_SEEDS", "ELIGIBLE", None, id="exact"),
+        pytest.param("", "NOT_ELIGIBLE", "PRODUCT_TYPE_MISSING", id="missing"),
+        pytest.param(
+            "cumin_seeds", "NOT_ELIGIBLE", "PRODUCT_TYPE_MISMATCH", id="invalid"
+        ),
+        pytest.param(
+            "BLACK_PEPPER", "NOT_ELIGIBLE", "PRODUCT_TYPE_MISMATCH", id="mismatched"
+        ),
     ],
 )
-def test_new38_product_type_gate(engine_api, code, expected):
-    payload = match_request_payload(
-        candidates=[candidate_payload(1, product_type_code=code)]
-    )
+def test_new38_product_type_gate(engine_api, code, expected, reason_code):
+    candidate = candidate_payload(1, product_type_code=code)
+    payload = match_request_payload(candidates=[candidate])
     response = engine_api.post("/match", json=payload)
     assert response.status_code == 200, response.text
-    [result] = response.json()["results"]
+    body = response.json()
+    assert body["not_included"] == []
+    [result] = body["results"]
+    assert result["candidate_id"] == candidate["candidate_id"]
     assert result["eligibility_result"] == expected
     [rule] = [r for r in result["mandatory_findings"] if r["rule"] == "PRODUCT_TYPE"]
     assert rule["criterion_key"] == "product_type_code"
     assert rule["outcome"] == ("PASS" if expected == "ELIGIBLE" else "FAIL")
+    assert rule["reason_code"] == reason_code
 
 
 @pytest.mark.parametrize(
