@@ -6,6 +6,38 @@ Only Abhishek Kumar writes in this file. Newest entry first.
 
 <!-- Add new entries directly below this line. -->
 
+## After Week 8 - 19-30 December 2026
+
+_Prepared on 2026-12-30 with an AI coding agent from git log, PRs and session test outputs. Covers post-Week-8 closure work towards the 3 January 2027 handover deadline (D-30)._
+
+**Completed**
+- M6 matching run/retry API and Week 8 report - merged 19 Dec - [PR #148](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/148) (`c4cf5de`), [PR #149](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/149) (`b2ba5a2`).
+- Config/security hardening and handover pack: `NEW-29` & `NEW-06` (`DatabaseCache` shared throttle, `TD-04`) - merged 19 Dec - [PR #150](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/150); C5 [BACKEND_HANDOVER.md](../../backend/BACKEND_HANDOVER.md) - merged 21 Dec - [PR #154](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/154); `ISSUE-017` Compose/env cleanup - merged 23 Dec - [PR #164](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/164).
+- M7 dispositions (`D-06`), `NEW-28` confirmed evidence failure API, and `NEW-19` Ruff/Django 5.2 pin & cleanup - merged 20-25 Dec - [PR #153](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/153), [PR #156](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/156), [PR #192](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/192).
+- Schema/contract alignment PRs: `product_type_code` & evidence `subject_type`/`subject_id` ([PR #160](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/160), 22 Dec); `NEW-37`, `NEW-05` & `NEW-04` (`CFG-12`) ([PR #179](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/179), 25 Dec); `ISSUE-048` (`TD-13`) `X-Engine-Token` client ([PR #180](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/180), 25 Dec); `NEW-34` (`APR-15`) ([PR #183](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/183), 25 Dec); `NEW-47` (`APR-16`) ([PR #188](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/188), 25 Dec).
+- `NEW-46` (`TD-14` gate-breaking Ready edit returns to Draft), `NEW-44` (`CR-05` review gate), and `NEW-49` (`APR-47` `CR-14 == "Yes"` unresolved block + non-blocking `evidence_warnings` within `APR-14` boundary) + OpenAPI & docs update - in review (CI green on GitHub as reported 30 Dec; two 1-line `e2e/` fixtures QA-approved by Harish) - branch `fix/c5-closure-new46-apr47` (`c0fb4df`).
+
+**Meetings, reviews and coordination**
+- Coordinated schema/cutover, confirmed-failure scope, `X-Engine-Token`, `NEW-34`, `NEW-35`, and frontend OpenAPI sync with Vishal (`PR #159`, `PR #182`, `PR #191`), Alok (`PR #181`, `PR #185`), Priyanka (`PR #152`, `PR #155`), Ajendra (`TD-04`/`TD-13`), Harish (`e2e` fixtures), and Aryan (`#184`, `#201`).
+
+**In progress**
+- Landing `fix/c5-closure-new46-apr47` (`NEW-46`, `NEW-44`, `NEW-49`) - coordinating merge order with Aryan (`PR #201`) and Baseline v2.2 `NEW-49` scope confirmation with Adrika.
+
+**Tests and validation**
+- 30 Dec on `fix/c5-closure-new46-apr47` (`c0fb4df`, CI-aligned venv: Python `3.13.5`, Django `5.2.20`, SQLite, `REQUIRE_ENGINE_TESTS=1`): `python manage.py check` -> 0 issues; `makemigrations --check --dry-run` -> no changes; `ruff check .` & `ruff format --check .` -> passed (164 formatted); `ruff check ../e2e` -> passed; `manage.py spectacular --file ../docs/api/openapi.yaml` (PostgreSQL dialect) -> 0 errors, deterministic SHA256.
+- 30 Dec on `c0fb4df`: `pytest --ds=config.settings apps` -> 525 passed, 14 skipped (PostgreSQL-only tests); `pytest --ds=config.settings -rs ../e2e/backend/test_controls.py ../e2e/backend/test_week4_workflows.py ../e2e/backend/test_week5_matching.py ../e2e/backend/test_week6_regression.py` -> 306 passed, 7 skipped; `pytest --ds=config.settings apps/demand/tests` (in `database/`) -> 11 passed.
+- 30 Dec on `c0fb4df`: `pytest ai_matching/tests` -> 206 passed, 1 failed (`NoSemanticModuleTests` `path='providers'` from untracked local `backend/ai_matching/providers/__pycache__`; not in Git).
+
+**Blocked, dependencies and decisions needed**
+- `NEW-50` (`APR-46` write append-only supplier/product versions on edit) - waiting on Vishal's version tables PR - since 2026-12-30 - raised in `PR #201`.
+- Remaining `NEW-49` commodity mandatory-evidence checks, `NEW-40` tested-lot rule, and `ISSUE-046` criteria validation - blocked on BNCS `APR-14` dictionary approval (except any `NEW-40` schema work) - since 2026-12-14 - `ISSUES.md`.
+- `NEW-52` (`APR-20` current inputs/rules check before `ACCEPT_FOR_FOLLOW_UP`) - coordinating material input checks with Alok and message wording with Priyanka - since 2026-12-30 - `PR #201`.
+
+**Next week**
+- Merge `fix/c5-closure-new46-apr47` (reconciling `ISSUES.md` / `BACKEND_HANDOVER.md` with `PR #201` if `#201` lands first) - `NEW-46`, `NEW-44`, `NEW-49`.
+- Implement `NEW-52` in a separate PR once aligned with Alok and Priyanka (`APR-20`).
+- Complete C5 edit-version hooks for `NEW-50` once Vishal's version-tables PR merges (`APR-46`).
+
 ## Week 8 - 14 December-18 December 2026
 
 _Prepared on 2026-12-19 with an AI coding agent from git log, PRs and repository files._
