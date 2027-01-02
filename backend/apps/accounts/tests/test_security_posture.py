@@ -2102,7 +2102,7 @@ class ClosureVerificationSecurityTests(TestCase):
         self.client = APIClient()
 
     def test_sec_38_new44_new49_readiness_complete_review_controls(self):
-        """SEC-TEST-37 (NEW-44, NEW-49, APR-47): complete-review blocks CR-05 blank or unresolved CR-14."""
+        """SEC-TEST-37 (NEW-44, NEW-49, APR-47): complete-review blocks CR-05 blank or CR-14 defects."""
         from apps.readiness.models import AssessmentEvidence, EvidenceCondition
         from apps.registry.models import Product
 
@@ -2131,6 +2131,7 @@ class ClosureVerificationSecurityTests(TestCase):
             evidence_condition=EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
         )
 
+        # Case 1 (NEW-44): Blank CR-05 alone blocks ready_for_matching with field_errors["CR-05"]
         assessment = ReadinessAssessment.objects.create(
             supplier=supplier,
             workflow_state=WorkflowState.UNDER_REVIEW,
@@ -2139,20 +2140,10 @@ class ClosureVerificationSecurityTests(TestCase):
             created_by=self.analyst,
             answers={
                 "CR-05": {"response": ""},
-                "CR-14": {
-                    "response": "Yes",
-                    "assessment_evidence_id": str(other_criterion_ev.id),
-                },
+                "CR-14": {"response": "No"},
             },
         )
         assessment.linked_products.add(product)
-        cr14_ev = AssessmentEvidence.objects.create(
-            assessment=assessment,
-            criterion_id="CR-14",
-            document_name="Lab Report CR-14",
-            evidence_condition=EvidenceCondition.DISCREPANCY,
-        )
-
         complete_url = f"/api/v1/assessments/{assessment.id}/complete-review/"
 
         # Analyst cannot approve readiness
@@ -2169,21 +2160,52 @@ class ClosureVerificationSecurityTests(TestCase):
             status.HTTP_403_FORBIDDEN,
         )
 
-        # Reviewer blocked by CR-05 blank and cross-assessment CR-14 reference
         self.client.force_login(self.reviewer)
         blocked_cr05 = self.client.post(
             complete_url,
             {
                 "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
-                "reviewer_notes": "Attempt with blank CR-05",
+                "reviewer_notes": "Attempt with blank CR-05 only",
             },
             format="json",
         )
         self.assertEqual(blocked_cr05.status_code, status.HTTP_400_BAD_REQUEST)
+        cr05_errors = blocked_cr05.json()["field_errors"]
+        self.assertIn("CR-05", cr05_errors)
+        self.assertNotIn("CR-14", cr05_errors)
         assessment.refresh_from_db()
         self.assertEqual(assessment.workflow_state, WorkflowState.UNDER_REVIEW)
 
-        # Fix CR-05 and point CR-14 to its own evidence, still in DISCREPANCY
+        # Case 2 (NEW-49): CR-05 valid; wrong-criterion CR-14 ref alone blocks with field_errors["CR-14"]
+        assessment.answers = {
+            "CR-05": {"response": "None"},
+            "CR-14": {
+                "response": "Yes",
+                "assessment_evidence_id": str(other_criterion_ev.id),
+            },
+        }
+        assessment.save(update_fields=["answers"])
+
+        blocked_cr14_ref = self.client.post(
+            complete_url,
+            {
+                "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+                "reviewer_notes": "Attempt with unrelated CR-06 evidence reference",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked_cr14_ref.status_code, status.HTTP_400_BAD_REQUEST)
+        cr14_ref_errors = blocked_cr14_ref.json()["field_errors"]
+        self.assertIn("CR-14", cr14_ref_errors)
+        self.assertNotIn("CR-05", cr14_ref_errors)
+
+        # Case 3 (NEW-49): Own CR-14 evidence with unresolved DISCREPANCY blocks with field_errors["CR-14"]
+        cr14_ev = AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-14",
+            document_name="Lab Report CR-14",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
         assessment.answers = {
             "CR-05": {"response": "None"},
             "CR-14": {
@@ -2193,7 +2215,7 @@ class ClosureVerificationSecurityTests(TestCase):
         }
         assessment.save(update_fields=["answers"])
 
-        blocked_cr14 = self.client.post(
+        blocked_cr14_disc = self.client.post(
             complete_url,
             {
                 "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
@@ -2201,7 +2223,10 @@ class ClosureVerificationSecurityTests(TestCase):
             },
             format="json",
         )
-        self.assertEqual(blocked_cr14.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(blocked_cr14_disc.status_code, status.HTTP_400_BAD_REQUEST)
+        cr14_disc_errors = blocked_cr14_disc.json()["field_errors"]
+        self.assertIn("CR-14", cr14_disc_errors)
+        self.assertNotIn("CR-05", cr14_disc_errors)
 
         # Resolve CR-14 discrepancy with mandatory audited reason (Analyst edits evidence)
         self.client.force_login(self.analyst)
@@ -2313,6 +2338,7 @@ class ClosureVerificationSecurityTests(TestCase):
     def test_sec_40_new50_registry_version_tables_immutability_and_audit_policy(self):
         """SEC-TEST-39 (NEW-50, APR-46): SupplierVersion/ProductVersion append-only; auth audit isolation intact."""
         from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.db import DatabaseError, connection, transaction
 
         from apps.accounts.policy import BUSINESS_AUDIT_OBJECT_TYPES
         from apps.registry.models import ProductVersion, SupplierVersion
@@ -2360,6 +2386,34 @@ class ClosureVerificationSecurityTests(TestCase):
             prod_v1.save()
         with self.assertRaises(DjangoValidationError):
             prod_v1.delete()
+
+        # On PostgreSQL (CI / Compose), verify migration 0007 triggers block direct SQL mutations
+        if connection.vendor == "postgresql":
+            statements = (
+                (
+                    "UPDATE registry_supplierversion SET version = 99 WHERE id = %s",
+                    sup_v1.pk,
+                ),
+                (
+                    "DELETE FROM registry_supplierversion WHERE id = %s",
+                    sup_v1.pk,
+                ),
+                (
+                    "UPDATE registry_productversion SET version = 99 WHERE id = %s",
+                    prod_v1.pk,
+                ),
+                (
+                    "DELETE FROM registry_productversion WHERE id = %s",
+                    prod_v1.pk,
+                ),
+            )
+            for sql, row_id in statements:
+                with (
+                    self.assertRaises(DatabaseError),
+                    transaction.atomic(),
+                    connection.cursor() as cursor,
+                ):
+                    cursor.execute(sql, [row_id])
 
         # Verify allowlist includes version models but never exposes security events
         self.assertIn("supplierversion", BUSINESS_AUDIT_OBJECT_TYPES)

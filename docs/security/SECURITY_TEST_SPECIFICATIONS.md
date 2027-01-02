@@ -6,7 +6,7 @@
 | **Co-Author & Automation Lead** | Harish Pal (QA and Test Automation Engineer) |
 | **Enforcement & Implementation** | Abhishek Kumar (Backend), Vishal Chauhan (Database), Alok Tiwari (AI) |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §12, §14.3; [`../../AGENTS.md`](../../AGENTS.md) §C2, §C8 |
-| **Status** | Close-out Handover Baseline (Covers `test_sec_01`–`test_sec_42`, `PR109ReviewFollowUpTests`, `Week7RetestAndHardeningTests`, and `ClosureVerificationSecurityTests`; updated 2 Jan 2027 on `main` `e9d42ac`) |
+| **Status** | Close-out Handover Baseline (Covers `test_sec_01`–`test_sec_42`, `PR109ReviewFollowUpTests`, `Week7RetestAndHardeningTests`, and `ClosureVerificationSecurityTests`; updated 2 Jan 2027 on `main` `b1220f8`) |
 
 ---
 
@@ -62,9 +62,9 @@ This specification aligns the automated negative test suite with:
 | **SEC-TEST-34** | `ISSUE-022/023`, `024`, `028`, `NEW-02/07` | Frontend Security Closures | `next.config.ts`, `login/`, `(workspace)/layout.tsx` | T-SP-01 | Zero `FALLBACK_DEMO_USER` / `middleware.ts` / forbidden `"Verified"` strings; `sanitizeNextUrl` and CSP + COOP active (`test_sec_35`) | Ajendra / Priyanka |
 | **SEC-TEST-35** | `ISSUE-032`, `TD-03` | Backup & Restore Proof | `database/docs/backup-recovery.md`, `test-evidence.md` | T-TM-02 | Isolated `pg_restore --exit-on-error` and trigger checks documented cleanly (`test_sec_36`) | Vishal / Ajendra |
 | **SEC-TEST-36** | PR #110, `ISSUE-048`, `O-3` | Audit & Engine Policy | `accounts/policy.py`, `docs/ai/MATCHING_CONTRACT.md` | T-EP-02 | Confirms `AUDIT_FULL_VISIBILITY_ROLES` hides `user`/`access_control`/`login` (`404`) from non-admins & `O-3` (`X-Engine-Token`) tracked (`test_sec_37`) | Ajendra / Abhishek |
-| **SEC-TEST-37** | `NEW-44`, `NEW-49`, `APR-47` | Readiness Complete-Review Controls | `POST /api/v1/assessments/{id}/complete-review/` | T-TM-04 | Refuses `ready_for_matching` when CR-05 is blank, CR-14 cites wrong criterion/assessment, or CR-14 discrepancy is unresolved; allows after audited resolution (`test_sec_38`) | Ajendra / Abhishek |
+| **SEC-TEST-37** | `NEW-44`, `NEW-49`, `APR-47` | Readiness Complete-Review Controls | `POST /api/v1/assessments/{id}/complete-review/` | T-TM-04 | Separately tests and asserts `field_errors` when refusing `ready_for_matching`: blank `CR-05` alone (`"CR-05" in field_errors`, `"CR-14" not in field_errors`), out-of-scope/wrong-criterion `CR-14` document (`"CR-14" in field_errors`, `"CR-05" not in field_errors`), and unresolved `CR-14` `DISCREPANCY`; allows after audited resolution (`test_sec_38`) | Ajendra / Abhishek |
 | **SEC-TEST-38** | `NEW-46`, `TD-14` | Ready-Edit Demotion | `PATCH /api/v1/requirements/{id}/` | T-TM-04 | Gate-breaking edit saves as Draft, bumps version, logs `AuditEvent`, blocks PATCH status injection and blocks match runs until `mark-ready/` (`test_sec_39`) | Ajendra / Abhishek |
-| **SEC-TEST-39** | `NEW-50`, `APR-46` | Immutable Registry Versions & Policy | `SupplierVersion`, `ProductVersion`, `accounts/policy.py` | T-TM-02 | Create/update writes append-only snapshots; `.save()` updates & `.delete()` rejected; audit allowlist excludes `user`/`login`/`access_control` (`test_sec_40`) | Vishal / Ajendra |
+| **SEC-TEST-39** | `NEW-50`, `APR-46` | Immutable Registry Versions & Policy | `SupplierVersion`, `ProductVersion`, `accounts/policy.py` | T-TM-02 | Create/update writes append-only snapshots; `.save()` updates & `.delete()` rejected (ORM on SQLite/Postgres + SQL `UPDATE`/`DELETE` `DatabaseError` trigger checks on `registry_supplierversion`/`registry_productversion` when `connection.vendor == "postgresql"`); audit allowlist excludes `user`/`login`/`access_control` (`test_sec_40`) | Vishal / Ajendra |
 | **SEC-TEST-40** | `NEW-52`, `NEW-54`, `APR-14` | Stale-Accept Block & Dictionary Switch | `POST /api/v1/matching/dispositions/`, `ai_matching/core/config.py` | T-TM-03 | `ACCEPT_FOR_FOLLOW_UP` refused (`400`) after candidate mutation while `HOLD` allowed (`201`); `MATCHING_DICTIONARY_ENABLED` stays `False` by default (`test_sec_41`) | Abhishek / Alok / Ajendra |
 | **SEC-TEST-41** | `NEW-40`, `APR-43`, `APR-48` | Lab Date & Confirmed Lot Lock | `POST`/`PATCH /api/v1/evidence/`, `/confirm-failure/` | T-TM-04 | Future `test_date` rejected (`400`); non-Reviewer `confirm-failure/` refused (`403`); confirmed `lot_number` locked against mutation (`400`) (`test_sec_42`) | Abhishek / Vishal / Ajendra |
 
@@ -128,7 +128,7 @@ apps/accounts/tests/test_security_posture.py::SecurityPostureTests::test_sec_01.
 apps/accounts/tests/test_security_posture.py::PR109ReviewFollowUpTests::* (16 tests, 5 subtests) PASSED
 apps/accounts/tests/test_security_posture.py::Week7RetestAndHardeningTests::test_sec_34..test_sec_37b (5 tests) PASSED
 apps/accounts/tests/test_security_posture.py::ClosureVerificationSecurityTests::test_sec_38..test_sec_42 (5 tests) PASSED
-67 passed, 5 subtests passed (repository checkout, SQLite; re-run 2 Jan 2027 on `main` `e9d42ac` + close-out branch)
+67 passed, 5 subtests passed (repository checkout, SQLite; re-run 2 Jan 2027 on `main` `b1220f8` + close-out branch)
 ```
 
 **Week 8 re-run (16 Dec 2026, `main` `379b814`):** `62 passed, 5 subtests passed`. **Close-out re-run (2 Jan 2027, `main` `e9d42ac` + `ClosureVerificationSecurityTests`):** `67 passed, 5 subtests passed` (repository checkout, SQLite).
