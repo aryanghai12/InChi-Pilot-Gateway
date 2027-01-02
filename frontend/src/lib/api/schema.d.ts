@@ -2295,7 +2295,7 @@ export interface components {
             readonly mandatory_status: components["schemas"]["MandatoryStatusEnum"];
             readonly message: string;
         };
-        /** @description Products per current readiness outcome: each product counts once, by its latest Review Complete assessment. Products of archived suppliers are excluded. Categorical counts only; no percentage or score. */
+        /** @description Products per current readiness outcome: each product counts once, by its latest Review Complete assessment. Products of archived suppliers and archived products are excluded. Categorical counts only; no percentage or score. */
         ReadinessOutcomeCounts: {
             /** @description Count of 'Ready for matching'. */
             ready_for_matching: number;
@@ -2311,7 +2311,7 @@ export interface components {
          * @enum {string}
          */
         ReadinessOutcomeEnum: "ready_for_matching" | "information_required" | "not_currently_eligible";
-        /** @description History, not current status: earlier Review Complete assessments per outcome, counted once per product and review. Each product's latest review is left out (it is in readiness_outcomes), and so are products of archived suppliers. Show it in a separate, labelled section and never add it to readiness_outcomes. */
+        /** @description History, not current status: earlier Review Complete assessments per outcome, counted once per product and review. Each product's latest review is left out (it is in readiness_outcomes), and so are archived products and products of archived suppliers. Show it in a separate, labelled section and never add it to readiness_outcomes. */
         ReadinessOutcomeHistoryCounts: {
             /** @description Count of 'Ready for matching'. */
             ready_for_matching: number;
