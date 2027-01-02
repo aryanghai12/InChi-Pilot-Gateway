@@ -6,6 +6,36 @@ Only Aryan Ghai writes in this file. Newest report first.
 
 <!-- Add new reports directly below this line. -->
 
+## After Week 8 - 26 December 2026-2 January 2027
+
+_BNCS allowed completion and handover until 3 January 2027 (D-30). This report follows the one for 21 to 25 December._
+
+**Completed**
+- Recorded the BNCS response of 30 December and updated the registers, acceptance criteria and handover documents - merged 30 Dec - evidence: PR #201, [record](../governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md).
+- Recorded the BNCS final direction of 31 December - merged 31 Dec - evidence: PR #208, [record](../governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md).
+- Corrected stale statements in Alok's evaluation documents on the PR branch - merged 2 Jan - evidence: PR #218, commit `201ab2c`.
+- Audited the whole repository, fixed what was wrong on the screens and in the criteria checks, and built the storage, API and forms of the dictionary attributes, switched off - in review - evidence: PR #220, [audit](../governance/AUDIT_2027-01-02.md).
+- Updated the [status list](../governance/handover-index.md), [runbook](../governance/demo-runbook.md), [limitations](../governance/known-limitations.md), [final report](../governance/final-report.md), registers and [ISSUES.md](../../ISSUES.md). Closed 8 issues. Wrote [drafts of the product documents](../product/README.md) for Adrika to confirm - in review - evidence: PR #220.
+
+**Meetings, reviews and coordination**
+- Approved PRs #195 to #200 (26 Dec), #205 (30 Dec), #202 and #209 (31 Dec), #211 and #213 (1 Jan), #216 and #217 (2 Jan). Changes were requested on #216 before approval - evidence: GitHub review history.
+
+**In progress**
+- One handover to BNCS - NEW-53 - the final commit, the regression on it, the demonstration, UAT and the signed statements are missing.
+
+**Tests and validation**
+- 2 Jan, code of PR #220, PostgreSQL 17: backend apps -> 627 passed, 2 failed (only with a fast test password hasher; the same file passes with the project settings); engine -> 221 passed; QA suites -> 308 passed, 5 skipped; Vitest -> 123 passed; typecheck, lint, Ruff -> clean.
+- Playwright -> 53 regular tests passed on native services; 6 seeded tests passed on Docker Compose.
+- Docker Compose, both products through the API, with denied access, engine failure and retry -> passed.
+- Not run: a walkthrough by hand, UAT, and the regression on a final commit.
+
+**Blocked, dependencies and decisions needed**
+- Activation of the attribute dictionary - waiting on BNCS - since 2026-12-31 - APR-14. No live Eligible result before that.
+- Weekly reports: Adrika Weeks 5 to 8 - NEW-08.
+
+**Next week**
+- Merge PRs #219 and #220 after review, name the final commit and send the handover by 3 January - NEW-53.
+
 ## After Week 8 - 21-25 December 2026
 
 _The approved programme ended on 18 December. This report covers the closure work after it. An extension is requested, not confirmed (D-30)._

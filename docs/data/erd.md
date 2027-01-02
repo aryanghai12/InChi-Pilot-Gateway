@@ -51,6 +51,7 @@ erDiagram
         varchar product_category
         varchar product_type_code
         varchar translation_status
+        jsonb declared_attributes
         int version
     }
     registry_supplierversion {

@@ -30,7 +30,7 @@
 
 ## 2. Why no cumin or black pepper candidate is ELIGIBLE yet
 
-BNCS **conditionally approved** the CFG-06/CFG-11 attribute dictionary v0.9.2 for cumin seeds and black pepper on 31 December 2026 (APR-14, D-29, [31 Dec record](../governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)). Its four non-grade attributes are built in the engine but **not active**: `MATCHING_DICTIONARY_ENABLED` stays off until BNCS verifies the files and confirms the definitions and evidence mappings. The forms, API and storage for these attributes are also still to be built (NEW-54). Until then, a requirement's specification is free text, and rule 3 gives UNKNOWN (CFG-02). Under v2.2 §9.3 the best possible result is INFORMATION_REQUIRED. This is the approved behaviour, not a defect. The ELIGIBLE path itself is shown by the v2.2 §11 worked example A in its own category (§3.4).
+BNCS **conditionally approved** the CFG-06/CFG-11 attribute dictionary v0.9.2 for cumin seeds and black pepper on 31 December 2026 (APR-14, D-29, [31 Dec record](../governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)). Its four non-grade attributes are built in the engine but **not active**: `MATCHING_DICTIONARY_ENABLED` stays off until BNCS verifies the files and confirms the definitions and evidence mappings. The forms, API and storage for these attributes are in PR #220, also switched off (NEW-54). Until activation, a requirement's specification is free text, and rule 3 gives UNKNOWN (CFG-02). Under v2.2 §9.3 the best possible result is INFORMATION_REQUIRED. This is the approved behaviour, not a defect. The ELIGIBLE path itself is shown by the v2.2 §11 worked example A in its own category (§3.4).
 
 ## 3. Cases
 
@@ -125,7 +125,7 @@ The conditions are tracked in NEW-50. Each new run stores its contract, rules an
 
 | ID | Item | Waiting on | What changes |
 |---|---|---|---|
-| P-01 | ELIGIBLE cases for cumin seeds and black pepper, with preference evaluation | BNCS activation of dictionary v0.9.2 (APR-14; conditionally approved 31 Dec 2026), and the attribute forms, API and storage (NEW-54) | Live cases with active attributes that PASS; preferences are evaluated |
+| P-01 | ELIGIBLE cases for cumin seeds and black pepper, with preference evaluation | BNCS activation of dictionary v0.9.2 (APR-14; conditionally approved 31 Dec 2026). The attribute forms, API and storage are in PR #220 (NEW-54) | Live cases with active attributes that PASS; preferences are evaluated |
 | P-02 | PASS, FAIL and UNKNOWN cases for each approved attribute | Tests with the switch on: **done** for the four non-grade attributes (EV-30, `DictionaryAttributeTests`). Live cases: same as P-01. Grade waits for BNCS to confirm its standard | One live case per outcome per active attribute |
 | P-03 | Product type (EV-18: Product Type FAIL, NOT_ELIGIBLE) | **Done.** Engine and integration (PR #165; fields #159, API and Ready gate #160; form inputs #155); BNCS Q5 recorded by Aryan as CRQ-004 (24 Dec 2026) | EV-18 in the tests (done); the forms let users record it (done) |
 | P-04 | AC-25 through the integrated application, including the UI | Owners: Priyanka (matching screen against the live API) and Harish (end-to-end UI run); `seed_demo` (Vishal, done). Target date to be agreed with Aryan. | The same journey shown through the UI |

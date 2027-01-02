@@ -1,5 +1,7 @@
 # Defect process and register
 
+> **Current open issues are in [ISSUES.md](../../ISSUES.md).** The preference defect of 1 January 2027 is NEW-55: fixed in PR #220, retest by Harish pending. The register below is history.
+
 > **December 3 baseline.** These results describe the earlier implementation. See the [current retest](retest-2026-12-11.md) for results on merged main.
 
 ## Week 5-6 findings (3 December 2026)

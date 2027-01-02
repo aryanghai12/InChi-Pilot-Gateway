@@ -39,7 +39,7 @@ Check that the file can be read:
 docker compose exec -T db pg_restore --list < "$backup" | grep -c "TABLE DATA"
 ```
 
-This prints the number of tables in the backup, currently `24`. An error or `0` means the backup is not usable.
+This prints the number of tables in the backup, currently `26`. An error or `0` means the backup is not usable.
 
 On macOS and Linux, `umask 077` makes the file readable only by you. On Windows it has no effect, and the file is protected by the permissions of your user folder.
 
@@ -81,7 +81,7 @@ SQL
 
 If you have just made the backup, run it again with `-d "$POSTGRES_DB"` in place of `-d inchi_restored`. The numbers must be the same. For an older backup, check that they are what you expect for that date.
 
-**Protection of the history.** Audit events and requirement versions must still refuse changes:
+**Protection of the history.** Audit events, versions, match runs and results must still refuse changes:
 
 ```bash
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d inchi_restored' <<'SQL'
@@ -92,7 +92,7 @@ UPDATE demand_buyerrequirementversion SET id = id;
 SQL
 ```
 
-You should see two triggers, `trg_audit_event_immutability` and `trg_requirement_version_immutability`, both with `O` (on), and then an error containing `prohibited` for each `UPDATE`. `UPDATE 0` means that the table is empty, so there was nothing to refuse.
+You should see six triggers, all with `O` (on): on the audit events, the requirement, supplier and product versions, the match runs and the match results, and then an error containing `prohibited` for each `UPDATE`. `UPDATE 0` means that the table is empty, so there was nothing to refuse.
 
 **Do not continue if any of these checks is wrong.**
 
