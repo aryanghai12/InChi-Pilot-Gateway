@@ -4,7 +4,7 @@
 |---|---|
 | **For** | Mohan Das, BNCS Product Authority and Programme Sponsor |
 | **Prepared by** | Aryan Ghai, Technical Project Coordinator |
-| **Date** | 2 January 2027, code of PR #220 |
+| **Date** | 2 January 2027, code of PR #224 |
 | **State** | **Interim.** The final version goes into the handover by 3 January 2027. |
 
 ## Summary
@@ -42,14 +42,14 @@ The full lists are in the [known limitations](known-limitations.md), [ISSUES.md]
 
 | Check | Result |
 |---|---|
-| Backend | 629 passed |
+| Backend | 641 passed |
 | Matching engine | 221 passed |
 | QA suites across components | 308 passed, 5 skipped |
 | Frontend | 123 passed; type check and lint clean |
 | Browser tests | 53 regular and 6 seeded passed |
 | Docker Compose, all four services | Started healthy; the full journey passed |
 
-These results are for the code of PR #220, with PostgreSQL 17. Details are in the [audit](AUDIT_2027-01-02.md). They have to be repeated on the final commit. BNCS does not accept automated results as acceptance evidence by themselves.
+These results are for the code of PR #224, with PostgreSQL 17. The Compose and frontend results are from the code of PR #220. Details are in the [audit](AUDIT_2027-01-02.md). They have to be repeated on the final commit. BNCS does not accept automated results as acceptance evidence by themselves.
 
 ## Gates
 
