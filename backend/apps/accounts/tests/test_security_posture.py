@@ -2068,3 +2068,580 @@ class Week7RetestAndHardeningTests(TestCase):
         )
         self.assertIn("O-3", contract)
         self.assertIn("X-Engine-Token", contract)
+
+
+class ClosureVerificationSecurityTests(TestCase):
+    """
+    Close-out security retests for NEW-44, NEW-46, NEW-49, NEW-50, NEW-52, NEW-54,
+    and NEW-40 / APR-43 lot/test-date controls on main. All fixtures are synthetic.
+    """
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_user(
+            email="closure-admin@bncs.local",
+            password="AdminPassword123!",
+            role=Role.PLATFORM_ADMIN,
+            is_staff=True,
+            is_verified=True,
+        )
+        cls.analyst = User.objects.create_user(
+            email="closure-analyst@bncs.local",
+            password="AnalystPassword123!",
+            role=Role.COMMERCIAL_ANALYST,
+            is_verified=True,
+        )
+        cls.reviewer = User.objects.create_user(
+            email="closure-reviewer@bncs.local",
+            password="ReviewerPassword123!",
+            role=Role.REVIEWER,
+            is_verified=True,
+        )
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+
+    def test_sec_38_new44_new49_readiness_complete_review_controls(self):
+        """SEC-TEST-37 (NEW-44, NEW-49, APR-47): complete-review blocks CR-05 blank or CR-14 defects."""
+        from apps.readiness.models import AssessmentEvidence, EvidenceCondition
+        from apps.registry.models import Product
+
+        supplier = Supplier.objects.create(
+            legal_name="APR-47 Security Supplier",
+            country_of_registration="IN",
+            supplier_type="manufacturer",
+            created_by=self.analyst,
+        )
+        product = Product.objects.create(
+            supplier=supplier,
+            product_name="Organic Cumin Lot A",
+            product_category="AGRICULTURE_FOOD",
+            product_type_code="CUMIN_SEEDS",
+            created_by=self.analyst,
+        )
+        cr06_ev_assessment = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.DRAFT,
+            created_by=self.analyst,
+        )
+        other_criterion_ev = AssessmentEvidence.objects.create(
+            assessment=cr06_ev_assessment,
+            criterion_id="CR-06",
+            document_name="Unrelated CR-06 Doc",
+            evidence_condition=EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+        )
+
+        # Case 1 (NEW-44): Blank CR-05 alone blocks ready_for_matching with field_errors["CR-05"]
+        assessment = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.UNDER_REVIEW,
+            submitted_by=self.analyst,
+            reviewer=self.reviewer,
+            created_by=self.analyst,
+            answers={
+                "CR-05": {"response": ""},
+                "CR-14": {"response": "No"},
+            },
+        )
+        assessment.linked_products.add(product)
+        complete_url = f"/api/v1/assessments/{assessment.id}/complete-review/"
+
+        # Analyst cannot approve readiness
+        self.client.force_login(self.analyst)
+        self.assertEqual(
+            self.client.post(
+                complete_url,
+                {
+                    "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+                    "reviewer_notes": "Analyst attempt",
+                },
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        self.client.force_login(self.reviewer)
+        blocked_cr05 = self.client.post(
+            complete_url,
+            {
+                "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+                "reviewer_notes": "Attempt with blank CR-05 only",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked_cr05.status_code, status.HTTP_400_BAD_REQUEST)
+        cr05_errors = blocked_cr05.json()["field_errors"]
+        self.assertIn("CR-05", cr05_errors)
+        self.assertNotIn("CR-14", cr05_errors)
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.workflow_state, WorkflowState.UNDER_REVIEW)
+
+        # Case 2 (NEW-49): CR-05 valid; wrong-criterion CR-14 ref alone blocks with field_errors["CR-14"]
+        assessment.answers = {
+            "CR-05": {"response": "None"},
+            "CR-14": {
+                "response": "Yes",
+                "assessment_evidence_id": str(other_criterion_ev.id),
+            },
+        }
+        assessment.save(update_fields=["answers"])
+
+        blocked_cr14_ref = self.client.post(
+            complete_url,
+            {
+                "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+                "reviewer_notes": "Attempt with unrelated CR-06 evidence reference",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked_cr14_ref.status_code, status.HTTP_400_BAD_REQUEST)
+        cr14_ref_errors = blocked_cr14_ref.json()["field_errors"]
+        self.assertIn("CR-14", cr14_ref_errors)
+        self.assertNotIn("CR-05", cr14_ref_errors)
+
+        # Case 3 (NEW-49): Own CR-14 evidence with unresolved DISCREPANCY blocks with field_errors["CR-14"]
+        cr14_ev = AssessmentEvidence.objects.create(
+            assessment=assessment,
+            criterion_id="CR-14",
+            document_name="Lab Report CR-14",
+            evidence_condition=EvidenceCondition.DISCREPANCY,
+        )
+        assessment.answers = {
+            "CR-05": {"response": "None"},
+            "CR-14": {
+                "response": "Yes",
+                "assessment_evidence_id": str(cr14_ev.id),
+            },
+        }
+        assessment.save(update_fields=["answers"])
+
+        blocked_cr14_disc = self.client.post(
+            complete_url,
+            {
+                "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+                "reviewer_notes": "Attempt with unresolved CR-14 discrepancy",
+            },
+            format="json",
+        )
+        self.assertEqual(blocked_cr14_disc.status_code, status.HTTP_400_BAD_REQUEST)
+        cr14_disc_errors = blocked_cr14_disc.json()["field_errors"]
+        self.assertIn("CR-14", cr14_disc_errors)
+        self.assertNotIn("CR-05", cr14_disc_errors)
+
+        # Resolve CR-14 discrepancy with mandatory audited reason (Analyst edits evidence)
+        self.client.force_login(self.analyst)
+        resolved = self.client.patch(
+            f"/api/v1/assessment-evidence/{cr14_ev.id}/",
+            {
+                "evidence_condition": EvidenceCondition.OFFICIAL_SOURCE_CHECKED,
+                "change_reason": "Clarified certificate scope during APR-47 security test.",
+            },
+            format="json",
+        )
+        self.assertEqual(resolved.status_code, status.HTTP_200_OK)
+
+        # Now independent Reviewer can mark Ready for Matching
+        self.client.force_login(self.reviewer)
+        ok_resp = self.client.post(
+            complete_url,
+            {
+                "readiness_outcome": ReadinessOutcome.READY_FOR_MATCHING,
+                "reviewer_notes": "CR-05 and CR-14 verified.",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_resp.status_code, status.HTTP_200_OK, ok_resp.content)
+        assessment.refresh_from_db()
+        self.assertEqual(
+            assessment.readiness_outcome, ReadinessOutcome.READY_FOR_MATCHING
+        )
+
+    def test_sec_39_new46_gate_breaking_ready_edit_returns_to_draft_and_audits(self):
+        """SEC-TEST-38 (NEW-46): gate-breaking Ready edit saves as Draft, bumps version, audits, blocks match."""
+        from apps.demand.models import (
+            BuyerRequirement,
+            BuyerRequirementVersion,
+            RequirementStatus,
+        )
+
+        req = BuyerRequirement.objects.create(
+            buyer_organisation_name="BNCS Closure Buyer",
+            requirement_title="Cumin Requirement NEW-46",
+            product_category="AGRICULTURE_FOOD",
+            product_type_code="CUMIN_SEEDS",
+            quantity_value=10,
+            quantity_unit="METRIC_TONNE",
+            target_market="CN",
+            delivery_location="Shanghai Port",
+            product_specifications="Whole dried cumin seeds.",
+            requirement_status=RequirementStatus.READY_FOR_MATCHING,
+            created_by=self.analyst,
+            owner=self.analyst,
+        )
+        BuyerRequirementVersion.record(req)
+        req_url = f"/api/v1/requirements/{req.id}/"
+
+        # Non-analysts cannot mutate requirement
+        self.client.force_login(self.reviewer)
+        self.assertEqual(
+            self.client.patch(
+                req_url, {"delivery_location": ""}, format="json"
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Direct PATCH status injection still rejected
+        self.client.force_login(self.analyst)
+        inject_resp = self.client.patch(
+            req_url,
+            {"requirement_status": RequirementStatus.CLOSED, "version": req.version},
+            format="json",
+        )
+        self.assertEqual(inject_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Gate-breaking material edit saves and demotes to Draft atomically
+        patch_resp = self.client.patch(
+            req_url,
+            {"delivery_location": "", "version": req.version},
+            format="json",
+        )
+        self.assertEqual(patch_resp.status_code, status.HTTP_200_OK, patch_resp.content)
+        req.refresh_from_db()
+        self.assertEqual(req.requirement_status, RequirementStatus.DRAFT)
+        self.assertEqual(req.delivery_location, "")
+        self.assertEqual(req.version, 2)
+        self.assertTrue(
+            BuyerRequirementVersion.objects.filter(requirement=req, version=2).exists()
+        )
+        event = AuditEvent.objects.filter(
+            object_type="buyerrequirement",
+            object_id=str(req.id),
+            action="update",
+        ).first()
+        self.assertIsNotNone(event)
+        self.assertEqual(
+            event.changes.get("requirement_status"),
+            {
+                "before": RequirementStatus.READY_FOR_MATCHING,
+                "after": RequirementStatus.DRAFT,
+            },
+        )
+
+        # Demoted Draft requirement is blocked from starting a match run
+        match_resp = self.client.post(
+            "/api/v1/matching/runs/",
+            {"requirement_id": str(req.id)},
+            format="json",
+        )
+        self.assertEqual(match_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_sec_40_new50_registry_version_tables_immutability_and_audit_policy(self):
+        """SEC-TEST-39 (NEW-50, APR-46): SupplierVersion/ProductVersion append-only; auth audit isolation intact."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.db import DatabaseError, connection, transaction
+
+        from apps.accounts.policy import BUSINESS_AUDIT_OBJECT_TYPES
+        from apps.registry.models import ProductVersion, SupplierVersion
+
+        self.client.force_login(self.analyst)
+        sup_resp = self.client.post(
+            "/api/v1/suppliers/",
+            {
+                "legal_name": "Versioned Security Supplier",
+                "country_of_registration": "IN",
+                "supplier_type": "manufacturer",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            sup_resp.status_code, status.HTTP_201_CREATED, sup_resp.content
+        )
+        sup_id = sup_resp.json()["id"]
+
+        prod_resp = self.client.post(
+            "/api/v1/products/",
+            {
+                "supplier": sup_id,
+                "product_name": "Versioned Pepper",
+                "product_category": "AGRICULTURE_FOOD",
+                "product_type_code": "BLACK_PEPPER",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            prod_resp.status_code, status.HTTP_201_CREATED, prod_resp.content
+        )
+        prod_id = prod_resp.json()["id"]
+
+        sup_v1 = SupplierVersion.objects.get(supplier_id=sup_id, version=1)
+        prod_v1 = ProductVersion.objects.get(product_id=prod_id, version=1)
+
+        with self.assertRaises(DjangoValidationError):
+            sup_v1.content = {"tampered": True}
+            sup_v1.save()
+        with self.assertRaises(DjangoValidationError):
+            sup_v1.delete()
+        with self.assertRaises(DjangoValidationError):
+            prod_v1.content = {"tampered": True}
+            prod_v1.save()
+        with self.assertRaises(DjangoValidationError):
+            prod_v1.delete()
+
+        # On PostgreSQL (CI / Compose), verify migration 0007 triggers block direct SQL mutations
+        if connection.vendor == "postgresql":
+            statements = (
+                (
+                    "UPDATE registry_supplierversion SET version = 99 WHERE id = %s",
+                    sup_v1.pk,
+                ),
+                (
+                    "DELETE FROM registry_supplierversion WHERE id = %s",
+                    sup_v1.pk,
+                ),
+                (
+                    "UPDATE registry_productversion SET version = 99 WHERE id = %s",
+                    prod_v1.pk,
+                ),
+                (
+                    "DELETE FROM registry_productversion WHERE id = %s",
+                    prod_v1.pk,
+                ),
+            )
+            for sql, row_id in statements:
+                with (
+                    self.assertRaises(DatabaseError),
+                    transaction.atomic(),
+                    connection.cursor() as cursor,
+                ):
+                    cursor.execute(sql, [row_id])
+
+        # Verify allowlist includes version models but never exposes security events
+        self.assertIn("supplierversion", BUSINESS_AUDIT_OBJECT_TYPES)
+        self.assertIn("productversion", BUSINESS_AUDIT_OBJECT_TYPES)
+        for hidden in ("user", "login", "access_control"):
+            self.assertNotIn(hidden, BUSINESS_AUDIT_OBJECT_TYPES)
+
+    def test_sec_41_new52_new54_stale_accept_blocked_and_dictionary_disabled(self):
+        """SEC-TEST-40 (NEW-52, NEW-54, APR-14): stale ACCEPT rejected; dictionary v0.9.2 stays disabled by default."""
+        import os
+        from unittest.mock import patch
+
+        from django.utils import timezone
+
+        from ai_matching.core.config import dictionary_attributes_enabled
+        from apps.demand.models import BuyerRequirement, RequirementStatus
+        from apps.matching.models import MatchDisposition, MatchResult, MatchRun
+        from apps.matching.schemas.matching_request import (
+            CONTRACT_VERSION,
+            RULES_VERSION,
+        )
+        from apps.matching.services.supplier_selector import (
+            SUPPLIER_STATUS_MAPPING_VERSION,
+        )
+        from apps.registry.models import (
+            Product,
+            ProductVersion,
+            SupplierStatus,
+            SupplierVersion,
+        )
+
+        # NEW-54 / APR-14: dictionary attributes stay OFF by default until BNCS activates
+        with patch.dict("os.environ", {}, clear=False):
+            os.environ.pop("MATCHING_DICTIONARY_ENABLED", None)
+            self.assertFalse(dictionary_attributes_enabled())
+
+        supplier = Supplier.objects.create(
+            legal_name="Stale Check Supplier",
+            country_of_registration="IN",
+            supplier_type="manufacturer",
+            record_status=SupplierStatus.COMPLETE,
+            created_by=self.analyst,
+        )
+        SupplierVersion.record(supplier)
+        product = Product.objects.create(
+            supplier=supplier,
+            product_name="Stale Check Cumin",
+            product_category="AGRICULTURE_FOOD",
+            product_type_code="CUMIN_SEEDS",
+            created_by=self.analyst,
+        )
+        ProductVersion.record(product)
+        assessment = ReadinessAssessment.objects.create(
+            supplier=supplier,
+            workflow_state=WorkflowState.REVIEW_COMPLETE,
+            readiness_outcome=ReadinessOutcome.READY_FOR_MATCHING,
+            submitted_by=self.analyst,
+            reviewer=self.reviewer,
+            created_by=self.analyst,
+        )
+        assessment.linked_products.add(product)
+        req = BuyerRequirement.objects.create(
+            buyer_organisation_name="Stale Check Buyer",
+            requirement_title="Stale Check Requirement",
+            product_category="AGRICULTURE_FOOD",
+            product_type_code="CUMIN_SEEDS",
+            quantity_value=5,
+            quantity_unit="METRIC_TONNE",
+            target_market="CN",
+            delivery_location="Ningbo",
+            product_specifications="Cleaned seeds",
+            requirement_status=RequirementStatus.READY_FOR_MATCHING,
+            created_by=self.analyst,
+        )
+        now = timezone.now()
+        run = MatchRun.objects.create(
+            requirement=req,
+            requirement_version=req.version,
+            status=MatchRun.Status.COMPLETED,
+            engine="deterministic_rules",
+            rules_version=RULES_VERSION,
+            contract_version=CONTRACT_VERSION,
+            supplier_status_mapping_version=SUPPLIER_STATUS_MAPPING_VERSION,
+            evaluation_date=now.date(),
+            started_at=now,
+            finished_at=now,
+        )
+        result = MatchResult.objects.create(
+            run=run,
+            candidate_id=str(product.pk),
+            supplier_id=str(supplier.pk),
+            supplier_version=supplier.version,
+            supplier_snapshot=SupplierVersion.objects.get(
+                supplier=supplier, version=supplier.version
+            ),
+            product_version=product.version,
+            product_snapshot=ProductVersion.objects.get(
+                product=product, version=product.version
+            ),
+            assessment_id=str(assessment.pk),
+            assessment_version=assessment.version,
+            readiness_outcome=ReadinessOutcome.READY_FOR_MATCHING,
+            eligibility_result=MatchResult.EligibilityResult.ELIGIBLE,
+        )
+
+        # Mutate product after the run so snapshot is stale
+        product.version += 1
+        product.save(update_fields=["version"])
+
+        self.client.force_login(self.reviewer)
+        stale_accept = self.client.post(
+            "/api/v1/matching/dispositions/",
+            {
+                "match_result": str(result.pk),
+                "outcome": MatchDisposition.Outcome.ACCEPT_FOR_FOLLOW_UP,
+                "reason": "Accept stale run",
+            },
+            format="json",
+        )
+        self.assertEqual(stale_accept.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(MatchDisposition.objects.exists())
+
+        hold_resp = self.client.post(
+            "/api/v1/matching/dispositions/",
+            {
+                "match_result": str(result.pk),
+                "outcome": MatchDisposition.Outcome.HOLD_FOR_INFORMATION,
+                "reason": "Holding stale evaluation for rerun.",
+            },
+            format="json",
+        )
+        self.assertEqual(hold_resp.status_code, status.HTTP_201_CREATED)
+
+    def test_sec_42_new40_apr43_future_test_date_and_confirmed_lot_immutable(self):
+        """SEC-TEST-41 (NEW-40, APR-43): future test_date refused; lot_number locked once failure confirmed."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.demand.models import BuyerRequirement
+
+        supplier = Supplier.objects.create(
+            legal_name="Lab Security Supplier",
+            country_of_registration="IN",
+            created_by=self.analyst,
+        )
+        req = BuyerRequirement.objects.create(
+            buyer_organisation_name="Lab Security Buyer",
+            requirement_title="Lab Check",
+            product_category="AGRICULTURE_FOOD",
+            product_type_code="CUMIN_SEEDS",
+            required_evidence=[
+                {
+                    "document_type": "LAB_REPORT",
+                    "classification": "mandatory",
+                    "verification": "source_check",
+                    "declaration_permitted": False,
+                }
+            ],
+            created_by=self.analyst,
+        )
+        tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
+
+        self.client.force_login(self.analyst)
+        future_ev = self.client.post(
+            "/api/v1/evidence/",
+            {
+                "subject_type": "supplier",
+                "subject_id": str(supplier.pk),
+                "document_type": "LAB_REPORT",
+                "evidence_reference": "LAB-FUT-001",
+                "test_date": tomorrow,
+                "lot_number": "LOT-SEC-01",
+            },
+            format="json",
+        )
+        self.assertEqual(future_ev.status_code, status.HTTP_400_BAD_REQUEST)
+
+        valid_resp = self.client.post(
+            "/api/v1/evidence/",
+            {
+                "subject_type": "supplier",
+                "subject_id": str(supplier.pk),
+                "document_type": "LAB_REPORT",
+                "evidence_reference": "LAB-OK-001",
+                "test_date": timezone.localdate().isoformat(),
+                "lot_number": "LOT-SEC-01",
+            },
+            format="json",
+        )
+        self.assertEqual(valid_resp.status_code, status.HTTP_201_CREATED)
+        ev_id = valid_resp.json()["id"]
+
+        confirm_url = f"/api/v1/evidence/{ev_id}/confirm-failure/"
+        # Analyst denied on confirm-failure (Reviewer-only)
+        self.assertEqual(
+            self.client.post(
+                confirm_url,
+                {
+                    "requirement_id": str(req.pk),
+                    "criterion_id": "evidence:LAB_REPORT",
+                    "reason": "Analyst forbidden",
+                },
+                format="json",
+            ).status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # Reviewer confirms failure on LOT-SEC-01
+        self.client.force_login(self.reviewer)
+        confirm_ok = self.client.post(
+            confirm_url,
+            {
+                "requirement_id": str(req.pk),
+                "criterion_id": "evidence:LAB_REPORT",
+                "lot_number": "LOT-SEC-01",
+                "reason": "Lab failed moisture verification for tested lot.",
+            },
+            format="json",
+        )
+        self.assertEqual(confirm_ok.status_code, status.HTTP_201_CREATED)
+
+        # Changing lot_number after a confirmed failure is blocked (400)
+        self.client.force_login(self.analyst)
+        lot_tamper = self.client.patch(
+            f"/api/v1/evidence/{ev_id}/",
+            {"lot_number": "LOT-SEC-02"},
+            format="json",
+        )
+        self.assertEqual(lot_tamper.status_code, status.HTTP_400_BAD_REQUEST)

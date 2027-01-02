@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Week 8 handover version (re-verified 16 Dec 2026 on `main` `379b814`, adding PRs #130 and #133 to the 14 Dec sync on `339a6b4`: PRs #83–#87, #107, #108, #109, #110, #113, #116, #118, #123, #126, #127, #131, #132) |
+| **Status** | Close-out Handover Version (re-verified 2 Jan 2027 on `main` `e9d42ac`: includes PRs #143–#216: engine token `TD-13`, `DatabaseCache` `PR #150`, semantic removal `NEW-29`, `APR-47` readiness controls, `NEW-46` Ready→Draft demotion, `NEW-50` immutable version tables & triggers, `NEW-52` stale-Accept block, `NEW-40` 90-day lab validity & lot scoping, and `NEW-54` disabled-by-default dictionary toggle) |
 | **Methodology** | STRIDE Framework + OWASP Top 10:2021 + Baseline v2.2 §14.3 Threat-Focused Architecture |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §14; [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §3, §6, §7 |
 
@@ -36,10 +36,13 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
        ▼ TRUST BOUNDARY 3                         ▼ TRUST BOUNDARY 4
 [ FastAPI Matching Engine (TD-11) ]        [ PostgreSQL 17 + pgvector ]
   • Stateless, NO DB access (TD-02)          • Persistent relational store
-  • Deterministic rules-only MVP (v2.2 §9,   • PBKDF2 passwords enforced in Admin
-    D-21; r2/0.4.0-proposed, PR #130)          and API provisioning (PR #84/#109)
-  • Fail-closed on error: Failed run +       • DB trigger: UPDATE/DELETE blocked
-    audit error ref, NO fallback (D-26)        on AuditEvent table (TD-03)
+  • X-Engine-Token auth (TD-13, #180/#181)    • PBKDF2 passwords enforced in Admin
+  • Deterministic rules-only MVP (v2.2 §9,      and API provisioning (PR #84/#109)
+    D-21; contract 0.8.0 / rules r8; #212)    • DB triggers block UPDATE/DELETE on
+  • Dictionary attributes OFF by default        AuditEvent, BuyerRequirementVersion,
+    (NEW-54 / APR-14)                           SupplierVersion & ProductVersion (TD-03, NEW-50)
+  • Fail-closed on error: Failed run +
+    audit error ref, NO fallback (D-26)
 ```
 
 ---
@@ -48,10 +51,10 @@ InChi Pilot Gateway is a private, internal decision-support web application for 
 
 | Boundary | Interface | Primary Attack Surfaces & Residual Risks |
 |---|---|---|
-| **Boundary 1** | Browser $\rightarrow$ Next.js | XSS residual (`script-src 'unsafe-inline'`, omitted `object-src 'none'`, pending console check under `ISSUE-028` PR #113), CSRF/session hygiene. *(PR #126 closed `ISSUE-022/023` demo fallback, `ISSUE-024` `next` redirect, and `NEW-02`.)* |
-| **Boundary 2** | Next.js Proxy $\rightarrow$ Django | Header spoofing (`X-Forwarded-For`), host poisoning (`ALLOWED_HOSTS`), brute-force login (mitigated by `TD-04` merged in PR #108, shared `DatabaseCache` in PR #150). *(PR #118 closed `ISSUE-011` CSRF code, `ISSUE-015` schema auth, and `ISSUE-041` defaults.)* |
-| **Boundary 3** | Django $\rightarrow$ FastAPI Matching Engine (`TD-11`) | Adversarial specification payloads, error/trace leakage, unauthorized fallback execution (`D-21`, `D-26`), missing internal service-to-service auth (`F3` / `ISSUE-048` / `O-3`), and unreachable semantic module cleanup (`NEW-29`). *(`F1` & `F2` code merged in PR #116/#118.)* |
-| **Boundary 4** | Django $\rightarrow$ PostgreSQL 17 | SQL injection, unauthorized audit modification (blocked by trigger `TD-03`), `F2` PostgreSQL rollback proof pending Vishal. *(AUD-15 plaintext admin password fixed in PR #84; backup restore verified in PR #123.)* |
+| **Boundary 1** | Browser $\rightarrow$ Next.js | XSS residual (`script-src 'unsafe-inline'`, `R3` accepted 23 Dec; `object-src 'none'` set in `PR #155`; browser CSP console check clean 21 Dec → `ISSUE-028` closed 26 Dec), CSRF/session hygiene. *(PR #126 closed `ISSUE-022/023`, `ISSUE-024`, `NEW-02`.)* |
+| **Boundary 2** | Next.js Proxy $\rightarrow$ Django | Header spoofing (`X-Forwarded-For`), host poisoning (`ALLOWED_HOSTS`), brute-force login (mitigated by `TD-04` in PR #108 & shared `DatabaseCache` in PR #150; `R5` closed). `APR-47` (`NEW-44`/`NEW-49`) & `NEW-46` Ready checks enforced server-side (`PR #202`); stale Accept blocked (`NEW-52`, `PR #211`). |
+| **Boundary 3** | Django $\rightarrow$ FastAPI Matching Engine (`TD-11`) | Adversarial payloads (`extra="forbid"`, caps), service auth enforced via constant-time `X-Engine-Token` (`TD-13`, PRs #180–#181; `ISSUE-048` closed), semantic module deleted (`NEW-29`, PRs #157/#164), dictionary v0.9.2 gated OFF by default (`NEW-54`, PR #212). *(F1, F2, F3 resolved; F4 low M6 throttle `R11` accepted.)* |
+| **Boundary 4** | Django $\rightarrow$ PostgreSQL 17 | SQL injection, immutable history triggers across `AuditEvent`, `BuyerRequirementVersion`, `SupplierVersion`, and `ProductVersion` (`TD-03`, `NEW-50`, PR #204), `F2` PostgreSQL rollback verified (`PR #190`/`#195`). Restore proof submitted (`PR #176`, #190, #216); `R10` under Albert's review. |
 
 ---
 
