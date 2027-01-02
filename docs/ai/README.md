@@ -58,7 +58,7 @@ The DRF endpoints, serializers and permissions (`views.py`, `serializers.py`, `u
 | `schemas/` | Pydantic contract; `CandidateResult` enforces §9.3 and rule 10 |
 | `api/`, `main.py` | `POST /match`, `GET /health`, and the error envelope with `error_reference` |
 
-## 3. Pipeline (rules `v2.2-rules-r5`)
+## 3. Pipeline (rules `v2.2-rules-r8`)
 
 ```mermaid
 flowchart TD
@@ -114,7 +114,7 @@ Any future AI experiment needs a new BNCS approval; the only one proposed is dra
 | D-04, D-05 | Mandatory rules, preferences, weights | **Decided by v2.2 §9** (16 Nov 2026): fixed sequence, no weights |
 | CFG-01 to CFG-12 | Configuration directions | **Confirmed with comments in Configuration Request v1.3** (BNCS); implemented with the v1.3 conditions ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) §2A) |
 | CFG-04 | Categories | **v1.3:** Agriculture & Food (`AGRICULTURE_FOOD`) active; second category Phase 2. D-02/CRQ-001 source goes in the closure package. |
-| CFG-06 + CFG-11 | Attribute dictionary (cumin seeds, black pepper) | Proposal skeleton with stable IDs; Adrika completes; submitted separately to BNCS before implementation |
+| CFG-06 + CFG-11 | Attribute dictionary (cumin seeds, black pepper) | **Conditionally approved 31 Dec 2026 (APR-14, NEW-54):** 4 non-grade attributes built behind `MATCHING_DICTIONARY_ENABLED` (off by default, `0.8.0` / `v2.2-rules-r8`, PR #212); activation awaits BNCS file/hash verification |
 | D-25 | Approver of record | **Decided:** Mohan Das, BNCS Product Authority |
 | Q5 | Product type | **Decided by BNCS** (Mohan Das review comments on the attribute dictionary, December 2026): mandatory `product_type_code` (`CUMIN_SEEDS`, `BLACK_PEPPER`), exact-match gate, never Preferred, missing or mismatched `NOT_ELIGIBLE`. Implemented in rules `v2.2-rules-r3`. Aryan to record it in the decision register. |
 | APR-19 | Evidence condition | **BNCS: may proceed** (Mohan Das comments on the Decision and Approval Request): explicit, no default. Implemented in `supplier_selector`. Aryan to record it. |

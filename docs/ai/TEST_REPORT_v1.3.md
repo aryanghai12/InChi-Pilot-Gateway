@@ -184,3 +184,16 @@ Every failure is in `apps/dashboard/tests/test_dashboard.py` (Vishal's NEW-35 re
 | The evaluation pack, D-26 failed run and retry, the engine token, the requirement version link, product type gate | the evaluation pack suites; `test_engine_token*.py`; `test_requirement_snapshot.py`; all passing in §7.1 |
 
 Not run: PostgreSQL, Docker Compose, Playwright, the UI. The final acceptance run of the evaluation pack waits for the dictionary (APR-14; [EVALUATION_PACK.md](EVALUATION_PACK.md) P-06).
+
+## 8. Final pre-handover baseline on `main` (`bf73822`), 2 January 2027
+
+By 2 January 2027, the following C7 and integrated changes merged into `main` (`bf73822`), bringing the matching contract to `0.8.0` and rules to `v2.2-rules-r8`:
+
+| Change | Contract / Rules | Key Tests Added |
+|---|---|---|
+| **NEW-50** (PR #207): `DjangoMatchRunPersister.save_run()` stores `contract_version`, `dictionary_version`, `supplier_snapshot`, `product_snapshot`, and `evidence_snapshot`, and enforces snapshot consistency checks before `bulk_create()` | `0.5.0` / `v2.2-rules-r5` | `apps/matching/tests/test_requirement_snapshot.py::ResultSnapshotAndValidationTests` |
+| **NEW-51** (PR #206): `reason_code` on `mandatory_findings[]` (`PRODUCT_TYPE_MISSING`, `PRODUCT_TYPE_MISMATCH`) + serializer exposure (PR #214) | `0.6.0` / `v2.2-rules-r6` | `test_contract.py::test_product_type_reason_codes_round_trip_through_real_engine`, `test_evaluation_pack_api.py` (`test_ev18_*`) |
+| **NEW-40 & NEW-39** (PR merged 1 Jan; API lot scope PR #214): 90-day laboratory report `test_date` validity (day 0–90; future `test_date` invalid/`UNKNOWN`), tested `lot_number` scope, and `MISSING_EVIDENCE` / `EVIDENCE_EXPIRED` / `EVIDENCE_SCOPE_MISMATCH` | `0.7.0` / `v2.2-rules-r7` | `ai_matching/tests/test_eligibility.py`, `test_contract.py::test_lab_report_validity_and_lot_reason_codes_round_trip_through_real_engine`, `test_confirmed_failure_flow.py` |
+| **NEW-54** (PR #212): 4 non-grade v0.9.2 attributes (`spec.product_form`, `spec.packaging_type`, `spec.moisture_content`, `spec.extraneous_matter`), v0.9.2 vocabulary, `PCT_MASS` `0.0–100.0` (1 decimal), grade/unknown refusal, behind `MATCHING_DICTIONARY_ENABLED` (OFF by default; `MatchRun.dictionary_version == ""` when off, `"v0.9.2"` when on) | `0.8.0` / `v2.2-rules-r8` | `ai_matching/tests/test_eligibility.py::DictionaryAttributeTests`, `test_contract.py::test_dictionary_switch_off_by_default_and_stores_version_only_when_on`, `test_requirement_snapshot.py::test_saved_match_run_records_dictionary_version_only_when_switch_is_on` |
+
+Local Docker Compose smoke verification on `main` (`dd20a6a`, 1 Jan 2027) confirmed `db` (PostgreSQL 17 + pgvector), `matching`, `backend`, and `frontend` healthy, `seed_demo` idempotent, and a live `CUMIN_SEEDS` match run executing against `v2.2-rules-r8` (`0` eligible, `2` info required, `3` not eligible, `1` not included). Final Linux/PostgreSQL CI results for this baseline are recorded in the `NEW-42` PR.
