@@ -24,6 +24,22 @@ from earlier runs. Historical results stay attached to their original revisions.
 | M3, M6 / NEW-54 | `test_dictionary_attributes.py`: switch off (refused, nothing sent) and on (valid, invalid, grade refused) |
 | M9 / NEW-35 | The history section was checked on the screen with real history data |
 
+### Independent QA retest on 2 January 2027
+
+[QA close-out evidence](closure-2027-01-02.md) records the commands, tested merge
+`0f82ad1`, observed results and outstanding acceptance work. This retest supersedes
+the coordinator's statuses above where the same paths were executed.
+
+| Area | Independent QA result |
+|---|---|
+| M2–M7 / NEW-56; M4 / NEW-57 | The seeded journey passed on native services, including product-linked lot, Reviewer Hold after reload and Analyst denial. Empty readiness and stored Documents coverage passed in Vitest. |
+| M6-AC3 / NEW-55 / APR-20 A7 | Preference counts stayed hidden for Information Required on both live rounds. The labelled Eligible fixture displayed a count. |
+| M5 / ISSUE-046 | **Outstanding.** Unsupported key was refused. A `lead_time` criterion in `WEEKS` and duplicate criterion keys passed save and Ready, then produced failed live runs. Retest after the demand API rejects them before matching. |
+| M3, M6 / NEW-54 | Disabled runtime omitted the attribute controls and returned no attributes. Scoped on/off automated cases passed. BNCS activation is outstanding. |
+| M2/M3 / NEW-04, ISSUE-030 | The product screens preserved and displayed blank origin, accepted a canonical unit in the edit form and showed the correct product-linked certificate in readiness. |
+| M10 / NEW-58 | Downloaded CSV preserved text after `#` and embedded quotes, and neutralised the tested leading formula indicator. |
+| M11-AC4 / APR-36/37 | Both scripted native rehearsals completed, including denial, failure and retry. The manual Compose walkthrough and formal UAT remain outstanding. |
+
 ## Independent verification on 25 December 2026
 
 This section supersedes older status columns for the listed requirements. The earlier matrices preserve the findings at their original dates. See the [execution record](closure-2026-12-25.md) and [test identifiers, counts and skip reasons](evidence/closure-2026-12-25.json). Source was the GitHub main archive at `da3e179` with the local QA changes. PR #184 at `6dca065` supplied the updated work list. The NEW-35 row was retested on `main` at `8c168e7` with these QA changes.
