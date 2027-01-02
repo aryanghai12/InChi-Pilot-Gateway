@@ -309,7 +309,7 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
-**Also co-owner of:** NEW-50 (API `SupplierVersion.record()` / `ProductVersion.record()` on create, edit, complete and archive + snapshot/`contract_version`/`dictionary_version` API exposure done on `feat/c5-new50-new40-new51`), NEW-40 (API `test_date` incl. future-date rejection + `lot_number` on `/evidence/` and `confirm-failure/` done on `feat/c5-new50-new40-new51`), NEW-51 (`MandatoryFindingSerializer.reason_code` API exposure done on `feat/c5-new50-new40-new51`), ISSUE-046 (criteria validation, after APR-14), NEW-04 (serializers).
+**Also co-owner of:** NEW-50 (API `SupplierVersion.record()` / `ProductVersion.record()` on create, edit, complete and archive + snapshot/`contract_version`/`dictionary_version` API exposure done in PR #214), NEW-40 (API `test_date` incl. future-date rejection + `lot_number` on `/evidence/` and `confirm-failure/` done in PR #214; readiness 90-day lab report `test_date` check done on `fix/c5-readiness-90day-compose-dict`), NEW-51 (`MandatoryFindingSerializer.reason_code` API exposure done in PR #214), NEW-54 (`MATCHING_DICTIONARY_ENABLED` passed through `docker-compose.yml` defaulting to `false` in `.env.example`; attribute forms/API/storage handed over as outstanding per 1 Jan close-out), ISSUE-046 (criteria validation, after APR-14), NEW-04 (serializers).
 
 ---
 
@@ -436,7 +436,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [Medium] NEW-42: Evaluation pack must be corrected and resubmitted
 
-**Status:** Open. **30 Dec:** BNCS fixed the contents (M11-AC8, M6-AC7) and wants the pack in the handover by 3 January. The cases that need the dictionary (APR-14) are reported as open for BNCS. The rest is run on the final commit. The interim corrections are done (PRs #158, #165, #186).
+**Status:** Docs updated on `docs/alok-new-42-evaluation-handover` (2 Jan 2027) for `main` at `bf73822` (contract `0.8.0`, rules `v2.2-rules-r8`; `EVALUATION_PACK.md`, `HANDOVER.md`, `README.md`, `TEST_REPORT_v1.3.md`). Cases that need dictionary activation (APR-14: `P-01`, `P-02`) stay open for BNCS; awaiting CI and Harish's verification on this PR.
 **Labels:** `ai-matching` `docs` `severity:medium` `owner:alok` · **Verifier:** Harish · **Refs:** v1.3-C8, [21 Dec record](docs/governance/BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md)
 
 **Description.** BNCS reviewed the evaluation pack on 21 Dec and asked for changes. PR #158 (22 Dec) renamed it and applied the corrections possible then. The product-type gate (EV-18) is included since PR #165. The results must come from the fixed final commit.

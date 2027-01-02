@@ -4,9 +4,9 @@
 |---|---|
 | **Purpose** | The "referenced test report" for the Configuration Request v1.3 closure package ([BNCS_CFG_DIRECTIONS.md](BNCS_CFG_DIRECTIONS.md) §1A), for the C7 matching code. |
 | **Runs** | §1–§3: 14 December 2026, PR #130 branch **before merge**. **§4: 16 December 2026, after PR #130 merged:** on `main` at `379b814`, then with the versions finalised (v1.3-C8). **§5: 22 December 2026, integration** on `main` at `6f81990`, after the storage and API merged, then with the last semantic files removed (NEW-29). **§6: 24 December 2026, post-merge regression of contract `0.5.0`** on `main` at `c54f264`, after PR #165 merged (contract O-10). **§7: 25 December 2026, final regression** on `main` at `1311507` and with the follow-up branch `fix/alok-issues-2026-12-25`. |
-| **Versions under test** | Pre-merge and on `main`: rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Finalised: rules `v2.2-rules-r2`, contract `0.4.0`. §6: contract `0.5.0`, rules `v2.2-rules-r3`. §7: contract `0.5.0`, rules `v2.2-rules-r5`. |
-| **Environment** | Local Windows, Python 3.12 virtual environment with `backend/requirements-dev.txt` and `backend/ai_matching/requirements-dev.txt`; Django on SQLite (`USE_SQLITE=True`); `REQUIRE_ENGINE_TESTS=1`. |
-| **Not run** | PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright E2E. |
+| **Versions under test** | Pre-merge and on `main`: rules `v2.2-rules-r2-proposed`, contract `0.4.0-proposed`. Finalised: rules `v2.2-rules-r2`, contract `0.4.0`. §6: contract `0.5.0`, rules `v2.2-rules-r3`. §7: contract `0.5.0`, rules `v2.2-rules-r5`. §8: contract `0.8.0`, rules `v2.2-rules-r8`. |
+| **Environment** | §1–§7: local Windows, Python 3.12 virtual environment with `backend/requirements-dev.txt` and `backend/ai_matching/requirements-dev.txt`; Django on SQLite (`USE_SQLITE=True`); `REQUIRE_ENGINE_TESTS=1`. |
+| **Not run** | §1–§7: PostgreSQL (so the audit-immutability trigger is not exercised), Docker Compose, Playwright E2E. §8 adds a PostgreSQL CI run and a local Docker Compose smoke check. |
 
 ## 1. Commands and results
 
@@ -184,3 +184,28 @@ Every failure is in `apps/dashboard/tests/test_dashboard.py` (Vishal's NEW-35 re
 | The evaluation pack, D-26 failed run and retry, the engine token, the requirement version link, product type gate | the evaluation pack suites; `test_engine_token*.py`; `test_requirement_snapshot.py`; all passing in §7.1 |
 
 Not run: PostgreSQL, Docker Compose, Playwright, the UI. The final acceptance run of the evaluation pack waits for the dictionary (APR-14; [EVALUATION_PACK.md](EVALUATION_PACK.md) P-06).
+
+## 8. Final pre-handover baseline on `main` (`bf73822`), 2 January 2027
+
+By 2 January 2027, the following C7 and integrated changes merged into `main` (`bf73822`), bringing the matching contract to `0.8.0` and rules to `v2.2-rules-r8`:
+
+| Change | Contract / Rules | Key Tests Added |
+|---|---|---|
+| **NEW-50** (PR #207): `DjangoMatchRunPersister.save_run()` stores `contract_version`, `dictionary_version`, `supplier_snapshot`, `product_snapshot`, and `evidence_snapshot`, and enforces snapshot consistency checks before `bulk_create()` | `0.5.0` / `v2.2-rules-r5` | `apps/matching/tests/test_requirement_snapshot.py::ResultSnapshotAndValidationTests` |
+| **NEW-51** (PR #206): `reason_code` on `mandatory_findings[]` (`PRODUCT_TYPE_MISSING`, `PRODUCT_TYPE_MISMATCH`) + serializer exposure (PR #214) | `0.6.0` / `v2.2-rules-r6` | `test_contract.py::test_product_type_reason_codes_round_trip_through_real_engine`, `test_evaluation_pack_api.py` (`test_ev18_*`) |
+| **NEW-40 & NEW-39** (PR merged 1 Jan; API lot scope PR #214): 90-day laboratory report `test_date` validity (day 0–90; future `test_date` invalid/`UNKNOWN`), tested `lot_number` scope, and `MISSING_EVIDENCE` / `EVIDENCE_EXPIRED` / `EVIDENCE_SCOPE_MISMATCH` | `0.7.0` / `v2.2-rules-r7` | `ai_matching/tests/test_eligibility.py`, `test_contract.py::test_lab_report_validity_and_lot_reason_codes_round_trip_through_real_engine`, `test_confirmed_failure_flow.py` |
+| **NEW-54** (PR #212): 4 non-grade v0.9.2 attributes (`spec.product_form`, `spec.packaging_type`, `spec.moisture_content`, `spec.extraneous_matter`), v0.9.2 vocabulary, `PCT_MASS` `0.0–100.0` (1 decimal), grade/unknown refusal, behind `MATCHING_DICTIONARY_ENABLED` (OFF by default; `MatchRun.dictionary_version == ""` when off, `"v0.9.2"` when on) | `0.8.0` / `v2.2-rules-r8` | `ai_matching/tests/test_eligibility.py::DictionaryAttributeTests`, `test_contract.py::test_dictionary_switch_off_by_default_and_stores_version_only_when_on`, `test_requirement_snapshot.py::test_saved_match_run_records_dictionary_version_only_when_switch_is_on` |
+
+### 8.1 PostgreSQL CI run (2 January 2027)
+
+- **CI run:** [CI run 53237169662](https://github.com/aryanghai12/InChi-Pilot-Gateway/actions/runs/53237169662?pr=218) (`PostgreSQL 17`, `REQUIRE_ENGINE_TESTS=1`)
+- **Tested commit SHA:** `9f0c1bdcbf9b0e87c9573c6edbee596d365f7639` (on `main` `bf73822`)
+- **Backend app suites (`pytest --ds=config.settings apps`):** `602 passed, 376 warnings in 221.91s`
+- **Matching engine tests (`pytest ai_matching/tests`):** `221 passed, 1 warning in 1.20s`
+- **QA cross-stack suites (`test_controls.py`, `test_week4_workflows.py`, `test_week5_matching.py`, `test_week6_regression.py`):** `308 passed, 5 skipped, 203 warnings in 21.73s`
+  - Skips (all pre-existing blocked items in `e2e/backend/test_week4_workflows.py`): `2` at line 438 (`W4-04`, `NEW-45` mandatory assessment evidence applicability); `1` at line 858 (`M4-AC4` `AC-10` immutable submission/history API absent); `1` at line 858 (`M4 v2.2 8.1` assignment/reassessment/archive contracts absent); `1` at line 858 (`M5-AC4` `D-23` reference/criteria-version API absent).
+- **Database model & seed regression (`pytest --ds=config.settings apps/demand/tests`):** `11 passed in 1.61s`
+
+### 8.2 Supporting local Docker Compose smoke check (`dd20a6a`, 1 January 2027)
+
+Separate from the Linux/PostgreSQL CI run above, a local Docker Compose smoke check on `main` at `dd20a6a` (1 Jan 2027) confirmed `db` (PostgreSQL 17 + pgvector), `matching`, `backend`, and `frontend` healthy, `seed_demo` idempotent, and a live `CUMIN_SEEDS` match run executing against `v2.2-rules-r8` (`0` eligible, `2` info required, `3` not eligible, `1` not included). This smoke check does not replace full PostgreSQL CI or UI E2E verification.

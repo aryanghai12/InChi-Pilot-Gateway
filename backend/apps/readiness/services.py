@@ -14,6 +14,8 @@ Optional or unmapped expired/discrepant AssessmentEvidence records are flagged i
 (BNCS 30 Dec 2026 APR-14 boundary).
 """
 
+import re
+import unicodedata
 import uuid
 
 from django.db.models import Q
@@ -21,6 +23,11 @@ from django.utils import timezone
 
 from apps.audit.models import AuditEvent
 from apps.readiness.models import EvidenceCondition
+
+# APR-45 / APR-48 / BNCS 31 Dec 2026 §2 (NEW-40): laboratory reports stay valid for 90
+# calendar days from test_date to the readiness-check date (day 0 to day 90).
+LAB_REPORT_MAX_AGE_DAYS = 90
+_TOKEN_SEPARATORS = re.compile(r"[\s\-/&]+")
 
 # Criteria whose supporting documents are explicitly optional under Baseline v2.2 §6 / NEW-45.
 OPTIONAL_EVIDENCE_CRITERIA = frozenset({"CR-01", "CR-05"})
@@ -60,66 +67,111 @@ def _normalised_text_answer(answers: dict, criterion_id: str) -> str:
     return str(resp).strip().lower()
 
 
-def _effective_expiry_date(evidence):
-    if evidence.expiry_date is not None:
-        return evidence.expiry_date
+def _effective_condition_is(evidence, target: str) -> bool:
+    if evidence.evidence_condition == target:
+        return True
+    return (
+        evidence.evidence_item_id is not None
+        and evidence.evidence_item is not None
+        and str(evidence.evidence_item.review_status).strip().lower() == target
+    )
+
+
+def _linked_evidence_item(evidence):
     if evidence.evidence_item_id and evidence.evidence_item is not None:
-        return evidence.evidence_item.expiry_date
+        return evidence.evidence_item
     return None
 
 
-def _is_evidence_expired(evidence, today) -> bool:
-    if evidence.evidence_condition == EvidenceCondition.EXPIRED:
-        return True
-    if (
-        evidence.evidence_item_id
-        and evidence.evidence_item is not None
-        and str(evidence.evidence_item.review_status).strip().lower()
-        == EvidenceCondition.EXPIRED
-    ):
-        return True
-    # AC-07: Not Applicable, recorded on the link or through verify/, ends the expiry problem.
-    if evidence.evidence_condition == EvidenceCondition.NOT_APPLICABLE or (
-        evidence.evidence_item_id
-        and evidence.evidence_item is not None
-        and str(evidence.evidence_item.review_status).strip().lower()
-        == EvidenceCondition.NOT_APPLICABLE
+def _is_laboratory_report(document_type: str | None) -> bool:
+    """Match the matching engine's word-token laboratory report detection (APR-45, NEW-40)."""
+    if not document_type:
+        return False
+    text = unicodedata.normalize("NFKC", str(document_type))
+    text = "".join(
+        " " if unicodedata.category(ch).startswith("C") else ch for ch in text
+    )
+    token = _TOKEN_SEPARATORS.sub("_", text.upper()).strip("_")
+    words = set(token.split("_")) if token else set()
+    return bool(words & {"LAB", "LABORATORY"}) or {"TEST", "REPORT"} <= words
+
+
+def _effective_expiry_date(evidence):
+    if evidence.expiry_date is not None:
+        return evidence.expiry_date
+    item = _linked_evidence_item(evidence)
+    return item.expiry_date if item is not None else None
+
+
+def _linked_test_date(evidence):
+    item = _linked_evidence_item(evidence)
+    return getattr(item, "test_date", None) if item is not None else None
+
+
+def _is_lab_report_test_date_expired(evidence, today) -> bool:
+    item = _linked_evidence_item(evidence)
+    test_date = getattr(item, "test_date", None) if item is not None else None
+    if test_date is None or not _is_laboratory_report(
+        getattr(item, "document_type", "")
     ):
         return False
+    return (today - test_date).days > LAB_REPORT_MAX_AGE_DAYS
+
+
+def _has_future_test_date(evidence, today) -> bool:
+    if _effective_condition_is(evidence, EvidenceCondition.NOT_APPLICABLE):
+        return False
+    test_date = _linked_test_date(evidence)
+    return test_date is not None and test_date > today
+
+
+def _is_evidence_expired(evidence, today) -> bool:
+    if _effective_condition_is(evidence, EvidenceCondition.EXPIRED):
+        return True
+    # AC-07: Not Applicable, recorded on the link or through verify/, ends the expiry problem.
+    if _effective_condition_is(evidence, EvidenceCondition.NOT_APPLICABLE):
+        return False
     expiry = _effective_expiry_date(evidence)
-    return expiry is not None and expiry < today
+    if expiry is not None and expiry < today:
+        return True
+    return _is_lab_report_test_date_expired(evidence, today)
 
 
 def _is_evidence_discrepant(evidence) -> bool:
-    if evidence.evidence_condition == EvidenceCondition.DISCREPANCY:
-        return True
-    return (
-        evidence.evidence_item_id is not None
-        and evidence.evidence_item is not None
-        and str(evidence.evidence_item.review_status).strip().lower()
-        == EvidenceCondition.DISCREPANCY
-    )
+    return _effective_condition_is(evidence, EvidenceCondition.DISCREPANCY)
 
 
 def _is_evidence_missing(evidence) -> bool:
-    if evidence.evidence_condition == EvidenceCondition.NOT_PROVIDED:
-        return True
-    return (
-        evidence.evidence_item_id is not None
-        and evidence.evidence_item is not None
-        and str(evidence.evidence_item.review_status).strip().lower()
-        == EvidenceCondition.NOT_PROVIDED
-    )
+    return _effective_condition_is(evidence, EvidenceCondition.NOT_PROVIDED)
+
+
+def _warning_entry(
+    ev,
+    *,
+    flag: str,
+    mandatory: bool | None,
+    mandatory_status: str,
+    message: str,
+) -> dict:
+    return {
+        "assessment_evidence_id": str(ev.pk),
+        "criterion_id": ev.criterion_id,
+        "document_name": ev.document_name,
+        "flag": flag,
+        "mandatory": mandatory,
+        "mandatory_status": mandatory_status,
+        "message": message,
+    }
 
 
 def evidence_warnings_for_assessment(assessment, *, today=None) -> list[dict]:
     """
-    Warnings for expired or discrepant linked AssessmentEvidence records (APR-47 / AC-07).
+    Warnings for expired, future-dated or discrepant linked AssessmentEvidence records (APR-47 / AC-07 / NEW-40).
 
     A warning never blocks by itself. When the CR-14 gate blocks on the same record, the message
-    says so. Evaluates expiry dates against the readiness-check date (``today``), and keeps
-    explicitly optional evidence (``CR-01``, ``CR-05``) distinct from unmapped criteria whose
-    mandatory applicability remains undetermined pending ``APR-14``.
+    says so. Evaluates expiry dates and 90-day lab report test dates against the readiness-check
+    date (``today``), and keeps explicitly optional evidence (``CR-01``, ``CR-05``) distinct from
+    unmapped criteria whose mandatory applicability remains undetermined pending ``APR-14``.
     """
     check_date = today or timezone.localdate()
     blocking_ids = {
@@ -133,46 +185,57 @@ def evidence_warnings_for_assessment(assessment, *, today=None) -> list[dict]:
         is_optional = ev.criterion_id in OPTIONAL_EVIDENCE_CRITERIA
         mandatory = False if is_optional else None
         mandatory_status = "optional" if is_optional else "undetermined_pending_apr14"
-        effect = (
-            "blocks Ready for Matching until it is resolved (CR-14)"
+        prefix = "Optional evidence" if is_optional else "Evidence"
+        outcome_note = (
+            "flagged without blocking"
+            if is_optional
+            else "blocks Ready for Matching until it is resolved (CR-14)"
             if ev.pk in blocking_ids
             else "flagged; mandatory applicability undetermined pending APR-14"
         )
         if _is_evidence_expired(ev, check_date):
+            detail = outcome_note
+            if _is_lab_report_test_date_expired(ev, check_date):
+                test_date = _linked_test_date(ev)
+                detail = (
+                    f"test date {test_date.isoformat()} is older than "
+                    f"{LAB_REPORT_MAX_AGE_DAYS} days; {outcome_note}"
+                )
             warnings.append(
-                {
-                    "assessment_evidence_id": str(ev.pk),
-                    "criterion_id": ev.criterion_id,
-                    "document_name": ev.document_name,
-                    "flag": "expired_evidence",
-                    "mandatory": mandatory,
-                    "mandatory_status": mandatory_status,
-                    "message": (
-                        f"Optional evidence '{ev.document_name}' on {ev.criterion_id} is expired "
-                        "(flagged without blocking)."
-                        if is_optional
-                        else f"Evidence '{ev.document_name}' on {ev.criterion_id} is expired "
-                        f"({effect})."
+                _warning_entry(
+                    ev,
+                    flag="expired_evidence",
+                    mandatory=mandatory,
+                    mandatory_status=mandatory_status,
+                    message=f"{prefix} '{ev.document_name}' on {ev.criterion_id} is expired ({detail}).",
+                )
+            )
+        if _has_future_test_date(ev, check_date):
+            test_date = _linked_test_date(ev)
+            warnings.append(
+                _warning_entry(
+                    ev,
+                    flag="evidence_discrepancy",
+                    mandatory=mandatory,
+                    mandatory_status=mandatory_status,
+                    message=(
+                        f"{prefix} '{ev.document_name}' on {ev.criterion_id} has an invalid "
+                        f"future test date {test_date.isoformat()} ({outcome_note})."
                     ),
-                }
+                )
             )
         if _is_evidence_discrepant(ev):
             warnings.append(
-                {
-                    "assessment_evidence_id": str(ev.pk),
-                    "criterion_id": ev.criterion_id,
-                    "document_name": ev.document_name,
-                    "flag": "evidence_discrepancy",
-                    "mandatory": mandatory,
-                    "mandatory_status": mandatory_status,
-                    "message": (
-                        f"Optional evidence '{ev.document_name}' on {ev.criterion_id} has an "
-                        "unresolved discrepancy (flagged without blocking)."
-                        if is_optional
-                        else f"Evidence '{ev.document_name}' on {ev.criterion_id} has an "
-                        f"unresolved discrepancy ({effect})."
+                _warning_entry(
+                    ev,
+                    flag="evidence_discrepancy",
+                    mandatory=mandatory,
+                    mandatory_status=mandatory_status,
+                    message=(
+                        f"{prefix} '{ev.document_name}' on {ev.criterion_id} has an "
+                        f"unresolved discrepancy ({outcome_note})."
                     ),
-                }
+                )
             )
     return warnings
 
@@ -225,7 +288,9 @@ def _cr14_open_defects(assessment, answers: dict, today) -> list:
     defects = [
         ev
         for ev in named or linked
-        if _is_evidence_expired(ev, today) or _is_evidence_missing(ev)
+        if _is_evidence_expired(ev, today)
+        or _is_evidence_missing(ev)
+        or _has_future_test_date(ev, today)
     ]
     return defects + [
         ev
