@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Week 8 Gate 5 handover version (re-verified 16 Dec 2026 on `main` `379b814`, after PRs #130 and #133; Week 7 baseline of 14 Dec on `339a6b4`; R3 and R5 retested 21 Dec on `a794399`). BNCS decision of 23 Dec recorded in §3.1 and re-verified 24 Dec on `c54f264`; R6 and R10 notes updated 25 Dec on `14980b1`. |
+| **Status** | Close-out Handover Version (2 Jan 2027, `main` `e9d42ac`: PRs #195–#216 merged; incorporates 23 Dec, 30 Dec, and 31 Dec 2026 BNCS decisions; R8 conditionally accepted 30 Dec; close-out retests in `REMEDIATION_REGISTER.md` §8). |
 | **Authority** | [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §4 (M11-AC9), §15; Build Manual §9, §10 |
 | **Sign-Off Authority** | BNCS Product Authority, Mohan Das (approver of record, D-25); Senior Technical Mentor advises; recorded via Aryan Ghai. Final pilot acceptance stays with the BNCS Programme Sponsor (Mohan Das, named 30 Dec 2026). The Senior Technical Mentor is Albert. |
 
@@ -21,7 +21,7 @@ InChi Pilot Gateway is an **internship pilot project** developed for supervised 
 
 ### Risk 1: Non-Production Software Baseline (No External Penetration Certification)
 * **Risk Nature**: The application undergoes internal threat modeling, automated static analysis (`bandit`), secret scanning (`gitleaks`), multi-manifest dependency audits (`pip-audit`, `npm audit`), and negative RBAC regression testing. However, it has **not** undergone third-party penetration testing or regulatory certification (SOC 2 / ISO 27001).
-* **Residual Impact**: Potential undetected vulnerabilities in underlying third-party libraries or browser edge configurations. Retested 14 Dec 2026 on `upstream/main` (`339a6b4`): `ISSUE-022/023` (`FALLBACK_DEMO_USER` / `demo-session` removed) and `ISSUE-024` (`sanitizeNextUrl`) are closed via PR #126. For `ISSUE-028`, `next.config.ts` enforces CSP, `COOP: same-origin`, and `X-DNS-Prefetch-Control: off`, with `script-src 'unsafe-inline'` (Next.js App Router without nonces), omitted explicit `object-src 'none'` (falling back to `default-src 'self'`), and a live browser console check with no CSP violations (21 Dec, `REMEDIATION_REGISTER.md` §5). On 16 Dec `pip-audit` (six manifests), `bandit`, `gitleaks` (tree and 219 commits) and `npm audit` for `e2e/` are clean; the frontend production tree has one Moderate advisory (`semver` ReDoS via `sharp`, below the CI `high` gate, `SEC-09`) and 11 dev-only advisories still open for Priyanka. `manage.py check --deploy` reports `security.W004` (no HSTS) and `security.W008` (no SSL redirect): the local Compose stack serves HTTP, so TLS, HSTS and redirect must come from the HTTPS proxy of any hosted environment (`STAGING_CHECKLIST.md`, `D-16`). **Acceptance of these residuals is requested from the mentor/BNCS; the team does not accept them.**
+* **Residual Impact**: Potential undetected vulnerabilities in underlying third-party libraries or browser edge configurations. Retested 14 Dec 2026 on `upstream/main` (`339a6b4`): `ISSUE-022/023` (`FALLBACK_DEMO_USER` / `demo-session` removed) and `ISSUE-024` (`sanitizeNextUrl`) are closed via PR #126. For `ISSUE-028`, `next.config.ts` enforces CSP, `COOP: same-origin`, and `X-DNS-Prefetch-Control: off`, with `script-src 'unsafe-inline'` (Next.js App Router without nonces), explicit `object-src 'none'` (`PR #155`), and a live browser console check with no CSP violations (21 Dec, closed 26 Dec). `npm audit --omit=dev --audit-level=high` (`frontend/`) and `npm audit --audit-level=high` (`e2e/`) return **0 vulnerabilities** (`2 Jan 2027` retest on `e9d42ac`), while frontend dev tooling keeps 8 dev-only advisories (4 High, 4 Moderate, 0 Critical — conditionally accepted under R8 on 30 Dec). `manage.py check --deploy` reports `security.W004` (no HSTS) and `security.W008` (no SSL redirect): the local Compose stack serves HTTP, so TLS, HSTS and redirect must come from the HTTPS proxy of any hosted environment (`STAGING_CHECKLIST.md`, `D-16`). **Acceptance of these residuals is requested from the mentor/BNCS; the team does not accept them.**
 * **Compensating Guardrail**: Restricted strictly to authorized BNCS internal users with admin-provisioned accounts (`PR #83` removed anonymous registration; XFF-hardened `TD-04` throttles failed logins strictly on `LoginView`, merged in `PR #108` on 9 Dec with `NUM_PROXIES=0`; the shared `DatabaseCache` was merged in PR #150 and retested on 21 Dec).
 * **Closed Limitation (`TD-04` Multi-Worker Limit, R5)**: The throttle used to count per Gunicorn worker (up to 15 failed attempts/minute on 3 workers). PR #150 moved it to a shared `DatabaseCache`; the 21 Dec retest across two processes confirmed one limit of 5/minute (`LOGIN_THROTTLING_DECISION_TD04.md` §3.4).
 * **Residual (`TD-04` Targeted Short Lockout, Low)**: The throttle is keyed on the attempted email, so anyone who knows a user's sign-in email can block that account's logins for up to one minute with 5 wrong passwords. Chosen over an IP key, which behind the shared Next.js proxy IP would lock out every user at once. The lockout self-clears, the triggering failed attempts are audited with the attempted email, and there is no public sign-up. See `LOGIN_THROTTLING_DECISION_TD04.md` §4.1. Acceptance requested from the mentor/BNCS.
@@ -77,28 +77,33 @@ From the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recor
 | R1, R2, R3, R4, R6, R11 | **Accepted** for the supervised pilot | R6: the engine token (TD-13) is built (PRs #180, #181) and reviewed 25 Dec (`REMEDIATION_REGISTER.md` §7); any shared or hosted environment must replace the placeholder token with a long random value. R3: `object-src 'none'` is now set; `'unsafe-inline'` remains |
 | R5 | Closed before the decision | Shared `DatabaseCache` (PR #150), retested 21 Dec |
 | R7 | Not approved; to be removed | Verified removed: `providers/` deleted (PR #157), Hugging Face and CORS settings removed (PR #164); `test_sec_19` now requires `providers/` to stay deleted |
-| R8 | Not approved; to be fixed or reassessed | Reassessed: 0 production findings; 4 development-only (2 High `jsdom`/`parse5`, 2 Moderate `vitest`/`@vitest/mocker`), all needing major upgrades. Test tooling only, not in the runtime image (`REMEDIATION_REGISTER.md` §6) |
+| R8 | **Conditionally accepted (30 Dec 2026)** for the supervised, non-production pilot ([record](../governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §7). **Owner:** Priyanka Singh · **Target date:** Before any production or Phase 2 use. **Conditions:** the vulnerable dev-only packages stay out of the deployed runtime (`frontend/Dockerfile` runner stage copies `/app/.next/standalone` only, not `devDependencies`), and test environments remain restricted to synthetic data. **Retest (2 Jan 2027, `e9d42ac`):** `npm audit --omit=dev --audit-level=high` (`frontend/`) and `e2e/` → 0 vulnerabilities; `npm audit` (`frontend/`, all) → 8 dev-only advisories (4 High: `jsdom`, `parse5`, `js-yaml`, `@redocly/openapi-core`; 4 Moderate: `vitest`, `@vitest/mocker`, `minimatch`, `@isaacs/nonrecursive-glob-match`; 0 Critical; major upgrades to `jsdom` 29.x / `vitest` 5.x required). Albert validates this assessment (`REMEDIATION_REGISTER.md` §2 `SEC-09`, §6, §8) |
 | R9 | Closed with APR-01, APR-02, APR-12 | Three roles approved as built (`ACCESS_CONTROL_MATRIX.md` §4) |
-| R10 | Not approved; proof required | PostgreSQL proof provided (Vishal, PR #176; repeated by Harish, PR #190) and reviewed by Ajendra 25 Dec: restore and post-restore triggers shown. The `F2` matching audit rollback is shown on PostgreSQL in CI (`test_requirement_snapshot.py::test_audit_failure_stores_neither_the_run_nor_its_link`; `REMEDIATION_REGISTER.md` §7). Closure is for BNCS to decide |
+| R10 | Proof submitted; **not closed** (Albert reviews) | PostgreSQL proof provided (Vishal, PR #176; repeated by Harish, PR #190) and reviewed by Ajendra 25 Dec; restore and `NEW-50` version-table proof (`SupplierVersion`, `ProductVersion`) verified in PR #204 / #216 (`docs/data/application-restore-evidence.md`). The `F2` matching audit rollback is shown on PostgreSQL in CI (`test_requirement_snapshot.py::test_audit_failure_stores_neither_the_run_nor_its_link`; `REMEDIATION_REGISTER.md` §7–§8). Albert reviews the evidence; closure is for BNCS to decide |
 
-**Update, 30 December 2026 (added by Aryan; Ajendra to review).** BNCS **conditionally accepted R8** for the supervised, non-production pilot ([record](../governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §7). The four packages must stay out of the deployed runtime, and test environments are restricted to synthetic data. They stay in the remediation register and the Phase 2 backlog with owner, target date and retest status. They must be fixed and retested before any production use. Albert validates this assessment. **R10 is not closed:** Albert reviews the evidence.
+**Security record (2 January 2027, `main` `e9d42ac`):** R8's conditional acceptance, owner (`Priyanka Singh`), target date (before any production/Phase 2 use), runtime isolation check (`frontend/Dockerfile` copies standalone output only), and 2 Jan `npm audit` retest are recorded in the [remediation register](REMEDIATION_REGISTER.md) (`SEC-09`, §8) for Albert's validation. Close-out controls `NEW-44`, `NEW-46`, `NEW-49`, `NEW-50`, `NEW-52`, `NEW-54` (`MATCHING_DICTIONARY_ENABLED` off by default), and `NEW-40` / `APR-43` lot-scoping were also retested (`test_sec_38`–`test_sec_42`). No Gate 5 MVP acceptance is claimed.
 
-This is not final MVP acceptance. Gate 5 was not accepted as a completed MVP.
-
-## 4. Formal Statement of Residual Risk Acceptance
+## 4. Formal Statement of Residual Risk Acceptance & Security Attestation
 
 ```
-To be executed at Gate 5 (Week 8 Handover, 18 Dec 2026):
+To be executed at Final Pilot Handover (Submission by 3 January 2027):
 
-[ ] The undersigned acknowledge the residual risks R1 to R11 and the limitations
-    documented above, with the decision recorded against each.
+[ ] The undersigned acknowledge the residual risks R1 to R11 (with R5 and R9 closed,
+    R7 resolved, R8 conditionally accepted for supervised pilot, and R10 under review)
+    and the non-production limitations documented above.
 [ ] It is agreed that InChi Pilot Gateway v0.1 is accepted strictly as an internal,
-    supervised pilot and will not be operated as a production commercial marketplace
-    without independent security certification and production hardening.
+    supervised pilot using synthetic data only and will not be operated as a production
+    commercial marketplace without independent security certification and hardening.
 
 Signed: _____________________________________   Date: ________________________
-        BNCS Product Authority (Mohan Das, Venture Build Director and CPO)
+        Programme Sponsor & BNCS Product Authority (Mohan Das, Venture Build Director and CPO)
 
 Signed: _____________________________________   Date: ________________________
-        Senior Technical Mentor (advisory)
+        Senior Technical Mentor & BNCS UAT Representative (Albert — advisory & technical validation)
+
+Security & DevSecOps Pre-Close-Out Verification:
+Submitted by: Ajendra Nath Tripathi (Cybersecurity and DevSecOps Engineer)   Date: 2027-01-02
+Scope note: Covers `main` `e9d42ac` and close-out branch security checks recorded in
+             REMEDIATION_REGISTER.md §8; final commit scans/tag attestation apply to
+             the final merged commit on `main`.
 ```
