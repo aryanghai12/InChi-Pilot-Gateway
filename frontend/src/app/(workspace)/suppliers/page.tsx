@@ -30,6 +30,7 @@ import { Textarea } from "@/components/forms/Textarea";
 import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { PageNotice } from "@/components/feedback/PageNotice";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 import {
   ACTIVE_MVP_CATEGORY,
@@ -274,6 +275,7 @@ export default function SuppliersPage() {
 
   const handleEditSupplier = (supplier: Supplier) => {
     setFormErrors({});
+    setNotification(null);
     setEditingSupplier(supplier);
     setFormData({
       legal_name: supplier.legal_name || "",
@@ -818,13 +820,7 @@ export default function SuppliersPage() {
         </div>
       </div>
 
-      {notification && (
-        <AlertBanner
-          type={notification.type}
-          title={notification.title}
-          message={notification.message}
-        />
-      )}
+      <PageNotice notice={notification} aboveDialog={Boolean(selectedSupplierId) || isCreateOpen} onDismiss={() => setNotification(null)} />
 
       {/* ====================================================================
           CONTROLS BAR: Search & Filters

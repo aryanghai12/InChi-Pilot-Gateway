@@ -85,7 +85,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/matching",
-    label: "AI Match Desk",
+    label: "Match Desk",
     allowedRoles: ["platform_admin", "commercial_analyst", "reviewer"],
     icon: (
       <svg className={styles.navIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

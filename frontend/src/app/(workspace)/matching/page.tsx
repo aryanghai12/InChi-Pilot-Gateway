@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import styles from "./matching.module.css";
 import { apiFetch } from "@/lib/api/client";
+import { useRecordNames } from "@/lib/api/recordNames";
 import { useEscapeKey } from "@/lib/a11y/useEscapeKey";
 import { isRequirementEligibleForMatchRun } from "@/lib/requirements/completeness";
 import { fromDispositionCode, normalizeApiMatchRun, toDispositionCode } from "@/lib/matching/adapter";
@@ -25,12 +26,14 @@ import { Button } from "@/components/forms/Button";
 import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { PageNotice } from "@/components/feedback/PageNotice";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 function MatchingDeskContent() {
   const searchParams = useSearchParams();
   const queryParamReqId = searchParams.get("requirement_id");
   const queryClient = useQueryClient();
+  const recordNames = useRecordNames();
 
   // Active Target Requirement
   const [selectedReqId, setSelectedReqId] = useState<string>(queryParamReqId || "");
@@ -465,14 +468,7 @@ function MatchingDeskContent() {
         </Button>
       </div>
 
-      {notification && (
-        <AlertBanner
-          type={notification.type}
-          title={notification.title}
-          message={notification.message}
-          correlationId={notification.correlationId}
-        />
-      )}
+      <PageNotice notice={notification} aboveDialog={Boolean(activeCandidate)} onDismiss={() => setNotification(null)} />
 
       {isReqError && (
         <AlertBanner
@@ -546,11 +542,13 @@ function MatchingDeskContent() {
             <div className={styles.metaItem}>
               <span>Budget Ceiling:</span>
               <span className={styles.metaValue}>
-                ${activeRequirement.target_price_max || "—"} {activeRequirement.currency_code} ({activeRequirement.price_basis})
+                {activeRequirement.target_price_max
+                  ? `${activeRequirement.target_price_max} ${activeRequirement.currency_code || ""} (${activeRequirement.price_basis || "basis not provided"})`
+                  : "Not provided"}
               </span>
             </div>
             <div className={styles.metaItem}>
-              <span>MOQ Scale:</span>
+              <span>Quantity:</span>
               <span className={styles.metaValue}>
                 {activeRequirement.quantity_value?.toLocaleString()} {activeRequirement.quantity_unit}
               </span>
@@ -558,12 +556,14 @@ function MatchingDeskContent() {
             <div className={styles.metaItem}>
               <span>Lead Time:</span>
               <span className={styles.metaValue}>
-                &lt;= {activeRequirement.required_lead_time_value} {activeRequirement.required_lead_time_unit}
+                {activeRequirement.required_lead_time_value
+                  ? `At most ${activeRequirement.required_lead_time_value} ${activeRequirement.required_lead_time_unit}`
+                  : "Not provided"}
               </span>
             </div>
             <div className={styles.metaItem}>
               <span>Destination:</span>
-              <span className={styles.metaValue}>{activeRequirement.delivery_location || "China Main Ports"}</span>
+              <span className={styles.metaValue}>{activeRequirement.delivery_location || "Not provided"}</span>
             </div>
           </div>
         </section>
@@ -775,8 +775,8 @@ function MatchingDeskContent() {
                     <article key={excl.candidate_id} className={styles.candidateCard}>
                       <div className={styles.cardHeader}>
                         <div>
-                          <h3 className={styles.supplierName}>Supplier {excl.supplier_id}</h3>
-                          <span className={styles.productName}>Candidate {excl.candidate_id}</span>
+                          <h3 className={styles.supplierName}>{recordNames[excl.supplier_id] || `Supplier ${excl.supplier_id}`}</h3>
+                          <span className={styles.productName}>{recordNames[excl.candidate_id] || `Product ${excl.candidate_id}`}</span>
                         </div>
                         <StatusBadge status="Not Included (Not Evaluated)" variant="neutral" />
                       </div>

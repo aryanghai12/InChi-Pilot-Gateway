@@ -665,6 +665,12 @@ export interface ApiExcludedCandidate {
   detail: string;
 }
 
+export interface ApiRecordSnapshot {
+  id?: string;
+  version?: number;
+  content?: Record<string, unknown>;
+}
+
 export interface ApiMatchRunResult {
   id: string;
   candidate_id: string;
@@ -673,6 +679,8 @@ export interface ApiMatchRunResult {
   product_name?: string;
   supplier_version?: number;
   product_version?: number;
+  supplier_snapshot?: ApiRecordSnapshot | null;
+  product_snapshot?: ApiRecordSnapshot | null;
   assessment_id?: string;
   assessment_version?: number;
   readiness_outcome: string | null;

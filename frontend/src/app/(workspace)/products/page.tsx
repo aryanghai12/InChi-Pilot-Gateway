@@ -33,6 +33,7 @@ import { Select } from "@/components/forms/Select";
 import { Textarea } from "@/components/forms/Textarea";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { PageNotice } from "@/components/feedback/PageNotice";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 import {
   EMPTY_PRODUCT_TERMS,
@@ -373,13 +374,7 @@ export default function ProductsPage() {
       </div>
 
       {/* Notification */}
-      {notification && (
-        <AlertBanner
-          type={notification.type}
-          title={notification.title}
-          message={notification.message}
-        />
-      )}
+      <PageNotice notice={notification} aboveDialog={Boolean(selectedProduct) || isAddModalOpen} onDismiss={() => setNotification(null)} />
 
       {/* Stats Summary */}
       <div className={styles.statsRow}>

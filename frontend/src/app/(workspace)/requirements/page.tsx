@@ -23,6 +23,7 @@ import { Textarea } from "@/components/forms/Textarea";
 import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { PageNotice } from "@/components/feedback/PageNotice";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 import {
@@ -237,6 +238,7 @@ export default function RequirementsPage() {
   const handleEditRequirement = (req: BuyerRequirement) => {
     const text = (value: string | number | null | undefined) => (value == null ? "" : String(value));
     setFormErrors({});
+    setNotification(null);
     setEditingRequirement(req);
     setFormData({
       buyer_organisation_name: text(req.buyer_organisation_name),
@@ -433,10 +435,7 @@ export default function RequirementsPage() {
     }
 
     // Determine matching readiness gate (BUY-032 / M5-AC2)
-    const evalResult = evaluateRequirementCompleteness(
-      formData,
-      mandatoryList.length + evidenceDrafts.filter((ev) => ev.is_mandatory).length
-    );
+    const evalResult = evaluateRequirementCompleteness(formData);
     if (targetStatus === "Ready for Matching" && !evalResult.isReady) {
       setFormErrors({ non_field_errors: evalResult.blockingReasons });
       return;
@@ -548,13 +547,7 @@ export default function RequirementsPage() {
         </div>
       </div>
 
-      {notification && (
-        <AlertBanner
-          type={notification.type}
-          title={notification.title}
-          message={notification.message}
-        />
-      )}
+      <PageNotice notice={notification} aboveDialog={Boolean(selectedReqId) || isCreateOpen} onDismiss={() => setNotification(null)} />
 
       {/* ====================================================================
           CONTROLS BAR: Search & Filters

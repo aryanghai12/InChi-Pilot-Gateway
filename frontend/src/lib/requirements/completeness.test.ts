@@ -27,6 +27,8 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
     delivery_location: "Shanghai Port, China",
     target_price_min: 1500,
     target_price_max: 1800,
+    target_market: "CN",
+    product_specifications: "Whole seed, 99% purity",
   };
 
   it("uses BNCS-approved D-02 category codes and matches both new and legacy active category spellings", () => {
@@ -126,17 +128,17 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
   });
 
   it("marks requirement as Matching Ready and Complete when all mandatory gates are met", () => {
-    const result = evaluateRequirementCompleteness(validData, 1);
+    const result = evaluateRequirementCompleteness(validData);
     expect(result.isReady).toBe(true);
     expect(result.completenessStatus).toBe("Complete");
     expect(result.blockingReasons).toHaveLength(0);
     expect(result.completionScore).toBe(100);
-    expect(result.passedChecksCount).toBe(6);
+    expect(result.passedChecksCount).toBe(7);
   });
 
   it("blocks matching readiness if buyer organisation name is missing", () => {
     const incompleteData = { ...validData, buyer_organisation_name: "" };
-    const result = evaluateRequirementCompleteness(incompleteData, 1);
+    const result = evaluateRequirementCompleteness(incompleteData);
     expect(result.isReady).toBe(false);
     expect(result.completenessStatus).toBe("Incomplete");
     expect(result.blockingReasons).toContain("Buyer organisation name is required (BUY-002).");
@@ -144,22 +146,25 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
 
   it("blocks matching readiness if quantity is 0 or negative", () => {
     const invalidQty = { ...validData, quantity_value: 0 };
-    const result = evaluateRequirementCompleteness(invalidQty, 1);
+    const result = evaluateRequirementCompleteness(invalidQty);
     expect(result.isReady).toBe(false);
     expect(result.blockingReasons.some((r) => r.includes("quantity value greater than 0"))).toBe(true);
   });
 
   it("blocks matching readiness if delivery destination is missing", () => {
     const missingDelivery = { ...validData, delivery_location: "" };
-    const result = evaluateRequirementCompleteness(missingDelivery, 1);
+    const result = evaluateRequirementCompleteness(missingDelivery);
     expect(result.isReady).toBe(false);
     expect(result.blockingReasons).toContain("Delivery destination / discharge port must be specified (BUY-017).");
   });
 
-  it("enforces M5-AC1/BUY-022: blocks matching readiness if zero mandatory eligibility rules exist", () => {
-    const result = evaluateRequirementCompleteness(validData, 0); // 0 mandatory rules
+  it.each([
+    ["product_specifications", "BUY-008"],
+    ["target_market", "BUY-005"],
+  ])("blocks matching readiness without %s, as the server does (D-27)", (field, code) => {
+    const result = evaluateRequirementCompleteness({ ...validData, [field]: " " });
     expect(result.isReady).toBe(false);
-    expect(result.blockingReasons.some((r) => r.includes("BUY-022"))).toBe(true);
+    expect(result.blockingReasons.some((r) => r.includes(code))).toBe(true);
   });
 
   describe("validatePriceBounds", () => {

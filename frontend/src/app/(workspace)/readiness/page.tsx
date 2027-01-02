@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./readiness.module.css";
 import { apiFetch, fetchAllPages } from "@/lib/api/client";
+import { useRecordNames } from "@/lib/api/recordNames";
 import {
   SupplierAssessment,
   AssessmentStatus,
@@ -25,6 +26,7 @@ import { Textarea } from "@/components/forms/Textarea";
 import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { PageNotice } from "@/components/feedback/PageNotice";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 import {
@@ -219,7 +221,18 @@ export default function ReadinessPage() {
     retry: false,
   });
 
-  const assessments: SupplierAssessment[] = useMemo(() => remoteAssessments ?? [], [remoteAssessments]);
+  // An assessment carries only product IDs, so the names come from the catalogue.
+  const recordNames = useRecordNames();
+
+  const assessments: SupplierAssessment[] = useMemo(
+    () =>
+      (remoteAssessments ?? []).map((a) => ({
+        ...a,
+        product_name:
+          a.product_name || (a.product_ids || []).map((id) => recordNames[id] || id).join(", ") || undefined,
+      })),
+    [remoteAssessments, recordNames]
+  );
 
   const activeAssessment = useMemo(() => {
     return assessments.find((a) => a.assessment_id === activeAssessmentId) || null;
@@ -734,13 +747,7 @@ export default function ReadinessPage() {
       </div>
 
       {/* Notification Banner */}
-      {notification && (
-        <AlertBanner
-          type={notification.type}
-          title={notification.title}
-          message={notification.message}
-        />
-      )}
+      <PageNotice notice={notification} aboveDialog={Boolean(activeAssessmentId) || isNewModalOpen} onDismiss={() => setNotification(null)} />
 
       {/* Stats Summary (Section 1: Categorical outcomes only, NO numeric score) */}
       <div className={styles.statsRow}>
@@ -944,7 +951,7 @@ export default function ReadinessPage() {
                     </td>
                     <td>
                       <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
-                        {a.product_name || a.product_ids?.[0] || "All supplier products"}
+                        {a.product_name || "No product linked"}
                       </span>
                     </td>
                     <td>
@@ -1037,7 +1044,7 @@ export default function ReadinessPage() {
                 </div>
                 <div className={styles.contextItem}>
                   <span className={styles.contextLabel}>Product Record</span>
-                  <span className={styles.contextValue}>{activeAssessment.product_name || "Linked via CR-06"}</span>
+                  <span className={styles.contextValue}>{activeAssessment.product_name || "No product linked"}</span>
                 </div>
                 <div className={styles.contextItem}>
                   <span className={styles.contextLabel}>Compliance Standard</span>

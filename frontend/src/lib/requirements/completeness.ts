@@ -128,6 +128,8 @@ export function isRequirementEligibleForMatchRun(
 }
 
 export interface RequirementFormData {
+  target_market?: string;
+  product_specifications?: string;
   buyer_organisation_name: string;
   requirement_title: string;
   product_category_id: ProductCategory | string;
@@ -148,16 +150,15 @@ export interface CompletenessEvaluation {
 }
 
 /**
- * M5-AC2 / BUY-032: Evaluates the completeness gate and matching readiness
- * of a procurement requirement.
+ * M5-AC2 / BUY-032: checks the form before saving. The approved gate is the one the server
+ * applies (D-27, APR-13): it does not ask for a mandatory criterion.
  */
 export function evaluateRequirementCompleteness(
-  data: RequirementFormData,
-  mandatoryCriteriaCount: number = 0
+  data: RequirementFormData
 ): CompletenessEvaluation {
   const blockingReasons: string[] = [];
   let passed = 0;
-  const total = 6;
+  const total = 7;
 
   // 1. Buyer Organisation Identity (BUY-002)
   if (data.buyer_organisation_name && data.buyer_organisation_name.trim()) {
@@ -195,11 +196,18 @@ export function evaluateRequirementCompleteness(
     blockingReasons.push("Delivery destination / discharge port must be specified (BUY-017).");
   }
 
-  // 6. Mandatory Eligibility Rule (BUY-022)
-  if (mandatoryCriteriaCount > 0) {
+  // 6. Product specifications (BUY-008)
+  if (data.product_specifications && data.product_specifications.trim()) {
     passed++;
   } else {
-    blockingReasons.push("Add at least one mandatory condition or one mandatory evidence item (BUY-022).");
+    blockingReasons.push("Product specifications are required (BUY-008).");
+  }
+
+  // 7. Target market (BUY-005)
+  if (data.target_market && data.target_market.trim()) {
+    passed++;
+  } else {
+    blockingReasons.push("Target market is required (BUY-005).");
   }
 
   const isReady = blockingReasons.length === 0;
