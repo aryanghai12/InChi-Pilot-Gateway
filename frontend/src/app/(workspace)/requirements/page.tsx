@@ -11,6 +11,8 @@ import {
   ProductCategory,
   ProductTypeCode,
   OrderFrequency,
+  RequiredEvidenceItem,
+  CurrentUser,
   ApiError,
 } from "@/lib/api/types";
 import { Button } from "@/components/forms/Button";
@@ -21,6 +23,7 @@ import { Textarea } from "@/components/forms/Textarea";
 import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { PageNotice } from "@/components/feedback/PageNotice";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 import {
@@ -39,6 +42,37 @@ import {
   isActiveMvpCategory,
   validatePriceBounds,
 } from "@/lib/requirements/completeness";
+import { forUpdate, requirementFromApi, withStoredOption } from "@/lib/api/display";
+import { EVIDENCE_TYPE_OPTIONS } from "@/lib/requirements/evidenceTypes";
+import { CriterionEntry, criterionLabel, useDictionaryAttributes } from "@/lib/requirements/dictionary";
+import { DictionaryCriterionInput } from "@/components/records/DictionaryCriterionInput";
+
+interface EvidenceDraft {
+  document_name: string;
+  is_mandatory: boolean;
+  verification: EvidenceVerificationChoice;
+  declaration_permitted: EvidenceDeclarationChoice;
+  lot_number: string;
+  stored?: RequiredEvidenceItem; // sent back unchanged when a saved requirement is edited
+}
+
+function evidenceDraftFrom(item: RequiredEvidenceItem): EvidenceDraft {
+  return {
+    document_name: item.document_name || item.evidence_type || item.document_type || "",
+    is_mandatory: item.classification ? item.classification === "mandatory" : item.is_mandatory !== false,
+    verification: item.verification || "",
+    declaration_permitted:
+      typeof item.declaration_permitted === "boolean" ? (item.declaration_permitted ? "true" : "false") : "",
+    lot_number: item.lot_number || "",
+    stored: item,
+  };
+}
+
+/** Every reason the server gave, each one once. */
+function fieldErrorText(err: unknown): string {
+  if (!(err instanceof ApiError) || !err.fieldErrors) return "";
+  return [...new Set(Object.values(err.fieldErrors).flat())].join(" ");
+}
 
 export default function RequirementsPage() {
   const queryClient = useQueryClient();
@@ -64,11 +98,27 @@ export default function RequirementsPage() {
   // ==========================================================================
   // Backend Queries (Dynamic Integration)
   // ==========================================================================
-  const { data: remoteRequirements, isLoading } = useQuery<BuyerRequirement[]>({
-    queryKey: ["requirements"],
+  const { data: currentUser } = useQuery<CurrentUser | null>({
+    queryKey: ["currentUser"],
     queryFn: async () => {
       try {
-        return await fetchAllPages<BuyerRequirement>("/api/v1/requirements/");
+        return await apiFetch<CurrentUser>("/api/v1/auth/me/");
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const canEdit = currentUser?.role === "commercial_analyst";
+  const dictionaryAttributes = useDictionaryAttributes();
+  const [editingRequirement, setEditingRequirement] = useState<BuyerRequirement | null>(null);
+
+  const { data: remoteRequirements, isLoading, isError: isRequirementsError } = useQuery<BuyerRequirement[]>({
+    queryKey: ["requirementRegistry"],
+    queryFn: async () => {
+      try {
+        return (await fetchAllPages<BuyerRequirement>("/api/v1/requirements/")).map(requirementFromApi);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) return [];
         throw err;
@@ -77,6 +127,11 @@ export default function RequirementsPage() {
     staleTime: 30 * 1000,
     retry: false,
   });
+
+  const refreshRequirements = () => {
+    queryClient.invalidateQueries({ queryKey: ["requirementRegistry"] });
+    queryClient.invalidateQueries({ queryKey: ["requirements"] });
+  };
 
   const requirements = remoteRequirements || [];
   const selectedReq = requirements.find((r) => r.requirement_id === selectedReqId) || null;
@@ -118,6 +173,7 @@ export default function RequirementsPage() {
     target_price_max: "",
     currency_code: "USD",
     price_basis: "FOB",
+    price_unit: "",
     delivery_location: "",
     delivery_window_start: "",
     delivery_window_end: "",
@@ -127,25 +183,15 @@ export default function RequirementsPage() {
   });
 
   // Dynamic Criteria lists in creation form
-  const [mandatoryList, setMandatoryList] = useState<string[]>([
-    "Valid Organic / Quality Accreditation Certificate",
-  ]);
+  const [mandatoryList, setMandatoryList] = useState<CriterionEntry[]>([]);
   const [newMandatoryInput, setNewMandatoryInput] = useState("");
 
-  const [preferredList, setPreferredList] = useState<string[]>([
-    "Prior China export track record preferred",
-  ]);
+  const [preferredList, setPreferredList] = useState<CriterionEntry[]>([]);
   const [newPreferredInput, setNewPreferredInput] = useState("");
 
   // Required Evidence with NEW-34 / APR-15 separate verification level + self-declaration (no defaults)
-  const [evidenceDrafts, setEvidenceDrafts] = useState<
-    Array<{
-      document_name: string;
-      is_mandatory: boolean;
-      verification: EvidenceVerificationChoice;
-      declaration_permitted: EvidenceDeclarationChoice;
-    }>
-  >([]);
+  const [evidenceDrafts, setEvidenceDrafts] = useState<EvidenceDraft[]>([]);
+  const [newEvidenceLot, setNewEvidenceLot] = useState("");
   const [newEvidenceName, setNewEvidenceName] = useState("");
   const [newEvidenceMandatory, setNewEvidenceMandatory] = useState(true);
   const [newEvidenceVerification, setNewEvidenceVerification] = useState<EvidenceVerificationChoice>("");
@@ -169,6 +215,7 @@ export default function RequirementsPage() {
       target_price_max: "",
       currency_code: "USD",
       price_basis: "FOB",
+      price_unit: "",
       delivery_location: "",
       delivery_window_start: "",
       delivery_window_end: "",
@@ -176,14 +223,51 @@ export default function RequirementsPage() {
       required_lead_time_unit: "DAYS",
       requirement_notes: "",
     });
-    setMandatoryList(["Valid Organic / Quality Accreditation Certificate"]);
-    setPreferredList(["Prior China export track record preferred"]);
+    setMandatoryList([]);
+    setPreferredList([]);
+    setEditingRequirement(null);
+    setNewEvidenceLot("");
     setEvidenceDrafts([]);
     setNewEvidenceName("");
     setNewEvidenceMandatory(true);
     setNewEvidenceVerification("");
     setNewEvidenceDeclaration("");
     setFormErrors({});
+  };
+
+  const handleEditRequirement = (req: BuyerRequirement) => {
+    const text = (value: string | number | null | undefined) => (value == null ? "" : String(value));
+    setFormErrors({});
+    setNotification(null);
+    setEditingRequirement(req);
+    setFormData({
+      buyer_organisation_name: text(req.buyer_organisation_name),
+      buyer_reference: text(req.buyer_reference),
+      requirement_title: text(req.requirement_title),
+      target_market: text(req.target_market),
+      product_category_id: req.product_category_id,
+      product_type_code: (req.product_type_code || "CUMIN_SEEDS") as ProductTypeCode,
+      product_specifications: text(req.product_specifications),
+      quantity_value: text(req.quantity_value),
+      quantity_unit: text(req.quantity_unit),
+      order_frequency: req.order_frequency || "One-off",
+      target_price_min: text(req.target_price_min),
+      target_price_max: text(req.target_price_max),
+      currency_code: text(req.currency_code),
+      price_basis: text(req.price_basis),
+      price_unit: text(req.price_unit),
+      delivery_location: text(req.delivery_location),
+      delivery_window_start: text(req.delivery_window_start),
+      delivery_window_end: text(req.delivery_window_end),
+      required_lead_time_value: text(req.required_lead_time_value),
+      required_lead_time_unit: text(req.required_lead_time_unit),
+      requirement_notes: text(req.requirement_notes),
+    });
+    setMandatoryList((req.mandatory_criteria || []) as CriterionEntry[]);
+    setPreferredList((req.preferred_criteria || []) as CriterionEntry[]);
+    setEvidenceDrafts((req.required_evidence || []).map(evidenceDraftFrom));
+    setSelectedReqId(null);
+    setIsCreateOpen(true);
   };
 
   const handleAddEvidence = () => {
@@ -195,8 +279,10 @@ export default function RequirementsPage() {
           is_mandatory: newEvidenceMandatory,
           verification: newEvidenceVerification,
           declaration_permitted: newEvidenceDeclaration,
+          lot_number: newEvidenceLot.trim(),
         },
       ]);
+      setNewEvidenceLot("");
       setNewEvidenceName("");
       setNewEvidenceMandatory(true);
       setNewEvidenceVerification("");
@@ -210,7 +296,10 @@ export default function RequirementsPage() {
 
   const handleAddMandatory = () => {
     if (newMandatoryInput.trim()) {
-      setMandatoryList([...mandatoryList, newMandatoryInput.trim()]);
+      setMandatoryList([
+        ...mandatoryList,
+        { id: `m-${Date.now()}`, name: newMandatoryInput.trim(), type: "mandatory" },
+      ]);
       setNewMandatoryInput("");
     }
   };
@@ -221,7 +310,10 @@ export default function RequirementsPage() {
 
   const handleAddPreferred = () => {
     if (newPreferredInput.trim()) {
-      setPreferredList([...preferredList, newPreferredInput.trim()]);
+      setPreferredList([
+        ...preferredList,
+        { id: `p-${Date.now()}`, name: newPreferredInput.trim(), type: "preferred" },
+      ]);
       setNewPreferredInput("");
     }
   };
@@ -234,33 +326,34 @@ export default function RequirementsPage() {
   // Backend Mutations: Strict Server Authority (NEW-16 — no client fallback)
   // ==========================================================================
   const createRequirementMutation = useMutation({
-    mutationFn: (payload: BuyerRequirement) =>
-      apiFetch<BuyerRequirement>("/api/v1/requirements/", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
+    mutationFn: (payload: Partial<BuyerRequirement>) =>
+      editingRequirement
+        ? apiFetch<BuyerRequirement>(
+            `/api/v1/requirements/${encodeURIComponent(editingRequirement.requirement_id)}/`,
+            {
+              method: "PATCH",
+              body: JSON.stringify({ ...forUpdate(payload), version: editingRequirement.version }),
+            }
+          )
+        : apiFetch<BuyerRequirement>("/api/v1/requirements/", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          }),
     onSuccess: (newReq) => {
-      queryClient.invalidateQueries({ queryKey: ["requirements"] });
+      refreshRequirements();
       setIsCreateOpen(false);
       handleResetForm();
       setNotification({
         type: "success",
-        title: "Requirement Synchronized",
-        message: `Requirement "${newReq.requirement_title}" successfully saved to backend.`,
+        title: "Requirement Saved",
+        message: `"${newReq.requirement_title}" is saved as version ${newReq.version}. Status: ${requirementFromApi(newReq).requirement_status}.`,
       });
     },
     onError: (err) => {
       if (err instanceof ApiError && err.fieldErrors) {
         setFormErrors(err.fieldErrors);
       }
-      const fieldDetail =
-        err instanceof ApiError && err.fieldErrors
-          ? [
-              ...(err.fieldErrors.product_category || []),
-              ...(err.fieldErrors.product_type_code || []),
-              ...(err.fieldErrors.required_evidence || []),
-            ].join(" ")
-          : "";
+      const fieldDetail = fieldErrorText(err);
       setNotification({
         type: "error",
         title: "Save Failed",
@@ -276,7 +369,7 @@ export default function RequirementsPage() {
         body: JSON.stringify(payload),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["requirements"] });
+      refreshRequirements();
       setNotification({
         type: "success",
         title: "Status Synchronized",
@@ -284,14 +377,7 @@ export default function RequirementsPage() {
       });
     },
     onError: (err) => {
-      const fieldDetail =
-        err instanceof ApiError && err.fieldErrors
-          ? [
-              ...(err.fieldErrors.product_category || []),
-              ...(err.fieldErrors.product_type_code || []),
-              ...(err.fieldErrors.required_evidence || []),
-            ].join(" ")
-          : "";
+      const fieldDetail = fieldErrorText(err);
       setNotification({
         type: "error",
         title: "Update Failed",
@@ -321,14 +407,17 @@ export default function RequirementsPage() {
       errors.target_price_max = [priceCheck.errorMessage];
     }
 
-    const requiredEvidencePayload = evidenceDrafts.map((ev, i) =>
-      buildRequiredEvidenceItem(
-        `ev-${i + 1}`,
-        ev.document_name,
-        ev.is_mandatory,
-        ev.verification,
-        ev.declaration_permitted
-      )
+    const requiredEvidencePayload = evidenceDrafts.map(
+      (ev, i) =>
+        ev.stored ||
+        buildRequiredEvidenceItem(
+          `ev-${i + 1}`,
+          ev.document_name,
+          ev.is_mandatory,
+          ev.verification,
+          ev.declaration_permitted,
+          ev.lot_number
+        )
     );
 
     if (
@@ -346,53 +435,52 @@ export default function RequirementsPage() {
     }
 
     // Determine matching readiness gate (BUY-032 / M5-AC2)
-    const evalResult = evaluateRequirementCompleteness(formData, mandatoryList.length);
-    const isReady = evalResult.isReady && targetStatus !== "Draft";
-    const completeness = evalResult.completenessStatus;
-    const blockingReasons = evalResult.blockingReasons;
+    const evalResult = evaluateRequirementCompleteness(formData);
+    if (targetStatus === "Ready for Matching" && !evalResult.isReady) {
+      setFormErrors({ non_field_errors: evalResult.blockingReasons });
+      return;
+    }
 
-    const newReq: BuyerRequirement = {
-      requirement_id: `REQ-${new Date().getFullYear()}-${String(requirements.length + 1).padStart(3, "0")}`,
+    // null clears a number or a date on the server; an absent text field is cleared by forUpdate.
+    const number = (value: string) => (value ? Number(value) : null) as number | undefined;
+    const day = (value: string) => (value || null) as string | undefined;
+    const payload: Partial<BuyerRequirement> = {
       buyer_organisation_name: formData.buyer_organisation_name.trim(),
       buyer_reference: formData.buyer_reference.trim() || undefined,
-      owner_user_id: "priyanka.singh",
       target_market: formData.target_market,
       product_category_id: formData.product_category_id,
       product_type_code: formData.product_type_code,
       requirement_title: formData.requirement_title.trim(),
       product_specifications: formData.product_specifications.trim() || undefined,
-      quantity_value: formData.quantity_value ? Number(formData.quantity_value) : undefined,
+      quantity_value: number(formData.quantity_value),
       quantity_unit: formData.quantity_unit,
       order_frequency: formData.order_frequency,
-      target_price_min: formData.target_price_min ? Number(formData.target_price_min) : undefined,
-      target_price_max: formData.target_price_max ? Number(formData.target_price_max) : undefined,
+      target_price_min: number(formData.target_price_min),
+      target_price_max: number(formData.target_price_max),
       currency_code: formData.currency_code,
       price_basis: formData.price_basis,
+      price_unit: formData.price_unit,
       delivery_location: formData.delivery_location.trim() || undefined,
-      delivery_window_start: formData.delivery_window_start || undefined,
-      delivery_window_end: formData.delivery_window_end || undefined,
-      required_lead_time_value: formData.required_lead_time_value ? Number(formData.required_lead_time_value) : undefined,
+      delivery_window_start: day(formData.delivery_window_start),
+      delivery_window_end: day(formData.delivery_window_end),
+      required_lead_time_value: number(formData.required_lead_time_value),
       required_lead_time_unit: formData.required_lead_time_unit,
-      mandatory_criteria: mandatoryList.map((m, i) => ({ id: `m-${i}`, name: m, type: "mandatory" })),
-      preferred_criteria: preferredList.map((p, i) => ({ id: `p-${i}`, name: p, type: "preferred" })),
-      required_evidence: requiredEvidencePayload.length > 0 ? requiredEvidencePayload : undefined,
+      mandatory_criteria: mandatoryList,
+      preferred_criteria: preferredList,
+      required_evidence: requiredEvidencePayload,
       requirement_notes: formData.requirement_notes.trim() || undefined,
-      requirement_status: isReady ? "Ready for Matching" : targetStatus,
-      completeness_status: completeness,
-      matching_ready: isReady,
-      blocking_reasons: blockingReasons.length > 0 ? blockingReasons : undefined,
-      version: 1,
-      created_at: new Date().toISOString(),
+      // An edit keeps its status on the server; a material change returns it to Draft there.
+      ...(editingRequirement ? {} : { requirement_status: targetStatus }),
     };
 
-    createRequirementMutation.mutate(newReq);
+    createRequirementMutation.mutate(payload);
   };
 
   const handleUpdateStatus = async (reqId: string, newStatus: RequirementStatus) => {
     if (newStatus === "Ready for Matching") {
       try {
         await apiFetch(`/api/v1/requirements/${encodeURIComponent(reqId)}/mark-ready/`, { method: "POST" });
-        queryClient.invalidateQueries({ queryKey: ["requirements"] });
+        refreshRequirements();
         setNotification({
           type: "success",
           title: "Status Synchronized",
@@ -401,13 +489,7 @@ export default function RequirementsPage() {
         return;
       } catch (err) {
         if (!(err instanceof ApiError && err.status === 404)) {
-          const fieldDetail =
-            err instanceof ApiError && err.fieldErrors
-              ? [
-                  ...(err.fieldErrors.product_category || []),
-                  ...(err.fieldErrors.required_evidence || []),
-                ].join(" ")
-              : "";
+          const fieldDetail = fieldErrorText(err);
           setNotification({
             type: "error",
             title: "Transition Blocked",
@@ -419,7 +501,7 @@ export default function RequirementsPage() {
     } else if (newStatus === "Closed") {
       try {
         await apiFetch(`/api/v1/requirements/${encodeURIComponent(reqId)}/close/`, { method: "POST" });
-        queryClient.invalidateQueries({ queryKey: ["requirements"] });
+        refreshRequirements();
         setNotification({
           type: "success",
           title: "Requirement Closed",
@@ -465,13 +547,7 @@ export default function RequirementsPage() {
         </div>
       </div>
 
-      {notification && (
-        <AlertBanner
-          type={notification.type}
-          title={notification.title}
-          message={notification.message}
-        />
-      )}
+      <PageNotice notice={notification} aboveDialog={Boolean(selectedReqId) || isCreateOpen} onDismiss={() => setNotification(null)} />
 
       {/* ====================================================================
           CONTROLS BAR: Search & Filters
@@ -551,6 +627,14 @@ export default function RequirementsPage() {
         {isLoading ? (
           <div style={{ padding: "3rem" }}>
             <LoadingSpinner label="Loading buyer requirements..." />
+          </div>
+        ) : isRequirementsError ? (
+          <div style={{ padding: "1.5rem" }}>
+            <AlertBanner
+              type="error"
+              title="Requirements Could Not Be Loaded"
+              message="The server did not answer. Reload the page to try again."
+            />
           </div>
         ) : filteredRequirements.length === 0 ? (
           <EmptyState
@@ -691,7 +775,7 @@ export default function RequirementsPage() {
         <div className={styles.modalBackdrop} role="dialog" aria-modal="true" aria-labelledby="create-req-title">
           <div className={`${styles.modalCard} ${styles.modalCardWide}`}>
             <div className={styles.modalHeader}>
-              <h2 id="create-req-title" className={styles.modalTitle}>Capture Buyer Requirement</h2>
+              <h2 id="create-req-title" className={styles.modalTitle}>{editingRequirement ? "Edit Buyer Requirement" : "Capture Buyer Requirement"}</h2>
               <button
                 type="button"
                 className={styles.modalCloseBtn}
@@ -707,6 +791,9 @@ export default function RequirementsPage() {
 
             <div className={styles.modalBody}>
               {/* SECTION 1: IDENTITY & TARGET DEMAND */}
+              {formErrors.non_field_errors && (
+                <AlertBanner type="error" title="Not Ready Yet" message={formErrors.non_field_errors.join(" ")} />
+              )}
               <span className={styles.sectionTitle}>1. Buyer Identity & Scope (BUY-002–007)</span>
 
               <div className={styles.formRow2}>
@@ -778,7 +865,7 @@ export default function RequirementsPage() {
                     value={formData.product_category_id}
                     onChange={(e) => setFormData({ ...formData, product_category_id: e.target.value as ProductCategory })}
                   >
-                    {ACTIVE_PRODUCT_CATEGORY_OPTIONS.map((opt) => (
+                    {withStoredOption(ACTIVE_PRODUCT_CATEGORY_OPTIONS, formData.product_category_id).map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -854,7 +941,7 @@ export default function RequirementsPage() {
                     value={formData.quantity_unit}
                     onChange={(e) => setFormData({ ...formData, quantity_unit: e.target.value })}
                   >
-                    {APPROVED_UNIT_OPTIONS.map((u) => (
+                    {withStoredOption(APPROVED_UNIT_OPTIONS, formData.quantity_unit).map((u) => (
                       <option key={u.value} value={u.value}>
                         {u.label}
                       </option>
@@ -925,8 +1012,29 @@ export default function RequirementsPage() {
                     <option value="FOB">FOB</option>
                     <option value="CIF">CIF</option>
                     <option value="EXW">EXW</option>
-                    <option value="Per piece">Per piece</option>
-                    <option value="Per kg">Per kg</option>
+                    {!["FOB", "CIF", "EXW"].includes(formData.price_basis) && (
+                      <option value={formData.price_basis}>{formData.price_basis || "Not provided"}</option>
+                    )}
+                  </Select>
+                </FormField>
+
+                <FormField
+                  label="Price Unit"
+                  htmlFor="t_price_unit"
+                  hint="Prices can only be compared when the unit is given"
+                  errors={formErrors.price_unit}
+                >
+                  <Select
+                    id="t_price_unit"
+                    value={formData.price_unit}
+                    onChange={(e) => setFormData({ ...formData, price_unit: e.target.value })}
+                  >
+                    <option value="">Not provided</option>
+                    {withStoredOption(APPROVED_UNIT_OPTIONS, formData.price_unit).map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))}
                   </Select>
                 </FormField>
               </div>
@@ -988,13 +1096,13 @@ export default function RequirementsPage() {
                     <span className={styles.criteriaBadgeMandatory}>Hard Filter (Pass/Fail)</span>
                   </div>
                   <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
-                    Candidates failing any condition are excluded immediately. Preferences cannot override a failed rule.
+                    A written condition cannot be compared automatically: it stays Unknown until a person checks it. Preferences never override a mandatory condition.
                   </p>
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                     {mandatoryList.map((crit, idx) => (
                       <div key={idx} className={styles.criteriaItemRow}>
-                        <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>✓ {crit}</span>
+                        <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>✓ {criterionLabel(crit)}</span>
                         <button
                           type="button"
                           onClick={() => handleRemoveMandatory(idx)}
@@ -1035,7 +1143,7 @@ export default function RequirementsPage() {
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                     {preferredList.map((pref, idx) => (
                       <div key={idx} className={styles.criteriaItemRow}>
-                        <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>★ {pref}</span>
+                        <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>★ {criterionLabel(pref)}</span>
                         <button
                           type="button"
                           onClick={() => handleRemovePreferred(idx)}
@@ -1061,6 +1169,22 @@ export default function RequirementsPage() {
                   </div>
                 </div>
               </div>
+
+              <DictionaryCriterionInput
+                attributes={dictionaryAttributes}
+                onAdd={(kind, entry) =>
+                  kind === "mandatory"
+                    ? setMandatoryList([...mandatoryList, entry])
+                    : setPreferredList([...preferredList, entry])
+                }
+              />
+              {(formErrors.mandatory_criteria || formErrors.preferred_criteria) && (
+                <AlertBanner
+                  type="error"
+                  title="Check the Criteria"
+                  message={[...(formErrors.mandatory_criteria || []), ...(formErrors.preferred_criteria || [])].join(" ")}
+                />
+              )}
 
               {/* Required Evidence & Assurance Level (APR-15 / NEW-34) */}
               <div className={styles.criteriaBox}>
@@ -1092,7 +1216,7 @@ export default function RequirementsPage() {
                           : ev.declaration_permitted === "false"
                             ? "No"
                             : "Unset"}
-                        )
+                        {ev.lot_number ? ` · Lot: ${ev.lot_number}` : ""})
                       </span>
                       <button
                         type="button"
@@ -1105,13 +1229,20 @@ export default function RequirementsPage() {
                   ))}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr 1fr auto", gap: "0.5rem", marginTop: "0.5rem", alignItems: "center" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "0.5rem", marginTop: "0.5rem", alignItems: "center" }}>
                   <Input
-                    placeholder="Document name (e.g. Phytosanitary Certificate)..."
+                    aria-label="Evidence type"
+                    list="evidence-type-names"
+                    placeholder="Evidence type (e.g. Phytosanitary Certificate)"
                     value={newEvidenceName}
                     onChange={(e) => setNewEvidenceName(e.target.value)}
                     style={{ fontSize: "0.8125rem" }}
                   />
+                  <datalist id="evidence-type-names">
+                    {EVIDENCE_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value} />
+                    ))}
+                  </datalist>
                   <label style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: "0.78rem" }}>
                     <input
                       type="checkbox"
@@ -1138,6 +1269,14 @@ export default function RequirementsPage() {
                     <option value="false">No</option>
                     <option value="true">Yes</option>
                   </Select>
+                  <Input
+                    aria-label="Tested lot, if only one lot is accepted"
+                    placeholder="Tested lot (optional)"
+                    maxLength={100}
+                    value={newEvidenceLot}
+                    onChange={(e) => setNewEvidenceLot(e.target.value)}
+                    style={{ fontSize: "0.8125rem" }}
+                  />
                   <Button variant="secondary" type="button" onClick={handleAddEvidence}>
                     Add
                   </Button>
@@ -1168,19 +1307,23 @@ export default function RequirementsPage() {
                 Cancel
               </Button>
               <Button
-                variant="secondary"
+                variant={editingRequirement ? "primary" : "secondary"}
                 type="button"
+                isLoading={createRequirementMutation.isPending}
                 onClick={() => handleSaveRequirement("Draft")}
               >
-                Save as Draft
+                {editingRequirement ? "Save Changes" : "Save as Draft"}
               </Button>
-              <Button
-                variant="primary"
-                type="button"
-                onClick={() => handleSaveRequirement("Ready for Matching")}
-              >
-                Validate & Evaluate Matching Gate
-              </Button>
+              {!editingRequirement && (
+                <Button
+                  variant="primary"
+                  type="button"
+                  isLoading={createRequirementMutation.isPending}
+                  onClick={() => handleSaveRequirement("Ready for Matching")}
+                >
+                  Validate & Evaluate Matching Gate
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -1297,7 +1440,7 @@ export default function RequirementsPage() {
                         <span style={{ color: "var(--color-text-muted)", display: "block" }}>Budget Range</span>
                         <strong>
                           {selectedReq.target_price_min != null && selectedReq.target_price_max != null
-                            ? `${selectedReq.currency_code} ${selectedReq.target_price_min}–${selectedReq.target_price_max} (${selectedReq.price_basis})`
+                            ? `${selectedReq.currency_code} ${selectedReq.target_price_min}–${selectedReq.target_price_max} (${selectedReq.price_basis}, ${selectedReq.price_unit ? `per ${selectedReq.price_unit}` : "unit not provided"})`
                             : "—"}
                         </strong>
                       </div>
@@ -1351,9 +1494,9 @@ export default function RequirementsPage() {
                     </p>
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                       {selectedReq.mandatory_criteria && selectedReq.mandatory_criteria.length > 0 ? (
-                        selectedReq.mandatory_criteria.map((crit) => (
-                          <div key={crit.id} className={styles.criteriaItemRow} style={{ borderLeft: "3px solid var(--color-danger-text)" }}>
-                            <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>{crit.name}</span>
+                        selectedReq.mandatory_criteria.map((crit, idx) => (
+                          <div key={idx} className={styles.criteriaItemRow} style={{ borderLeft: "3px solid var(--color-danger-text)" }}>
+                            <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>{criterionLabel(crit as CriterionEntry)}</span>
                             <span className={styles.criteriaBadgeMandatory}>Mandatory</span>
                           </div>
                         ))
@@ -1372,9 +1515,9 @@ export default function RequirementsPage() {
                     </p>
                     <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                       {selectedReq.preferred_criteria && selectedReq.preferred_criteria.length > 0 ? (
-                        selectedReq.preferred_criteria.map((pref) => (
-                          <div key={pref.id} className={styles.criteriaItemRow} style={{ borderLeft: "3px solid var(--color-info-text)" }}>
-                            <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>{pref.name}</span>
+                        selectedReq.preferred_criteria.map((pref, idx) => (
+                          <div key={idx} className={styles.criteriaItemRow} style={{ borderLeft: "3px solid var(--color-info-text)" }}>
+                            <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>{criterionLabel(pref as CriterionEntry)}</span>
                             <span className={styles.criteriaBadgePreferred}>Preference</span>
                           </div>
                         ))
@@ -1434,7 +1577,12 @@ export default function RequirementsPage() {
 
             <div className={styles.modalFooter}>
               <div style={{ marginRight: "auto", display: "flex", gap: "0.5rem" }}>
-                {selectedReq.requirement_status === "Draft" && (
+                {canEdit && selectedReq.requirement_status !== "Closed" && (
+                  <Button variant="secondary" onClick={() => handleEditRequirement(selectedReq)}>
+                    Edit Requirement
+                  </Button>
+                )}
+                {canEdit && selectedReq.requirement_status === "Draft" && (
                   <Button
                     variant="primary"
                     onClick={() => handleUpdateStatus(selectedReq.requirement_id, "Ready for Matching")}
@@ -1442,7 +1590,7 @@ export default function RequirementsPage() {
                     Promote to Ready for Matching
                   </Button>
                 )}
-                {selectedReq.requirement_status === "Ready for Matching" && (
+                {canEdit && selectedReq.requirement_status === "Ready for Matching" && (
                   <Button
                     variant="outline"
                     onClick={() => handleUpdateStatus(selectedReq.requirement_id, "Closed")}

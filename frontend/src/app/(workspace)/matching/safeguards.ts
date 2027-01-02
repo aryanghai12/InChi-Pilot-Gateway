@@ -36,23 +36,6 @@ export function validateDispositionAllowed(
 }
 
 /**
- * M6-AC1 & M6-AC4 Ranking Safeguards:
- * Checks whether rank allocation complies with the eligibility boundary:
- * - Only eligible candidates may carry a rank (M6-AC1).
- * - Excluded or insufficient-data candidates must NEVER carry a rank (M6-AC4).
- */
-export function validateCandidateRankingCompliance(candidate: {
-  eligibility: MatchingEligibility;
-  rank: number | null;
-}): boolean {
-  if (candidate.eligibility === "eligible") {
-    return candidate.rank !== null && candidate.rank > 0;
-  }
-  // If ineligible or insufficient_data, rank MUST be null
-  return candidate.rank === null;
-}
-
-/**
  * M6-AC2 Safeguard:
  * Evaluates a criterion value: if undeclared, missing, or unknown, it MUST resolve to
  * 'insufficient_data' and cannot be treated as a pass.

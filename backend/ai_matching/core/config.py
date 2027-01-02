@@ -11,12 +11,14 @@ D-28) and D-11 is closed, so the engine reads no embedding settings (NEW-29).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0.
+Status: Contract 0.8.0.
 
 Environment variables:
     MATCHING_ENGINE_HOST / MATCHING_ENGINE_PORT  bind address (default 127.0.0.1:8001)
     MATCHING_INTERNAL_TOKEN                      shared secret Django must send in X-Engine-Token
                                                  (TD-13); no default, never logged
+    MATCHING_DICTIONARY_ENABLED                  dictionary v0.9.2 attributes; off by default and
+                                                 only BNCS turns it on (NEW-54, APR-14)
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ import os
 from dataclasses import dataclass
 from functools import lru_cache
 
-from ai_matching.core.constants import ENGINE_TOKEN_ENV
+from ai_matching.core.constants import DICTIONARY_ENV, ENGINE_TOKEN_ENV
 from ai_matching.core.exceptions import ConfigurationError
 
 
@@ -74,3 +76,13 @@ def configured_engine_token(environ: dict[str, str] | None = None) -> str:
     """
     env = os.environ if environ is None else environ
     return env.get(ENGINE_TOKEN_ENV, "").strip()
+
+
+def dictionary_attributes_enabled(environ: dict[str, str] | None = None) -> bool:
+    """
+    NEW-54 / APR-14 (BNCS, 31 Dec 2026): whether the four non-grade dictionary v0.9.2
+    attributes are active. Switched OFF by default until BNCS activates them.
+    """
+    env = os.environ if environ is None else environ
+    raw = env.get(DICTIONARY_ENV, "").strip().lower()
+    return raw in {"1", "true", "yes", "on"}

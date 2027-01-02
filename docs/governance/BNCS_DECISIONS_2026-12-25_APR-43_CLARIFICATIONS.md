@@ -10,6 +10,7 @@
 | **Clarifies** | APR-43 in the [23 December record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §3. That rule is unchanged. |
 | **What this is not** | Not implementation acceptance, MVP acceptance or project closure |
 | **Tracked in** | [NEW-39](../../ISSUES.md#abhishek-kumar), [REGISTERS §1.1c](REGISTERS.md#11c-approval-request-v12-items-apr) |
+| **Later decision** | 30 December 2026: BNCS confirmed the rule in M6-AC1 and added the named criterion and the applicable evidence set ([record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §6, §12) |
 
 ## 1. Request as sent
 

@@ -2,7 +2,7 @@
 
 **Workstream:** Application Backend and Access-Control (AGENTS.md §C5)
 **Handed over by:** Abhishek Kumar
-**State as of:** 25 December 2026, `main` at `da3e179`
+**State as of:** 30 December 2026, branched from `main` at `812840a`
 **For:** whoever maintains the Django application layer next, the reviewers of the handover pack, and the team members whose work depends on the API.
 
 Synthetic data only. Non-production pilot. This document replaces the Week 1 presentation notes (29 Oct 2026) that were kept outside the repository.
@@ -16,9 +16,9 @@ The Django/DRF application layer covers modules M1 to M7, M9 and M10. Every endp
 | Status | What |
 |---|---|
 | **Live on `main`** | M1 auth and users; M2–M3 registry with product type, evidence subject and evidence verification (explicit condition, NEW-37); M4 readiness, with assessment evidence linked by evidence ID (NEW-36); M5 buyer requirements with the Ready gate (NEW-33, NEW-34) and append-only version history (TD-14, ISSUE-008); M6 match runs and retry (IF-08, D-26), each linked to the requirement version; M7 dispositions; Reviewer-confirmed evidence failure scoped to one requirement (NEW-28, NEW-39, APR-43); M9 dashboard (current readiness per product, NEW-35); M10 audit history; shared login throttle (NEW-06); engine token (TD-13) |
-| **Not built** | M8 opportunities (Phase 2, D-24, APR-10); attribute dictionary items (APR-14, on hold) |
+| **Not built** | M8 opportunities (Phase 2, D-24, APR-10); grade and a list of mandatory documents per product (wait for BNCS). **Built and switched off:** the four dictionary attributes (APR-14, NEW-54) |
 
-Engine contract `0.5.0`, rules `v2.2-rules-r5` (Alok, PRs #185 and #186).
+Engine contract `0.8.0`, rules `v2.2-rules-r8` (Alok, PRs #206, #210 and #212).
 
 ---
 
@@ -64,14 +64,14 @@ All paths are under `/api/v1/`. The full contract with request and response shap
 | Module | Endpoints | Key rules | Guide |
 |---|---|---|---|
 | M1 Auth and users | `auth/csrf/`, `auth/login/`, `auth/logout/`, `auth/me/`; `auth/users/` with `activate/`, `deactivate/` | No self-registration (D-12). Login uses `csrf_protect` (TD-05). 401 `not_authenticated` vs 403 `permission_denied` (TD-06). Failed logins: 5 per minute per hashed email, shared by all workers through `DatabaseCache` (TD-04, NEW-06). No self-deactivation | README |
-| M2–M3 Registry | `suppliers/` with `complete/`, `archive/`; `products/`; `evidence/` with `verify/` | `version` check (409). Supplier country is a two-letter ISO code, never converted (CFG-12). Products require `product_type_code` (`CUMIN_SEEDS` / `BLACK_PEPPER`, CFG-04). Evidence links by `subject_type` + `subject_id`. `verify/` needs an explicit condition, with no default (NEW-37, APR-19); Analyst or Admin only (NEW-27) | [Product type and evidence subject guide](FRONTEND_INTEGRATION_PRODUCT_TYPE_EVIDENCE_SUBJECT.md) |
-| M4 Readiness | `assessments/` with `submit/`, `submission-gate/`, `start-review/`, `request-information/`, `complete-review/`; `assessments/criteria/`; `assessment-evidence/` | v2.2 §6 questions served verbatim; edit lock after submission; no self-review; `start-review` is a Reviewer action (APR-02); assessment evidence points to an evidence record by ID (NEW-36) | [M4 guide](FRONTEND_INTEGRATION_M4_CHINA_READINESS.md) |
-| M5 Buyer requirements | `requirements/` with `mark-ready/`, `close/` | Status changes only through actions. Ready gate: only Agriculture & Food, blocked with the approved text "Category is not active for the MVP demonstration (Phase 2)." (v1.3-C4, APR-16); a product type (CFG-04); every mandatory evidence entry states `verification` and a boolean `declaration_permitted` (NEW-34, APR-15). Every create, edit and status change saves an append-only version; a material edit to a Ready requirement returns it to Draft (TD-14). No endpoint reads the version history yet | [M5 guide](FRONTEND_INTEGRATION_M5_DEMAND.md) |
-| M6 Match runs | `matching/runs/` (list, create, retrieve), `matching/runs/{id}/retry/` | Rules engine only (D-21). Blocked precondition = 400, no run. Engine failure, including a rejected engine token, = stored `failed` run with safe message and error reference, no fallback (D-26). Retry = new run. PUT, PATCH and DELETE give 405 | [M6 guide](FRONTEND_INTEGRATION_M6_MATCHING.md) |
-| M7 Dispositions | `matching/dispositions/` (list, create, retrieve) | Reviewer only (M7-AC1, APR-03). Accept only for `ELIGIBLE` (M7-AC5). None on a failed run (D-26). Append-only versions with `supersedes` | [M7/NEW-28 guide](FRONTEND_INTEGRATION_M7_DISPOSITIONS_NEW28.md) |
-| Confirmed evidence failure | `evidence/{id}/confirm-failure/`, `evidence/{id}/confirmed-failures/` | Reviewer only. `requirement_id` is required, and the failure applies only to that requirement (APR-43, NEW-39). It stays with the evidence record, whatever its dates or condition; a renewed document is a new record. FAIL only when every document of that type has a failure in scope (rules r4 and later) | [M7/NEW-28 guide](FRONTEND_INTEGRATION_M7_DISPOSITIONS_NEW28.md) |
+| M2–M3 Registry | `suppliers/` with `complete/`, `archive/`; `products/`; `evidence/` with `verify/` | `version` check (409). Supplier and product create/update/`complete/`/`archive/` record append-only versions (`SupplierVersion`, `ProductVersion`; NEW-50, APR-46). Supplier country is a two-letter ISO code, never converted (CFG-12). Products require `product_type_code` (`CUMIN_SEEDS` / `BLACK_PEPPER`, CFG-04). Evidence links by `subject_type` + `subject_id` and accepts `test_date` (never future, NEW-40) and `lot_number`. `verify/` needs an explicit condition, with no default (NEW-37, APR-19); Analyst or Admin only (NEW-27) | [Product type and evidence subject guide](FRONTEND_INTEGRATION_PRODUCT_TYPE_EVIDENCE_SUBJECT.md) |
+| M4 Readiness | `assessments/` with `submit/`, `submission-gate/`, `start-review/`, `request-information/`, `complete-review/`; `assessments/criteria/`; `assessment-evidence/` | v2.2 §6 questions served verbatim; edit lock after submission; no self-review; `start-review` is a Reviewer action (APR-02); assessment evidence points to an evidence record by ID (NEW-36); `complete-review/` blocks `ready_for_matching` when `CR-05` is blank (NEW-44) or responsible `CR-14` evidence is missing, expired (including a laboratory report whose `test_date` is > 90 days before the check date or a future `test_date`, `NEW-40`), or unresolved discrepant regardless of `"Yes"`/`"No"`/`"Unknown"` answer, while resolving via `assessment-evidence` PATCH or `evidence/{id}/verify/` clears `CR-14` (NEW-49, APR-47); optional vs unmapped evidence warnings are surfaced non-blockingly in `evidence_warnings` | [M4 guide](FRONTEND_INTEGRATION_M4_CHINA_READINESS.md) |
+| M5 Buyer requirements | `requirements/` with `mark-ready/`, `close/` | Status changes only through actions. Ready gate: only Agriculture & Food, blocked with the approved text "Category is not active for the MVP demonstration (Phase 2)." (v1.3-C4, APR-16); a product type (CFG-04); every mandatory evidence entry states `verification` and a boolean `declaration_permitted` (NEW-34, APR-15). Every create, edit and status change saves an append-only version; a material edit to a Ready requirement (including one that breaks the Ready gate) saves and returns it to Draft (TD-14, NEW-46). No endpoint reads the version history yet | [M5 guide](FRONTEND_INTEGRATION_M5_DEMAND.md) |
+| M6 Match runs | `matching/runs/` (list, create, retrieve), `matching/runs/{id}/retry/` | Rules engine only (D-21). Blocked precondition = 400, no run. Engine failure, including a rejected engine token, = stored `failed` run with safe message and error reference, no fallback (D-26). Returns `contract_version`, `dictionary_version`, immutable `requirement_snapshot`, per-result `supplier_snapshot`/`product_snapshot`/`evidence_snapshot` (`NEW-50`), and `mandatory_findings[].reason_code` (`NEW-51`). Retry = new run. PUT, PATCH and DELETE give 405 | [M6 guide](FRONTEND_INTEGRATION_M6_MATCHING.md) |
+| M7 Dispositions | `matching/dispositions/` (list, create, retrieve) | Reviewer only (M7-AC1, APR-03). Accept only for `ELIGIBLE` from a current evaluation: requirement, supplier, product, assessment, supporting evidence and matching rules must match the run (`APR-20`, `NEW-52`). `HOLD_FOR_INFORMATION` and `REJECT` stay open; none on a failed run (D-26). Append-only versions with `supersedes` | [M7/NEW-28 guide](FRONTEND_INTEGRATION_M7_DISPOSITIONS_NEW28.md) |
+| Confirmed evidence failure | `evidence/{id}/confirm-failure/`, `evidence/{id}/confirmed-failures/` | Reviewer only. `requirement_id` is required, and optional `lot_number` defaults to the evidence item's tested lot (`NEW-40`); applies only to that requirement and tested lot (`APR-43`, `NEW-39`). It stays with the evidence record, whatever its dates or condition; a renewed document is a new record. FAIL only when every document of that type has a failure in scope (rules r4 and later) | [M7/NEW-28 guide](FRONTEND_INTEGRATION_M7_DISPOSITIONS_NEW28.md) |
 | M8 Opportunities | — | **Not built.** Phase 2 (D-24, APR-10); the `opportunity` policy entries are marked INACTIVE | — |
-| M9 Dashboard | `dashboard/summary/` | Built from stored records. Readiness outcomes count each product once, by its latest Review Complete assessment (APR-17, NEW-35); work queue of 20 rows, newest first (D-08) | [M9/M10 guide](FRONTEND_INTEGRATION_M9_M10_DASHBOARD_AUDIT.md) |
+| M9 Dashboard | `dashboard/summary/` | Built from stored records. Readiness outcomes count each product once, by its latest Review Complete assessment, with earlier reviews counted apart as history and archived suppliers/products excluded (`APR-17`, `APR-49`, `NEW-35`); work queue of 20 rows, newest first (D-08) | [M9/M10 guide](FRONTEND_INTEGRATION_M9_M10_DASHBOARD_AUDIT.md) |
 | M10 Audit history | `audit/events/` (read only) | Admin sees all; other roles see business-record events only | [M9/M10 guide](FRONTEND_INTEGRATION_M9_M10_DASHBOARD_AUDIT.md) |
 | Health | `health/` | No login; used by the container healthcheck | — |
 
@@ -119,7 +119,7 @@ Any change to `policy.py`, authentication or settings needs Ajendra's review, an
 2. `apps/matching/services/matching_service.run_matching()` (Alok) applies the CFG-05 prefilter, builds the request, calls the engine with the `X-Engine-Token` header (TD-13) and stores the run through `DjangoMatchRunPersister`, linked to the requirement version. Excluded candidates are listed with a reason code and get no result.
 3. On an engine error (including a rejected token, `engine_token_rejected`) the run is stored as `failed` with `SAFE_FAILURE_MESSAGE` and an error reference. There is no fallback engine (D-26). `retry/` starts a new run.
 4. A Reviewer records dispositions on results of completed runs.
-5. Confirmed failures: a Reviewer confirms a failure for one requirement (`requirement_id`). Django sends it only to runs of that requirement, for evidence still linked to the same supplier or product; dates do not end it. The engine treats that document as unable to satisfy the criterion, and gives FAIL only when every document of that type has a failure in scope (APR-43; rules r4 and later). The tested lot is not built yet (NEW-40).
+5. Confirmed failures: a Reviewer confirms a failure for one requirement (`requirement_id`) and optional `lot_number` (defaults to the evidence item's tested lot, `NEW-40`). Django sends it only to runs of that requirement, for evidence still linked to the same supplier or product and tested lot; dates do not end it. The engine treats that document as unable to satisfy the criterion, and gives FAIL only when every document of that type has a failure in scope (APR-43; rules r4 and later).
 
 ---
 
@@ -151,10 +151,15 @@ CI fails if the committed file differs. Frontend types are then regenerated by P
 
 | Item | What is left | Owner | Blocked on |
 |---|---|---|---|
-| NEW-46 | A material edit that breaks the Ready gate on a Ready requirement is refused (400). It must be saved and returned to Draft (decided 25 Dec 2026) | Backend (C5) | — |
-| NEW-44, NEW-49 | Checks before Ready for Matching: CR-05 blank, expired or disputed evidence | Backend (C5) | BNCS decides APR-47 (proposed) |
-| NEW-35 | The history view is built (PRs #189, #193). BNCS confirms how history is counted | Aryan | BNCS (APR-49, proposed) |
-| NEW-40 | The tested lot in a confirmed failure (APR-43) | Vishal, Alok, Backend | APR-14 |
+| NEW-46 | Resolved in PR #202: gate-breaking material edits on a Ready requirement save and return to Draft (TD-14) | Backend (C5) | — |
+| NEW-44 | Resolved in PR #202: `complete-review/` blocks `ready_for_matching` when `CR-05` is blank (`submit/` stays open per APR-07) | Backend (C5) | — |
+| NEW-49 | CR-14 evidence block (missing, expired or open discrepancy, whatever the answer; "Yes" also needs an audited resolution; the answer may name only evidence linked to CR-14 on the same assessment) and `evidence_warnings` (`optional` vs `undetermined_pending_apr14`) implemented in PR #202 (`APR-47`); per-commodity mandatory evidence mappings deferred | Backend (C5), Data (C6) | APR-14 (commodity evidence mappings) |
+| NEW-50 | Storage and persister built (PRs #204, #207); API `record()` calls on supplier/product create, edit, complete and archive, and snapshots on runs and results, built in PR #214 (`APR-46`) | Vishal, Backend, Alok | Alok demo, Albert verification |
+| NEW-52 | Resolved on `fix/c5-new52-apr49`: `MatchDispositionCreateSerializer` refuses `ACCEPT_FOR_FOLLOW_UP` if requirement, supplier, product, assessment, supporting evidence or rules changed since the run (`APR-20`); Hold and Reject stay available | Backend (C5) | — |
+| NEW-35 | BNCS approved `APR-49` on 31 Dec 2026: latest Review Complete once per product, earlier results as separate history, archived suppliers/products excluded, no backfill. `dashboard/views.py` excludes archived products and clears `UNAPPROVED` wording (`dashboard/queries.py` remains for Vishal C6) | Backend (C5), Data (C6) | Vishal (`queries.py`), Harish (QA live check) |
+| NEW-40 | Storage (PR #204), engine 90-day and lot rules (PR #210, rules r7), C5 API fields (`test_date` rejecting future dates, `lot_number` on evidence and `confirm-failure/`, PR #214), and the readiness 90-day lab report limit are built (`APR-45`, `APR-48`) | Vishal, Alok, Backend | — (use per attribute waits for `APR-14`) |
+| NEW-51 | Engine reason codes (PR #206) and `mandatory_findings[].reason_code` in the API response (PR #214) are built | Alok, Backend, Priyanka | — |
+| NEW-54 | Engine attributes guarded by `MATCHING_DICTIONARY_ENABLED` (PR #212; passed through Compose defaulting to `false` in `.env.example` / `docker-compose.yml`); form, API and storage in PR #220, also switched off | Alok, Abhishek, Vishal, Priyanka | BNCS verification & activation (`APR-14`) |
 | APR-14 | Attribute dictionary items | Alok, Adrika | BNCS approval |
 | M8 | Opportunities API | — | Phase 2 (D-24) |
 
@@ -170,7 +175,7 @@ The full, current list is the Abhishek Kumar section of [ISSUES.md](../ISSUES.md
 - `select_for_update` locking for dispositions and confirmed failures has not been exercised on PostgreSQL under real concurrency; the unique constraint and the 409 path are tested.
 - A confirmed evidence failure cannot be withdrawn through the API (append-only); add the renewed document as a new evidence record.
 - The requirement version history has no read endpoint.
-- Ruff is not clean outside the files changed since NEW-19 (NEW-19).
+- `ruff check` and `ruff format --check` pass across `backend/` and `e2e/` (verified after `NEW-19` cleanup).
 - Not a production system: no hosted staging (D-16, APR-08), no production secrets, synthetic data only.
 
 ---

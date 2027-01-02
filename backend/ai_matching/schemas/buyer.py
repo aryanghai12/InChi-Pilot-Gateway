@@ -12,7 +12,7 @@ carry the buyer's configured attributes (docs/ai/MATCHING_CONTRACT.md §6).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.6.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # BNCS Q5: product_type_code is a built-in exact-match gate, not a configured criterion.
@@ -76,6 +76,12 @@ class EvidenceCriterionInput(ContractModel):
         description=(
             "CFG-01: a SELF_DECLARED item may satisfy this criterion only when true. A separate "
             "Yes or No that never sets the assurance level (APR-15)."
+        ),
+    )
+    lot_number: ShortText = Field(
+        default="",
+        description=(
+            "Optional required lot or batch identifier for tested evidence (NEW-40, APR-48)."
         ),
     )
 

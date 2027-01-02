@@ -1,5 +1,6 @@
 import {
   ApiMatchRun,
+  ApiRecordSnapshot,
   AssessmentOutcome,
   CriterionEvaluation,
   CriterionGateOutcome,
@@ -41,9 +42,38 @@ function mapCriterionOutcome(value: string): CriterionGateOutcome {
   return "insufficient_data";
 }
 
-function formatRuleLabel(rule: string | undefined, criterionKey: string | undefined, index: number): string {
+const REASON_CODE_LABELS: Record<string, string> = {
+  PRODUCT_TYPE_MISSING: "Product type missing",
+  PRODUCT_TYPE_MISMATCH: "Product type mismatch",
+  MISSING_EVIDENCE: "Missing evidence",
+  EVIDENCE_EXPIRED: "Evidence expired",
+  EVIDENCE_SCOPE_MISMATCH: "Evidence scope mismatch",
+  EVIDENCE_INVALID: "Evidence invalid",
+  VALUE_MATCH: "Value match",
+  VALUE_MISMATCH: "Value mismatch",
+  VALUE_MISSING: "Value missing",
+  VALUE_INVALID: "Value invalid",
+  UNIT_MISMATCH: "Unit mismatch",
+};
+
+function formatRuleLabel(
+  rule: string | undefined,
+  criterionKey: string | undefined,
+  reasonCode: string | null | undefined,
+  index: number
+): string {
+  if (reasonCode && REASON_CODE_LABELS[reasonCode]) return REASON_CODE_LABELS[reasonCode];
   if (rule === "PRODUCT_TYPE") return "Product type";
+  if (rule && REASON_CODE_LABELS[rule]) return REASON_CODE_LABELS[rule];
   return rule || criterionKey || `Criterion ${index + 1}`;
+}
+
+function formatFindingDetail(detail: string | undefined, reasonCode: string | null | undefined): string {
+  const base = detail || "";
+  if (!reasonCode) return base;
+  const label = REASON_CODE_LABELS[reasonCode] || reasonCode;
+  if (!base) return label;
+  return base.toLowerCase().includes(label.toLowerCase()) ? base : `${label}: ${base}`;
 }
 
 function mapPreferenceOutcome(value: string): PreferenceOutcomeValue {
@@ -63,6 +93,12 @@ export function fromDispositionCode(code: DispositionCode | string | null | unde
   return "Pending Review";
 }
 
+/** The name as it was when the run was made (APR-46). Older runs hold no snapshot. */
+function snapshotText(snapshot: ApiRecordSnapshot | null | undefined, field: string): string {
+  const value = snapshot?.content?.[field];
+  return typeof value === "string" ? value : "";
+}
+
 /**
  * Normalizes a live backend M6 MatchRun response (`FRONTEND_INTEGRATION_M6_MATCHING.md`)
  * into the UI `MatchRun` shape while preserving neutral backend order (D-21).
@@ -76,11 +112,12 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
     const eligibility = mapEligibility(r.eligibility_result);
     const criteria: CriterionEvaluation[] = (r.mandatory_findings || []).map((f, idx) => ({
       criterion_key: f.criterion_key || f.rule || `CRIT-${idx + 1}`,
-      criterion_name: formatRuleLabel(f.rule, f.criterion_key, idx),
+      criterion_name: formatRuleLabel(f.rule, f.criterion_key, f.reason_code, idx),
       outcome: mapCriterionOutcome(f.outcome),
       required_value: f.rule || "Mandatory rule",
       declared_value: f.outcome,
-      detail: f.detail || "",
+      reason_code: f.reason_code ?? null,
+      detail: formatFindingDetail(f.detail, f.reason_code),
     }));
 
     const preferences: PreferenceEvaluation[] = (r.preference_findings || []).map((p, idx) => {
@@ -100,9 +137,9 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
       candidate_id: r.candidate_id,
       match_result_id: r.id,
       supplier_id: r.supplier_id,
-      supplier_name: r.supplier_name || `Supplier ${r.supplier_id.slice(0, 8)}`,
+      supplier_name: snapshotText(r.supplier_snapshot, "legal_name") || r.supplier_name || `Supplier ${r.supplier_id.slice(0, 8)}`,
       product_id: r.candidate_id,
-      product_name: r.product_name || `Product ${r.candidate_id.slice(0, 8)}`,
+      product_name: snapshotText(r.product_snapshot, "product_name") || r.product_name || `Product ${r.candidate_id.slice(0, 8)}`,
       eligibility,
       rank: null, // D-21: neutral deterministic order, no numeric ranking
       readiness_status: mapReadinessOutcome(r.readiness_outcome),

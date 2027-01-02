@@ -354,7 +354,7 @@ export default function DashboardPage() {
       <section className={styles.stepperCard} aria-labelledby="journey-title">
         <div className={styles.stepperHeader}>
           <h2 id="journey-title" className={styles.stepperTitle}>Your Trade Journey</h2>
-          <p className={styles.stepperDesc}>From supplier registration to approved commercial opportunities</p>
+          <p className={styles.stepperDesc}>From supplier registration to a recorded match decision</p>
         </div>
 
         <div className={styles.stepperTrack}>
@@ -426,7 +426,7 @@ export default function DashboardPage() {
                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
               </svg>
             </div>
-            <span className={`${styles.stepLabel} ${styles.stepLabelPending}`}>Track Opportunities</span>
+            <span className={`${styles.stepLabel} ${styles.stepLabelPending}`}>Track Opportunities (Phase 2)</span>
           </div>
         </div>
       </section>

@@ -194,6 +194,8 @@ export interface Product {
   indicative_price_max?: number; // Backwards compatibility alias for price_max
   currency?: CurrencyCode;
   price_basis?: string;
+  price_unit?: string;
+  declared_attributes?: Record<string, { value: string | number; unit?: string }>;
   capacity_quantity?: string | number | null;
   capacity_unit?: CapacityUnit;
   capacity_period?: CapacityPeriod;
@@ -224,6 +226,8 @@ export interface ProductRequest {
   price_max?: string | null;
   currency?: CurrencyCode;
   price_basis?: string;
+  price_unit?: string;
+  declared_attributes?: Record<string, { value: string | number; unit?: string }>;
   capacity_quantity?: string | null;
   capacity_unit?: CapacityUnit;
   capacity_period?: CapacityPeriod;
@@ -256,6 +260,8 @@ export interface EvidenceItem {
   document_name?: string;
   issue_date?: string | null;
   expiry_date?: string | null;
+  test_date?: string | null; // laboratory reports (NEW-40)
+  lot_number?: string;
   presence_status: EvidencePresenceStatus;
   review_status: EvidenceReviewStatus;
   created_at?: string;
@@ -288,6 +294,8 @@ export interface EvidenceItemRequest {
   document_name?: string;
   issue_date?: string | null;
   expiry_date?: string | null;
+  test_date?: string | null;
+  lot_number?: string;
   presence_status?: string;
   review_status?: string;
 }
@@ -380,6 +388,15 @@ export interface AssessmentHistoryEntry {
   outcome?: AssessmentOutcome;
 }
 
+export interface ReadinessEvidenceWarning {
+  criterion_id?: string;
+  evidence_id?: string;
+  document_name?: string;
+  reason?: string;
+  message?: string;
+  code?: string;
+}
+
 export interface SupplierAssessment {
   assessment_id: string;
   supplier_id: string;
@@ -393,6 +410,7 @@ export interface SupplierAssessment {
   outcome: AssessmentOutcome;
   outcome_reason?: string;
   information_request_notes?: string;
+  evidence_warnings?: (string | ReadinessEvidenceWarning)[];
   missing_items?: string[];
   blocking_items?: string[];
   submitted_by?: string;
@@ -452,6 +470,9 @@ export interface RequirementCriterion {
   notes?: string;
 }
 
+/** A readable entry, or a structured comparison with a criterion_key or preference_key. */
+export type RequirementCriterionEntry = RequirementCriterion | Record<string, unknown>;
+
 /**
  * APR-15 / NEW-34 (v1.3-C3 / CFG-01):
  * Mandatory evidence items must specify both:
@@ -466,13 +487,18 @@ export interface RequiredEvidenceItem {
   is_mandatory: boolean; // Mandatory eligibility vs Preference
   verification?: EvidenceAssuranceVerification;
   declaration_permitted?: boolean;
+  lot_number?: string; // accept only this tested lot (NEW-40)
+  // Other names the API accepts for an existing entry.
+  evidence_type?: string;
+  document_type?: string;
+  classification?: "mandatory" | "preferred";
 }
 
 export interface BuyerRequirement {
   requirement_id: string; // BUY-001
   buyer_organisation_name: string; // BUY-002
   buyer_reference?: string; // BUY-003
-  owner_user_id: string; // BUY-004
+  owner?: string | null; // BUY-004
   target_market: string; // BUY-005 (Target market != delivery destination)
   product_category_id: ProductCategory; // BUY-006 (One of the 7 working categories)
   product_type_code?: ProductTypeCode | "";
@@ -485,14 +511,15 @@ export interface BuyerRequirement {
   target_price_max?: number; // BUY-013
   currency_code?: string; // BUY-014
   price_basis?: string; // BUY-015
+  price_unit?: string; // CFG-07
   required_evidence?: RequiredEvidenceItem[]; // BUY-016
   delivery_location?: string; // BUY-017
   delivery_window_start?: string; // BUY-018
   delivery_window_end?: string; // BUY-019
   required_lead_time_value?: number; // BUY-020
   required_lead_time_unit?: string; // BUY-021
-  mandatory_criteria?: RequirementCriterion[]; // BUY-022
-  preferred_criteria?: RequirementCriterion[]; // BUY-023
+  mandatory_criteria?: RequirementCriterionEntry[]; // BUY-022
+  preferred_criteria?: RequirementCriterionEntry[]; // BUY-023
   buyer_preferences?: string; // BUY-025
   requirement_notes?: string; // BUY-026
   requirement_status: RequirementStatus; // BUY-028
@@ -504,7 +531,6 @@ export interface BuyerRequirement {
   created_at?: string; // BUY-031
   updated_at?: string; // BUY-031
   created_by?: string; // BUY-031
-  updated_by?: string; // BUY-031
 }
 
 /**
@@ -527,6 +553,7 @@ export interface CriterionEvaluation {
   outcome: CriterionGateOutcome;
   required_value: string;
   declared_value: string;
+  reason_code?: string | null;
   detail: string;
 }
 
@@ -574,6 +601,7 @@ export interface ConfirmedEvidenceFailure {
   subject_id?: string | null;
   issue_date?: string | null;
   expiry_date?: string | null;
+  lot_number?: string;
   criterion_id: string;
   reason: string;
   reviewer_email?: string;
@@ -619,6 +647,7 @@ export interface ApiMandatoryFinding {
   rule: string;
   criterion_key: string;
   outcome: "PASS" | "FAIL" | "UNKNOWN" | string;
+  reason_code?: string | null;
   detail: string;
 }
 
@@ -635,6 +664,12 @@ export interface ApiExcludedCandidate {
   detail: string;
 }
 
+export interface ApiRecordSnapshot {
+  id?: string;
+  version?: number;
+  content?: Record<string, unknown>;
+}
+
 export interface ApiMatchRunResult {
   id: string;
   candidate_id: string;
@@ -643,6 +678,8 @@ export interface ApiMatchRunResult {
   product_name?: string;
   supplier_version?: number;
   product_version?: number;
+  supplier_snapshot?: ApiRecordSnapshot | null;
+  product_snapshot?: ApiRecordSnapshot | null;
   assessment_id?: string;
   assessment_version?: number;
   readiness_outcome: string | null;

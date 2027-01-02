@@ -32,7 +32,7 @@ Ready is a blocked precondition with no match run, never a failed eligibility re
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.5.0.
+Status: Contract 0.6.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # Candidates come from the caller (Vishal's candidate query, C6). The DRF view that
@@ -46,7 +46,7 @@ import logging
 import re
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from django.utils import timezone
@@ -59,6 +59,7 @@ from apps.matching.exceptions.matching_exceptions import (
 from apps.matching.integrations.ai_engine_client import AIEngineClient
 from apps.matching.schemas.matching_request import (
     ACTIVE_CATEGORY_TOKENS,
+    CONTRACT_VERSION,
     RULES_VERSION,
     SupplierCandidatePayload,
 )
@@ -73,6 +74,7 @@ from apps.matching.services.supplier_selector import (
     CandidateAssessment,
     ExcludedCandidate,
     build_candidate_payloads,
+    evidence_snapshot_for_product,
     prefilter_candidates,
 )
 
@@ -123,6 +125,9 @@ class MatchRunOutcome:
     supplier_status_mapping_version: str = (
         SUPPLIER_STATUS_MAPPING_VERSION  # v1.3: Complete = Active
     )
+    contract_version: str = CONTRACT_VERSION
+    dictionary_version: str = ""
+    evidence_snapshots: Mapping[str, tuple[dict, ...]] = field(default_factory=dict)
 
     @property
     def succeeded(self) -> bool:
@@ -215,10 +220,18 @@ def run_matching(
     )
 
     started = timezone.now()
+    evidence_snapshots = {
+        str(product.id): evidence_snapshot_for_product(
+            product, requirement_payload.requirement_id
+        )
+        for product in included
+    }
     base = {
         "requirement_id": requirement_payload.requirement_id,
         "requirement_version": requirement_payload.requirement_version,
         "rules_version": request.rules_version,
+        "contract_version": request.contract_version,
+        "dictionary_version": "",
         "evaluation_date": on_date,
         "correlation_id": correlation_id,
         "actor_id": str(actor.id) if getattr(actor, "id", None) else None,
@@ -226,6 +239,7 @@ def run_matching(
         "candidates_submitted": len(candidates),
         "input_versions": _input_versions(candidates),
         "excluded_candidates": excluded,
+        "evidence_snapshots": evidence_snapshots,
     }
     try:
         engine = client or AIEngineClient.from_environment()
@@ -234,7 +248,10 @@ def run_matching(
             request
         )  # ISSUE #119: never trust the engine's copy of the IDs
         outcome = MatchRunOutcome(
-            status="completed", finished_at=timezone.now(), response=response, **base
+            status="completed",
+            finished_at=timezone.now(),
+            response=response,
+            **{**base, "dictionary_version": response.dictionary_version},
         )
     except MatchingEngineError as exc:
         engine_reference = (

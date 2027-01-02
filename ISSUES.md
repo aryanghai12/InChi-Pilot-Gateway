@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Re-verified on** | **25 December 2026**, `main` at `14980b1` (after PRs #188 to #191 and #193): every open issue checked against the code. Closed today: NEW-05, NEW-36, NEW-37, NEW-43, ISSUE-008, ISSUE-031, ISSUE-042, ISSUE-043 and ISSUE-048. Added: NEW-45 to NEW-48. **Updated 26 December** for `main` at `1311507`: PR #192 merged. Closed: NEW-19, ISSUE-028 and ISSUE-032. NEW-45, NEW-41 and NEW-39 updated. **Updated again 26 December** for `main` at `6a9f4a4`: PRs #196, #197 and #198 merged. Closed: NEW-41, NEW-47 and ISSUE-045. NEW-04, NEW-15 and ISSUE-030 updated. NEW-45 (evidence clarification) closed after Adrika's review of PR #184; the policy question it contained is now NEW-49. Merge dates use Indian time. Earlier audits: 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
+| **Re-verified on** | **2 January 2027**, `main` at `b1220f8` (PRs #201 to #218) plus PR #220. Every open issue was checked against the code. Closed: NEW-35, NEW-39, NEW-40, NEW-44, NEW-46, NEW-51, NEW-52 and ISSUE-046. Added and closed: NEW-55 to NEW-58. Earlier audits: 30, 26, 25, 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
-| **How verified** | Run on 25 December on `14980b1` (Windows, SQLite, Python 3.14, `REQUIRE_ENGINE_TESTS=1`): every backend app → **518 passed, 14 skipped**; `ai_matching` → **204 passed**; QA suites → **306 passed, 7 skipped**; Vitest → **108 passed**; frontend typecheck and lint → clean; `manage.py check` → no issues; `makemigrations --check --dry-run` → no changes; CI and Security CI passed on `14980b1`. **26 December, `1311507`:** `ruff check .` and `ruff format --check .` in `backend/` (0.17.3) → clean. CI on that commit (PostgreSQL 17): backend apps → **532 passed**, `ai_matching` → **204 passed**, QA suites → **308 passed, 5 skipped**. **26 December, `6a9f4a4`:** CI (PostgreSQL 17) → backend apps **535 passed**, `ai_matching` **206 passed**, QA suites **308 passed, 5 skipped**, Vitest **108 passed**, backend Ruff clean. The same backend code on Windows with SQLite → **521 passed, 14 skipped**; **206 passed**; **306 passed, 7 skipped**. **Not run by Aryan:** the Docker Compose stack, Playwright and the live screens. Harish ran the first two on `da3e179` ([QA record](docs/qa/closure-2026-12-25.md)). |
+| **How verified** | Run on 2 January 2027 on the code of PR #220, PostgreSQL 17: backend apps **629 passed**, `ai_matching` **221 passed**, QA suites **308 passed, 5 skipped**, Vitest **123 passed**, Playwright **53 and 6 passed**. The four Compose services were built and started, and the journey was run on them for both products. Details and limits: [audit of 2 January](docs/governance/AUDIT_2027-01-02.md). **Not done:** a walkthrough by hand, UAT, and the regression on the final commit. |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
-| **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) with the dated BNCS decisions of 30 Nov and 8, 11 and 14 Dec 2026, and the BNCS decisions of 23 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). BNCS approved request v1.2 on 23 Dec, so the APR items in it are decided, except APR-14, APR-21 and APR-44. The three clarifications of APR-43 were approved on 25 Dec ([25 Dec record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)). See the [decision register](docs/governance/REGISTERS.md#11-business-decisions). |
+| **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) with the dated BNCS decisions of 30 Nov and 8, 11 and 14 Dec 2026, and the BNCS decisions of 23 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). BNCS approved request v1.2 on 23 Dec, so the APR items in it are decided, except APR-14, APR-21 and APR-44. The three clarifications of APR-43 were approved on 25 Dec ([25 Dec record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)). **The response of 30 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)) is final for the close-out** and approves APR-20 and APR-46 to APR-48. **The final direction of 31 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md))** conditionally approves the dictionary (APR-14) and decides APR-49, DS-32 and DS-35. See the [decision register](docs/governance/REGISTERS.md#11-business-decisions). |
 | **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs and confirmed in the code. Open PRs are noted on their issues but not counted as fixes. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
 
 ## How to use this file
@@ -22,18 +22,22 @@
 
 | Member | Open issues (severity) |
 |---|---|
-| [Aryan Ghai](#aryan-ghai) | NEW-03 (High), NEW-08 (Low) |
+| [Aryan Ghai](#aryan-ghai) | NEW-53 (High), NEW-08 (Low) |
 | [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | None as primary owner; reviews and retests listed in the section |
-| [Adrika T Kumar](#adrika-t-kumar) | NEW-32 (High), ISSUE-021, ISSUE-046, NEW-15, NEW-44 (Medium) |
-| [Priyanka Singh](#priyanka-singh) | **NEW-48** (Medium) |
-| [Abhishek Kumar](#abhishek-kumar) | NEW-39, **NEW-49** (High), NEW-34, NEW-35, **NEW-46** (Medium) |
-| [Vishal Chauhan](#vishal-chauhan) | NEW-40, ISSUE-030, NEW-04 (Medium) |
-| [Alok Tiwari](#alok-tiwari) | NEW-42 (Medium) |
+| [Adrika T Kumar](#adrika-t-kumar) | NEW-32 (High), ISSUE-021 (Medium) |
+| [Priyanka Singh](#priyanka-singh) | None as primary owner; checks listed in the section |
+| [Abhishek Kumar](#abhishek-kumar) | NEW-49 (High, waits for BNCS) |
+| [Vishal Chauhan](#vishal-chauhan) | NEW-50 (High), ISSUE-030, NEW-04 (Medium); only checks by others remain |
+| [Alok Tiwari](#alok-tiwari) | NEW-54 (High), NEW-42 (Medium) |
 | [Harish Pal](#harish-pal) | None as primary owner; checks listed in the section |
 
-**Bold** marks issues added on 25 and 26 December. No Critical issue is open.
+No Critical issue is open. No issue needs more code before the handover, unless a check finds a defect.
 
-**Blocked by BNCS:** NEW-32, NEW-40, NEW-42 and ISSUE-046 wait for the attribute dictionary (APR-14). NEW-03 waits for the extension, the Programme Sponsor and the missing records. NEW-15 needs approval of its wording (APR-20). NEW-44 and NEW-49 wait for APR-47 (proposed). The counting rule in NEW-35 waits for APR-49. Everything else can be done now. The order of work per member is in [INTEGRATION_PLAN §9](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next).
+**Deadline: 3 January 2027** for the build, the tests and the handover (D-30). No Phase 2 work and no added scope. What is not finished is handed to BNCS as outstanding.
+
+**Left before the handover:** checks by Harish, Adrika's review of the drafts, Alok's demonstration, UAT, and the regression on the final commit.
+
+**Waiting for BNCS (activation of the dictionary, APR-14):** NEW-54, NEW-49, and cases P-01 and P-02 of NEW-42. The order of work per member is in [INTEGRATION_PLAN §9](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next).
 
 ---
 
@@ -41,54 +45,49 @@
 
 Technical Project Coordinator, Product Operations and Integration Governance. Area: `docs/governance/`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `ISSUES.md`, the weekly-report process, ARCHITECTURE §9–§10 records.
 
-### [High] NEW-03: Get the remaining BNCS answers
+### [High] NEW-53: One final handover to BNCS by 3 January 2027
 
-**Status:** Partly resolved. The BNCS responses of 21, 23 and 25 Dec are recorded ([21 Dec](docs/governance/BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md), [23 Dec](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md), [25 Dec record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)). The [final decision record v1.2](docs/source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) is filed. **25 Dec:** the next request to BNCS is prepared ([draft](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md)). **26 Dec:** Adrika confirmed Annex A and gave the wording for item 4, so it is ready to send. It is not sent, and nothing in it is approved. Remaining: every unticked box below.
-**Labels:** `governance` `severity:high` `owner:aryan` · **Approver:** Mohan Das (D-25) · **Refs:** [REGISTERS §1.1c](docs/governance/REGISTERS.md#11c-approval-request-v12-items-apr), [REGISTERS §7](docs/governance/REGISTERS.md#7-gate-register)
+**Status:** Open (raised 30 Dec 2026). Status list, packs, registers and runbook updated on 2 Jan 2027 for the code of PR #220. **Remaining:** merge the open PRs, name the final commit, run the regression, the demonstration and UAT on it, and send the submission. Replaces the open part of NEW-03.
+**Labels:** `governance` `M11` `severity:high` `owner:aryan` · **Co-owners:** all pack owners · **Recipient:** BNCS Product Authority (Mohan Das) · **Refs:** [30 Dec record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §10, D-30, APR-14, 21, 27, 35 to 39, R8, R10
 
-**Description.** BNCS approved request v1.2 subject to six corrections. The corrections are made and the record is final ([basis](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md#4-approval-status-of-every-item)). The items below still need an answer from BNCS.
+**Description.** BNCS wants one indexed submission and no further revision requests. Each item needs a version or repository reference, an owner, a status and a link to evidence. There is one final status list: completed and verified; completed but unverified; outstanding, with impact, next action, evidence and proposed BNCS owner.
 
 **Fix**
-- Done 23 Dec: the six corrections in the [23 Dec record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §2 (APR-07, APR-43, APR-44, APR-40, the cover wording, and the request for the Programme Sponsor and end date). APR-43 is added to the closure conditions.
-- Done 23 Dec: final record filed and the registers updated. No signature is required, as reported by the coordinator.
-- **To do now:** send the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md). Done 26 Dec: Adrika's evidence list is recorded (NEW-45, closed), and Adrika confirmed Annex A and the wording of item 4. Done 25 Dec: Adrika's comments on item 4 and Annex A are applied, and the readiness-history counting rule is added as item 9.
-- Ask BNCS for a written decision on the extension (D-30).
-- File the original D-02/CRQ-001 approval message of 19 Nov (v1.3-C7).
+- Keep the [final status list](docs/governance/handover-index.md#final-status-list) current, and fix the final commit.
+- Collect the final packs from their owners and name every gap.
+- APR-21: hand over the filed shortlist and the versions and dates of the three field dictionaries. Record the missing originals. Do not backdate anything.
+- Record the transfer and receipt of the indexed ZIP. Describe the synthetic data: size, version, origin, coverage and cases not covered (DS-32, no quota).
+- Give Albert what is needed to check APR-46, R8, R10 and UAT.
 
 **Acceptance**
-- [x] D-01, D-02, D-19, D-21, D-25 and D-26, and the BNCS directions of 8, 11 and 14 Dec, recorded with approver and date.
-- [x] BNCS messages of 21 and 23 Dec recorded word for word, with the reviewed documents filed (23 Dec 2026).
-- [x] Gate 2 to Gate 5 directions recorded in the gate register (23 Dec 2026).
-- [x] Six corrections made in request v1.2 and the corrected copy filed (23 Dec 2026).
-- [x] Final decision record filed; each APR item marked with its outcome, approver and date (23 Dec 2026).
-- [x] APR-43 clarifications recorded with approver and date (25 Dec 2026).
-- [ ] One-line written confirmation from Mohan Das that no signature is needed, filed with the record.
-- [ ] D-30 (extension, end date, Programme Sponsor) answered in writing.
-- [ ] D-29 dictionary decision recorded (APR-14, NEW-32).
-- [ ] Counting rule for readiness history answered (NEW-35; item 9 of the request).
-- [ ] Original D-02 approval source filed.
-- [ ] Implementation acceptance (v1.3-C8) and the Final Closure Confirmation recorded.
+- [x] BNCS response of 30 Dec recorded and filed; registers and acceptance criteria updated.
+- [x] BNCS final direction of 31 Dec, the NEW-32 pack and the submission recorded and filed ([record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)).
+- [x] Every item in §10 of the record is in the [status list](docs/governance/handover-index.md#final-status-list) with version, owner, status and evidence (2 Jan 2027; update it on the final commit).
+- [ ] Final commit named, with test results that were actually run on it.
+- [x] Six packs indexed; missing parts listed as outstanding (2 Jan 2027).
+- [ ] Submission sent by 3 January 2027 and its date recorded.
 
 ---
 
 ### [Low] NEW-08: Missing or non-template weekly reports
 
-**Status:** Open (re-checked 25 Dec 2026; no change). Only the two members can write these reports.
+**Status:** Open (re-checked 2 Jan 2027). Only the members can write the missing reports.
 **Labels:** `governance` `weekly-report` `severity:low` `owner:aryan`
 
 **Description.** State of `docs/daily-reports/`:
 - **Complete, Weeks 1 to 8:** Abhishek, Ajendra, Alok, Aryan (Week 8 added late on 23 Dec), Harish, Vishal.
 - **Adrika:** Weeks 5 to 8 missing.
-- **Priyanka:** Week 8 missing; Weeks 1 to 7 are filed without the template headings.
+- **Priyanka:** Week 8 filed in the template (26 Dec, PRs #199 and #200); Weeks 1 to 7 are filed without the template headings.
+- **After Week 8 (optional, BNCS did not ask for it):** Aryan filed 21 Dec to 2 Jan. Vishal's is in open PR #194 and Abhishek's in open PR #203.
 
 **Fix.** Remind each member. Only that member writes the report (late ones carry `_Recorded late on YYYY-MM-DD._`). List what is still missing in the BNCS report.
 
 **Acceptance**
 - [ ] All Week 1 to 8 reports present in the template.
 
-**Done outside the issues above (25 Dec):** the [handover index](docs/governance/handover-index.md), [demonstration runbook](docs/governance/demo-runbook.md), [known limitations](docs/governance/known-limitations.md), [Phase 2 backlog](docs/governance/phase-2-backlog.md) and the [final report](docs/governance/final-report.md) (interim) are written. They are not final until the build, the live demonstration and UAT are complete.
+**Done outside the issues above:** the [audit of 2 January](docs/governance/AUDIT_2027-01-02.md), and updated versions of the [handover index](docs/governance/handover-index.md), [runbook](docs/governance/demo-runbook.md), [known limitations](docs/governance/known-limitations.md), [Phase 2 backlog](docs/governance/phase-2-backlog.md) and [final report](docs/governance/final-report.md). They become final after the demonstration and UAT.
 
-**Also co-owner of:** ISSUE-046 (record the criteria contract as IF-04/IF-05).
+**Also co-owner of:** none. The criteria contract (ISSUE-046) is recorded in IF-04 and IF-05.
 
 ---
 
@@ -109,9 +108,12 @@ No open issue as primary owner (NEW-06 closed 23 Dec).
 - ISSUE-028: security review and browser CSP check complete (register §5, 21 Dec); the checkbox in Priyanka's section is for her or Aryan to tick.
 - `main` ruleset (NEW-41): retested 26 Dec, enforced (1 approval, stale approvals dismissed, branch up to date, nine required CI and security checks, no force push or deletion). Bypass list empty (confirmed by Aryan, 26 Dec).
 
-**To do now:** get PR #195 merged (updated with `main` on 26 Dec; needs Aryan's new review).
+PR #195 merged on 26 Dec.
 
-**Later:** final scans and the security attestation on the final commit.
+**To do now, by 3 January:**
+- PR #219 (R8 entry, sign-off names, retests of the new checks) is open. Harish asked for two changes.
+- Review the security side of PR #220: the criteria checks, the dictionary switch and the CSV export.
+- Final scans and the security attestation on the final commit.
 
 ---
 
@@ -121,7 +123,7 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 ### [High] NEW-32: Issue v1.3 of the configuration document and propose the attribute dictionary
 
-**Status:** Partly resolved (23 Dec 2026). v1.3 confirmed with comments (14 Dec). **Dictionary v0.9 and its approval sheet are submitted and filed** in `docs/source-documents/`, with Alok's technical compatibility sign-off of 23 Dec. They are with BNCS for approval: **APR-14 is not approved yet**, and nothing in the dictionary may be built. **25 Dec:** Alok's technical sign-off covers a v0.9.2 ([sign-off](docs/ai/TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md)). **To do now:** add the v0.9.2 dictionary, its approval sheet and the BNCS message that returned v0.9 to `docs/source-documents/`. They are still not on file. Also remaining: the final controlled copy of v1.3 with the comments, approval date and reference `CFG-v1.3-CONF-01`.
+**Status:** Partly resolved. **31 Dec 2026: BNCS conditionally approved v0.9.2** ([record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §1). **Do not correct or reissue the dictionary or the approval sheet:** the approval is tied to their hashes, and the two errors in §5.2 stay as a known limitation. Activation and the standard for grade belong to BNCS; the build is NEW-54. **Remaining for Adrika:** the final controlled copy of v1.3. *Earlier status (23 and 30 Dec; its corrections are no longer needed):* v1.3 confirmed with comments (14 Dec). **Dictionary v0.9 and its approval sheet are submitted and filed** in `docs/source-documents/`, with Alok's technical compatibility sign-off of 23 Dec. They are with BNCS for approval: **APR-14 is not approved yet**, and nothing in the dictionary may be built. **30 Dec:** v0.9.2, its approval sheet and Alok's review are filed ([source documents](docs/source-documents/README.md)). BNCS keeps the business approval separate and has **not** given it. Commodity evidence mappings, mandatory evidence, sources and limits are not approved either. **To do now, by 3 January:** correct only the remaining inconsistencies BNCS lists: version and sign-off status (the sheet still says that Alok's review is pending), Q5 to Q7 shown as open although they are decided, the exact product-type rule with its two codes, and the reason codes. In the dictionary, also the cell "3%5%" and the open §13.12 review table. A corrected file is a new version, so Alok has to confirm it. No new research. Also remaining: the final controlled copy of v1.3 with the comments, approval date and reference `CFG-v1.3-CONF-01`.
 **Labels:** `product` `M6` `v2.2` `severity:high` `owner:adrika` · **Co-owners:** Alok (dictionary, technical content), Aryan (submission) · **Approver:** Mohan Das (D-25) · **Refs:** CFG-01 to CFG-12, D-29, [record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)
 
 **Description.** BNCS reviewed v1.2 (4 Dec) and asked for a corrected v1.3 for final confirmation: "a correction and consolidation exercise, not another broad round of open questions". Matching configuration is not closed until BNCS confirms v1.3.
@@ -142,13 +144,13 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 - [x] BNCS confirmation is recorded in the register (confirmed with comments, 14 Dec 2026).
 - [ ] Final controlled copy issued with the comments, approval date and reference.
 - [x] The cumin seeds and black pepper dictionary is proposed (v0.9, filed 23 Dec 2026).
-- [ ] BNCS approves the dictionary, with approver and date (APR-14, APR-45).
+- [x] BNCS approves the dictionary, with approver and date (Mohan Das, 31 Dec 2026, with conditions; not active).
 
 ---
 
 ### [Medium] ISSUE-021: Product artefacts missing from the repository
 
-**Status:** **Re-checked 25 Dec:** `docs/product/` still does not exist, and there is no user guide. Neither waits for BNCS. D-27 is decided as built (APR-05, 23 Dec). Partly resolved (8 Dec 2026): your PR #111 Product UX workbook (D-27 comparison, CR wording, v2.2 crosswalk and reconciliation) is in `docs/source-documents/` and indexed; its D-27 recommendations accompany the D-27 request to BNCS. Earlier: the three BNCS-approved dictionaries added on 2 Dec (PR #111); weekly reports for Weeks 1–4 filed (#88).
+**Status:** Partly resolved in PR #220 (2 Jan 2027). Aryan wrote [drafts](docs/product/README.md) of the user guide, the workflow states and the field dictionary, taken from the code and the approved sources. **Remaining:** Adrika checks and owns them, and adds usability and accessibility findings from UAT.
 **Labels:** `docs` `product` `severity:medium` `owner:adrika` · **Refs:** AGENTS §C3, AUD-13, D-27, DS-23, DS-24
 
 **Description.** The approved source workbooks are now in the repository, but they predate Baseline v2.2 and differ from it on the points in [DS-23](docs/governance/REGISTERS.md#8-source-discrepancy-register). Their open-decision IDs (`D-01`…, `BUY-D01`…) are local and collide with repository IDs (DS-24). `docs/product/` still does not exist: there is no working dictionary that maps the approved field IDs (SUP-01…, PRD-01…, BUY-001…) to v2.2 field IDs (SUP-001…, PRD-001…, BYR, REQ, ASM, EVD, MCH, DSP), no workflow state maps and no criteria drafts.
@@ -159,75 +161,14 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 - [x] Approved source dictionaries are in the repository (`docs/source-documents/`, 2 Dec 2026).
 - [x] D-27 comparison given to Aryan for BNCS (workbook sheet *D-27 Comparison*, added 8 Dec 2026).
 - [ ] Carried-over v1.4 sheets in the workbook marked superseded (seven categories, `target_market` gate, string-only buyer, preference ranking; DS-25).
-- [ ] `docs/product/` exists with versioned artefacts linked from MVP_FEATURES.
+- [x] `docs/product/` exists with versioned artefacts linked from MVP_FEATURES (drafts, 2 Jan 2027).
+- [ ] Adrika confirms the drafts.
 
 ---
 
-### [Medium] ISSUE-046: Requirement criteria format not agreed (UI free text, API any JSON, engine structured)
+**Done:** NEW-15 is closed. BNCS approved the acceptance wording as amended on 30 Dec, and it is in [MVP_FEATURES](docs/MVP_FEATURES.md#m6--explainable-matching). NEW-44 moved to Abhishek, because BNCS chose the backend check.
 
-**Status:** Open. **23 Dec:** the vocabulary is in dictionary v0.9, which waits for BNCS (APR-14). The assurance-level part moved to NEW-34. **14 Dec:** the dictionary is for cumin seeds and black pepper. A mandatory evidence criterion must state its accepted assurance level, or the requirement cannot reach Ready (v1.3-C3; Ready-gate check built in PR #138). Alok's part done in PR #116 (engine vocabulary in `docs/ai/MATCHING_CONTRACT.md` §6; unknown operators and bare prefixes → 422). **11 Dec:** BNCS merged CFG-06 and CFG-11 into one item. Adrika and Alok propose the dictionary and vocabulary for one or two product types (cumin seeds and black pepper, chosen 14 Dec), and BNCS approves it (NEW-32). Do not implement unspecified attributes.
-**Labels:** `integration` `M5` `M6` `severity:medium` `owner:adrika` · **Co-owners:** Abhishek (validation), Priyanka (UI), Alok (engine contract), Aryan (interface register) · **Refs:** v2.2 REQ-014, REQ-015, §9.2
-
-**Description.** The requirements UI saves criteria as free text. Re-verified 30 Nov: the API accepts `mandatory_criteria=[{"anything": "goes"}, 42, "free"]` and `priority_weights={"x": 999}` with **201**. The engine evaluates only structured criteria. Buyer-entered weights contradict v2.2 (no hidden weights; D-05, D-21).
-
-**Fix**
-- **Adrika (with Alok):** propose the criteria vocabulary and attribute dictionary (NEW-32), including what each evidence criterion accepts: a declaration, presence only, or a source check (CFG-01).
-- **Abhishek:** validate against it; drop or ignore `priority_weights`.
-- **Priyanka:** render structured inputs.
-- **Alok:** keep the engine contract aligned.
-- **Aryan:** record the contract in IF-04 and IF-05.
-
-**Acceptance**
-- [ ] Invalid criteria return 400.
-- [ ] UI, API and engine share one documented schema.
-
----
-
-### [Medium] NEW-15: Re-base the matching acceptance criteria on D-21 and D-26
-
-**Status:** Partly resolved. The wording is drafted (Annex A of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md), from Adrika's Revision 1.2 with the changes since then). **25 Dec:** Adrika reviewed item 6 on PR #184 and asked that the withdrawn ideas are removed everywhere. Annex A now also lists the other MVP_FEATURES lines that still mention them. **26 Dec:** Adrika confirmed the wording ([text](docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md#4-confirmation-by-adrika-26-december-2026)). It stays open until BNCS approves the wording (item 6 of the request). Approval of the wording is separate from acceptance of the build. **23 Dec:** the wording is APR-20 in request v1.2, listed there as not ready for approval. Write it with the 23 Dec directions included: product type gate (APR-42), assurance level (APR-15), reach of a confirmed failure (APR-43) and laboratory-report validity (APR-45). M8 is Phase 2 (D-24, approved).
-**Labels:** `product` `M6` `M11` `v2.2` `severity:medium` `owner:adrika` · **Approver:** BNCS · **Refs:** D-21, D-26, D-02
-
-**Description.** On 30 Nov Aryan corrected **M6-AC5** to the BNCS wording (D-26) and annotated the criteria that still assume weighted or semantic scoring. The requirement text itself is Adrika's:
-- **M6-AC3** still mentions "weighted contributions" and a "semantic signal"; **M6-AC6** "criteria/weights version" and a model ID; **M11-AC8** a "deterministic rules-only fallback" evidence item (withdrawn); MVP_FEATURES §7 pipeline steps 3–6 and the journey table row 5 ("weighted scoring, bounded semantic comparison").
-- Category references: use the five categories approved under D-02/CRQ-001 (19 Nov 2026), and only Agriculture & Food, with cumin seeds and black pepper, in the demonstration (CFG-04, 14 Dec).
-
-- **BNCS, 8 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)): partial specifications are Unknown; eligible results are in **neutral deterministic order** with no ranking by preference count; semantic similarity is **not approved** (so the v2.2 §3 *Could* drops out of the criteria). M6-AC1 ("never ranked as eligible ... whatever its preference or semantic score") drops the score wording.
-- **BNCS, 11 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)): comparable contradictions give Fail automatically (CFG-02); only missing, expired or discrepant mandatory evidence needs a Reviewer-confirmed failure (CFG-01); only candidates that pass the prefilter get a result (CFG-05); Requirement Not Ready is a blocked precondition, not a failed result.
-- **BNCS, 14 Dec 2026** ([record](docs/governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)): Agriculture & Food is the only active category, with cumin seeds and black pepper. Readiness is checked per candidate product (C1). Any requirement that is not Ready for Matching is blocked before a run, with no "Not Ready" status (C2). A mandatory evidence criterion with no assurance level blocks Ready (C3). Inactive categories are excluded with a reason, never failed (C4).
-- **CR-05 gate question** (moved here from NEW-23, closed 8 Dec): v2.2 §6 marks CR-05 Required but §6.1 does not list it in the submission gate. The API follows §6.1; the readiness screen still blocks Submit (NEW-43). Decided (APR-07): CR-05 does not block submission.
-
-**Fix.** Rewrite M6-AC1, M6-AC3, M6-AC6, M6-AC7 ("expected positions or bands"), M7 ("each ranked candidate", older disposition labels), M11-AC8 and §7 to v2.2 §9 as clarified on 8 and 11 Dec (Pass / Unknown / Fail, Reviewer-confirmed evidence failure, prefilter, Met X of Y, neutral order, rules version, `Failed` run per D-26).
-
-**Acceptance**
-- [ ] No acceptance criterion requires ranking, weights, semantic scoring or a fallback engine.
-- [ ] BNCS approves the revised wording (APR-20), with approver and date.
-- [ ] Requirement examples use only Agriculture & Food, cumin seeds or black pepper (CFG-04, 14 Dec).
-- [ ] M6/M7 criteria state when Fail is automatic, when a Reviewer confirms an evidence failure, what the prefilter excludes, and that eligible results have a neutral order.
-
-### [Medium] NEW-44: No rule for complete answers before Ready for Matching
-
-**Status:** Blocked — APR-47 (proposed), not approved. This is the CR-05 part of item 4 of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md), which recommends option (a). Confirmed by a test run on 25 Dec: `complete-review/` returns 200 with CR-05 blank.
-**Labels:** `product` `api` `M4` `severity:medium` `owner:adrika` · **Co-owner:** Abhishek (if it becomes a backend check) · **Tester:** Harish · **Refs:** APR-07, APR-47 (proposed), v2.2 §6, §6.1, §6.2, D-03, NEW-43, NEW-49
-
-**Description.** NEW-43 covers submission only. APR-07 also says that v2.2 §6.2 expects complete answers for Ready for Matching, that the system does not enforce this, and that the Reviewer should obtain a missing CR-05 answer during review. On `main`, `complete-review/` accepts `READY_FOR_MATCHING` with CR-05 blank (`complete_review` in `backend/apps/readiness/views.py`; shown by the test run of 25 Dec). No document tells the Reviewer what to do.
-
-**Fix.** BNCS chooses one of these in item 4 of the decision request. Nothing is built before that.
-- **(a) Backend check:** `complete-review/` refuses `READY_FOR_MATCHING` while a required answer is blank (Abhishek).
-- **(b) Reviewer procedure:** a written step in the user guide: check CR-05, and request information if it is blank. The API stays as it is.
-
-**Test expectations (Harish)**
-
-| Stage | CR-05 blank, everything else complete | CR-05 answered, including "None" |
-|---|---|---|
-| Submission (NEW-43) | Allowed by API and screen | Allowed |
-| Readiness approval, option (a) | `READY_FOR_MATCHING` is refused with a clear error and nothing is stored; `INFORMATION_REQUIRED` is allowed | `READY_FOR_MATCHING` is allowed |
-| Readiness approval, option (b) | The API accepts it; a manual test shows the Reviewer following the written step and requesting the answer | `READY_FOR_MATCHING` is allowed |
-
-**Acceptance**
-- [ ] The BNCS choice of (a) or (b) is recorded, with approver and date.
-- [ ] The backend check or the written procedure exists.
-- [ ] Submission and readiness approval have separate tests or manual checks with recorded results.
+**To do now, by 3 January:** correct and confirm the [drafts in `docs/product/`](docs/product/README.md) (ISSUE-021). Issue the final controlled copy of v1.3 (NEW-32). Run UAT with Harish. Write the reports for Weeks 5 to 8.
 
 ---
 
@@ -235,23 +176,9 @@ Product UX and Commercial Workflow Analyst. Area: `docs/product/` and the requir
 
 Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
-### [Medium] NEW-48: Screens still show old approval labels, and one text is wrong
+No open issue as primary owner (NEW-48 closed 30 Dec, PR #199).
 
-**Status:** Open (raised 25 Dec 2026). No blocker.
-**Labels:** `frontend` `M5` `M9` `severity:medium` `owner:priyanka` · **Refs:** APR-15, NEW-34
-
-**Description.** Read in the code at `da3e179`:
-- `requirements/page.tsx` (line 1073) tells the user that `declaration_permitted` is an assurance level. BNCS decided it is a separate Yes or No. The form itself has two inputs, and the engine and the Ready gate treat them separately.
-- The comment above `EvidenceAssuranceVerification` in `lib/api/types.ts` says the same.
-- `requirements/page.tsx` (line 1069) and `suppliers/page.tsx` still show or cite `UNAPPROVED` for rules that BNCS approved.
-
-**Acceptance**
-- [ ] The text names two levels (`presence`, `source_check`) and a separate Yes or No.
-- [ ] No screen shows `UNAPPROVED` for an approved rule. Phase 2 labels on `/opportunities` stay.
-
----
-
-**Also co-owner of:** ISSUE-046 (structured criteria inputs, after APR-14). Done: the readiness history section on the dashboard (NEW-35, PR #193); the two assurance inputs, evidence picker, confirmed-failure scope and approved code pickers (PRs #178, #187). **To do now:** a live check of the disposition screen on the Compose stack (closure condition 6). **Later:** the four development-only npm findings, if BNCS does not accept them (R8).
+**To do now, by 3 January:** review the frontend part of PR #220 ([list of changes](docs/governance/AUDIT_2027-01-02.md)), and correct the template headings in the Week 1 to 7 reports if possible. R8: the built image contains no `jsdom`, `parse5` or `vitest` (checked 2 Jan). No major upgrades this week.
 
 ---
 
@@ -259,89 +186,33 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 Application Backend and Access-Control Engineer. Area: `backend/config/`, serializers, views, permissions, services and URLs, `docs/api/openapi.yaml`, `requirements*.txt`, `.env.example`, `backend/README.md`.
 
-### [High] NEW-39: A Reviewer-confirmed evidence failure reaches too many requirements
-
-**Status:** Partly resolved. Built and on `main`: each confirmation applies to the one requirement the Reviewer names, and the failure stays when dates change (PR #182); a document with a confirmed failure never satisfies, and the result is Fail only when every document of that type has one (PR #185, rules r4); the screen asks for the requirement (PR #178). Harish's independent tests passed (PR #190). Ajendra's retest passed on 25 Dec. Remaining: only the tested lot, with NEW-40, after APR-14.
-**Labels:** `api` `ai-matching` `M6` `M7` `severity:high` `owner:abhishek` · **Co-owners:** Alok (selector, contract), Vishal (stored scope), Priyanka (UI) · **Tester:** Harish · **Refs:** APR-43, CFG-01, RSK-16
-
-**Description (as raised on 23 Dec, before the fix).** The latest confirmed failure of an evidence item applied to every requirement that asks for that evidence type. A failure confirmed for one buyer's need can therefore make the supplier `NOT_ELIGIBLE` for another. BNCS amended the rule on 23 Dec: it applies to the specific evidence record, the relevant supplier or product, the tested lot where applicable, the validity period, and the requirements that rely on that evidence.
-
-**Fix.** Store the scope with the confirmation, apply it only where it matches, and show the scope to the Reviewer before confirming. The tested lot depends on NEW-40.
-
-**BNCS clarification (Mohan Das, 25 Dec 2026, [record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)).** (1) With several documents of one type, a document with a confirmed failure in scope cannot satisfy the criterion; the result is FAIL only when every one has such a failure, and otherwise UNKNOWN if none satisfies it. Built in PR #185. (2) The failure stays with the evidence record after expiry or a date correction; a renewed document is a new record. PR #182 was corrected before it merged: a date change no longer ends the failure. (3) Each confirmation applies to the one requirement the Reviewer names.
-
-**Acceptance**
-- [x] A confirmed failure changes only the requirement the Reviewer names (`test_another_requirement_for_the_same_evidence_type_is_not_affected`, run 25 Dec).
-- [x] The failure follows its evidence record and its supplier or product, and stays after expiry or a date correction ([25 Dec record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md); `test_correcting_the_dates_does_not_remove_the_failure`, run 25 Dec).
-- [ ] The tested lot is added with NEW-40.
-- [x] Reviewer only, reason mandatory, audit event written.
-
----
-
 ### [High] NEW-49: Expired or disputed evidence does not stop Ready for Matching (AC-07, AC-08)
 
-**Status:** Blocked — APR-47 (proposed), a BNCS policy decision that is not approved. Split from NEW-45 on 26 Dec, because the evidence clarification is complete and only this part is left. Build nothing before BNCS answers. Until then the Reviewer checks expiry dates and discrepancies by hand (RSK-17).
-**Labels:** `api` `M4` `v2.2` `severity:high` `blocked` `owner:abhishek` · **Co-owner:** Aryan (BNCS decision) · **Tester:** Harish (W4-04) · **Refs:** v2.2 AC-07, AC-08, §6.2, §7; NEW-44; [evidence list](docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md); `docs/qa/traceability.md`
+**Status:** Blocked — APR-14. The approved part is built and tested (PR #202, verified by Harish on 1 Jan, [record](docs/qa/closure-2027-01-01.md)): missing, expired or disputed evidence linked to CR-14 blocks Ready for Matching, and optional expired evidence gives a warning. Since PR #215 a laboratory report older than 90 days counts as expired here too. **Remaining:** the list of mandatory evidence per product, which only BNCS can confirm. Do not invent it.
+**Labels:** `api` `M4` `v2.2` `severity:high` `owner:abhishek` · **Co-owner:** Adrika (review; which evidence v2.2 makes mandatory) · **Tester:** Harish (W4-04) · **Refs:** v2.2 AC-07, AC-08, §6.2, §7; NEW-44; APR-47; [evidence list](docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md); `docs/qa/traceability.md`
 
-**Description.** Baseline v2.2 AC-07 says an expired mandatory document blocks Ready for Matching. AC-08 says a discrepancy is carried into the outcome or resolved with a reason. A test run on 25 Dec (SQLite) showed that `complete-review/` accepts `READY_FOR_MATCHING` when the linked evidence is `expired` or has a `discrepancy`. v2.2 does not say when a document counts as mandatory, so BNCS has to decide that.
+**Description.** Baseline v2.2 AC-07 says an expired mandatory document blocks Ready for Matching. AC-08 says a discrepancy is carried into the outcome or resolved with a reason. A test run on 25 Dec (SQLite) showed that `complete-review/` accepts `READY_FOR_MATCHING` when the linked evidence is `expired` or has a `discrepancy`. It also accepts missing evidence.
 
-**Proposed rule, not approved.** Only a document required by the applicable v2.2 criterion or an approved buyer requirement blocks. The full wording from Adrika is in item 4 of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md).
+**Decided rule**
+- Missing or expired **mandatory** evidence blocks supplier-product readiness. Expired optional evidence is flagged and does not block.
+- A mandatory discrepancy blocks, unless it is reflected in the outcome, or resolved with a recorded reason and an audit event.
+- The Reviewer can still choose Information Required.
+- A supplier evidence defect never blocks a valid buyer requirement.
+- Age of a laboratory report is measured to the date of the readiness check (NEW-40).
 
-**Fix.** After BNCS decides, Abhishek builds the check as decided, together with NEW-44. The Reviewer can still choose Information Required.
-
-**Acceptance** (the last two follow the BNCS answer and change if it differs from the proposal)
-- [ ] APR-47 is decided and recorded, with approver and date.
-- [ ] Ready for Matching is refused, with a clear reason, while evidence that is mandatory under that decision is expired or has an unresolved discrepancy.
-- [ ] A discrepancy resolved with a recorded reason does not block, and optional evidence does not block. Tests cover all cases.
-
----
-
-### [Medium] NEW-34: Assurance level and self-declaration are one setting
-
-**Status:** Partly resolved. The Ready gate needs a level and an explicit Yes or No (PR #183), the engine no longer reads the permission as a level (PR #186, rules r5), and the form has two inputs (PR #178). The stored key stays `verification`; a rename waits for the dictionary. Harish's independent tests passed (PR #190). Remaining: one wrong sentence on the form (NEW-48, Priyanka).
-**Labels:** `api` `M5` `severity:medium` `owner:abhishek` · **Co-owners:** Alok (engine input), Priyanka (form) · **Tester:** Harish · **Refs:** APR-15, CFG-01, v1.3-C3
-
-**Description (as raised on 23 Dec, before the fix).** The Ready gate accepted `declaration_permitted: true` with no assurance level, and the requirement form offered it as a third level. BNCS wants `assurance_level` (`presence` or `source_check`) always stated, and `declaration_permitted` as a separate Yes or No.
+**Fix (within 30 Dec 2026 BNCS APR-47 / APR-14 boundaries).** Enforced in `complete-review/`, together with NEW-44, without inventing unapproved commodity mappings (`docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md` stays non-approved guidance until `APR-14`).
 
 **Acceptance**
-- [x] A mandatory evidence criterion without `assurance_level` is refused at the Ready gate, with no default. `test_mandatory_evidence_without_valid_assurance_level_is_blocked` (cases "declaration true without verification", "missing assurance level").
-- [x] `declaration_permitted` is an explicit Yes or No and never replaces the level. Same test: omitted, `null`, `"yes"` and `1` are refused.
-- [x] `source_check` with Yes is refused; the form shows two separate inputs (PRs #183, #178; checked in the code 25 Dec).
-- [ ] The help text on the form matches (NEW-48).
+- [x] APR-47 is decided and recorded, with approver and date (Mohan Das, 30 Dec 2026).
+- [x] Ready for Matching is refused when evidence linked to CR-14 is currently missing (`not_provided`), expired, or discrepant regardless of `"Yes"`/`"No"`/`"Unknown"` answer (`test_open_cr14_defect_blocks_ready_for_matching_even_when_cr14_is_no_or_unknown`, `test_changing_cr14_discrepancy_to_not_provided_still_blocks_ready_for_matching`), while `evidence_warnings` non-blockingly distinguishes `optional` (`mandatory: false`) vs `undetermined_pending_apr14` (`mandatory: null`).
+- [x] A discrepancy resolved with a recorded reason and audit event on the responsible CR-14 evidence record (via `PATCH /assessment-evidence/{id}/` or `POST /evidence/{id}/verify/`) allows Ready for Matching, and unrelated evidence audit events neither clear nor falsely block CR-14 (`test_cr14_yes_blocks_ready_for_matching_unless_discrepancy_resolved_by_audit`, `test_cr14_discrepancy_resolved_via_registry_verify_clears_ready_for_matching`, `test_unrelated_evidence_audit_event_does_not_clear_cr14_block`, `test_resolved_cr14_evidence_allows_ready_despite_unrelated_discrepancy`, `Cr14EvidenceGateTests`).
+- [ ] Per-commodity mandatory evidence expiry/missing/discrepancy blocking after `APR-14` approves commodity evidence mappings and C6 adds mandatory-evidence schema support.
 
 ---
 
-### [Medium] NEW-35: Dashboard readiness status counts every reviewed assessment
+**Done:** the API parts of NEW-50, NEW-40 and NEW-51 (PR #214), NEW-52 (PR #211) and the readiness limit of 90 days (PR #215).
 
-**Status:** Partly resolved; the build is complete. Current status counts each product once, by its latest Review Complete assessment (PR #182). Earlier outcomes are a separate API field (PR #189, tests in PR #191) and a separate, labelled section on the screen (PR #193). Remaining: BNCS confirms how history is counted (item 9 of the [decision request](docs/governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md)), and Harish checks the screen with real history data. The demo data has one review per product, so its history shows 0.
-**Labels:** `api` `M9` `severity:medium` `owner:abhishek` · **Co-owners:** Vishal (query), Priyanka (labels) · **Tester:** Harish · **Refs:** APR-17, D-08
-
-**Description.** BNCS confirmed that current status counts only the latest Review Complete assessment, once **per product**, with history shown separately and labelled. Outcomes counted every reviewed assessment when this was raised. Archived suppliers are already excluded, and the queue already shows 20 rows, newest first.
-
-**Acceptance**
-- [x] A product with two reviewed assessments is counted once, by the latest (`test_each_product_counts_once_by_its_latest_completed_review`, run 25 Dec).
-- [x] Historical counts are shown in a separate, labelled section and never added to current status (`dashboard-history.test.tsx`, in the 108-test run of 25 Dec).
-- [ ] BNCS confirms the counting rule: once per product and earlier review. It is UNAPPROVED until then.
-- [ ] The screen is checked with real history data, and the M9 row in `docs/qa/traceability.md` is updated.
-
----
-
-### [Medium] NEW-46: An edit that breaks the Ready gate is refused instead of returning to Draft
-
-**Status:** Open. **Decided behaviour** (Adrika, 25 Dec, comment on PR #184): save the edit and return the requirement to Draft. `main` still refuses the edit. Abhishek can build it now; no blocker.
-**Labels:** `api` `M5` `severity:medium` `owner:abhishek` · **Co-owner:** Adrika (confirms the behaviour) · **Tester:** Harish · **Refs:** TD-14, ISSUE-008
-
-**Description.** TD-14 says that a material edit of a Ready requirement returns it to Draft. `BuyerRequirementSerializer.validate()` runs the full Ready gate on the edit first. An edit that no longer meets the gate, for example removing the delivery location, gets 400 and is not saved.
-
-**Acceptance**
-- [x] Adrika confirms: save the edit and return the requirement to Draft (25 Dec 2026).
-- [ ] An edit that breaks the gate is saved and the requirement returns to Draft; a test covers it.
-- [ ] The previous version is kept, and the audit event records the user, time and status change.
-- [ ] Matching stays blocked until the requirement passes the Ready gate again.
-
----
-
-**Also co-owner of:** NEW-44 (review-stage check, after BNCS decides APR-47), ISSUE-046 (criteria validation, after APR-14), NEW-04 (serializers).
+**To do now, by 3 January:** review the backend part of PR #220: `criteria_errors()` in `apps/demand/services.py`, the dictionary endpoint and the new product field.
 
 ---
 
@@ -349,22 +220,27 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 Data and Platform Services Engineer. Area: `models.py` and `migrations/` in every app, `backend/seed/`, `docs/data/`, the `db` service.
 
-### [Medium] NEW-40: Laboratory reports have no test date, lot number or 90-day limit
+### [High] NEW-50: Old supplier and product versions cannot be retrieved
 
-**Status:** Blocked — BNCS approval of the dictionary (APR-14). APR-45 itself is decided (23 Dec).
-**Labels:** `database` `M6` `severity:medium` `blocked` `owner:vishal` · **Co-owners:** Alok (rule), Adrika (wording) · **Tester:** Harish · **Refs:** APR-45, D-29, NEW-32
+**Status:** Partly resolved in PRs #204, #207, #214 and #216. Built: every create, edit, complete and archive stores a version; every run stores the versions, evidence state, contract and rules. Checked by Harish on 1 Jan, also after a restore, and by Aryan on Compose on 2 Jan ([audit](docs/governance/AUDIT_2027-01-02.md)). **Remaining:** Alok demonstrates it, and Albert records the verification.
+**Labels:** `database` `M6` `M10` `severity:high` `owner:vishal` · **Co-owners:** Abhishek (write a version on edit), Alok (run records, demonstration) · **Verifier:** Albert (BNCS) · **Tester:** Harish · **Refs:** APR-46, M6-AC6, RSK-18, [record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §3
 
-**Description.** A laboratory report counts for 90 calendar days from its test date, for the tested lot only, measured to the **matching evaluation date**. After that the result is Unknown with `MISSING_EVIDENCE`. Evidence stores neither a test date nor a lot number.
+**Description.** BNCS accepts references to supplier and product versions only if those versions cannot be overwritten and stay retrievable. PR #204 added the storage: `SupplierVersion`, `ProductVersion`, the contract and dictionary versions on `MatchRun`, the version links and evidence state on `MatchResult`, and the guards against later changes. PRs #207 and #214 added the two missing parts: the API writes a version on every change, and each run fills the links.
+
+**Fix.** Done. Old rows stay marked as not recorded; do not invent their content.
 
 **Acceptance**
-- [ ] Test date and lot number stored after approval; migration with an impact note.
-- [ ] Tests at day 90 and day 91 against the run's evaluation date, and for a different lot.
+- [x] After an edit or archive, an old result still shows the exact supplier, product and evidence it used (Harish, 1 Jan; Compose, 2 Jan).
+- [x] New runs store contract, dictionary and rules versions. The dictionary version is empty while the switch is off.
+- [x] Runs and results cannot be changed after they are saved (`MatchRunAndResultImmutabilityTests`; PostgreSQL triggers).
+- [x] Version links survive a backup and restore on PostgreSQL ([evidence](docs/data/application-restore-evidence.md)).
+- [ ] Alok demonstrates the model; Albert's verification is recorded.
 
 ---
 
 ### [Medium] ISSUE-030: Product origin defaults to "India"; no certifications field
 
-**Status:** Partly resolved in PRs #173 and #178. A blank origin is stored as blank and shown as "Not provided". Certificates are evidence items linked to the product, with no product field (agreed by Adrika and Alok on 25 Dec, as recorded in PRs #196 and #198). Remaining: Harish checks it end to end on the screens, as asked in the review of PR #173. No blocker.
+**Status:** Partly resolved in PRs #173 and #178. A blank origin stays blank and is shown as "Not provided"; certificates are evidence of the product. Aryan checked both on the Compose stack on 2 Jan ([audit](docs/governance/AUDIT_2027-01-02.md)). **Remaining:** Harish confirms it on the screens.
 **Labels:** `database` `M3` `severity:medium` `owner:vishal` · **Co-owners:** Adrika, Alok · **Refs:** v2.2 PRD-016, §10.1
 
 **Description.** Re-verified 30 Nov: a product created without `origin` reads back as `India` (`registry/models.py` line 132); `currency` defaults to USD. A mandatory origin rule could see a false Pass. Certifications exist only in evidence text.
@@ -380,7 +256,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-04: Align category and other controlled values; add the Buyer Organisation entity
 
-**Status:** Partly resolved in PRs #173, #178 and #179. Approved unit, day, country and category codes are in the backend and the forms; older values are kept and flagged, never converted. Alok confirmed the four inactive category codes, and the engine now uses the registry codes (PRs #196, #198). Remaining: Harish checks it end to end on the screens, as asked in the review of PR #173. No blocker.
+**Status:** Partly resolved in PRs #173, #178, #179 and #196. All forms, the API and the engine use the approved codes; older values are kept and flagged, never converted. The full journey with these codes passed on the Compose screens on 2 Jan ([audit](docs/governance/AUDIT_2027-01-02.md)). **Remaining:** Harish confirms it on the screens.
 **Labels:** `database` `v2.2` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (serializers), Alok (engine category rule), Priyanka (pickers) · **Refs:** D-02, CRQ-001, v2.2 §5.1, BYR-001–003, D-23
 
 **Description**
@@ -402,7 +278,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ---
 
-**Also co-owner of:** NEW-35 (counting rule, waits for BNCS), NEW-39 (tested lot, with NEW-40).
+**Done on 1 and 2 Jan (PR #216):** archived products left out of the counts, versions checked after a restore, and the [description of the demo data](docs/data/demo-data-summary.md) (DS-32).
 
 **The `database/` folder is kept as a project record** of the database work (TD-14, changed on 25 Dec at Vishal's request). The application does not use it, its [README](database/README.md) says so, and CI still runs its buyer-requirement tests. Nothing needs to be removed.
 
@@ -410,7 +286,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Done on 26 Dec:** certificate storage and category codes recorded; the dashboard and matching always pick the same latest review, also on a tie (PR #198).
 
-**To do now:** nothing blocked on you. The seed size (3 suppliers, 6 products, 3 requirements, 7 runs) meets v2.2 §3.2; M11-AC3 asks for more, which is a wording conflict for BNCS (DS-32), not a defect.
+**To do now, by 3 January:** review migration `0009_product_declared_attributes` and its [impact note](docs/data/NEW-54-migration-impact.md) in PR #220. PR #194 (your report after Week 8) needs a review.
 
 ---
 
@@ -418,11 +294,36 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `backend/ai_matching/`, `docs/ai/`.
 
-> **26 Dec (Aryan).** Your engine parts of NEW-34 and NEW-39 are on `main` (PRs #185, #186; contract `0.5.0`, rules `v2.2-rules-r5`). PR #196 finished the rest: APR-16 text (NEW-47), category codes (NEW-04), certificate storage (ISSUE-030) and `docs/ai/HANDOVER.md`. **To do now, no blocker:** in this section, change the NEW-34 and NEW-39 notes that still say "to merge after". The notes below are kept as evidence.
+> **2 Jan (Aryan).** By 3 January: demonstrate the run records for Albert (NEW-50), and run the evaluation pack on the final commit (NEW-42). Review the selector change in PR #220.
+>
+> **31 Dec – 1 Jan (Alok).** Engine + integration parts of NEW-50 (PR #207), NEW-51 (PR #206), and NEW-40 (`matching/new-40-lab-validity`, contract `0.7.0`, rules `v2.2-rules-r7`) are implemented. NEW-34 and NEW-39 engine changes are already on `main` (PRs #185, #186). Remaining for C7: final evaluation pack rerun and handover (NEW-42).
+
+### [High] NEW-54: Dictionary attributes are not built
+
+**Status:** Partly resolved in PRs #212 (engine) and #220 (storage, API, forms; 2 Jan 2027). Everything is **switched off**: with `MATCHING_DICTIONARY_ENABLED=false` the API refuses the attributes, the forms hide them and results do not change. **Remaining:** independent test by Harish; Adrika checks the labels. Activation belongs to BNCS (APR-14).
+**Labels:** `ai-matching` `M3` `M5` `M6` `severity:high` `owner:alok` · **Co-owners:** Vishal (storage), Abhishek (API), Priyanka (forms), Adrika (meaning) · **Tester:** Harish · **Refs:** APR-14, D-29, ISSUE-046, NEW-40, NEW-51, [record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §1 and §2, [NEW-32 pack](docs/source-documents/NEW32_APR14_Attribute_Dictionary_v0.9.2_DRAFT.pdf) §6
+
+**Description.** BNCS conditionally approved dictionary v0.9.2 on 31 December. The four non-grade attributes and their controls may be built: `spec.product_form`, `spec.moisture_content`, `spec.extraneous_matter`, `spec.packaging_type`. While they are off, every specification stays Unknown and no live result can be *Eligible*.
+
+**Fix**
+- Accept only these keys and the operators in the dictionary. Refuse everything else.
+- Percentages: 0.0 to 100.0, at most one decimal, checked in the form, the API and the engine. Never round or convert.
+- An invalid stored candidate value gives UNKNOWN. An invalid buyer input blocks readiness.
+- One switch, **off by default**, that only BNCS confirmation turns on. While it is off, results do not change and `dictionary_version` on a run stays empty.
+- When it is on, each run stores the dictionary version or hash.
+- Do not build grade, foreign matter, AGF-A-001 or AGF-A-007. Do not use a reference limit as a rule.
+
+**Acceptance**
+- [x] With the switch off, a run gives the same results as before (`test_switch_is_off_by_default_and_preserves_existing_behaviour`, `test_dictionary_switch_off_by_default_and_stores_version_only_when_on`).
+- [x] With the switch on in a test: positive, negative, missing, invalid and wrong-unit cases for each attribute (`DictionaryAttributeTests`).
+- [x] Grade and unknown keys are refused (`test_grade_and_unknown_keys_are_refused_when_dictionary_enabled`).
+- [x] Contract and rules versions raised (`0.8.0` / `v2.2-rules-r8`), and the consumers told.
+
+---
 
 ### [Medium] NEW-42: Evaluation pack must be corrected and resubmitted
 
-**Status:** Blocked for the final version: it needs the approved dictionary (APR-14) and the final commit. The interim corrections are done (PRs #158, #165, #186).
+**Status:** Partly resolved in PR #218 (merged 2 Jan 2027). The pack describes contract `0.8.0` and rules `v2.2-rules-r8`. **Remaining:** the run on the final commit and Harish's check. Cases P-01 and P-02 need the active dictionary (BNCS, APR-14).
 **Labels:** `ai-matching` `docs` `severity:medium` `owner:alok` · **Verifier:** Harish · **Refs:** v1.3-C8, [21 Dec record](docs/governance/BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md)
 
 **Description.** BNCS reviewed the evaluation pack on 21 Dec and asked for changes. PR #158 (22 Dec) renamed it and applied the corrections possible then. The product-type gate (EV-18) is included since PR #165. The results must come from the fixed final commit.
@@ -452,7 +353,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
   - **Vishal:** `seed_demo`'s synthetic mismatch run stores the rule as `PRODUCT_TYPE_MISMATCH`; the engine's rule code is `PRODUCT_TYPE` (criterion key `product_type_code`). Align it if the demo should match the live engine. **Done in PR #189 (25 Dec 2026).**
   - **Aryan:** **Done (24 Dec):** BNCS Q5 (CRQ-004), APR-19 and contract `0.5.0` (IF-05) are recorded in the registers.
 
-**Also co-owner of:** ISSUE-046 (engine criteria contract), NEW-19 (Ruff lint and format in matching code; Alok's part resolved 17 Dec).
+**Also co-owner of:** NEW-50 (demonstration), NEW-32 (dictionary).
 - ISSUE-046, Alok's part (2026-12-03, PR #116; updated 2026-12-11): the engine's configured-criterion vocabulary is documented in `docs/ai/MATCHING_CONTRACT.md` §6 and now follows CFG-03, CFG-07, CFG-08, CFG-09, CFG-10 and CFG-12; the engine rejects unknown keys, operators, non-day lead times, non-monthly capacity, price criteria without basis or price unit, and mandatory export or language criteria with 422. The CFG-06/CFG-11 attribute dictionary is a proposal with Adrika (`docs/ai/ATTRIBUTE_DICTIONARY_PROPOSAL.md`, not approved). The shared schema, API validation and UI remain with Adrika, Abhishek, Priyanka and Aryan.
 - NEW-19, Alok's part: **Resolved in the formatting-only PR from `chore/new-19-ruff-format` (2026-12-17)**, raised after PR #140 merged (AGENTS §G). Ruff 0.17.7, default settings (the repository has no Ruff configuration), from `backend/`:
   - `ruff format ai_matching apps/matching` → 36 files reformatted, 18 unchanged; no logic change, line endings kept.
@@ -462,7 +363,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
   - **Re-checked 2026-12-22** on `main` at `6f81990` (Ruff 0.17.8): `ruff check` on Alok's matching code (`ai_matching`, `apps/matching/services`, `schemas`, `integrations`) → All checks passed. `ruff format --check ai_matching apps/matching` → 6 files would be reformatted: one is Alok's (`apps/matching/tests/test_services.py`, one line added with the `price_unit` change), the other five are Vishal's (`models.py`, `migrations/0001_initial.py`, `migrations/0002_matchdisposition.py`, `management/commands/seed_demo.py`, `tests/test_persistence.py`, which also carry the 17 lint findings). Alok's line goes in a separate formatting-only PR (AGENTS §G).
   - **2026-12-24, formatting-only PR from `chore/alok-test-services-format`:** `ruff format apps/matching/tests/test_services.py` → 1 file reformatted (one call wrapped, no logic change); `ruff format --check` and `ruff check` on the file → passed; `pytest --ds=config.settings apps/matching/tests/test_services.py` → 14 passed. Alok's part of NEW-19 is complete again; the other five files are Vishal's.
 
-**Also co-owner of:** NEW-34 (engine input for the assurance level), NEW-39 (selector and contract), NEW-40 (90-day rule), NEW-32 (dictionary).
+
 
 **NEW-39 / APR-43, Alok's engine part (clarification 1, approved by BNCS on 25 Dec 2026; Aryan records it):** done in the PR from branch `fix/alok-apr43-evidence-outcome` (2026-12-25, from `main` at `feb4c57`). `eligibility.assess_evidence()`: a document with a Reviewer-confirmed failure never satisfies an evidence criterion, whatever its condition; another satisfying document still gives PASS; FAIL only when every document of that type has a confirmed failure; otherwise UNKNOWN, with the confirmed failures' audit events in the detail. Preferred evidence uses the same function, so it follows the same rule (MET, NOT_MET, UNKNOWN). Rules `v2.2-rules-r4` on both sides; contract `0.5.0` unchanged. One assertion in Abhishek's `apps/matching/tests/test_confirmed_failure_flow.py` changed with his approval: the source-checked document with a confirmed failure now expects FAIL with the reason and audit event (test renamed); nothing else in the file changed. Clarifications 2 and 3 (the failure stays with its record past expiry; each confirmation applies to the one requirement the Reviewer names) are the stored scope and API in NEW-39 (Abhishek, PR #182; Vishal for storage). Evidence (local Windows, SQLite, `REQUIRE_ENGINE_TESTS=1`):
 - `pytest ai_matching/tests` → 201 passed (8 new: a confirmed document never satisfies, for source-checked and presence criteria; another satisfying document passes; one failed plus one unverified, expired, discrepant or missing document gives UNKNOWN; order does not matter; FAIL only when every document has a failure; documents of another type are not counted; a missing assurance level stays UNKNOWN; preferred evidence follows the same rule). The existing cases EV-07 and "a satisfying item outweighs a confirmed failure" are unchanged and pass.
@@ -497,13 +398,13 @@ No open issue as primary owner (ISSUE-045 closed 26 Dec).
 - ISSUE-043 checked on the Compose stack; `traceability.md` updated; the 12 skipped QA cases settled or explained.
 - Automated rehearsal of the journey on Compose, with an engine failure and a retry.
 
-**To do now, no blocker:**
-- Check the dashboard history section with real history data, and update the M9 row in `docs/qa/traceability.md`. It still records the screen as FAIL, from before PR #193 (NEW-35).
-- Walk through the [runbook](docs/governance/demo-runbook.md) by hand on the screens and report defects.
-- Check approved codes, a blank origin and a product certificate end to end on the screens (NEW-04, ISSUE-030).
-- Update the AC-07 and AC-08 row in `traceability.md`: Adrika's list is complete (NEW-45, closed), and the check waits for APR-47 (NEW-49). In the M5 row, NEW-46 is no longer a separate decision: Adrika confirmed the behaviour on 25 Dec.
+**Done on 1 Jan (PR #217, [QA record](docs/qa/closure-2027-01-01.md)):** full regression, the new checks of 30 December, restore, and a scripted demonstration for both products. It found the preference defect NEW-55.
 
-**After the build:** tests for NEW-46 (behaviour confirmed), NEW-44 and NEW-49. **After APR-14:** NEW-40, full regression on the final commit with PostgreSQL and Compose, then UAT with Adrika.
+**To do now, by 3 January:**
+- Retest NEW-55 to NEW-58, and the dictionary attributes with the switch on in a test stack (NEW-54).
+- Check approved codes, a blank origin and a product certificate on the screens (NEW-04, ISSUE-030).
+- Walk through the [runbook](docs/governance/demo-runbook.md) by hand on Compose, once for cumin seeds and once for black pepper.
+- Run the full regression on the final commit, and UAT with Adrika. Albert records the BNCS UAT findings separately. Report failed and unexecuted tests as they are.
 
 ---
 
@@ -513,6 +414,22 @@ Resolved issues, newest first. Each was re-verified on the date shown.
 
 | ID | Owner | Issue | Resolved in | Verified |
 |---|---|---|---|---|
+| NEW-55 | Priyanka | "Met 0 of 0 Preferences" was shown for candidates that are not Eligible (found by Harish, [1 Jan record](docs/qa/closure-2027-01-01.md)) | PR #220 | 2 Jan: shown only for Eligible; checked in Vitest and on the Compose screens. Harish retests |
+| NEW-56 | Priyanka | Screens: main buttons missing because of letter case, no editing, no input for price unit, test date and lot, parts of IDs instead of names, form rules different from the server | PR #220 | 2 Jan: `record-screens.test.tsx` and `e2e/seeded/journey.spec.ts` pass, also on Compose ([2 Jan audit](docs/governance/AUDIT_2027-01-02.md)) |
+| NEW-57 | Priyanka | The Documents and readiness pages showed invented sample records as if they were stored | PR #220 | 2 Jan: both show only records from the API, or an error. Tests pass |
+| NEW-58 | Priyanka | The report export stopped at the first `#`, and a cell could start a spreadsheet formula | PR #220 | 2 Jan: read in the code and tested in the browser |
+| ISSUE-046 | Adrika, Abhishek | Requirement criteria could be any JSON | PRs #116, #138, #220 | 2 Jan: an invalid criterion gives 400 on save and at the Ready gate (`test_criteria_validation.py`). One schema: [MATCHING_CONTRACT §6](docs/ai/MATCHING_CONTRACT.md) |
+| NEW-35 | Abhishek, Vishal | Dashboard readiness counted every review and archived products | PRs #182, #189, #193, #211, #216 | 1 Jan by Harish; 2 Jan: the history section shown with real data on Compose ([2 Jan audit](docs/governance/AUDIT_2027-01-02.md)) |
+| NEW-39 | Abhishek, Alok | A confirmed evidence failure reached too many requirements | PRs #178, #182, #185, #214 | 1 Jan by Harish: one requirement and one lot. Ajendra's retest passed on 25 Dec |
+| NEW-40 | Vishal, Alok, Abhishek | The 90-day and lot rule for laboratory reports was missing | PRs #204, #210, #214, #215; form in #220 | 1 Jan by Harish: engine, API and readiness, days 0, 90 and 91. 2 Jan: test date and lot entered on the screens. Which attributes need a report is for BNCS (APR-14) |
+| NEW-44 | Abhishek | Ready for Matching was accepted with CR-05 blank | PR #202 | 1 Jan by Harish ([1 Jan record](docs/qa/closure-2027-01-01.md)); 2 Jan on Compose |
+| NEW-46 | Abhishek | An edit that broke the Ready gate was refused | PR #202 | 1 Jan by Harish: saved as Draft, earlier version kept |
+| NEW-51 | Alok | The product-type rule had no reason codes | PRs #206, #209, #214 | 1 Jan by Harish: engine, storage and API. 2 Jan: `PRODUCT_TYPE_MISMATCH` returned on Compose |
+| NEW-52 | Abhishek | A match could be accepted on old data | PR #211 | 1 Jan by Harish, with a fixture. A live Accept needs an Eligible result (APR-14) |
+| NEW-03 | Aryan | Remaining BNCS answers | [BNCS response, 30 Dec](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) | 30 Dec: extension, Sponsor, run model, readiness checks, reason codes, wording and R8 answered. Records are reconciled by BNCS (APR-21). The dictionary is still not approved (NEW-32). Handover, historical records and unanswered points continue in NEW-53 |
+| NEW-15 | Adrika | Matching acceptance criteria still mentioned ranking, weights and semantic scores | APR-20, approved as amended by Mohan Das, 30 Dec | 30 Dec: the approved wording is in MVP_FEATURES §1 to §3, M4 to M7, M9, M11, §6 and §7. Approval of the wording is not acceptance of the build |
+| NEW-34 | Abhishek | Assurance level and self-declaration were one setting | PRs #178, #183, #186, #199 | 30 Dec: last open point, the help text on the form, is corrected in `requirements/page.tsx`. Harish's independent tests passed on 25 Dec (PR #190) |
+| NEW-48 | Priyanka | Old approval labels and one wrong text on the screens | PR #199 (`a393363`, 26 Dec) | 30 Dec, by reading the code: the form names two levels and a separate Yes or No; `UNAPPROVED` remains only on the Phase 2 `/opportunities` screen and in the generated API types. CI passed on `296d2a2` (108 frontend tests) |
 | NEW-45 | Adrika | No document said which readiness criteria need evidence | [Evidence list](docs/governance/EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) for CR-01 to CR-18 (26 Dec) | 26 Dec: confirmed by Adrika and checked against v2.2 §§6 and 7. It clarifies the approved baseline and adds no blocking rule. When an expired or disputed document blocks Ready for Matching is a separate BNCS decision: NEW-49, APR-47 (proposed) |
 | NEW-41 | Aryan | `main` could be merged without passing CI or an independent approval | Ruleset `26029548`, set 26 Dec | 26 Dec: active, one approval, nine required checks, up-to-date branch, stale approvals dismissed, empty bypass list (GitHub API). Ajendra retested it the same day: enforced ([comment](https://github.com/aryanghai12/InChi-Pilot-Gateway/pull/184), register entry in PR #195). No separate test pull request was opened; PRs #196 to #198 merged under the rule, each with an approval on its last commit. PR #121 has an independent approval |
 | NEW-47 | Abhishek, Alok | Old wording and labels in the backend | PRs #188 (25 Dec), #196 (26 Dec) | 26 Dec: the approved APR-16 text is used in Django and in both engine places; `test_inactive_category_uses_the_approved_apr16_text` passes |

@@ -52,9 +52,12 @@ describe("Frontend Governance & Security Safeguards (NEW-02, ISSUE-022/023, NEW-
     expect(reqSource).not.toContain('value="Global"');
   });
 
-  it("NEW-04 (CFG-09): suppliers Add Product form offers only DAYS for lead time (no weeks or months)", () => {
-    const suppliersSource = fs.readFileSync(path.join(workspaceDir, "suppliers", "page.tsx"), "utf8");
-    expect(suppliersSource).toContain('<option value="DAYS">Calendar days (DAYS)</option>');
+  it("NEW-04 (CFG-09): the product form offers only DAYS for lead time (no weeks or months)", () => {
+    const suppliersSource = fs.readFileSync(
+      path.join(workspaceDir, "..", "..", "components", "records", "ProductTermsFields.tsx"),
+      "utf8"
+    );
+    expect(suppliersSource).toContain('{ value: "DAYS", label: "Calendar days (DAYS)" }');
     expect(suppliersSource).not.toContain('value="weeks"');
     expect(suppliersSource).not.toContain('value="months"');
     expect(suppliersSource).not.toContain('lead_time_unit: "days"');

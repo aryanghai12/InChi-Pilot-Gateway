@@ -497,11 +497,9 @@ class SerializerReadyPathTests(ReadyGateV13Base):
         )
         self.assertEqual(response.json()["requirement_status"], "draft")
 
-    def test_patch_of_ready_requirement_enforces_c3_and_c4(self):
-        requirement = self.make_requirement(
-            RequirementStatus.READY_FOR_MATCHING, required_evidence=[PRESENCE]
-        )
-        url = f"{REQUIREMENTS}{requirement.pk}/"
+    def test_gate_breaking_patch_of_ready_requirement_returns_to_draft_while_note_keeps_ready(
+        self,
+    ):
         for case, payload, field in (
             (
                 "inactive category",
@@ -515,24 +513,36 @@ class SerializerReadyPathTests(ReadyGateV13Base):
             ),
         ):
             with self.subTest(case=case):
+                requirement = self.make_requirement(
+                    RequirementStatus.READY_FOR_MATCHING, required_evidence=[PRESENCE]
+                )
+                url = f"{REQUIREMENTS}{requirement.pk}/"
                 response = self.client.patch(url, payload, format="json")
                 self.assertEqual(
-                    response.status_code, status.HTTP_400_BAD_REQUEST, response.content
+                    response.status_code, status.HTTP_200_OK, response.content
                 )
-                self.assertIn(field, response.json()["field_errors"])
+                self.assertEqual(response.json()["requirement_status"], "draft")
+                self.assertFalse(response.json()["matching_ready"])
+                self.assertEqual(response.json()["completeness_status"], "Incomplete")
                 requirement.refresh_from_db()
                 self.assertEqual(
-                    (
-                        requirement.product_category,
-                        requirement.required_evidence,
-                        requirement.version,
-                    ),
-                    (ProductCategory.AGRICULTURE_AND_FOOD, [PRESENCE], 1),
+                    (requirement.requirement_status, requirement.version),
+                    (RequirementStatus.DRAFT, 2),
                 )
+                re_ready = self.mark_ready(requirement)
+                self.assertEqual(re_ready.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn(field, re_ready.json()["field_errors"])
+
+        still_ready = self.make_requirement(
+            RequirementStatus.READY_FOR_MATCHING, required_evidence=[PRESENCE]
+        )
         ok = self.client.patch(
-            url, {"requirement_notes": "Buyer confirmed sample size"}, format="json"
+            f"{REQUIREMENTS}{still_ready.pk}/",
+            {"requirement_notes": "Buyer confirmed sample size"},
+            format="json",
         )
         self.assertEqual(ok.status_code, status.HTTP_200_OK, ok.content)
+        self.assertEqual(ok.json()["requirement_status"], "ready_for_matching")
 
 
 class ReadyGateAlignmentTests(SimpleTestCase):

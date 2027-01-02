@@ -15,7 +15,7 @@
 
 - Only a **Reviewer** can record one (M7-AC1). Every role can read them.
 - The reason is **mandatory** (M7-AC2). Actor, time, outcome, reason, run ID and result ID are stored and audited.
-- **`ACCEPT_FOR_FOLLOW_UP` only for an `ELIGIBLE` result** (M7-AC5). `HOLD_FOR_INFORMATION` and `REJECT` are allowed for any result.
+- **`ACCEPT_FOR_FOLLOW_UP` only for a current `ELIGIBLE` result** (M7-AC5, APR-20): the candidate must be `ELIGIBLE` and the buyer requirement, supplier, product, readiness assessment, supporting evidence (items, assessment links, and in-scope confirmed failures) and matching rules must all still match the versions evaluated in the run. Otherwise Accept returns `400` and asks for a new match run. `HOLD_FOR_INFORMATION` and `REJECT` stay allowed for any completed result.
 - A result of a **failed run** (D-26) cannot get a disposition.
 - **History is never overwritten** (v2.2 AC-21). A change of mind is a **new** disposition: it gets the next `version` and its `supersedes` points to the previous one. There is no edit or delete.
 - The system **never** records a disposition on its own (M7-AC4). A new run's results all have `current_disposition: null`.
@@ -100,7 +100,7 @@ A second disposition on the same result returns `"version": 2` and `"supersedes"
 | Status | `code` | When | Show |
 |---|---|---|---|
 | 400 | `validation_error` | `field_errors.reason`: blank reason | "A reason is required." |
-| 400 | `validation_error` | `field_errors.outcome`: unknown outcome, **or Accept on a result that is not `ELIGIBLE`** (M7-AC5) | The message; offer Hold or Reject |
+| 400 | `validation_error` | `field_errors.outcome`: unknown outcome, Accept on a result that is not `ELIGIBLE` (M7-AC5), **or Accept when inputs or rules changed since the run** (APR-20, NEW-52) | Show `field_errors.outcome`; run matching again before accepting, or offer Hold / Reject |
 | 400 | `validation_error` | `field_errors.match_result`: unknown result, or a result of a failed run (D-26) | The message |
 | 401 | `not_authenticated` | No session | Log out (existing `apiFetch` behaviour) |
 | 403 | `permission_denied` | Commercial Analyst or Platform Admin tried to POST | Access-denied state; keep the session |
@@ -150,7 +150,8 @@ Content-Type: application/json
 {
   "requirement_id": "requirement-uuid",
   "criterion_id": "BUY-022",
-  "reason": "Issuing authority register shows this certificate number was revoked."
+  "reason": "Issuing authority register shows this certificate number was revoked.",
+  "lot_number": "LOT-001"
 }
 ```
 
@@ -159,6 +160,7 @@ Content-Type: application/json
 | `criterion_id` | Required. A structured ID: letters, digits and `_ . : -` only, no spaces, starts and ends with a letter or digit, at most 100 characters. Valid: `BUY-022`, `CR-07`, `ISO_9001`, `REQUIRED_EVIDENCE:ISO_9001`. Refused: free text (`"certificate looks wrong"`), and the engine's non-evidence criteria `product_category`, `category_code`, `origin_country`, `supplier_country`, `moq`, `capacity`, `lead_time`, `price_min`, `price_max`, `requested_quantity_vs_capacity`, `requested_quantity_vs_moq`, `max_lead_time`, `target_price_max` and anything starting `spec.`, `export.` or `language.` (CFG-02). |
 | `requirement_id` | **Required** (APR-43, NEW-39). The buyer requirement the failure applies to. It must ask for this evidence's document type as **mandatory** evidence; otherwise 400 `field_errors.requirement_id`. Other requirements are not affected. |
 | `reason` | Required. Trimmed; blank is rejected; at most **255** characters (the engine's limit). |
+| `lot_number` | Optional (NEW-40, APR-43). The evidence item's recorded `lot_number` is always the one stored. If sent, it must match it (400 `field_errors.lot_number`), also when the evidence states no lot: record the lot on the evidence first. After the confirmation, that evidence item's `lot_number` cannot be changed (`PATCH /evidence/{id}/` gives 400 `field_errors.lot_number`); add the other report as a new evidence record. |
 
 The evidence item must have a document type; otherwise 400 `field_errors.document_type`.
 
@@ -173,6 +175,7 @@ The evidence item must have a document type; otherwise 400 `field_errors.documen
   "subject_id": "product-uuid",
   "issue_date": "2026-06-01",
   "expiry_date": "2027-05-31",
+  "lot_number": "LOT-001",
   "criterion_id": "BUY-022",
   "reviewer": "user-uuid",
   "reviewer_email": "reviewer@example.test",
@@ -197,7 +200,7 @@ The confirmation does **not** change existing runs (they are snapshots). Start a
 
 ## 6. Tips
 
-- Show the **Record disposition** control only to Reviewers (`/api/v1/auth/me/` role `reviewer`), and offer **Accept for Follow-up** only on `ELIGIBLE` results. The backend checks both again.
+- Show the **Record disposition** control only to Reviewers (`/api/v1/auth/me/` role `reviewer`), and offer **Accept for Follow-up** only on current `ELIGIBLE` results. The backend checks role, eligibility, and input/rule currency on POST (APR-20); if an input changed since the run, prompt the user to run matching again (Hold and Reject remain available).
 - Ask for confirmation before submitting a disposition or a confirmed failure (MVP_FEATURES M7).
 - Disable the submit button while the POST is in flight to avoid duplicate versions.
 - Always send `X-CSRFToken` on POST (`apiFetch` does this).
@@ -206,5 +209,5 @@ The confirmation does **not** change existing runs (they are snapshots). Start a
 
 - The three roles and the matrix are approved as built (D-22, D-09: APR-01, APR-02); the disposition `Superseded` state from D-06 is not built.
 - A confirmed failure cannot be withdrawn through the API (append-only). Add the renewed document as a new evidence record instead.
-- The tested lot in APR-43 is not built yet (NEW-40).
+- `lot_number` is recorded in the evidence item and confirmed-failure scope APIs (`NEW-40`); the engine applies the 90-day and lot rules since rules `v2.2-rules-r7` (PR #210).
 - The opportunity created from an accepted disposition (M8) is not built (scope pending D-24).

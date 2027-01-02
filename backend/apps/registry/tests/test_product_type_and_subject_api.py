@@ -11,8 +11,10 @@ All users and records are synthetic.
 """
 
 import uuid
+from datetime import timedelta
 
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -365,3 +367,75 @@ class EvidenceSubjectApiTests(RegistryApiBase):
                 response = self.client.get(f"{EVIDENCE}{query}")
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(field, response.json()["field_errors"])
+
+
+class LabReportEvidenceApiTests(RegistryApiBase):
+    """NEW-40 (APR-45, APR-48): test_date (never future) and lot_number on evidence."""
+
+    def payload(self, **overrides):
+        body = {
+            "subject_type": "product",
+            "subject_id": str(self.product.pk),
+            "document_type": "LAB_REPORT",
+            "evidence_reference": "SYNTHETIC-LAB-001",
+            **overrides,
+        }
+        return body
+
+    def test_create_and_patch_accept_today_or_past_test_date_and_lot_number(self):
+        today = timezone.localdate()
+        created = self.client.post(
+            EVIDENCE,
+            self.payload(test_date=today.isoformat(), lot_number="  LOT-2026-01  "),
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.json())
+        body = created.json()
+        self.assertEqual(body["test_date"], today.isoformat())
+        self.assertEqual(body["lot_number"], "LOT-2026-01")
+
+        past = (today - timedelta(days=90)).isoformat()
+        updated = self.client.patch(
+            f"{EVIDENCE}{body['id']}/",
+            {"test_date": past, "lot_number": "LOT-2026-02"},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, status.HTTP_200_OK, updated.json())
+        self.assertEqual(updated.json()["test_date"], past)
+        self.assertEqual(updated.json()["lot_number"], "LOT-2026-02")
+
+        cleared = self.client.patch(
+            f"{EVIDENCE}{body['id']}/",
+            {"test_date": None, "lot_number": ""},
+            format="json",
+        )
+        self.assertEqual(cleared.status_code, status.HTTP_200_OK, cleared.json())
+        self.assertIsNone(cleared.json()["test_date"])
+        self.assertEqual(cleared.json()["lot_number"], "")
+
+    def test_future_test_date_is_refused_on_create_and_patch(self):
+        tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
+        before = EvidenceItem.objects.count()
+        created = self.client.post(
+            EVIDENCE,
+            self.payload(test_date=tomorrow, lot_number="LOT-FUTURE"),
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("test_date", created.json()["field_errors"])
+        self.assertEqual(EvidenceItem.objects.count(), before)
+
+        valid = self.client.post(
+            EVIDENCE,
+            self.payload(
+                test_date=timezone.localdate().isoformat(), lot_number="LOT-OK"
+            ),
+            format="json",
+        ).json()
+        updated = self.client.patch(
+            f"{EVIDENCE}{valid['id']}/", {"test_date": tomorrow}, format="json"
+        )
+        self.assertEqual(updated.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("test_date", updated.json()["field_errors"])
+        stored = EvidenceItem.objects.get(pk=valid["id"])
+        self.assertEqual(stored.test_date, timezone.localdate())

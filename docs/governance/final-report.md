@@ -2,18 +2,18 @@
 
 | | |
 |---|---|
-| **For** | BNCS Product Authority and Programme Sponsor (to be named) |
+| **For** | Mohan Das, BNCS Product Authority and Programme Sponsor |
 | **Prepared by** | Aryan Ghai, Technical Project Coordinator |
-| **Date** | 26 December 2026, `main` at `6a9f4a4` |
-| **State** | **Interim.** The final version follows the live demonstration, UAT and the BNCS decision. |
+| **Date** | 2 January 2027, code of PR #220 |
+| **State** | **Interim.** The final version goes into the handover by 3 January 2027. |
 
 ## Summary
 
-The team built a working internal prototype for the journey from supplier record to human decision. The code for that journey is complete except for the parts that depend on the attribute dictionary and a few open rules. Automated tests pass.
+The team built a working internal prototype for the journey from supplier record to human decision. The code for that journey is complete, including the changes BNCS approved on 30 and 31 December. The product attributes are built, but switched off until BNCS activates them. Automated tests pass, also on the full Docker Compose stack.
 
-The pilot is **not finished**. The approved programme ended on 18 December 2026. The journey has not been demonstrated live, UAT has not run, and BNCS has not accepted the MVP.
+The pilot is **not finished**. The approved programme ended on 18 December 2026. No person has demonstrated the journey yet, UAT has not run, and BNCS has not accepted the MVP.
 
-BNCS needs to decide three things first: the extension and its end date, the attribute dictionary, and the name of the Programme Sponsor.
+On 30 December BNCS answered the last decision request. Completion and handover are allowed until **3 January 2027**; a longer extension is not approved. On 31 December it approved the attribute dictionary with conditions and answered the last policy points ([record](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)). Unfinished work passes to BNCS with its limits recorded.
 
 ## What works
 
@@ -29,28 +29,31 @@ BNCS needs to decide three things first: the extension and its end date, the att
 
 ## What is missing
 
-- **Live Eligible results.** They need the approved dictionary (APR-14).
-- **Rules still to settle:** checks before Ready for Matching (APR-47, proposed; NEW-44, NEW-49), and how earlier readiness outcomes are counted (NEW-35).
-- **Evidence:** live demonstration by hand, UAT, the final regression and the final security scans.
-- **Documents:** the Product and UX pack with the user guide, the final evaluation pack, the final security and QA reports.
+- **Live Eligible results.** They need the product attributes of the dictionary. These are built, but switched off until BNCS activates them (APR-14, NEW-54).
+- **A list of mandatory documents per product.** BNCS has to confirm it (NEW-49).
+- **Evidence:** the demonstration by a person, UAT, the regression on the final commit and the final security scans.
+- **Documents:** Adrika's confirmation of the [product pack](../product/README.md), the evaluation pack on the final commit, and the signed security and QA statements.
+
+Everything that BNCS decided on 30 and 31 December is built: the checks before Ready for Matching, version history, the laboratory report rule, reason codes, the check before Accept, and the corrected dashboard counts. Harish verified these parts on 1 January ([QA record](../qa/closure-2027-01-01.md)). The attribute forms and storage came after that and still need a check.
 
 The full lists are in the [known limitations](known-limitations.md), [ISSUES.md](../../ISSUES.md) and the [handover index](handover-index.md).
 
-## Test results, 26 December 2026
+## Test results, 2 January 2027
 
 | Check | Result |
 |---|---|
-| Backend | 535 passed |
-| Matching engine | 206 passed |
+| Backend | 629 passed |
+| Matching engine | 221 passed |
 | QA suites across components | 308 passed, 5 skipped |
-| Frontend | 108 passed; type check and lint clean |
-| CI and Security CI on `main` | Passed |
+| Frontend | 123 passed; type check and lint clean |
+| Browser tests | 53 regular and 6 seeded passed |
+| Docker Compose, all four services | Started healthy; the full journey passed |
 
-These are the CI results on `main`, with PostgreSQL. Harish also ran the stack with Docker Compose on `da3e179`: PostgreSQL QA tests, browser tests and an automated rehearsal of the journey passed ([QA record](../qa/closure-2026-12-25.md)). Nobody has yet done the full journey by hand on the screens.
+These results are for the code of PR #220, with PostgreSQL 17. Details are in the [audit](AUDIT_2027-01-02.md). They have to be repeated on the final commit. BNCS does not accept automated results as acceptance evidence by themselves.
 
 ## Gates
 
-| Gate | BNCS outcome, 23 December 2026 |
+| Gate | BNCS outcome, 23 December 2026, unchanged on 30 December |
 |---|---|
 | 1. Access and records | Passed |
 | 2. Rules approved before integration | Not Passed |
@@ -63,10 +66,11 @@ These are the CI results on `main`, with PostgreSQL. Harish also ran the stack w
 - **Rules came late.** Most matching rules were approved after Gate 2, so finished work had to be changed. Next time, agree rules and attributes before integration starts.
 - **Changes that pass alone can fail together.** This broke `main` on 22 December. The merge rule now asks for tests on the combined code. GitHub enforces it since 26 December.
 - **Stored examples can look like live results.** The interface labels them, and live evidence is recorded separately.
+- **Screens need tests against the real API.** Several buttons never appeared, because the screens and the API wrote a status differently. Tests with invented data did not show it. A browser test of the whole journey now does.
 - **Documents went out of date quickly.** Statuses now sit mainly in one place, `ISSUES.md`, and are checked against the code.
 
 ## Recommendation
 
-Approve an extension with an end date, and decide on the dictionary. Then build the attributes, fix one final commit, run the full regression and UAT, and repeat the Gate 5 review. Until then, use the system only as a supervised pilot with synthetic data.
+Activate the dictionary first: without it, no live *Eligible* result is possible. Then finish the outstanding items in the [final status list](handover-index.md#final-status-list), run the full regression and UAT on one commit, and hold the Gate 5 review. Until then, use the system only as a supervised pilot with synthetic data.
 
 Later work is in the [Phase 2 backlog](phase-2-backlog.md).

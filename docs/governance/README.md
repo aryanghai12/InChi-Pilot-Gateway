@@ -7,15 +7,18 @@
 
 | Document | Purpose | Last updated |
 |---|---|---|
-| [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), matching directions (§1.1a, §1.1b), approval request items `APR-xx` (§1.1c), risks, issues, dependencies, interface contracts, change-request log (`CRQ-001` approved 19 Nov; `CRQ-002` to `CRQ-004` approved 23 Dec), gate register and source discrepancies DS-17+. | 26 Dec 2026 |
-| [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md) | Components, the eight interface contracts with their verified endpoints and wiring status, gate content, the Week 6 integration sequence (replanned after Week 5), the Week 7 sequence and the Week 8 sequence after the v1.3 confirmation, the closure sequence after 18 December (§8), what each member does next (§9) and the `main` branch settings (§10). | 26 Dec 2026 |
-| [`BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md`](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) | Next request to BNCS: extension, Sponsor, run structure, checks before Ready for Matching, laboratory reason codes, acceptance wording (Annex A), development-tool findings, records and the readiness-history counting rule. Wording confirmed by Adrika. **Ready to send, not sent, nothing approved.** | 26 Dec 2026 |
-| [`handover-index.md`](handover-index.md) | Every artefact of the six handover packs, with its state. **Interim.** | 26 Dec 2026 |
-| [`demo-runbook.md`](demo-runbook.md) | How to run the demonstration, with the denied-access case and the controlled failure. **Automated rehearsal passed; not yet done by hand.** | 25 Dec 2026 |
-| [`known-limitations.md`](known-limitations.md) | Known limitations of the pilot. **Not reviewed by BNCS.** | 26 Dec 2026 |
-| [`phase-2-backlog.md`](phase-2-backlog.md) | Work left for Phase 2. **Proposed.** | 25 Dec 2026 |
-| [`final-report.md`](final-report.md) | Final report, **interim version**. | 26 Dec 2026 |
+| [`REGISTERS.md`](REGISTERS.md) | Decision register (business and technical, with the **pending-decision escalation list**), matching directions (§1.1a, §1.1b), approval request items `APR-xx` (§1.1c), the BNCS decisions of 30 and 31 December (§1.1d, §1.1e), risks, issues, dependencies, interface contracts, change-request log (`CRQ-001` approved 19 Nov; `CRQ-002` to `CRQ-004` approved 23 Dec), gate register and source discrepancies DS-17+. | 2 Jan 2027 |
+| [`INTEGRATION_PLAN.md`](INTEGRATION_PLAN.md) | Components, the eight interface contracts with their verified endpoints and wiring status, gate content, the Week 6 integration sequence (replanned after Week 5), the Week 7 sequence and the Week 8 sequence after the v1.3 confirmation, the closure sequence after 18 December (§8), what each member does next (§9) and the `main` branch settings (§10). | 2 Jan 2027 |
+| [`BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md`](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) | Repository draft of the last request to BNCS. **History.** BNCS received and answered the [PDF version](../source-documents/InChi_BNCS_Consolidated_Decision_Request_REVISED_2026-12-25.pdf) (DS-33). | 30 Dec 2026 |
+| [`handover-index.md`](handover-index.md) | Every artefact of the six handover packs, with its state, and the **final status list** for BNCS. **Interim.** | 2 Jan 2027 |
+| [`demo-runbook.md`](demo-runbook.md) | How to run the demonstration, with the denied-access case and the controlled failure. **Automated checks passed for both products; not yet done by hand.** | 2 Jan 2027 |
+| [`known-limitations.md`](known-limitations.md) | Known limitations of the pilot. **Not reviewed by BNCS.** | 2 Jan 2027 |
+| [`phase-2-backlog.md`](phase-2-backlog.md) | Work left for Phase 2. **Proposed.** | 2 Jan 2027 |
+| [`final-report.md`](final-report.md) | Final report, **interim version**. | 2 Jan 2027 |
+| [`AUDIT_2027-01-02.md`](AUDIT_2027-01-02.md) | Audit of the whole repository before the handover: what was wrong and is fixed in PR #220, the checks run, and the Compose check for both products. | 2 Jan 2027 |
 | [`EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md`](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) | Adrika's list of what Baseline v2.2 asks for in CR-01 to CR-18, with a check against the baseline and Adrika's confirmation (NEW-45, clarification complete). Not a new BNCS decision. | 26 Dec 2026 |
+| [`BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md`](BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) | **Latest BNCS decision** (Mohan Das): dictionary v0.9.2 conditionally approved but not active, final evidence reason codes, APR-49, DS-32 and DS-35 answered, handover framework accepted. With the build state of each point. | 31 Dec 2026 |
+| [`BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md`](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) | BNCS response of 30 December (Mohan Das): end date 3 January 2027, appointments, APR-20, APR-46 to APR-48, R8 and APR-21, with the build state of each point. Supplemented on 31 December. | 30 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md`](BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md) | Three clarifications of APR-43 (reach of a Reviewer-confirmed evidence failure), **approved** by Mohan Das: several documents of one type, the meaning of "validity period", and one requirement per confirmation. Request and reply text, and build status. | 25 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md`](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) | BNCS response to approval request v1.2, **approved with targeted mandatory corrections** (Mohan Das). Message text, the final record, status and basis of every APR item with build status, items still open, Gates 2 to 5, closure sequence, and the check of `main` at `d3f38d5`. Not final acceptance. | 23 Dec 2026 |
 | [`BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md`](BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md) | BNCS reviews received 21 Dec: evaluation pack (**changes required**; interim evidence only) and attribute dictionary (**not approved**; Q5 to Q7 decided). Message text and state of each correction. | 23 Dec 2026 |
@@ -25,7 +28,7 @@
 | [`BNCS_DECISIONS_2026-12-08_MATCHING.md`](BNCS_DECISIONS_2026-12-08_MATCHING.md) | BNCS response on AI matching, recorded 8 Dec 2026: D-04 (Reviewer-confirmed failure), D-05 (neutral ordering), D-21/D-26 reconfirmed, AI boundary (D-28), attribute configuration (D-29). **Amended 11 Dec 2026.** Message text, changes against the earlier record, verification against the code and actions. | 8 Dec 2026 |
 | [`AUDIT_2026-11-21.md`](AUDIT_2026-11-21.md) | End-of-Week-4 repository and documentation audit: checks run, Baseline v2.2 gap analysis, findings AUD-01 to AUD-15, document-by-document status, weekly-report verification. **Historical:** its open findings were re-verified on 30 Nov 2026 and now live in the root [`ISSUES.md`](../../ISSUES.md). | 21 Nov 2026 |
 | [`../daily-reports/README.md`](../daily-reports/README.md) | Weekly-report process, template and missing-report rules. | 30 Nov 2026 |
-| [`../../ISSUES.md`](../../ISSUES.md) | Verified open issues, grouped by member, with the fix-and-mark workflow for agents (AGENTS.md §G). Re-audited 25 Dec 2026 (`main` at `14980b1`), updated 26 Dec (`6a9f4a4`). | 26 Dec 2026 |
+| [`../../ISSUES.md`](../../ISSUES.md) | Verified open issues, grouped by member, with the fix-and-mark workflow for agents (AGENTS.md §G). Re-audited 2 Jan 2027. | 2 Jan 2027 |
 
 ## How decisions are recorded
 
@@ -43,10 +46,10 @@
 
 ## Still to add
 
-- A one-line written confirmation from Mohan Das that the [final decision record](../source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) needs no signature.
-- A dated written BNCS record of the programme extension and its end date (D-30), and the name of the Programme Sponsor.
-- BNCS's decision on the attribute dictionary (APR-14), with v0.9.2 and its approval sheet from Adrika.
-- The original approval of the product shortlist (19 Nov 2026) and the approval date of the field dictionaries (APR-21).
+Due by **3 January 2027**, in one handover ([final status list](handover-index.md#final-status-list)):
+
+- Final versions of the handover index, runbook, limitations, Phase 2 backlog and final report.
 - The final controlled copy of configuration request v1.3 with the 14 Dec comments (NEW-32).
-- Final versions of the handover index, runbook, limitations, Phase 2 backlog and final report, after the live demonstration and UAT.
 - Weekly BNCS report copies or links.
+
+From BNCS, when available: the verification that activates the dictionary (APR-14), the names for the final demonstration, and the historical approval records (APR-21).

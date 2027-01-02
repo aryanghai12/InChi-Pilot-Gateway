@@ -135,9 +135,11 @@ AUDIT_FULL_VISIBILITY_ROLES = [Role.PLATFORM_ADMIN]
 # Values are the lower-cased model class names that audit.services.record_event() writes.
 BUSINESS_AUDIT_OBJECT_TYPES = (
     "supplier",
+    "supplierversion",
     "product",
+    "productversion",
     "evidenceitem",
-    "confirmedevidencefailure",  # registry (M2, M3, NEW-28)
+    "confirmedevidencefailure",  # registry (M2, M3, NEW-28, NEW-50)
     "readinessassessment",
     "assessmentevidence",  # readiness (M4)
     "buyerrequirement",

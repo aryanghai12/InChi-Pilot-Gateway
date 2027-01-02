@@ -50,6 +50,8 @@ services:
       MATCHING_ENGINE_PORT: "8001"
       # TD-13: shared secret the engine expects in X-Engine-Token (no default).
       MATCHING_INTERNAL_TOKEN: ${MATCHING_INTERNAL_TOKEN:?Set MATCHING_INTERNAL_TOKEN in .env (cp .env.example .env)}
+      # NEW-54 / APR-14: v0.9.2 non-grade dictionary attributes stay OFF by default until BNCS verifies.
+      MATCHING_DICTIONARY_ENABLED: ${MATCHING_DICTIONARY_ENABLED:-false}
     expose:
       - "8001"
 
@@ -79,6 +81,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-inchi_user}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-inchi_pilot}
       FASTAPI_MATCHING_URL: http://matching:8001
       MATCHING_ENGINE_TIMEOUT_SECONDS: ${MATCHING_ENGINE_TIMEOUT_SECONDS:-30}
+      # NEW-54 / APR-14: the same switch as the engine above. OFF until BNCS activates it.
+      MATCHING_DICTIONARY_ENABLED: ${MATCHING_DICTIONARY_ENABLED:-false}
       # TD-13: sent to the engine as X-Engine-Token (no default).
       MATCHING_INTERNAL_TOKEN: ${MATCHING_INTERNAL_TOKEN:?Set MATCHING_INTERNAL_TOKEN in .env (cp .env.example .env)}
       # Optional first platform administrator (TD-08). Skipped when either is empty.

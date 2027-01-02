@@ -1,5 +1,5 @@
 """
-Contract Tests: Django payloads vs the FastAPI engine's Pydantic schemas (0.4.0).
+Contract Tests: Django payloads vs the FastAPI engine's Pydantic schemas (0.6.0).
 
 Proves both sides of the contract (docs/ai/MATCHING_CONTRACT.md) agree: a
 request built by Django validates against the engine's MatchRequest, the real
@@ -321,6 +321,168 @@ class DjangoEngineContractTests(SimpleTestCase):
         MatchResponse.model_validate(body)
         MatchingResponsePayload.from_dict(body)
 
+    def test_product_type_reason_codes_round_trip_through_real_engine(self):
+        """NEW-51: missing -> PRODUCT_TYPE_MISSING; invalid/different -> PRODUCT_TYPE_MISMATCH; pass -> None."""
+        body = self._request_body(
+            [
+                candidate(1, product_type_code="CUMIN_SEEDS"),
+                candidate(2, product_type_code=""),
+                candidate(3, product_type_code="BLACK_PEPPER"),
+                candidate(4, product_type_code="cumin_seeds"),
+            ]
+        )
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        parsed = MatchingResponsePayload.from_dict(response.json())
+        self.assertEqual(parsed.not_included, ())
+        by_id = {
+            r.candidate_id: next(
+                f for f in r.mandatory_findings if f.rule == "PRODUCT_TYPE"
+            )
+            for r in parsed.results
+        }
+        self.assertIsNone(by_id[candidate(1).candidate_id].reason_code)
+        self.assertEqual(
+            by_id[candidate(2).candidate_id].reason_code, "PRODUCT_TYPE_MISSING"
+        )
+        self.assertEqual(
+            by_id[candidate(3).candidate_id].reason_code, "PRODUCT_TYPE_MISMATCH"
+        )
+        self.assertEqual(
+            by_id[candidate(4).candidate_id].reason_code, "PRODUCT_TYPE_MISMATCH"
+        )
+
+    def test_lab_report_validity_and_lot_reason_codes_round_trip_through_real_engine(
+        self,
+    ):
+        """NEW-40: day 90 passes; day 91 -> EVIDENCE_EXPIRED; wrong lot -> EVIDENCE_SCOPE_MISMATCH; missing -> MISSING_EVIDENCE."""
+        req = requirement(
+            evidence_criteria=(
+                matching_request.EvidenceCriterionPayload(
+                    evidence_type="LAB_REPORT",
+                    classification="mandatory",
+                    verification="source_check",
+                    lot_number="LOT-100",
+                ),
+            )
+        )
+        c1 = candidate(
+            1,
+            evidence=(
+                matching_request.EvidencePayload(
+                    evidence_type="LAB_REPORT",
+                    condition="THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    test_date="2026-09-02",  # exactly 90 days before 2026-12-01
+                    lot_number="LOT-100",
+                ),
+            ),
+        )
+        c2 = candidate(
+            2,
+            evidence=(
+                matching_request.EvidencePayload(
+                    evidence_type="LAB_REPORT",
+                    condition="THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    test_date="2026-09-01",  # 91 days before 2026-12-01
+                    lot_number="LOT-100",
+                ),
+            ),
+        )
+        c3 = candidate(
+            3,
+            evidence=(
+                matching_request.EvidencePayload(
+                    evidence_type="LAB_REPORT",
+                    condition="THIRD_PARTY_REPORT_SOURCE_CHECKED",
+                    test_date="2026-11-20",
+                    lot_number="LOT-999",
+                ),
+            ),
+        )
+        c4 = candidate(4, evidence=())
+
+        body = build_matching_request(
+            req, [c1, c2, c3, c4], EVALUATION_DATE, "corr-new40"
+        ).to_dict()
+        response = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        parsed = MatchingResponsePayload.from_dict(response.json())
+        by_id = {
+            r.candidate_id: next(
+                f for f in r.mandatory_findings if f.rule == "REQUIRED_EVIDENCE"
+            )
+            for r in parsed.results
+        }
+        self.assertEqual(by_id[c1.candidate_id].outcome, "PASS")
+        self.assertIsNone(by_id[c1.candidate_id].reason_code)
+        self.assertEqual(by_id[c2.candidate_id].outcome, "UNKNOWN")
+        self.assertEqual(by_id[c2.candidate_id].reason_code, "EVIDENCE_EXPIRED")
+        self.assertEqual(by_id[c3.candidate_id].outcome, "UNKNOWN")
+        self.assertEqual(by_id[c3.candidate_id].reason_code, "EVIDENCE_SCOPE_MISMATCH")
+        self.assertEqual(by_id[c4.candidate_id].outcome, "UNKNOWN")
+        self.assertEqual(by_id[c4.candidate_id].reason_code, "MISSING_EVIDENCE")
+
+    def test_dictionary_switch_off_by_default_and_stores_version_only_when_on(self):
+        """NEW-54: dictionary_version is empty when switch is off and v0.9.2 when on."""
+        from unittest.mock import patch
+
+        req = requirement(
+            mandatory_criteria=(
+                matching_request.MandatoryCriteriaPayload(
+                    criterion_key="spec.moisture_content",
+                    operator="lte",
+                    value={"value": 10.5, "unit": "PCT_MASS"},
+                ),
+            )
+        )
+        cand = candidate(
+            1,
+            declared_attributes={
+                "spec.moisture_content": {"value": 9.0, "unit": "PCT_MASS"}
+            },
+        )
+        body = build_matching_request(
+            req, [cand], EVALUATION_DATE, "corr-new54"
+        ).to_dict()
+
+        # Default (switch OFF): dictionary_version stays empty.
+        off_resp = TestClient(engine_app, headers=engine_auth_headers()).post(
+            "/match", json=body
+        )
+        self.assertEqual(off_resp.status_code, 200, off_resp.text)
+        off_parsed = MatchingResponsePayload.from_dict(off_resp.json())
+        self.assertEqual(off_parsed.dictionary_version, "")
+
+        # Switch ON: dictionary_version is v0.9.2 and unapproved grade key is refused.
+        with patch.dict("os.environ", {"MATCHING_DICTIONARY_ENABLED": "true"}):
+            on_resp = TestClient(engine_app, headers=engine_auth_headers()).post(
+                "/match", json=body
+            )
+            self.assertEqual(on_resp.status_code, 200, on_resp.text)
+            on_parsed = MatchingResponsePayload.from_dict(on_resp.json())
+            self.assertEqual(on_parsed.dictionary_version, "v0.9.2")
+
+            bad_req = requirement(
+                mandatory_criteria=(
+                    matching_request.MandatoryCriteriaPayload(
+                        criterion_key="spec.grade",
+                        operator="equals",
+                        value={"value": "GRADE_I"},
+                    ),
+                )
+            )
+            bad_body = build_matching_request(
+                bad_req, [cand], EVALUATION_DATE, "corr-new54-bad"
+            ).to_dict()
+            bad_resp = TestClient(engine_app, headers=engine_auth_headers()).post(
+                "/match", json=bad_body
+            )
+            self.assertEqual(bad_resp.status_code, 422)
+
 
 class ResponseValidationTests(SimpleTestCase):
     def _rejects(self, body):
@@ -356,6 +518,27 @@ class ResponseValidationTests(SimpleTestCase):
     def test_preference_counts_must_match(self):
         self._rejects(
             engine_success_response(results=[eligible_result(preferences_met=1)])
+        )
+
+    def test_non_string_reason_code_rejected(self):
+        findings = [
+            {
+                "rule": "PRODUCT_TYPE",
+                "criterion_key": "product_type_code",
+                "outcome": "FAIL",
+                "reason_code": 123,
+                "detail": "",
+            }
+        ]
+        self._rejects(
+            engine_success_response(
+                results=[
+                    eligible_result(
+                        eligibility_result="NOT_ELIGIBLE",
+                        mandatory_findings=findings,
+                    )
+                ]
+            )
         )
 
     def test_unknown_rule_or_outcome_rejected(self):

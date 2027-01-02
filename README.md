@@ -2,7 +2,7 @@
 
 A private internal web application for authorised users at **BNCS Biz N Consumer Solutions Pte Ltd**. It helps them register Indian suppliers and products, assess their **China readiness**, capture defined **Chinese buyer requirements**, run **explainable, deterministic matching**, and record a **human decision** with a complete audit history.
 
-> **Supervised, non-production pilot (v0.1).** Built by eight interns; the approved programme ran from 26 Oct to 18 Dec 2026 (D-19). An extension is requested, not confirmed (D-30). Synthetic data only. AI only advises; a person makes every material decision. Not a marketplace, certification service, customs system or transaction platform.
+> **Supervised, non-production pilot (v0.1).** Built by eight interns; the approved programme ran from 26 Oct to 18 Dec 2026 (D-19). BNCS allows completion and handover until 3 January 2027 (D-30). Synthetic data only. AI only advises; a person makes every material decision. Not a marketplace, certification service, customs system or transaction platform.
 
 > [!WARNING]
 > **Local use only.** This is a non-production pilot with synthetic data. Example passwords are published in the setup guide. Keep the stack bound to `127.0.0.1` (the default). Open issues by owner: [ISSUES.md](ISSUES.md).
@@ -39,23 +39,24 @@ Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
 ## Current status
 
-Position on **26 December 2026**, `main` at `6a9f4a4`: the matching journey is built end to end in code and covered by automated tests, but it has **not been demonstrated live, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
+Position on **2 January 2027**, `main` at `b1220f8` plus PR #220: the matching journey is built end to end and passes automated tests on the full Compose stack ([audit](docs/governance/AUDIT_2027-01-02.md)), but **no person has demonstrated it yet, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
 
-- **BNCS response, 23 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): approval request v1.2 is approved, and the [final decision record](docs/source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf) contains the six corrections. Still open: the attribute dictionary (APR-14), an extension with a new end date (APR-44) and the name of the Programme Sponsor.
+- **BNCS response, 30 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)): the last decision request is answered. BNCS approved the acceptance wording, the match-run model, the readiness checks and the reason codes, and wants one handover by **3 January 2027**. **Final direction, 31 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)): the attribute dictionary (APR-14) is conditionally approved, but not active. The earlier approvals are in the [23 December record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md).
+- **Built since then:** everything BNCS decided on 30 and 31 December: checks before Ready for Matching, version history, laboratory report age and lot, reason codes, and a current evaluation before Accept.
 - **Demonstration scope:** Agriculture & Food only (`AGRICULTURE_FOOD`), with cumin seeds and black pepper.
-- **Main limitation:** the attribute dictionary is not approved, so every product specification comes out as Unknown and a live run cannot produce an *Eligible* result yet.
-- **What happens next:** the [closure sequence](docs/governance/INTEGRATION_PLAN.md#8-closure-sequence-after-18-december-2026) and [what each member does next](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next). Open issues by owner: [ISSUES.md](ISSUES.md).
+- **Main limitation:** the four approved product attributes are built but switched off until BNCS activates them. Until then every product specification comes out as Unknown, and a live run cannot produce an *Eligible* result.
+- **What happens next:** the [closure sequence](docs/governance/INTEGRATION_PLAN.md#8-closure-sequence-after-18-december-2026) and [what each member does next](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next), and the [final status list](docs/governance/handover-index.md#final-status-list) for BNCS. Open issues by owner: [ISSUES.md](ISSUES.md).
 
-| Module | What it covers | State on 25 Dec 2026 |
+| Module | What it covers | State on 2 Jan 2027 |
 |---|---|---|
 | **M1** Access | Session login, CSRF, 401/403 semantics, three roles, backend permission policy, Django admin for users | **Live.** Five failed logins a minute, counted across all workers, then 429 (TD-04). Three roles and the permission matrix are approved (D-22, D-09). |
-| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Product type and price unit stored; evidence needs exactly one parent; a Reviewer can confirm an evidence failure for one requirement. Approved unit, country and category codes; older values are flagged. A certificate is an evidence item linked to its product. Open: end-to-end check on the screens (NEW-04, ISSUE-030). |
-| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live.** Questions served verbatim; locked after submission. Evidence is linked by record ID. Open: Ready for Matching is accepted with CR-05 blank (NEW-44) and with expired or disputed evidence (NEW-49). Both wait for a BNCS decision (APR-47, proposed). |
-| **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live.** The Ready gate checks category, product type and evidence setting (PRs #138, #160, #183). Every edit saves a version. Open: an edit that breaks the gate is refused; it will be saved as Draft (NEW-46, behaviour confirmed). |
-| **M6** Matching | Baseline v2.2 deterministic rules engine, candidate prefilter, stored runs, authorised retry | **Live on `main`** (contract `0.5.0`, rules `v2.2-rules-r5`), with product type as an exact-match gate. Django authenticates to the engine with a shared token (TD-13). No AI influence, weights or scores. Open: attribute dictionary (D-29) and laboratory-report validity (NEW-40). |
-| **M7** Disposition | ACCEPT_FOR_FOLLOW_UP / HOLD_FOR_INFORMATION / REJECT, with reason | **Live on `main`**, Reviewer only (PRs #151, #153, #155). Not yet demonstrated live. |
+| **M2–M3** Registry | Suppliers and products, evidence metadata, optimistic concurrency | **Live.** Product type and price unit stored; evidence needs exactly one parent; a Reviewer can confirm an evidence failure for one requirement. Approved unit, country and category codes; older values are flagged. A certificate is an evidence item linked to its product. Every change keeps the earlier version. Evidence can hold a laboratory test date and lot. |
+| **M4** China readiness | Baseline v2.2 questionnaire CR-01–CR-18, submission gate, workflow, three categorical outcomes, nine evidence conditions | **Live.** Questions served verbatim; locked after submission. Evidence is linked by record ID. Ready for Matching is refused while CR-05 is blank or the evidence of CR-14 has an open problem (APR-47). Waits for BNCS: a list of mandatory documents per product (NEW-49). |
+| **M5** Buyer requirements | Draft → Ready for Matching → Closed, completeness gate, mandatory vs preferred criteria | **Live.** The Ready gate checks category, product type and evidence setting (PRs #138, #160, #183). Every edit saves a version. An edit that breaks the gate is saved as Draft. Criteria are checked on save. |
+| **M6** Matching | Baseline v2.2 deterministic rules engine, candidate prefilter, stored runs, authorised retry | **Live on `main`** (contract `0.8.0`, rules `v2.2-rules-r8`), with product type as an exact-match gate. Django authenticates to the engine with a shared token (TD-13). No AI influence, weights or scores. Each finding has a reason, and a code where BNCS defined one. Waits for BNCS: activation of the attributes (APR-14). |
+| **M7** Disposition | ACCEPT_FOR_FOLLOW_UP / HOLD_FOR_INFORMATION / REJECT, with reason | **Live on `main`**, Reviewer only (PRs #151, #153, #155). Accept needs an Eligible result from a run that is still current. Not yet demonstrated. |
 | **M8** Opportunities | Opportunity pipeline | **Not built.** Phase 2 (D-24, approved 23 Dec). A screen exists, but it has no API behind it and must not be presented as working. |
-| **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live.** Readiness status counts each product once, by its latest review. Earlier outcomes are in a separate section (PRs #189, #193). Open: BNCS confirms how they are counted (NEW-35). |
+| **M9** Dashboard | v2.2 SCR-01 counts and work queue | **Live.** Readiness status counts each product once, by its latest review. Earlier outcomes are in a separate section (PRs #189, #193). Archived suppliers and products are left out (APR-49). |
 | **M10** Audit | Append-only audit events, DB trigger blocks UPDATE/DELETE | **Live** (PRs #110, #113). |
 | **M11** Quality | CI, security scans, Playwright, Compose reference environment | CI runs every backend, engine and QA suite, the OpenAPI drift check, Playwright smoke (PR #121) and backend Ruff (PR #197). `main` requires passing CI, an up-to-date branch and one approval since 26 Dec (NEW-41). |
 
@@ -147,14 +148,14 @@ Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository
 
 ## Tests
 
-| Suite | Command | Result on 26 Dec 2026 |
+| Suite | Command | Latest result (2 Jan 2027, code of PR #220) |
 |---|---|---|
-| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 521 passed, 14 skipped (SQLite); CI on PostgreSQL: 535 passed |
+| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 629 passed on PostgreSQL (2 January 2027) |
 | Migrations | `cd backend && SECRET_KEY=local USE_SQLITE=True python manage.py makemigrations --check --dry-run` | no changes |
-| Matching engine | `cd backend && python -m pytest ai_matching/tests` | 206 passed |
-| Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 108 passed (CI) |
+| Matching engine | `cd backend && python -m pytest ai_matching/tests` | 221 passed |
+| Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 123 passed |
 | Lint (backend) | `cd backend && ruff check . && ruff format --check .` | **Clean**; also in CI (PR #197) |
-| End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | CI runs the smoke set. The seeded suite passed on Compose (Harish, [QA record](docs/qa/closure-2026-12-25.md)) |
+| End-to-end | `cd e2e && npm ci && npm test` (see `e2e/README.md`) | CI runs the smoke set. 53 regular tests passed on native services; the 6 seeded tests, with the full journey, passed on Compose |
 
 Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEMENTATION.md#6-running-tests-and-quality-checks).
 
@@ -170,7 +171,8 @@ Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEM
 | Know how it is built, who owns what, technical decisions | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | See decisions, risks, issues, dependencies, gates | [docs/governance/REGISTERS.md](docs/governance/REGISTERS.md) |
 | See interface contracts and the integration plan | [docs/governance/INTEGRATION_PLAN.md](docs/governance/INTEGRATION_PLAN.md) |
-| Read the latest BNCS responses | [23 December record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) and [25 December clarifications](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md) |
+| Use the application | [User guide](docs/product/user-guide.md) (draft) |
+| Read the latest BNCS responses | [31 December record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md), [30 December record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md), [23 December record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) and [25 December clarifications](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md) |
 | Read the API contract | [docs/api/](docs/api/README.md) and Swagger at `/api/docs/` |
 | Security pack | [docs/security/](docs/security/README.md) |
 | QA strategy, traceability, defects | [docs/qa/](docs/qa/README.md) |
@@ -186,7 +188,7 @@ Details, PostgreSQL runs and security scans: [IMPLEMENTATION.md §6](docs/IMPLEM
 
 ## Team
 
-Roles effective 26 Oct 2026 ([revised ownership PDF](docs/source-documents/InChi_Pilot_User_Delivery%20Ownership%20(revised).pdf)). Approvers above the team: **Mohan Das**, Venture Build Director and Chief Product Officer, is the approver of record (D-25). The BNCS Programme Sponsor, still to be named, gives final acceptance. The Senior Technical Mentor advises.
+Roles effective 26 Oct 2026 ([revised ownership PDF](docs/source-documents/InChi_Pilot_User_Delivery%20Ownership%20(revised).pdf)). Approvers above the team: **Mohan Das**, Venture Build Director and Chief Product Officer, is the approver of record (D-25) and the BNCS Programme Sponsor, who gives final acceptance. **Albert** is the Senior Technical Mentor, who advises, and the BNCS UAT Representative (both named 30 Dec 2026).
 
 | Member | Role | Owns | Weekly report |
 |---|---|---|---|

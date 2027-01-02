@@ -54,24 +54,11 @@ export function AppHeader({ user }: AppHeaderProps) {
   return (
     <header className={styles.header} aria-label="Gateway Header">
       <div className={styles.greetingSection}>
-        <h2 className={styles.greetingTitle}>Good morning, {getDisplayName(user)}</h2>
+        <h2 className={styles.greetingTitle}>Hello, {getDisplayName(user)}</h2>
         <span className={styles.greetingSubtitle}>BNCS Internal Workspace</span>
       </div>
 
       <div className={styles.headerRight}>
-        <div className={styles.searchBox}>
-          <svg className={styles.searchIcon} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            type="search"
-            placeholder="Search suppliers, products, buyers..."
-            className={styles.searchInput}
-            aria-label="Search gateway directory"
-          />
-        </div>
-
         <div className={styles.userProfileMenu}>
           {user ? (
             <>

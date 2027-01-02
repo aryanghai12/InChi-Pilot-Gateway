@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | Vishal Chauhan (Data and Platform Services) |
-| **Describes** | The application tables created by `backend/apps/*/migrations/`, as of 25 December 2026 |
+| **Describes** | The application tables created by `backend/apps/*/migrations/`, as of 31 December 2026 |
 | **Details** | Every column, allowed value and database rule is in the [data dictionary](data-dictionary.md) |
 
 The models (`backend/apps/*/models.py`) are authoritative. The diagrams show only the main columns.
@@ -15,6 +15,10 @@ The models (`backend/apps/*/models.py`) are authoritative. The diagrams show onl
 ```mermaid
 erDiagram
     registry_supplier ||--o{ registry_product : "offers"
+    registry_supplier ||--o{ registry_supplierversion : "keeps"
+    registry_product ||--o{ registry_productversion : "keeps"
+    registry_supplierversion |o--o{ matching_matchresult : "is the content used by"
+    registry_productversion |o--o{ matching_matchresult : "is the content used by"
     registry_supplier |o--o{ registry_evidenceitem : "has"
     registry_product |o--o{ registry_evidenceitem : "has"
     registry_supplier ||--o{ readiness_readinessassessment : "is assessed in"
@@ -47,7 +51,20 @@ erDiagram
         varchar product_category
         varchar product_type_code
         varchar translation_status
+        jsonb declared_attributes
         int version
+    }
+    registry_supplierversion {
+        uuid id PK
+        uuid supplier_id FK
+        int version
+        jsonb content
+    }
+    registry_productversion {
+        uuid id PK
+        uuid product_id FK
+        int version
+        jsonb content
     }
     registry_evidenceitem {
         uuid id PK
@@ -58,6 +75,8 @@ erDiagram
         varchar document_type
         varchar evidence_reference
         date expiry_date
+        date test_date
+        varchar lot_number
         varchar review_status
     }
     registry_confirmedevidencefailure {
@@ -66,6 +85,7 @@ erDiagram
         uuid requirement_id FK
         uuid audit_event_id FK, UK
         varchar criterion_id
+        varchar lot_number
         text reason
         timestamptz confirmed_at
     }
@@ -110,6 +130,8 @@ erDiagram
         uuid requirement_snapshot_id FK
         varchar status
         varchar rules_version
+        varchar contract_version
+        varchar dictionary_version
         timestamptz started_at
     }
     matching_matchresult {
@@ -118,6 +140,9 @@ erDiagram
         varchar candidate_id
         varchar supplier_id
         varchar assessment_id
+        uuid supplier_snapshot_id FK
+        uuid product_snapshot_id FK
+        jsonb evidence_snapshot
         varchar eligibility_result
     }
     matching_matchdisposition {

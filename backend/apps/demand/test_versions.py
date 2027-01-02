@@ -191,9 +191,21 @@ class BackfillTests(TestCase):
             import_module(
                 "apps.demand.migrations.0006_backfill_requirement_versions"
             ).copy_current_versions(apps, editor)
-            import_module(
-                "apps.matching.migrations.0004_link_runs_to_requirement_versions"
-            ).link_runs(apps, editor)
+            # Historically matching.0004 ran before matching.0006 installed the NEW-50 trigger.
+            with connection.cursor() as cursor:
+                cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+                cursor.execute(
+                    "ALTER TABLE matching_matchrun DISABLE TRIGGER trg_match_run_immutability"
+                )
+            try:
+                import_module(
+                    "apps.matching.migrations.0004_link_runs_to_requirement_versions"
+                ).link_runs(apps, editor)
+            finally:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "ALTER TABLE matching_matchrun ENABLE TRIGGER trg_match_run_immutability"
+                    )
 
     def test_current_version_is_copied_and_only_certain_runs_are_linked(self):
         requirement = make_requirement(version=3)

@@ -10,7 +10,7 @@
 | **What this is not** | **Not final MVP acceptance and not project closure** (stated in the message). |
 | **Final record** | [Version 1.2 (final), 23 December 2026](../source-documents/InChi_BNCS_Decision_and_Approval_Record_v1.2_FINAL_2026-12-23.pdf). It contains the six corrections (§2) and the outcome of every item. The [corrected working copy](../source-documents/InChi_BNCS_Decision_and_Approval_Request_v1.2_CORRECTED_2026-12-23.pdf) and the reviewed copy stay on file as history. |
 | **Signature** | None is required, as reported by the coordinator on 23 December 2026: Mohan Das asked for the document to be corrected and finalised, with no further signature or approval. The written basis on file is the message in §1; this last point is not itself in writing. |
-| **Still to come** | The BNCS answer on Attribute Dictionary v0.9 (APR-14), the extension with its end date (APR-44) and the name of the Programme Sponsor. |
+| **Still to come** | At the time: APR-14, APR-44 and the Programme Sponsor. **Answered on 30 December 2026** ([record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)), except APR-14, which is still not approved. |
 | **Amends** | The [17 December record](BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md): see §4 |
 | **Registered in** | [REGISTERS §1.1, §1.1c, §6, §7](REGISTERS.md#11c-approval-request-v12-items-apr), [ISSUES.md](../../ISSUES.md) (NEW-34 to NEW-43) |
 
@@ -177,6 +177,8 @@ State on 23 December, `main` at `d3f38d5`. A condition is complete only when its
 - **Condition 2:** Ajendra retested the ruleset: enforced (NEW-41 closed).
 - **Condition 3:** Adrika confirmed the APR-20 wording. BNCS has not approved it yet.
 - **Condition 9:** Ajendra corrected the register text in PR #195, which is still open.
+
+**Update, 30 December** (`main` at `296d2a2`): conditions 2, 7 and 8 are recorded by Ajendra (PR #195). APR-20 is approved (condition 3); the dictionary is not. BNCS set new conditions for the build and wants one handover by 3 January 2027. The current position is in the [final status list](handover-index.md#final-status-list).
 
 What each member does next is in [INTEGRATION_PLAN §9](INTEGRATION_PLAN.md#9-what-each-member-does-next).
 

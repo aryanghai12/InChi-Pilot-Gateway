@@ -15,8 +15,9 @@ M6 match-run API (IF-08): start, list, read and retry match runs.
 M7 dispositions (DEP-04), /api/v1/matching/dispositions/:
 
 * Only a Reviewer records a disposition (M7-AC1; policy "disposition", APR-03, D-06);
-  every role reads them. The run must be completed (D-26) and ACCEPT_FOR_FOLLOW_UP needs an
-  ELIGIBLE result (M7-AC5). The system never records one itself (M7-AC4).
+  every role reads them. The run must be completed (D-26) and ACCEPT_FOR_FOLLOW_UP needs a
+  current ELIGIBLE result whose inputs and matching rules have not changed since the run
+  (M7-AC5, APR-20). The system never records one itself (M7-AC4).
 * History is append-only (v2.2 AC-21): a new disposition on the same result gets the next
   version and supersedes the previous one; PUT, PATCH and DELETE return 405. The disposition
   and its audit event commit together (M7-AC2, ISSUE-006).
@@ -78,7 +79,10 @@ _RUN_RESPONSES = {
     ),
     404: OpenApiResponse(description="not_found: unknown requirement or run."),
     409: OpenApiResponse(
-        description="conflict: the requirement version changed since the user loaded it."
+        description=(
+            "conflict: the requirement version changed since the user loaded it, or a supplier or "
+            "product changed while matching was running. No run is saved."
+        )
     ),
 }
 
@@ -150,9 +154,13 @@ def start_match_run(requirement, *, version, actor, correlation_id):
 
 
 def _runs_with_results():
-    """Runs with their results and each result's dispositions, in a fixed number of queries."""
-    return MatchRun.objects.select_related("requirement", "actor").prefetch_related(
+    """Runs with their results, snapshots and each result's dispositions, in a fixed number of queries."""
+    return MatchRun.objects.select_related(
+        "requirement", "requirement_snapshot", "actor"
+    ).prefetch_related(
         "results",
+        "results__supplier_snapshot",
+        "results__product_snapshot",
         "results__dispositions",
         "results__dispositions__actor",
     )
@@ -411,10 +419,12 @@ class MatchDispositionViewSet(
         description=(
             "A Reviewer records a human decision with a mandatory reason on one evaluated "
             "candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP is allowed "
-            "only for an ELIGIBLE result (M7-AC5); HOLD_FOR_INFORMATION and REJECT for any "
-            "result. A later disposition on the same result is a new version that supersedes "
-            "the previous one; nothing is overwritten. The disposition and its audit event "
-            "commit together."
+            "only for an ELIGIBLE result from a current evaluation (M7-AC5, APR-20): if the "
+            "requirement, supplier, product, readiness assessment, evidence or matching rules "
+            "changed since the run, Accept returns 400 and asks for a new run. "
+            "HOLD_FOR_INFORMATION and REJECT stay available for any completed result. A later "
+            "disposition on the same result is a new version that supersedes the previous one; "
+            "nothing is overwritten. The disposition and its audit event commit together."
         ),
         request=MatchDispositionCreateSerializer,
         responses={
@@ -422,7 +432,8 @@ class MatchDispositionViewSet(
             400: OpenApiResponse(
                 description=(
                     "validation_error: unknown result, blank reason, unknown outcome, a failed "
-                    "run (D-26), or Accept for a candidate that is not ELIGIBLE (M7-AC5)."
+                    "run (D-26), Accept for a candidate that is not ELIGIBLE (M7-AC5), or Accept "
+                    "when inputs or matching rules changed since the run (APR-20)."
                 )
             ),
             409: OpenApiResponse(

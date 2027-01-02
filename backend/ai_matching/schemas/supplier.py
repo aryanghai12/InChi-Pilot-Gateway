@@ -11,13 +11,12 @@ AC-18; MCH-003).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.6.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # declared_attributes holds supplier-declared technical attributes compared by
-# configured `spec.*` criteria. The registry has no structured attribute store
-# yet (Vishal, D-23; attribute dictionary CFG-06/CFG-11 pending BNCS), so Django
-# currently sends an empty object and those criteria are Unknown.
+# configured `spec.*` criteria. Django sends an empty object while the dictionary
+# switch is off (NEW-54, APR-14), so those criteria are then Unknown.
 # BNCS CFG-05: only a candidate whose latest Review Complete assessment has the
 # outcome READY_FOR_MATCHING may enter a run. Django prefilters the others out
 # and reports them; the engine refuses any that slips through (422), so such a
@@ -67,6 +66,14 @@ class EvidenceInput(ContractModel):
         description="v2.2 §7 evidence condition code, e.g. DOCUMENT_RECEIVED_UNVERIFIED."
     )
     expiry_date: date | None = None
+    test_date: date | None = Field(
+        default=None,
+        description="Laboratory report test date for the 90-day validity window (NEW-40, APR-48).",
+    )
+    lot_number: ShortText = Field(
+        default="",
+        description="Tested lot or batch identifier (NEW-40, APR-48).",
+    )
     reviewer_confirmed_failure: ConfirmedEvidenceFailure | None = None
 
 

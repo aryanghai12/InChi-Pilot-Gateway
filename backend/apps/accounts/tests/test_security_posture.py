@@ -661,6 +661,7 @@ class SecurityPostureTests(TestCase):
         # Root .env.example must keep DJANGO_DEBUG=False and must never name an embedding model or
         # turn on a provider (D-11 closed, NEW-29). The EMBEDDING_* lines may be removed entirely.
         self.assertIn("DJANGO_DEBUG=False", env_example)
+        self.assertIn("MATCHING_DICTIONARY_ENABLED=false", env_example)
         self.assertNotRegex(env_example, r"(?m)^EMBEDDING_MODEL_NAME=\S")
         self.assertNotRegex(env_example, r"(?m)^EMBEDDING_PROVIDER=(?!none\s*$)")
 
@@ -1277,6 +1278,12 @@ class SecurityPostureTests(TestCase):
             matching_env.get("EMBEDDING_MODEL_NAME"),
             (None, "", "${EMBEDDING_MODEL_NAME:-}"),
         )
+        # NEW-54 / APR-14: v0.9.2 dictionary attributes must stay OFF by default in Compose.
+        for env in (matching_env, compose["services"]["backend"]["environment"]):
+            self.assertEqual(
+                env.get("MATCHING_DICTIONARY_ENABLED"),
+                "${MATCHING_DICTIONARY_ENABLED:-false}",
+            )
 
         fe_env = compose["services"]["frontend"]["environment"]
         self.assertEqual(str(fe_env.get("NEXT_TELEMETRY_DISABLED")), "1")

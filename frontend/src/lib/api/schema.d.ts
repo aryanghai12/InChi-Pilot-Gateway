@@ -109,8 +109,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Reviewer records final readiness outcome (Section 8.1).
-         *     Enforces deny_self_review policy: reviewer cannot approve their own submitted assessment.
+         * Complete Assessment Review
+         * @description Reviewer records final readiness outcome (Section 8.1) with deny_self_review. Per APR-47 (30 Dec 2026) and APR-45 / APR-48 (31 Dec 2026, NEW-40), ready_for_matching is refused (400 validation_error) if CR-05 is unanswered ('None' is valid) or responsible CR-14 evidence is missing, expired (including a laboratory report whose test_date is older than 90 days on the check date or has a future test_date), or has an unresolved discrepancy (resolved via assessment-evidence update or evidence verify/ with a reason and audit event), or if the CR-14 answer names evidence not linked to CR-14 on this assessment; information_required and not_currently_eligible remain permitted.
          */
         post: operations["v1_assessments_complete_review_create"];
         delete?: never;
@@ -455,6 +455,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dictionary-attributes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dictionary Attributes
+         * @description Whether the dictionary v0.9.2 attributes are active, and how to enter them. They are off until BNCS activates them (APR-14); the list is then empty and the API refuses these values.
+         */
+        get: operations["v1_dictionary_attributes_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evidence/": {
         parameters: {
             query?: never;
@@ -528,7 +548,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm an evidence failure
-         * @description NEW-28 / CFG-01: a Reviewer records an objective confirmed failure of this mandatory evidence for one buyer requirement and one structured evidence criterion, with a mandatory reason. It applies only to that requirement, while the evidence keeps the same supplier or product. It stays with the evidence record: it does not end on expiry or when the dates are corrected, and a renewed document is added as a new evidence record (APR-43). Reviewer only (APR-02). Free-text or non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit event and the record commit together; the record is append-only. Later match runs of that requirement send it to the engine: a document with a confirmed failure can no longer satisfy the criterion, and the result is Fail only when every document of that type has one in scope (APR-43, rules r4 and later).
+         * @description NEW-28 / CFG-01 / NEW-40: a Reviewer records an objective confirmed failure of this mandatory evidence for one buyer requirement and one structured evidence criterion, with a mandatory reason and optional tested lot_number (defaults to the evidence item's lot_number when recorded). It applies only to that requirement and tested lot, while the evidence keeps the same supplier or product. It stays with the evidence record: it does not end on expiry or when the dates are corrected, and a renewed document is added as a new evidence record (APR-43). Reviewer only (APR-02). Free-text or non-evidence criteria (category, MOQ, capacity, lead time, price, country, spec.*, export.*, language.*) are refused (CFG-02). The audit event and the record commit together; the record is append-only. Later match runs of that requirement send it to the engine: a document with a confirmed failure can no longer satisfy the criterion, and the result is Fail only when every document of that type has one in scope (APR-43, rules r4 and later).
          */
         post: operations["v1_evidence_confirm_failure_create"];
         delete?: never;
@@ -592,7 +612,7 @@ export interface paths {
         put?: never;
         /**
          * Record a disposition
-         * @description A Reviewer records a human decision with a mandatory reason on one evaluated candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP is allowed only for an ELIGIBLE result (M7-AC5); HOLD_FOR_INFORMATION and REJECT for any result. A later disposition on the same result is a new version that supersedes the previous one; nothing is overwritten. The disposition and its audit event commit together.
+         * @description A Reviewer records a human decision with a mandatory reason on one evaluated candidate (M7). The run must be completed (D-26). ACCEPT_FOR_FOLLOW_UP is allowed only for an ELIGIBLE result from a current evaluation (M7-AC5, APR-20): if the requirement, supplier, product, readiness assessment, evidence or matching rules changed since the run, Accept returns 400 and asks for a new run. HOLD_FOR_INFORMATION and REJECT stay available for any completed result. A later disposition on the same result is a new version that supersedes the previous one; nothing is overwritten. The disposition and its audit event commit together.
          */
         post: operations["v1_matching_dispositions_create"];
         delete?: never;
@@ -784,7 +804,7 @@ export interface paths {
          *     Protected strictly by central RBAC policy (RolePermission).
          */
         get: operations["v1_requirements_retrieve"];
-        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. The edit is still refused if the result would not pass the Ready gate (ISSUE-008). */
+        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. An edit that breaks the Ready gate is saved as Draft, not refused (ISSUE-008, NEW-46). */
         put: operations["v1_requirements_update"];
         post?: never;
         /**
@@ -796,7 +816,7 @@ export interface paths {
         delete: operations["v1_requirements_destroy"];
         options?: never;
         head?: never;
-        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. The edit is still refused if the result would not pass the Ready gate (ISSUE-008). */
+        /** @description Saves the edit as a new version. Changing any field of a Ready for Matching requirement, except owner or requirement_notes, returns it to Draft; use mark-ready/ to check it again. An edit that breaks the Ready gate is saved as Draft, not refused (ISSUE-008, NEW-46). */
         patch: operations["v1_requirements_partial_update"];
         trace?: never;
     };
@@ -955,6 +975,10 @@ export interface components {
          * @enum {string}
          */
         ActionEnum: "start_review" | "complete_review" | "submit_assessment" | "mark_ready" | "ready_for_matching";
+        AssessmentCompleteReviewRequest: {
+            readiness_outcome: components["schemas"]["ReadinessOutcomeEnum"];
+            reviewer_notes: string;
+        };
         AssessmentEvidence: {
             /** Format: uuid */
             readonly id: string;
@@ -1215,6 +1239,8 @@ export interface components {
             readonly issue_date: string | null;
             /** Format: date */
             readonly expiry_date: string | null;
+            /** @description Tested lot identifier limiting a lab-report failure to that lot (NEW-39, NEW-40). */
+            readonly lot_number: string;
             readonly criterion_id: string;
             /** Format: uuid */
             readonly reviewer: string;
@@ -1257,6 +1283,19 @@ export interface components {
             /** @description Up to 20 open items (assessments of non-archived suppliers and open requirements), most recently updated first. */
             work_queue: components["schemas"]["WorkQueueItem"][];
         };
+        DictionaryAttribute: {
+            key: string;
+            label: string;
+            codes: string[];
+            unit: string;
+            operators: string[];
+        };
+        /** @description Whether the dictionary attributes are active and, if so, how to enter them (NEW-54). */
+        DictionaryAttributes: {
+            enabled: boolean;
+            dictionary_version: string;
+            attributes: components["schemas"]["DictionaryAttribute"][];
+        };
         /**
          * @description * `ELIGIBLE` - Eligible
          *     * `INFORMATION_REQUIRED` - Information required
@@ -1293,6 +1332,8 @@ export interface components {
             requirement_id: string;
             /** @description Mandatory objective reason, at most 255 characters. */
             reason: string;
+            /** @description Optional tested lot identifier (NEW-39, NEW-40). The evidence item's lot_number is always the one stored; if sent, it must match it. Record the lot on the evidence first. */
+            lot_number?: string;
         };
         /**
          * @description Serializer for Evidence Metadata records (EVD-01 to EVD-10).
@@ -1330,6 +1371,13 @@ export interface components {
             issue_date?: string | null;
             /** Format: date */
             expiry_date?: string | null;
+            /**
+             * Format: date
+             * @description Laboratory report test date used for the 90-day validity window (APR-45, APR-48, NEW-40). Cannot be in the future.
+             */
+            test_date?: string | null;
+            /** @description Tested lot or batch identifier (APR-45, NEW-40). It cannot be changed once a Reviewer has confirmed a failure for that lot (APR-43). */
+            lot_number?: string;
             presence_status?: string;
             readonly review_status: string;
             /** Format: date-time */
@@ -1369,6 +1417,13 @@ export interface components {
             issue_date?: string | null;
             /** Format: date */
             expiry_date?: string | null;
+            /**
+             * Format: date
+             * @description Laboratory report test date used for the 90-day validity window (APR-45, APR-48, NEW-40). Cannot be in the future.
+             */
+            test_date?: string | null;
+            /** @description Tested lot or batch identifier (APR-45, NEW-40). It cannot be changed once a Reviewer has confirmed a failure for that lot (APR-43). */
+            lot_number?: string;
             presence_status?: string;
         };
         /**
@@ -1445,8 +1500,16 @@ export interface components {
             readonly criterion_key: string;
             /** @description PASS, UNKNOWN or FAIL. */
             readonly outcome: string;
+            /** @description Machine-readable reason code (e.g. PRODUCT_TYPE_MISSING, PRODUCT_TYPE_MISMATCH; NEW-51), or null. */
+            readonly reason_code: string | null;
             readonly detail: string;
         };
+        /**
+         * @description * `optional` - Explicitly optional
+         *     * `undetermined_pending_apr14` - Mandatory applicability undetermined pending APR-14
+         * @enum {string}
+         */
+        MandatoryStatusEnum: "optional" | "undetermined_pending_apr14";
         /** @description One recorded disposition (M7-AC2): who decided what, when, why, on which run and result. */
         MatchDisposition: {
             /** Format: uuid */
@@ -1482,8 +1545,9 @@ export interface components {
         };
         /**
          * @description Record a disposition on one evaluated candidate (M7). The run must be completed (D-26: a
-         *     failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs an ELIGIBLE result
-         *     (M7-AC5). HOLD_FOR_INFORMATION and REJECT are allowed for any result.
+         *     failed run has no results to decide on), and ACCEPT_FOR_FOLLOW_UP needs a current
+         *     ELIGIBLE result whose requirement, supplier, product, assessment, evidence and rules have
+         *     not changed since the run (M7-AC5, APR-20). HOLD_FOR_INFORMATION and REJECT stay available.
          */
         MatchDispositionCreateRequest: {
             /**
@@ -1509,7 +1573,15 @@ export interface components {
             readonly candidate_id: string;
             readonly supplier_id: string;
             readonly supplier_version: number | null;
+            /** @description Stored supplier content at evaluation time, or null when never recorded. */
+            readonly supplier_snapshot: components["schemas"]["StoredVersionSnapshot"] | null;
             readonly product_version: number | null;
+            /** @description Stored product content at evaluation time, or null when never recorded. */
+            readonly product_snapshot: components["schemas"]["StoredVersionSnapshot"] | null;
+            /** @description Evidence items evaluated for this candidate (NEW-50, APR-46). */
+            readonly evidence_snapshot: {
+                [key: string]: unknown;
+            }[];
             readonly assessment_id: string | null;
             readonly assessment_version: number | null;
             readonly readiness_outcome: string | null;
@@ -1538,9 +1610,13 @@ export interface components {
             readonly requirement_id: string;
             readonly requirement_title: string;
             readonly requirement_version: number;
+            /** @description Stored requirement content at evaluation time, or null when never recorded. */
+            readonly requirement_snapshot: components["schemas"]["StoredVersionSnapshot"] | null;
             readonly status: components["schemas"]["StatusEnum"];
             readonly engine: string;
             readonly rules_version: string;
+            readonly contract_version: string;
+            readonly dictionary_version: string;
             /** Format: date */
             readonly evaluation_date: string;
             readonly supplier_status_mapping_version: string;
@@ -1874,6 +1950,13 @@ export interface components {
             issue_date?: string | null;
             /** Format: date */
             expiry_date?: string | null;
+            /**
+             * Format: date
+             * @description Laboratory report test date used for the 90-day validity window (APR-45, APR-48, NEW-40). Cannot be in the future.
+             */
+            test_date?: string | null;
+            /** @description Tested lot or batch identifier (APR-45, NEW-40). It cannot be changed once a Reviewer has confirmed a failure for that lot (APR-43). */
+            lot_number?: string;
             presence_status?: string;
         };
         /**
@@ -1899,6 +1982,7 @@ export interface components {
             translation_status?: components["schemas"]["TranslationStatusEnum"];
             origin?: string;
             specifications?: string;
+            declared_attributes?: unknown;
             /** Format: decimal */
             moq_value?: string | null;
             moq_unit?: components["schemas"]["MoqUnitEnum"] | components["schemas"]["BlankEnum"];
@@ -2015,6 +2099,7 @@ export interface components {
             translation_status?: components["schemas"]["TranslationStatusEnum"];
             origin?: string;
             specifications?: string;
+            declared_attributes?: unknown;
             /** Format: decimal */
             moq_value?: string | null;
             moq_unit?: components["schemas"]["MoqUnitEnum"] | components["schemas"]["BlankEnum"];
@@ -2087,6 +2172,7 @@ export interface components {
             translation_status?: components["schemas"]["TranslationStatusEnum"];
             origin?: string;
             specifications?: string;
+            declared_attributes?: unknown;
             /** Format: decimal */
             moq_value?: string | null;
             moq_unit?: components["schemas"]["MoqUnitEnum"] | components["schemas"]["BlankEnum"];
@@ -2155,6 +2241,8 @@ export interface components {
             version?: number;
             readonly completeness: number;
             readonly evidence_items: components["schemas"]["AssessmentEvidence"][];
+            /** @description Flags for expired or discrepant linked evidence (APR-47). A flag does not block by itself; the message says when the CR-14 gate blocks Ready for Matching on it. */
+            readonly evidence_warnings: components["schemas"]["ReadinessEvidenceWarning"][];
             /** Format: uuid */
             readonly created_by: string | null;
             /** Format: date-time */
@@ -2185,7 +2273,29 @@ export interface components {
             /** @description Optimistic concurrency tracking version. */
             version?: number;
         };
-        /** @description Products per current readiness outcome: each product counts once, by its latest Review Complete assessment. Products of archived suppliers are excluded. Categorical counts only; no percentage or score. */
+        /**
+         * @description Expired/discrepant warning for linked readiness evidence (APR-47).
+         *
+         *     A warning never blocks by itself; ``message`` says when the CR-14 gate blocks on the record.
+         */
+        ReadinessEvidenceWarning: {
+            /** Format: uuid */
+            readonly assessment_evidence_id: string;
+            readonly criterion_id: string;
+            readonly document_name: string;
+            readonly flag: string;
+            /** @description False when explicitly optional under Baseline v2.2 (CR-01, CR-05); null when mandatory applicability remains undetermined pending APR-14. */
+            readonly mandatory: boolean | null;
+            /**
+             * @description Distinguishes explicitly optional evidence from unmapped evidence awaiting APR-14.
+             *
+             *     * `optional` - Explicitly optional
+             *     * `undetermined_pending_apr14` - Mandatory applicability undetermined pending APR-14
+             */
+            readonly mandatory_status: components["schemas"]["MandatoryStatusEnum"];
+            readonly message: string;
+        };
+        /** @description Products per current readiness outcome: each product counts once, by its latest Review Complete assessment. Products of archived suppliers and archived products are excluded. Categorical counts only; no percentage or score. */
         ReadinessOutcomeCounts: {
             /** @description Count of 'Ready for matching'. */
             ready_for_matching: number;
@@ -2201,7 +2311,7 @@ export interface components {
          * @enum {string}
          */
         ReadinessOutcomeEnum: "ready_for_matching" | "information_required" | "not_currently_eligible";
-        /** @description History, not current status: earlier Review Complete assessments per outcome, counted once per product and review. Each product's latest review is left out (it is in readiness_outcomes), and so are products of archived suppliers. Show it in a separate, labelled section and never add it to readiness_outcomes. */
+        /** @description History, not current status: earlier Review Complete assessments per outcome, counted once per product and review. Each product's latest review is left out (it is in readiness_outcomes), and so are archived products and products of archived suppliers. Show it in a separate, labelled section and never add it to readiness_outcomes. */
         ReadinessOutcomeHistoryCounts: {
             /** @description Count of 'Ready for matching'. */
             ready_for_matching: number;
@@ -2251,6 +2361,17 @@ export interface components {
          * @enum {string}
          */
         StatusEnum: "completed" | "failed";
+        /** @description Append-only copy of a record at the exact version evaluated (NEW-50, APR-46). */
+        StoredVersionSnapshot: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly version: number;
+            readonly content: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            readonly created_at: string;
+        };
         /**
          * @description * `supplier` - Supplier
          *     * `product` - Product
@@ -2803,9 +2924,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReadinessAssessmentRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["ReadinessAssessmentRequest"];
-                "multipart/form-data": components["schemas"]["ReadinessAssessmentRequest"];
+                "application/json": components["schemas"]["AssessmentCompleteReviewRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssessmentCompleteReviewRequest"];
+                "multipart/form-data": components["schemas"]["AssessmentCompleteReviewRequest"];
             };
         };
         responses: {
@@ -2816,6 +2937,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReadinessAssessment"];
                 };
+            };
+            /** @description validation_error: CR-05 unanswered or CR-14 unresolved before ready_for_matching; invalid_transition: assessment is not Under Review. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted, or self-review attempted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3320,6 +3455,25 @@ export interface operations {
             };
         };
     };
+    v1_dictionary_attributes_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictionaryAttributes"][];
+                };
+            };
+        };
+    };
     v1_evidence_list: {
         parameters: {
             query?: {
@@ -3496,7 +3650,7 @@ export interface operations {
                     "application/json": components["schemas"]["ConfirmedEvidenceFailure"];
                 };
             };
-            /** @description validation_error: blank or free-text criterion_id, a non-evidence criterion, blank or over-long reason, evidence without a usable document type, or a requirement that is unknown or does not ask for this evidence. */
+            /** @description validation_error: blank or free-text criterion_id, a non-evidence criterion, blank or over-long reason, evidence without a usable document type, a lot_number mismatch against the evidence item, or a requirement that is unknown or does not ask for this evidence. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3618,7 +3772,7 @@ export interface operations {
                     "application/json": components["schemas"]["MatchDisposition"];
                 };
             };
-            /** @description validation_error: unknown result, blank reason, unknown outcome, a failed run (D-26), or Accept for a candidate that is not ELIGIBLE (M7-AC5). */
+            /** @description validation_error: unknown result, blank reason, unknown outcome, a failed run (D-26), Accept for a candidate that is not ELIGIBLE (M7-AC5), or Accept when inputs or matching rules changed since the run (APR-20). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3720,7 +3874,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description conflict: the requirement version changed since the user loaded it. */
+            /** @description conflict: the requirement version changed since the user loaded it, or a supplier or product changed while matching was running. No run is saved. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3792,7 +3946,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description conflict: the requirement version changed since the user loaded it. */
+            /** @description conflict: the requirement version changed since the user loaded it, or a supplier or product changed while matching was running. No run is saved. */
             409: {
                 headers: {
                     [name: string]: unknown;

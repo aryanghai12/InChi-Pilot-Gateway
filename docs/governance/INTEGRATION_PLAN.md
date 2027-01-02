@@ -4,7 +4,7 @@
 |---|---|
 | **Owner** | Aryan Ghai, Technical Project Coordinator |
 | **Contract owners** | Abhishek (Django API, IF-01–IF-04, IF-07, IF-08), Priyanka (frontend consumer), Vishal (models, audit storage), Alok (IF-05 engine), Harish (contract tests), Ajendra (security review) |
-| **Last updated** | 26 December 2026: §8 to §10 updated for `main` at `6a9f4a4` (PRs #192, #196, #197, #198), the ruleset change, and Adrika's evidence list and confirmation; IF-02 to IF-04 aligned with the latest decisions after Adrika's review of PR #184. Previously 25 December 2026: IF-02 to IF-05, IF-07, §8 and §9 checked on `main` at `14980b1` (PRs #188 to #191 and #193 included); §10 added. Previously 24 December 2026: PRs #165 and #166 (merged 23 Dec) reflected in IF-02, IF-05, §8 and §9, checked on `main` at `c54f264`; NEW-44 added. Previously 23 December 2026: IF-01 to IF-05 and IF-08 re-checked against `main` at `d3f38d5`; gate outcomes and §8 added from the BNCS response of 23 Dec ([record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Previously 14 December 2026: BNCS confirmation of v1.3 applied ([record](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)); §7 Week 8 sequence added; PRs #126 and #132 (frontend, merged 11 and 13 Dec) reflected. Previously 11 December 2026: BNCS matching-configuration directions applied to IF-04, IF-05 and IF-08 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), PR #108 reflected, §6 added. Previously 8 December 2026 (Week 7): IF-03, IF-04, IF-05, IF-06, IF-07 and IF-08 updated after PRs #113, #116 and #118 (merged 8 Dec), checked against source and the test suites; BNCS matching decisions of 8 Dec applied ([record](BNCS_DECISIONS_2026-12-08_MATCHING.md)); §5 Week 7 sequence added. Previously 2 December 2026: IF-06 read API and IF-07 updated after PR #110 (merged 1 Dec), checked against source and the backend test suites. Earlier wiring was verified against the running stack on 21 November 2026 ([audit §1](AUDIT_2026-11-21.md#1-checks-actually-run)); the Compose stack was not re-run. |
+| **Last updated** | 2 January 2027: interfaces, §8 and §9 updated for `main` at `b1220f8` and PR #220. Before that, 30 December 2026: IF-02 to IF-05, IF-07, IF-08, §8 and §9 updated for `main` at `296d2a2` and the BNCS response ([30 Dec record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)). Previously 26 December 2026: §8 to §10 updated for `main` at `6a9f4a4` (PRs #192, #196, #197, #198), the ruleset change, and Adrika's evidence list and confirmation; IF-02 to IF-04 aligned with the latest decisions after Adrika's review of PR #184. Previously 25 December 2026: IF-02 to IF-05, IF-07, §8 and §9 checked on `main` at `14980b1` (PRs #188 to #191 and #193 included); §10 added. Previously 24 December 2026: PRs #165 and #166 (merged 23 Dec) reflected in IF-02, IF-05, §8 and §9, checked on `main` at `c54f264`; NEW-44 added. Previously 23 December 2026: IF-01 to IF-05 and IF-08 re-checked against `main` at `d3f38d5`; gate outcomes and §8 added from the BNCS response of 23 Dec ([record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). Previously 14 December 2026: BNCS confirmation of v1.3 applied ([record](BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)); §7 Week 8 sequence added; PRs #126 and #132 (frontend, merged 11 and 13 Dec) reflected. Previously 11 December 2026: BNCS matching-configuration directions applied to IF-04, IF-05 and IF-08 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), PR #108 reflected, §6 added. Previously 8 December 2026 (Week 7): IF-03, IF-04, IF-05, IF-06, IF-07 and IF-08 updated after PRs #113, #116 and #118 (merged 8 Dec), checked against source and the test suites; BNCS matching decisions of 8 Dec applied ([record](BNCS_DECISIONS_2026-12-08_MATCHING.md)); §5 Week 7 sequence added. Previously 2 December 2026: IF-06 read API and IF-07 updated after PR #110 (merged 1 Dec), checked against source and the backend test suites. Earlier wiring was verified against the running stack on 21 November 2026 ([audit §1](AUDIT_2026-11-21.md#1-checks-actually-run)); the Compose stack was not re-run. |
 | **Rule** | A contract changes only with its consumer's agreement, is versioned or backward-compatible, and the OpenAPI file is regenerated in the same PR (AGENTS.md §B rule 4). |
 
 ---
@@ -45,29 +45,31 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 - `/api/v1/products/` CRUD, linked to a supplier (AC-02).
 - `/api/v1/evidence/` evidence metadata only (D-10).
 - `product_type_code` (`CUMIN_SEEDS`, `BLACK_PEPPER`), price unit and the evidence subject fields are stored. `POST /api/v1/evidence/{id}/verify/` is for an Analyst or Administrator (NEW-27, APR-02). `POST {id}/confirm-failure/` is for a Reviewer only, and every role can read `GET {id}/confirmed-failures/` (NEW-28).
-- **Since 25 Dec:** `verify/` refuses a call without a condition (PR #179). `confirm-failure/` needs `requirement_id`, and the failure applies to that requirement only (PRs #182, #178). Approved units, countries and categories are stored and offered; older values are flagged (PRs #173, #178). **Open:** tested lot (NEW-40, after APR-14). Supplier types stay as built (D-23, APR-04, approved).
+- **Since 25 Dec:** `verify/` refuses a call without a condition (PR #179). `confirm-failure/` needs `requirement_id`, and the failure applies to that requirement only (PRs #182, #178). Approved units, countries and categories are stored and offered; older values are flagged (PRs #173, #178). **Since 31 Dec (PR #204):** the database stores the test date, the tested lot and append-only supplier and product versions. **Since PR #214 (1 Jan):** the evidence API has `test_date` and `lot_number`, `confirm-failure/` copies the lot, and every change of a supplier or product writes a version. **PR #220:** `GET /api/v1/dictionary-attributes/` and `declared_attributes` on products, refused while the dictionary is switched off (NEW-54). Supplier types stay as built (D-23, APR-04, approved).
 
 ### IF-03 China-readiness assessment — Live
 
 - `GET /api/v1/assessments/criteria/` (CR-01–CR-18 definitions).
 - `/api/v1/assessments/` CRUD; `GET {id}/submission-gate/`; `POST {id}/submit/`; `POST {id}/start-review/`; `POST {id}/request-information/`; `POST {id}/complete-review/` (outcome + reason; reviewer cannot review own submission).
 - `/api/v1/assessment-evidence/` evidence conditions per criterion (nine v2.2 codes).
-- **Since PR #118 (8 Dec):** `criteria/` serves the 18 v2.2 §6 questions verbatim (checked against Adrika's CR wording sheet); PATCH/PUT only in Draft and Information Required; a changed evidence condition needs `change_reason` and is audited; tests are collected by `pytest apps`. Evidence is linked by four IDs, and the screen picks a stored record (PRs #182, #178). Role checks follow the three roles as built (D-22, approved, APR-01). CR-05 is asked but does not block submission (D-03, APR-07, approved 23 Dec); the screen follows this since PR #167. **Evidence requirements per criterion: clarified.** The [list](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) for CR-01 to CR-18 is complete and confirmed by Adrika (NEW-45, closed 26 Dec). It changes nothing in the interface. **Waiting for BNCS (APR-47, proposed, not approved):** what blocks Ready for Matching. Today `complete-review/` accepts it with CR-05 blank (NEW-44) and with expired or disputed evidence (NEW-49). No check is agreed or built until BNCS decides.
+- **Since PR #118 (8 Dec):** `criteria/` serves the 18 v2.2 §6 questions verbatim (checked against Adrika's CR wording sheet); PATCH/PUT only in Draft and Information Required; a changed evidence condition needs `change_reason` and is audited; tests are collected by `pytest apps`. Evidence is linked by four IDs, and the screen picks a stored record (PRs #182, #178). Role checks follow the three roles as built (D-22, approved, APR-01). CR-05 is asked but does not block submission (D-03, APR-07, approved 23 Dec); the screen follows this since PR #167. **Evidence requirements per criterion: clarified.** The [list](EVIDENCE_REQUIREMENTS_NEW-45_2026-12-26.md) for CR-01 to CR-18 is complete and confirmed by Adrika (NEW-45, closed 26 Dec). It changes nothing in the interface. **Since PR #202 (APR-47):** `complete-review/` refuses `READY_FOR_MATCHING` while CR-05 is blank (NEW-44), and for missing, expired or unresolved disputed evidence linked to CR-14 (NEW-49). The answer is 400 with the field name. Submission and Information Required stay possible. A list of mandatory documents per product waits for BNCS.
 
 ### IF-04 Buyer requirement — Live
 
 - `/api/v1/requirements/` CRUD; `POST {id}/mark-ready/` (completeness gate, AC-11); `POST {id}/close/`. States: draft, ready_for_matching, closed (v2.2 §8.2).
-- **Since PR #118 (8 Dec):** a PATCH that changes `requirement_status` returns 400 `invalid_transition` (ISSUE-007 closed); clients use `mark-ready/` and `close/`. The Ready gate requires a product type, a valid category and an accepted evidence setting (NEW-33; PR #138, 18 Dec; PR #160, 22 Dec). Since PR #183 every mandatory evidence entry needs a level and a separate Yes or No. Every edit saves a version, and a material edit returns a Ready requirement to Draft (PR #174). **Decided behaviour for an edit that breaks the Ready gate (Adrika, 25 Dec, NEW-46):** the edit is saved, the requirement returns to Draft, the previous version is kept, the audit event records user, time and status change, and matching stays blocked until the gate passes again. **Not built yet:** `main` still answers 400 and does not save the edit. Abhishek builds it; no decision is open. Buyer Organisation stays a name field as built, approved (D-23, D-27, APR-04, APR-05).
+- **Since PR #118 (8 Dec):** a PATCH that changes `requirement_status` returns 400 `invalid_transition` (ISSUE-007 closed); clients use `mark-ready/` and `close/`. The Ready gate requires a product type, a valid category and an accepted evidence setting (NEW-33; PR #138, 18 Dec; PR #160, 22 Dec). Since PR #183 every mandatory evidence entry needs a level and a separate Yes or No. Every edit saves a version, and a material edit returns a Ready requirement to Draft (PR #174). **An edit that breaks the Ready gate (NEW-46, built in PR #202):** the edit is saved, the requirement returns to Draft, the previous version is kept, the audit event records user, time and status change, and matching stays blocked until the gate passes again. **PR #220 (ISSUE-046):** a criterion that the engine cannot read is refused with 400, on save and at the Ready gate. Buyer Organisation stays a name field as built, approved (D-23, D-27, APR-04, APR-05).
 
 ### IF-05 Django ↔ matching engine — Live
 
-- **Provider:** `GET http://matching:8001/health`, `POST http://matching:8001/match`. Contract version **`0.5.0`**, rules version **`v2.2-rules-r5`** ([docs/ai/MATCHING_CONTRACT.md](../ai/MATCHING_CONTRACT.md)). r3 added the product-type gate (CRQ-004; PR #165, 23 Dec), r4 the APR-43 evidence rule (PR #185, 25 Dec) and r5 the separate assurance level (PR #186, 25 Dec). Previously `0.4.0` / `v2.2-rules-r2` (PRs #130 and #140).
+- **Provider:** `GET http://matching:8001/health`, `POST http://matching:8001/match`. Contract version **`0.8.0`**, rules version **`v2.2-rules-r8`** ([docs/ai/MATCHING_CONTRACT.md](../ai/MATCHING_CONTRACT.md)): the four dictionary attributes, switched off (NEW-54, PR #212). `0.7.0` / r7 added the laboratory report rule (NEW-40, PR #210), and `0.6.0` / r6 a reason code on each mandatory finding (NEW-51, PR #206). Before it, contract `0.5.0`: r3 added the product-type gate (CRQ-004; PR #165, 23 Dec), r4 the APR-43 evidence rule (PR #185, 25 Dec) and r5 the separate assurance level (PR #186, 25 Dec). Previously `0.4.0` / `v2.2-rules-r2` (PRs #130 and #140).
 - **Consumer:** `backend/apps/matching/integrations/ai_engine_client.py` with `services/request_builder.py`, `supplier_selector.py`, `result_handler.py` and `matching_service.run_matching()`, which cross-checks the response against the request (#119, #120) and fails the run on any mismatch.
 - **BNCS, 8 Dec 2026:** rules-only with no AI influence reconfirmed; semantic similarity not approved. The unapproved module and its settings are removed (NEW-29; PRs #140, #150, #157, #164).
 - **BNCS, 11 Dec 2026 ([record](BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)):** comparable contradictions may Fail automatically (CFG-02), and only a mandatory-evidence failure needs Reviewer confirmation (NEW-28). The contract carries what each evidence criterion accepts, the price unit and the approved codes (NEW-30, done). Django filters candidates before the call and stores who was left out and why (CFG-05, NEW-31, done).
 - **Trust boundary (TD-13):** Django authenticates to the engine with a shared token in `X-Engine-Token`. Built in PRs #180 and #181 (merged 25 Dec). Reviewed by Ajendra on 25 Dec: it meets every TD-13 condition.
 - **D-21 decided (recorded 30 Nov 2026), engine delivered in PR #116.** The response carries per-criterion Pass / Unknown / Fail, preference Met / Not Met / Unknown, eligibility ELIGIBLE / INFORMATION_REQUIRED / NOT_ELIGIBLE, the rules version, input versions and a deterministic explanation, with **no score or confidence percentage** (v2.2 §9.3, §9.4, AC-18).
 - **Failure policy (D-26, M6-AC5):** if the engine cannot complete deterministic rule evaluation, the run is stored as `Failed` with its requirement input version and rules version, an audit event with an error reference is written, the UI shows a safe failure message, and an authorised user may retry. No eligibility result, no rule bypass, no alternative or fallback engine, no disposition. The engine, the Django service, storage and the retry API implement this (PRs #116, #148).
+
+- **Reason codes (BNCS, 30 Dec):** `PRODUCT_TYPE_MISSING` and `PRODUCT_TYPE_MISMATCH` are in the engine and stored with each result (NEW-51, PR #206). `MISSING_EVIDENCE`, `EVIDENCE_EXPIRED` and `EVIDENCE_SCOPE_MISMATCH` came with PR #210. The API returns `reason_code` (PR #214) and the screen shows it (PR #209).
 
 ### IF-06 Audit events — Live (write side and read API)
 
@@ -78,7 +80,7 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 ### IF-07 Dashboard — Live
 
 - **Provider (PR #110):** `GET /api/v1/dashboard/summary/` returns the v2.2 SCR-01 counts (`total_suppliers`, `total_products`, `assessments_needing_review`, `open_requirements`, archived suppliers excluded) and the work queue (record ID, type, state, owner, age, action). Tests in `apps/dashboard/tests/`, run in CI.
-- **Readiness outcomes (APR-17, NEW-35):** `readiness_outcomes` counts each product once, by its latest completed review (PR #182). `readiness_outcomes_history` counts the earlier ones (PR #189). They are never added together. The counting rule for history is UNAPPROVED until BNCS confirms it.
+- **Readiness outcomes (APR-17, NEW-35):** `readiness_outcomes` counts each product once, by its latest completed review (PR #182). `readiness_outcomes_history` counts the earlier ones (PR #189). They are never added together. BNCS confirmed the rule on 31 Dec (APR-49). Archived products must be left out as well, which is not built.
 - **Consumer:** `dashboard/page.tsx` shows the history in its own section (PR #193). It reads the SCR-01 fields and work queue, shows "—" and an error state on failure, and has no percentages (PR #113; ISSUE-025, NEW-02, AUD-04 closed).
 
 ### IF-08 Match run, results and disposition — Live
@@ -86,6 +88,7 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 - **Provider (PRs #148 and #151, merged 19 Dec; #153, merged 20 Dec):** `GET/POST /api/v1/matching/runs/`, `GET runs/{id}/`, `POST runs/{id}/retry/`, `GET/POST /api/v1/matching/dispositions/`, `GET dispositions/{id}/`. All are in `docs/api/openapi.yaml`.
 - **Behaviour:** the requirement must be Ready for Matching (AC-12), otherwise no run exists. A run stores its results, the candidates left out with reasons (CFG-05), the evaluation date and the versions used. A failed run keeps its versions and can be retried by an authorised user (D-26). A Reviewer records `ACCEPT_FOR_FOLLOW_UP`, `HOLD_FOR_INFORMATION` or `REJECT` with a mandatory reason (AC-19).
 - **Consumer (PR #152, merged 20 Dec; #155, merged 23 Dec):** the `/matching` screens use these endpoints.
+- **Since 1 Jan:** Accept is refused when inputs or rules have changed since the run (NEW-52, PR #211). Runs store the contract version, the dictionary version and the evidence state, and return the supplier and product as they were (NEW-50, PRs #207, #214).
 - **Opportunities are not part of this interface.** No `/api/v1/opportunities/` endpoint exists; M8 is Phase 2 (D-24, APR-10).
 
 ---
@@ -203,7 +206,7 @@ Until the dictionary is approved and built, every specification criterion is Unk
 
 ## 8. Closure sequence after 18 December 2026
 
-BNCS approved the **sequence only** on 23 Dec (APR-41). It does not extend the programme or close the project: the extension is requested, not confirmed (D-30), so no dates are given here. The 15 conditions, with owner, verifier and state, are in the [23 December record, §5](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md#5-closure-sequence-apr-41-sequence-only).
+BNCS approved the sequence on 23 Dec (APR-41). On 30 Dec it set the end: **one handover by 3 January 2027**, and no Phase 2 work ([record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)). Rows that are not finished by then go into the [final status list](handover-index.md#final-status-list) as outstanding. The 15 conditions are in the [23 December record, §5](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md#5-closure-sequence-apr-41-sequence-only).
 
 | Order | Next step | Owner | Depends on |
 |---|---|---|---|
@@ -214,31 +217,37 @@ BNCS approved the **sequence only** on 23 Dec (APR-41). It does not extend the p
 | — | Done 26 Dec: `main` requires passing CI, an up-to-date branch and one independent approval (NEW-41, §10); retested by Ajendra | Aryan; Ajendra | — |
 | — | Done 26 Dec: approved inactive-category text everywhere (NEW-47) and one set of category codes (PR #196); backend Ruff in CI (PR #197, ISSUE-045); certificate storage recorded and one rule for the latest review (PR #198) | Alok; Harish; Vishal | — |
 | — | Done 26 Dec: Adrika confirmed the Annex A wording and proposed the wording for item 4 | Adrika | — |
-| 1 | Send the [decision request](BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md) | Aryan | — |
-| 1 | Review PR #195 again (R10 text corrected on 26 Dec), then merge it | Aryan, Ajendra | — |
-| 1 | Save an edit that breaks the Ready gate as Draft (NEW-46) | Abhishek; Harish tests | Confirmed by Adrika, 25 Dec |
-| 2 | Small open items: NEW-48; end-to-end check of NEW-04 and ISSUE-030; check of the history section with real data (NEW-35) | Owners in ISSUES.md | — |
-| 2 | Checks before Ready for Matching (NEW-44, NEW-49), as BNCS decides | Abhishek; Harish tests | BNCS decides APR-47 (proposed; item 4 of the decision request) |
-| 3 | Dictionary attributes and laboratory-report validity (NEW-32, NEW-40) | Vishal, Alok, Adrika | BNCS approves the dictionary (APR-14) |
-| 4 | Final commit, full regression on PostgreSQL and Compose, live demonstration, UAT | Harish, Adrika | Rows 1 to 3 |
-| 5 | Handover packs, attestations, build tag and Final Closure Confirmation | Pack owners, Aryan → BNCS | Row 4 |
+| — | Done 26 Dec: security retests and register updates (PR #195); evidence text and old labels on the screens (PR #199, NEW-48) | Ajendra; Priyanka | — |
+| — | Done 30 Dec: BNCS answered the decision request; acceptance wording approved and applied (APR-20, NEW-15) | Aryan, Adrika | — |
+| — | Done 31 Dec: storage for supplier and product versions, run versions, evidence state, test date and lot (PR #204; NEW-50, NEW-40) | Vishal | — |
+| — | Done 31 Dec to 1 Jan: version history and run records (NEW-50), checks before Ready for Matching and the edit back to Draft (NEW-44, NEW-46, NEW-49), reason codes (NEW-51), laboratory reports (NEW-40), check before Accept (NEW-52), archived products left out (NEW-35), the engine part of the attributes (NEW-54). PRs #202 to #216 | Abhishek, Vishal, Alok, Priyanka | — |
+| — | Done 1 Jan: independent regression and retests ([QA record](../qa/closure-2027-01-01.md), PR #217) | Harish | — |
+| — | Done 2 Jan, in review: corrected screens, criteria checks, attribute forms and storage (off), drafts of the product pack, Compose check ([audit](AUDIT_2027-01-02.md), PR #220) | Aryan | — |
+| 1 | Review and merge PRs #219 and #220 | Ajendra, Harish, owners | — |
+| 2 | Retests of PR #220; demonstration of the run records; check of the product drafts | Harish; Alok; Adrika | Row 1 |
+| 3 | Final commit, full regression on PostgreSQL and Compose, live demonstration with a recording, UAT | Harish, Adrika | Rows 1 and 2, as far as finished |
+| 4 | Final packs, attestations, build tag and **one submission by 3 January 2027** (NEW-53) | Pack owners, Aryan | Row 3 |
+| — | Activation of the attributes; standard for grade | BNCS | Verification of the two files (APR-14) |
+| — | Albert's review, final demonstration, Gate 5 review and closure | BNCS | Row 4 |
 
 ---
 
 ## 9. What each member does next
 
-Updated 26 December 2026 on `main` at `6a9f4a4`. Work in order from left to right; details and acceptance checks are in [ISSUES.md](../../ISSUES.md). No dates are given, because BNCS has not set the new end date (D-30).
+Updated 2 January 2027. Everything is due by **3 January 2027**. Details and acceptance checks are in [ISSUES.md](../../ISSUES.md).
 
-| Member | Now, no blocker | Waiting for someone else |
+| Member | To do now | Waiting for |
 |---|---|---|
-| **Aryan** | Send the decision request to BNCS (NEW-03). Review PR #195 again. Chase the missing weekly reports (NEW-08) | BNCS: extension, Sponsor, dictionary, readiness-history rule, records (NEW-03). Final versions of the governance pack, tag `v0.1-pilot` and the Final Closure Confirmation after UAT |
-| **Adrika** | File dictionary v0.9.2, its sheet and the BNCS message, and the controlled copy of v1.3 (NEW-32). Create `docs/product/` with the UX pack and user guide (ISSUE-021). Reports for Weeks 5 to 8 | Approval of the acceptance wording (NEW-15): BNCS. UAT with Harish on the final build |
-| **Abhishek** | Save an edit that breaks the Ready gate as Draft, with a test (NEW-46) | NEW-44 and NEW-49: APR-47 (proposed). Criteria validation (ISSUE-046): APR-14 |
-| **Vishal** | No open build work: the `database/` folder stays as a project record. Optional: a database trigger on `registry_confirmedevidencefailure`, suggested by Ajendra | Test date and lot number (NEW-40): APR-14. Readiness-history rule (NEW-35): BNCS |
-| **Alok** | No open build work. Update the old notes on NEW-34 and NEW-39 in the own section of ISSUES.md | The attributes and the 90-day rule (NEW-40): APR-14. Final evaluation pack (NEW-42): APR-14 and the final commit |
-| **Priyanka** | Correct the evidence text and old labels (NEW-48). Live check of the disposition screen. Week 8 report, and Weeks 1 to 7 in the template | Structured criteria inputs (ISSUE-046): APR-14. npm upgrades: BNCS answer on R8 |
-| **Harish** | Check the dashboard history section with real history data and update the M9 row in `traceability.md` (NEW-35). Walk through the [runbook](demo-runbook.md) by hand on the screens. Check codes, blank origin and certificates end to end (NEW-04, ISSUE-030) | Tests for NEW-46, NEW-44 and NEW-49: the build. Final regression, UAT record, QA report and attestation: final build |
-| **Ajendra** | Get PR #195 updated and merged. Remove the old D-22 text from the access matrix | Final scans, risk statement and attestation: final build |
+| **Aryan** | Name the final commit. Update the [final status list](handover-index.md#final-status-list) on it and send the one submission (NEW-53). Ask for missing weekly reports (NEW-08) | Merge of PRs #219 and #220; final packs |
+| **Abhishek** | Review the backend part of PR #220. Get PR #203 reviewed | — |
+| **Vishal** | Review migration `0009` in PR #220. Get PR #194 reviewed | — |
+| **Alok** | Review the selector change in PR #220. Demonstrate the run records (NEW-50). Run the evaluation pack on the final commit (NEW-42) | The final commit |
+| **Adrika** | Correct and confirm the [product drafts](../product/README.md) (ISSUE-021). Final copy of v1.3 (NEW-32). UAT with Harish. Reports for Weeks 5 to 8 | The final commit, for UAT |
+| **Priyanka** | Review the frontend part of PR #220 | — |
+| **Harish** | Retest NEW-54 to NEW-58. Check NEW-04 and ISSUE-030 on the screens. Walk through the [runbook](demo-runbook.md) by hand for both products | The final commit, for the regression, UAT record and QA report |
+| **Ajendra** | Answer Harish's two points on PR #219. Review the security side of PR #220 | The final commit, for scans, risk statement and attestation |
+
+If time runs out, report what is left as outstanding. Do not skip the regression on the final commit.
 
 ---
 
@@ -259,4 +268,4 @@ In GitHub: **Settings → Rules → Rulesets → the `main` ruleset**.
 
 **Effect on reviews.** GitHub counts only a formal review (**Files changed → Review changes → Approve**). An approval written as a comment is not enough. Do not require `external-api-regression`: it is skipped on normal pull requests.
 
-**Checked by Ajendra on 26 December:** enforced. The entry in the security register comes with PR #195. The bypass list is not public; Aryan read it through the API on 26 December, and it is empty. PRs #196 to #198 merged under the rule, each with an approval on its last commit. NEW-41 is closed.
+**Checked by Ajendra on 26 December:** enforced. The entry is in the security register (PR #195). The bypass list is not public; Aryan read it through the API on 26 December, and it is empty. PRs #196 to #198 merged under the rule, each with an approval on its last commit. NEW-41 is closed.

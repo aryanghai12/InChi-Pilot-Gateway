@@ -19,7 +19,7 @@ docs/ai/PREPROCESSING.md.
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component B (FastAPI AI Matching Engine)
-Status: Contract 0.5.0.
+Status: Contract 0.6.0.
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # BNCS CFG-03 (approved): the canonical quantity units are PIECE, KILOGRAM,
@@ -225,6 +225,8 @@ class PreparedEvidence:
     condition: EvidenceCondition | None
     expiry_date: date | None
     confirmed_failure: tuple[str, str] | None = None
+    test_date: date | None = None
+    lot_number: str = ""
 
 
 @dataclass(frozen=True)
@@ -238,6 +240,8 @@ class EvidenceRequirement:
     evidence_type: str
     verification: EvidenceVerification | None = None
     declaration_permitted: bool = False
+    lot_number: str = ""
+    conflicting_lots: bool = False  # listed twice with different lots: never satisfied
 
 
 @dataclass(frozen=True)
@@ -551,6 +555,8 @@ def prepare_candidate(candidate: SupplierCandidateInput) -> PreparedCandidate:
                 (normalise_text(failure.reason), failure.audit_event_id)
                 if failure
                 else None,
+                test_date=item.test_date,
+                lot_number=normalise_text(item.lot_number),
             )
         )
     values["evidence"] = tuple(evidence)
@@ -580,7 +586,8 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
     One EvidenceRequirement per evidence type, sorted by type. When a type is listed
     twice, the stricter reading wins: a source check if either asks for one; otherwise
     an undefined assurance level if either leaves it undefined (v1.3: incomplete);
-    and a declaration only if every entry permits it (CFG-01).
+    and a declaration only if every entry permits it (CFG-01). Two different lots are
+    flagged as conflicting, so a report for one lot never passes for both (APR-48).
     """
     merged: dict[str, EvidenceRequirement] = {}
     for item in criteria:
@@ -590,8 +597,12 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
         # replaces it. A criterion that only permits a declaration has no level, so it stays
         # undefined (Unknown). Before r5 it was read as "presence".
         verification = item.verification
+        lot_number = normalise_text(item.lot_number)
         current = EvidenceRequirement(
-            evidence_type, verification, item.declaration_permitted
+            evidence_type,
+            verification,
+            item.declaration_permitted,
+            lot_number=lot_number,
         )
         previous = merged.get(evidence_type)
         if previous is not None:
@@ -602,12 +613,19 @@ def _evidence_requirements(criteria) -> tuple[EvidenceRequirement, ...]:
                 verification = None
             else:
                 verification = EvidenceVerification.PRESENCE
+            conflicting_lots = previous.conflicting_lots or bool(
+                previous.lot_number
+                and lot_number
+                and previous.lot_number.upper() != lot_number.upper()
+            )
             current = EvidenceRequirement(
                 evidence_type,
                 verification,
                 previous.declaration_permitted
                 and current.declaration_permitted
                 and verification != EvidenceVerification.SOURCE_CHECK,
+                lot_number=previous.lot_number or lot_number,
+                conflicting_lots=conflicting_lots,
             )
         merged[evidence_type] = current
     return tuple(merged[key] for key in sorted(merged))

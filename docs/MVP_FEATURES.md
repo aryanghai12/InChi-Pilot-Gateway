@@ -2,8 +2,9 @@
 
 | | |
 |---|---|
-| **Status** | Working baseline, status checked on 26 Dec 2026 at `6a9f4a4`. **For the China-readiness and matching portion, [Baseline v2.2](source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) (BNCS, 16 Nov 2026) governs and overrides this document where they conflict.** On `main` with automated tests: M1 to M7, M9 and M10. M8 has no backend and is Phase 2 (D-24, approved 23 Dec). Live demonstration and UAT are outstanding, and BNCS has not accepted the MVP (Gate 5). Decisions: [§12](#12-open-decisions) and [`governance/REGISTERS.md`](governance/REGISTERS.md). Dates follow the revised timeline, approved by BNCS (D-19, recorded 30 Nov 2026). Matching follows the v2.2 deterministic rules engine (D-21) and the match-run failure rule D-26 (recorded 30 Nov 2026), as clarified by BNCS on 8 Dec 2026 (neutral deterministic ordering, no semantic similarity; [record](governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)) and 11 Dec 2026 (configuration directions CFG-01 to CFG-12; [record](governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), and by the v1.3 confirmation of 14 Dec 2026 (Agriculture & Food only, with cumin seeds and black pepper; conditions v1.3-C1 to C8; [record](governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). |
-| **Prepared** | 28 October 2026 (revised Week 1). Scope alignment: 3 November 2026. Week 4 audit and Baseline v2.2 alignment of status, sources and decisions: 21 November 2026 ([audit](governance/AUDIT_2026-11-21.md)). BNCS decisions D-19, D-21 and D-26, and the M6-AC5 correction: 30 November 2026. BNCS matching decisions (D-04, D-05, D-21, D-26 reconfirmed; D-28 AI boundary; D-29 opened) and the banners in M6 and §7: 8 December 2026 (Aryan, change record). BNCS matching-configuration directions, D-25 and the D-02 approval date (19 November 2026): 11 December 2026 (Aryan, change record). BNCS confirmation of Configuration Request v1.3 (active category, product types, conditions v1.3-C1 to C8) and the M6 banner: 14 December 2026 (Aryan, change record). Decision closure draft, 17 December 2026 (Aryan, change record; [record](governance/BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md)): D-22, D-09, D-23, D-27, D-14, D-16, D-20, D-24, D-07 and the D-03 CR-05 point as built. **BNCS response of 23 December 2026** (Aryan, change record; [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): those points are approved through request v1.2; decisions on APR-15, 17, 18, 19, 42, 43 and 45 and gate outcomes added. Module acceptance criteria not yet re-based on v2.2 (Adrika, NEW-15). |
+| **Status** | Working baseline, status checked on 2 Jan 2027 at `b1220f8` plus PR #220. **Matching acceptance criteria approved by BNCS on 30 Dec 2026** (APR-20, [30 Dec record](governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)). **For the China-readiness and matching portion, [Baseline v2.2](source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) (BNCS, 16 Nov 2026) governs and overrides this document where they conflict.** On `main` with automated tests: M1 to M7, M9 and M10. M8 has no backend and is Phase 2 (D-24, approved 23 Dec). Live demonstration and UAT are outstanding, and BNCS has not accepted the MVP (Gate 5). Decisions: [§12](#12-open-decisions) and [`governance/REGISTERS.md`](governance/REGISTERS.md). Dates follow the revised timeline, approved by BNCS (D-19, recorded 30 Nov 2026). Matching follows the v2.2 deterministic rules engine (D-21) and the match-run failure rule D-26 (recorded 30 Nov 2026), as clarified by BNCS on 8 Dec 2026 (neutral deterministic ordering, no semantic similarity; [record](governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)) and 11 Dec 2026 (configuration directions CFG-01 to CFG-12; [record](governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)), and by the v1.3 confirmation of 14 Dec 2026 (Agriculture & Food only, with cumin seeds and black pepper; conditions v1.3-C1 to C8; [record](governance/BNCS_DECISIONS_2026-12-14_CONFIG_v1.3_CONFIRMATION.md)). |
+| **Prepared** | 28 October 2026 (revised Week 1). Scope alignment: 3 November 2026. Week 4 audit and Baseline v2.2 alignment of status, sources and decisions: 21 November 2026 ([audit](governance/AUDIT_2026-11-21.md)). BNCS decisions D-19, D-21 and D-26, and the M6-AC5 correction: 30 November 2026. BNCS matching decisions (D-04, D-05, D-21, D-26 reconfirmed; D-28 AI boundary; D-29 opened) and the banners in M6 and §7: 8 December 2026 (Aryan, change record). BNCS matching-configuration directions, D-25 and the D-02 approval date (19 November 2026): 11 December 2026 (Aryan, change record). BNCS confirmation of Configuration Request v1.3 (active category, product types, conditions v1.3-C1 to C8) and the M6 banner: 14 December 2026 (Aryan, change record). Decision closure draft, 17 December 2026 (Aryan, change record; [record](governance/BNCS_DECISIONS_2026-12-17_DECISION_AND_GATE_CLOSURE.md)): D-22, D-09, D-23, D-27, D-14, D-16, D-20, D-24, D-07 and the D-03 CR-05 point as built. **BNCS response of 23 December 2026** (Aryan, change record; [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)): those points are approved through request v1.2; decisions on APR-15, 17, 18, 19, 42, 43 and 45 and gate outcomes added. **BNCS response of 30 December 2026** (Aryan, change record; [30 Dec record](governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)): M6, M7, M9, M11-AC4, M11-AC8, §1 to §3, §6 and §7 now carry the approved Annex A as amended (APR-20, NEW-15); D-30 and the appointments recorded. |
+| **Product documents** | [User guide, workflow states and field dictionary](product/README.md) (drafts, 2 Jan 2027) |
 | **Maintained by** | Aryan Ghai (coordination and change record). Requirement content: Adrika T Kumar. Material changes need BNCS approval. |
 | **Applies to** | Every contributor and every AI coding agent working in this repository. See [`../AGENTS.md`](../AGENTS.md). |
 
@@ -32,7 +33,7 @@ Every statement is one of four kinds. Where it matters, it is tagged:
 
 **Not available:** `InChi_Internship_Role_Assignment_Brief.pdf` is not in the repository. The original role assignment was therefore checked only through the build manual's role table, which shows the pre-swap assignments.
 
-**Repository state [REPO] (26 December 2026, `main` at `6a9f4a4`):** M1 to M5, M6 (match runs with authorised retry), M7 (dispositions), M9 and M10 have APIs, screens and automated tests. M8 has a screen but no API. The engine is the v2.2 rules engine, contract `0.5.0`, rules `v2.2-rules-r5`. Until BNCS approves the attribute dictionary (D-29, APR-14), every specification criterion is Unknown, so a live run cannot return ELIGIBLE. Test results and open work: [`ISSUES.md`](../ISSUES.md).
+**Repository state [REPO] (2 January 2027, `main` at `b1220f8` plus PR #220):** M1 to M5, M6 (match runs with authorised retry), M7 (dispositions), M9 and M10 have APIs, screens and automated tests. M8 has a screen but no API. The engine is the v2.2 rules engine, contract `0.8.0`, rules `v2.2-rules-r8`. The four approved attributes are built but switched off. Until BNCS activates them (D-29, APR-14), every specification criterion is Unknown, so a live run cannot return ELIGIBLE. Test results and open work: [`ISSUES.md`](../ISSUES.md).
 
 ---
 
@@ -43,12 +44,12 @@ InChi Pilot Gateway v0.1 is a **private, controlled internal web application** f
 - organise supplier and product information,
 - assess supplier readiness for China-related market development,
 - capture buyer requirements,
-- get explainable, ranked supplier matches that a human reviews, and
-- track the resulting commercial opportunities with a dashboard and an audit history.
+- get explainable supplier matches, in a neutral order, that a human reviews, and
+- follow the recorded decisions with a dashboard and an audit history.
 
 It is a **supervised, demonstrable, non-production pilot**. It is not a public marketplace and not a production trade platform [SRC].
 
-**What the pilot must prove [SRC, build manual §2]:** can an authorised BNCS user create a supplier and product, complete a China-readiness assessment, capture a buyer requirement, receive an explainable ranked match, record a human disposition, convert the outcome into an opportunity, view the dashboard and review a reliable audit history, without the platform presenting AI output as an autonomous commercial decision?
+**What the pilot must prove [SRC, build manual §2]:** can an authorised BNCS user create a supplier and product, complete a China-readiness assessment, capture a buyer requirement, receive an explainable match, record a human disposition, view the dashboard and review a reliable audit history, without the platform presenting AI output as an autonomous commercial decision?
 
 **Target users [SRC]:** internal BNCS users only, in three roles: Platform Administrator, Commercial Analyst and Reviewer/Approver. See [§5](#5-user-roles-and-permission-matrix).
 
@@ -63,8 +64,8 @@ It is a **supervised, demonstrable, non-production pilot**. It is not a public m
 1. Authentication and role-based access control, enforced by the backend.
 2. Supplier and product registry, with create, view, edit, search and filter.
 3. A structured China-readiness assessment with missing-information indicators and human review.
-4. Buyer requirement capture, separating mandatory eligibility criteria from weighted preferences.
-5. Explainable matching: mandatory filters, then approved weighted scoring, then bounded semantic comparison, then explanations and warnings.
+4. Buyer requirement capture, separating mandatory eligibility criteria from preferences (no weights).
+5. Explainable matching: a candidate prefilter, fixed mandatory rules, preferences for eligible candidates, explanations and warnings.
 6. Human review and a recorded disposition for each match.
 7. An opportunity pipeline with a small set of approved states. **Moved to Phase 2 (D-24, APR-10, approved 23 Dec 2026), and not built:** Baseline v2.2 §3 and §15.2 end MVP scope at disposition and history.
 8. A dashboard computed from stored records.
@@ -84,8 +85,8 @@ It is a **supervised, demonstrable, non-production pilot**. It is not a public m
 
 ### Limitations to state openly
 
-- Matching output is **decision support only**. Scores are not a certainty, a compliance judgement or a guarantee of commercial fit [SRC].
-- Readiness criteria, eligibility rules and disposition labels follow Baseline v2.2 and the later BNCS directions (D-03 to D-06). There are no weights. The attribute dictionary (D-29) is **not yet approved**, and unapproved values stay marked `UNAPPROVED`. The permission matrix as built (D-09) is approved.
+- Matching output is **decision support only**. A result is not a certainty, a compliance judgement or a guarantee of commercial fit [SRC].
+- Readiness criteria, eligibility rules and disposition labels follow Baseline v2.2 and the later BNCS directions (D-03 to D-06). There are no weights. The attribute dictionary (D-29) is **conditionally approved** (31 Dec 2026) and stays inactive until BNCS activates it. Unapproved values stay marked `UNAPPROVED`. The permission matrix as built (D-09) is approved.
 - The app uses synthetic data only. Results on synthetic data do not show performance on real data.
 - The internship does not provide penetration-test certification or production security assurance [SRC].
 
@@ -99,7 +100,7 @@ The Build Manual identifies 13 build risks and mandates specific guardrails for 
 | 2 | **Late integration** | Connect workstreams progressively and demonstrate the integrated product every Friday. Do not wait until Week 8. | Weekly gates (§13); mandatory Friday integrated demonstrations with linked evidence; shared integration ownership (AGENTS.md §C). |
 | 3 | **Unclear commercial rules** | Adrika documents proposed rules; BNCS approves material readiness, eligibility, scoring and opportunity policy before implementation. | [OPEN] decision tags (D-03 to D-07 in §12); `UNAPPROVED` configuration placeholders in code; no invented business logic (AGENTS.md §B rule 9). |
 | 4 | **Unsupported AI recommendations** | Use approved fields, explanations, warnings, evaluation and human disposition. Fail explicitly on error. | M6 deterministic rules engine (§7, D-21); Python-based explanations (M6-AC3); synthetic evaluation pack (M11-AC8); explicit failure handling with no fallback engine (M6-AC5, D-26). |
-| 5 | **Misleading match scores** | Do not present similarity or weighted scores as certainty, legal approval or guaranteed commercial fit. | Clear UI disclosure (M6-AC3); limitations stated openly (§2); bounded semantic weight; scores labelled as decision support only. |
+| 5 | **Misleading match scores** | Do not present similarity or weighted scores as certainty, legal approval or guaranteed commercial fit. | Clear UI disclosure (M6-AC3); limitations stated openly (§2); no scores, weights or percentages; results labelled as decision support only. |
 | 6 | **Weak data quality** | Validate required fields, controlled values, record status and missing information before matching. | Server-side validation gates on supplier (M2-AC2), product (M3-AC2), readiness (M4-AC1), and requirement (M5-AC2). |
 | 7 | **Access-control failure** | Design and test least privilege, object-level checks, denied actions, revocation and role-sensitive workflows early. | M1 authentication and RBAC; deny-by-default policy (`accounts/policy.py`); object-level checks; negative permission tests (M11-AC9). |
 | 8 | **Audit gaps** | Design audit events with the core workflows; do not bolt them on after feature completion. | M10 append-only audit events emitted within the same atomic transaction as every material create, edit, status change, review and disposition. |
@@ -107,7 +108,7 @@ The Build Manual identifies 13 build risks and mandates specific guardrails for 
 | 10 | **Late QA** | Acceptance criteria and tests start in Week 1 and grow with every integrated feature. | Traceable test strategy from Week 1 (Harish); test coverage required per PR (AGENTS.md §B rule 6); M11-AC2 traceability matrix. |
 | 11 | **Weak documentation** | Update handover artefacts continuously; do not reconstruct them in Week 8. | Mandatory continuous documentation per workstream (§7, M11); five explicit document types updated weekly; six handover packs (§10). |
 | 12 | **Blocked work** | Escalate after 24 hours with the dependency owner and decision required clearly named. | 24-hour blocker escalation rule in team channel tagging Aryan and dependency owner (AGENTS.md §B rule 14); stand-up reporting. |
-| 13 | **Prototype treated as production** | Use synthetic data, non-production environments and explicit limitation statements. | Strictly synthetic seed data (≥15 suppliers, ≥30 products, ≥10 requirements); local Compose reference environment; honest limitations register (§2, M11-AC5). |
+| 13 | **Prototype treated as production** | Use synthetic data, non-production environments and explicit limitation statements. | Strictly synthetic seed data, described and without a numerical quota (DS-32); local Compose reference environment; honest limitations register (§2, M11-AC5). |
 
 **Governance rules explicitly enforced [SRC §6, §8, §11]:**
 - **Integrated product demonstration every Friday:** 90-minute Sprint Review and live demonstration against the stated weekly exit focus.
@@ -126,8 +127,8 @@ Protect the central workflow first:
 2. Supplier and product records.
 3. Readiness assessment and human review.
 4. Buyer requirement capture.
-5. Rules-based matching first, then evaluated semantic matching where feasible.
-6. Human disposition and controlled opportunity creation.
+5. Rules-based matching.
+6. Human disposition.
 7. Basic dashboard, audit history, testing and handover.
 
 Cut extras before any of these. Items tagged **[DEFERRABLE]** in the modules below are the first to cut:
@@ -160,12 +161,12 @@ From the user journey document and build manual [SRC]. Owners come from the revi
 | 2 | Register supplier and product | Create supplier and product records with supporting evidence metadata | Validates fields, stores structured data, writes an audit event | Priyanka, Abhishek, Vishal | Adrika (fields, workflow), Ajendra (data protection), Harish (CRUD, permissions) | An authorised user creates, retrieves, edits and searches a valid record. |
 | 3 | Assess China readiness | Complete the assessment and resolve missing information | Applies approved rules, shows gaps, routes for review | Adrika, Priyanka, Abhishek | Vishal (evidence storage), Alok (rule design), Harish and Ajendra (quality, control cases) | The assessment produces a traceable status and blocks incomplete progression. |
 | 4 | Capture buyer requirement | Record demand, eligibility conditions and priorities | Validates and versions the requirement for matching | Adrika, Priyanka, Abhishek | Vishal (data contracts), Alok (match inputs), Harish (workflow boundaries) | The approved requirement is complete, versioned and ready for matching. |
-| 5 | Generate match | Run matching for an approved requirement | Mandatory filters, weighted scoring, bounded semantic comparison, ranked results, rule and model version, explicit failure on error, evaluation logging | Alok | Vishal (retrieval, storage), Abhishek (orchestration), Adrika, Ajendra, Harish (meaning, risk, quality) | Expected candidates rank correctly on test cases. Failures fail explicitly. *(Scoring, ranking and semantic steps withdrawn: D-21, D-05.)* |
-| 6 | Review and decide | Compare candidates, inspect reasons, record a disposition | Shows explanations, warnings and missing data. Captures the human decision and reason. | Adrika, Priyanka, Abhishek | Alok (explanations), Vishal (stores inputs and decisions), Harish and Ajendra (misuse, denied access) | The user understands why candidates ranked and records a traceable decision. |
+| 5 | Generate match | Run matching for a ready requirement | Prefilter with exclusion reasons, mandatory rules, preferences for eligible candidates, neutral order, rules version. A technical failure gives a failed run without results | Alok | Vishal (retrieval, storage), Abhishek (orchestration), Adrika, Ajendra, Harish (meaning, risk, quality) | Each candidate has the expected findings and result. A failed run has no results. |
+| 6 | Review and decide | Compare candidates, inspect reasons, record a disposition | Shows explanations, warnings and missing data. Captures the human decision and reason. | Adrika, Priyanka, Abhishek | Alok (explanations), Vishal (stores inputs and decisions), Harish and Ajendra (misuse, denied access) | The Reviewer can explain each result and records a traceable decision. |
 | 7 | Manage opportunity | Convert an accepted match into an opportunity | Tracks stage, owner, next action, due date and history | Priyanka, Abhishek, Vishal | Adrika (states), Harish (transitions), Aryan (integration governance) | An accepted match becomes an opportunity and moves through approved states. **Phase 2 (D-24, APR-10); not built, so not part of the demonstration.** |
 | 8 | Monitor and audit | Review dashboard status, unresolved items and audit trail | Aggregates metrics from stored records, preserves traceability | Vishal, Priyanka | Abhishek (secures queries), Harish (reconciles), Aryan (governance), Ajendra (security evidence) | Dashboard figures match source records. Audit shows who changed what and when. |
 
-**Final demo script [SRC, build manual §10]:** stages 1 to 8 in order, plus one denied-permission case and one controlled failure case. *(Stage 7 is not built, D-24. The failure case is a failed match run under D-26; there is no fallback.)*
+**Final demo script [SRC, build manual §10]:** stages 1 to 6 and 8 in order, plus one denied-permission case and one failed match run with an authorised retry (D-26). Stage 7 is Phase 2 (D-24). What must be shown live: M11-AC4.
 
 ---
 
@@ -174,7 +175,7 @@ From the user journey document and build manual [SRC]. Owners come from the revi
 Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. Use them in issues, PRs, tests and the traceability matrix.
 
 > [!IMPORTANT]
-> **Baseline v2.2 alignment pending (owner: Adrika; change record: Aryan).** Baseline v2.2 adds its own acceptance criteria (AC-01–AC-25) and security tests (SEC-01–SEC-06), field IDs (SUP, PRD, BYR, REQ, ASM, EVD, MCH, DSP) and screens (SCR-01–SCR-07). Where a module below conflicts with v2.2 (matching weights and semantic signal in M6, disposition labels in M7), **v2.2 governs**. The three-role matrix (CRQ-002) and M8 in Phase 2 (D-24) are approved (BNCS, 23 Dec 2026). See the [gap analysis](governance/AUDIT_2026-11-21.md#3-baseline-v22-gap-analysis). Harish maps AC/SEC IDs to `M#-AC#` in `docs/qa/traceability.md`.
+> **Baseline v2.2 alignment pending (owner: Adrika; change record: Aryan).** Baseline v2.2 adds its own acceptance criteria (AC-01–AC-25) and security tests (SEC-01–SEC-06), field IDs (SUP, PRD, BYR, REQ, ASM, EVD, MCH, DSP) and screens (SCR-01–SCR-07). Where a module below conflicts with v2.2, **v2.2 governs**. M6 and M7 carry the wording BNCS approved on 30 Dec 2026. The three-role matrix (CRQ-002) and M8 in Phase 2 (D-24) are approved (BNCS, 23 Dec 2026). See the [gap analysis](governance/AUDIT_2026-11-21.md#3-baseline-v22-gap-analysis). Harish maps AC/SEC IDs to `M#-AC#` in `docs/qa/traceability.md`.
 
 ### M1 — Authentication and role-based access
 
@@ -233,7 +234,7 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 |---|---|
 | M3-AC1 | A product cannot be saved without a link to an existing supplier the user may access. |
 | M3-AC2 | Numeric fields need an explicit unit or currency. Unknown values are stored and shown as unknown, never as zero or a default. |
-| M3-AC3 | Product search and filters work on the seed dataset (≥30 products). |
+| M3-AC3 | Product search and filters work on the synthetic seed dataset (no numerical quota, DS-32). |
 | M3-AC4 | Mandarin-ready fields show their translation status. Unreviewed text is never labelled as verified. |
 | M3-AC5 | Material product changes write audit events. |
 
@@ -255,6 +256,7 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 | M4-AC4 | Resubmission keeps prior answers, review comments and outcomes in history. |
 | M4-AC5 | Submitted-by, submitted-at, reviewed-by, reviewed-at, outcome and reason are stored and audited. |
 | M4-AC6 | The assessment records which question-set version it used. |
+| M4-AC7 | **(BNCS, 30 Dec 2026, APR-47, AC-07, AC-08.)** The backend refuses `READY_FOR_MATCHING` while CR-05 is unanswered (an explicit "None" is an answer), or while **mandatory** evidence is missing, expired or in an unresolved discrepancy. Submission with CR-05 blank stays allowed. The Reviewer can always choose Information Required. Expired optional evidence is flagged and does not block. A discrepancy does not block when it is reflected in the outcome, or resolved with a recorded reason and an audit event. Only approved evidence mappings are used. *Built for CR-05 and the evidence of CR-14 (PR #202). No mapping per product is approved yet, so none is checked (NEW-49).* |
 
 ### M5 — Buyer requirement capture
 
@@ -273,18 +275,19 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 | M5-AC3 | Editing a ready requirement creates a new version. Earlier match runs still reference the version they used. |
 | M5-AC4 | Only criteria types from the active approved criteria version can be selected. |
 | M5-AC5 | Create, edit and status changes are audited. |
+| M5-AC6 | **(BNCS, 30 Dec 2026.)** A missing or invalid product type blocks Ready for Matching. A defect in a supplier's evidence never blocks an otherwise valid buyer requirement. |
 
 ### M6 — Explainable matching
 
 | | |
 |---|---|
-| **What** | Run matching for a ready requirement. The pipeline is in [§7](#7-matching-process). Results are ranked eligible candidates, plus a separate list of candidates excluded or lacking data, with reasons. |
+| **What** | Run matching for a ready requirement. The process is in [§7](#7-matching-process). Candidates are grouped by result in a neutral order, and each finding has a reason. Candidates left out by the prefilter are listed with the reason. |
 | **Why** | Stage 5 and Component 2 [SRC]. |
-| **Owner** | Alok (matching workflow services and selector integration in `apps/matching/`, FastAPI AI matching engine `ai_matching/`, eligibility, semantic matching, scoring, ranking, explainability, evaluation), Abhishek (orchestration API, failure handling), Vishal (database-level candidate queries and optimization, database models, migrations, schemas, and storage of runs, results and versions). |
-| **Depends on** | M3, M5, approved criteria and weights (D-04, D-05), embedding model confirmation (D-11, ARCHITECTURE.md §6). |
-| **Simplifications [REC]** | Synchronous run with no job queue. Run status: `Completed` or `Failed`. The candidate is a product together with its supplier. Semantic comparison is English-only (multilingual is Phase 2, DS-11). |
+| **Owner** | Alok (matching workflow services in `apps/matching/`, FastAPI matching engine `ai_matching/`: rules, explanations, evaluation), Abhishek (orchestration API, failure handling), Vishal (database-level candidate queries and optimization, database models, migrations, schemas, and storage of runs, results and versions). |
+| **Depends on** | M3, M4, M5, approved criteria (D-04) and the attribute dictionary (D-29, APR-14, **conditionally approved** 31 Dec 2026, not active). |
+| **Simplifications [REC]** | Synchronous run with no job queue. Run status: `Completed` or `Failed`. The candidate is a product together with its supplier. |
 
-> **BNCS decisions recorded 8 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)); change record by Aryan, criterion text to be rewritten by Adrika (NEW-15).** Read M6 and M7 with these: (1) *replaced on 11 Dec, see below*; (2) partial supplier specifications are **Unknown**; missing, expired or discrepant evidence stays **Information Required**; (3) eligible results are in **neutral deterministic order**: no weights, hybrid score, ranking by preference count, semantic similarity, derived score or confidence percentage (D-05), so "ranked" and "semantic score" in M6-AC1, M6-AC3 and M6-AC7 do not apply; (4) **semantic similarity is not approved** and the embedding model (D-11) is closed, so the "Depends on" and "Simplifications" rows' references to D-11 and semantic comparison are withdrawn; (5) category-specific technical attributes come only from the **BNCS-approved dictionary** (D-29, not yet approved).
+> **BNCS decisions recorded 8 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)); change record by Aryan.** Background to the criteria below: (1) *replaced on 11 Dec, see below*; (2) partial supplier specifications are **Unknown**; missing, expired or discrepant evidence stays **Information Required**; (3) eligible results are in **neutral deterministic order**: no weights, hybrid score, ranking by preference count, semantic similarity, derived score or confidence percentage (D-05), so nothing is ranked or scored; (4) **semantic similarity is not approved** and the embedding model (D-11) is closed, so no semantic comparison exists; (5) category-specific technical attributes come only from the **BNCS-approved dictionary** (D-29, not yet approved).
 >
 > **BNCS directions recorded 11 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)).** These apply to M6 and M7 now:
 > - **Who enters a run (CFG-05):** Active suppliers, non-archived products, and a latest Review Complete assessment with `READY_FOR_MATCHING`. Others are reported as not included and get no eligibility result.
@@ -309,38 +312,40 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 > - **Built since 14 Dec:** the v1.3 engine rules (PRs #130, #140), the Ready gate (#138), stored runs with candidates left out and authorised retry (#148), and Reviewer-confirmed evidence failure (#151, #153).
 > - **Product type (APR-42):** always mandatory and matched exactly; a different, invalid or missing product code gives Fail. Built: on `main` since PR #165 (23 Dec).
 > - **Assurance level (APR-15):** `presence` or `source_check` is always required on a mandatory evidence criterion; `declaration_permitted` is a separate Yes or No. Built (PRs #178, #183, #186).
-> - **Confirmed evidence failure (APR-43, amended):** it applies only to that evidence record, its supplier or product, tested lot, validity period and the requirements that rely on it. Built (PRs #178, #182, #185) except the tested lot (NEW-40). **Clarified 25 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)):** with several documents of one type, FAIL only when every one has a confirmed failure in scope; a document with one cannot satisfy the criterion; the failure stays with the record after expiry or a date correction, and a renewed document is a new record; each confirmation applies to the one requirement the Reviewer names.
-> - **Laboratory reports (APR-45):** valid for 90 days from the test date, measured to the matching evaluation date. This waits for the dictionary (APR-14, NEW-40).
+> - **Confirmed evidence failure (APR-43, amended):** it applies only to that evidence record, its supplier or product, tested lot, validity period and the requirements that rely on it. Built (PRs #178, #182, #185; the tested lot in PRs #210 and #214). **Clarified 25 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)):** with several documents of one type, FAIL only when every one has a confirmed failure in scope; a document with one cannot satisfy the criterion; the failure stays with the record after expiry or a date correction, and a renewed document is a new record; each confirmation applies to the one requirement the Reviewer names.
+> - **Laboratory reports (APR-45):** valid for 90 days from the test date, measured to the matching evaluation date. Built (PRs #210, #214, #215). **Final codes, 31 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §2):** missing gives `MISSING_EVIDENCE`, expired gives `EVIDENCE_EXPIRED`, wrong lot or subject gives `EVIDENCE_SCOPE_MISMATCH`, all UNKNOWN; a future test date is invalid. Which attributes need a report waits for BNCS activation (APR-14).
 
-> **Legacy wording below: open (NEW-15, APR-20).** The M6 and M7 text still mentions ranking, semantic scores, weights and older disposition labels. The replacement wording is drafted ([Annex A](governance/BNCS_DECISION_REQUEST_DRAFT_2026-12-25.md#annex-a-revised-acceptance-criteria-apr-20)) and confirmed by Adrika on 26 Dec, but BNCS has not approved it. Until BNCS approves the new wording, the BNCS records of 8, 11, 14 and 23 December govern acceptance testing, so do not test against ranking or semantic scores.
+> **Acceptance wording approved, 30 Dec 2026 (APR-20; [30 Dec record](governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md), Mohan Das).** The criteria below are Annex A as amended by BNCS and replace the earlier text about ranking, weights and semantic scores. They are for the existing build and its test evidence, and add no scope. Approval of the wording is not acceptance of the build.
 
 | ID | Acceptance criterion |
 |---|---|
-| M6-AC1 | A candidate that fails any mandatory criterion is never ranked as eligible, whatever its preference or semantic score. |
-| M6-AC2 | An unknown value on a mandatory criterion is **not** a pass. The candidate is shown as "insufficient data" with a warning. |
-| M6-AC3 | Each ranked candidate shows the per-criterion result, weighted contributions, the semantic signal (labelled as such), missing-information warnings and the supplier's readiness status. *Under D-21 (v2.2 §9.4): read "weighted contributions" as per-criterion Pass / Unknown / Fail plus preferences "Met X of Y", with no weights or confidence percentage; a semantic signal appears only if the optional v2.2 §3 Could is built. Adrika to re-base this criterion.* |
-| M6-AC4 | Zero eligible candidates is shown honestly. Ineligible candidates are never promoted to fill the list. |
-| M6-AC5 | **(Corrected 30 Nov 2026 per BNCS, D-21 and D-26.)** Given a technical failure during a match run, when the engine cannot complete deterministic rule evaluation, then the system: (1) marks the run `Failed`; (2) preserves the requirement input version and the rules version; (3) records an audit event with an error reference; (4) shows a safe failure message; and (5) permits an authorised retry. The system must not generate an eligibility result, bypass any mandatory rule, invoke an alternative matching engine, or record a disposition. This criterion prohibits a **secondary "rules-only fallback"** (or any other fallback engine); it does **not** prohibit the MVP from using a rules-only engine. The earlier wording "Semantic matching is mandatory" is withdrawn because it conflicted with Baseline v2.2. |
-| M6-AC6 | Each run stores: run ID, actor, timestamp, requirement version, criteria/weights version, model ID and version (or "none"), mode, status and per-candidate results. *Under D-21 and D-26: "criteria/weights version" is the rules version (no weights), model is "none" for the MVP engine, and a `Failed` run also stores its error reference.* |
-| M6-AC7 | On the agreed evaluation set, expected candidates appear in the expected positions or bands, and the results are recorded in the AI evaluation pack. No accuracy claim goes beyond that evidence. |
+| M6-AC1 | **Ready gate and mandatory evaluation.** An evaluation is created only for a `READY_FOR_MATCHING` requirement; any other status is refused before a run is created. The approved prefilter applies, using the latest Review Complete assessment linked to the exact product. Excluded candidates get an exclusion reason, not a result. Mandatory criteria are evaluated before preferences. Any mandatory FAIL gives `NOT_ELIGIBLE`; no FAIL but at least one UNKNOWN gives `INFORMATION_REQUIRED`; all PASS gives `ELIGIBLE`.<br>**Confirmed evidence failure.** It applies only to the named evidence record, its supplier or product, the tested lot where applicable, and the named buyer requirement and criterion. It does not lapse on expiry or date correction, and its history is kept. The applicable evidence set is defined by matching subject, criterion, evidence type, lot and assurance; documents of the wrong scope are not in it. Valid replacement evidence may satisfy the criterion, unless another independent mandatory rule fails. If nothing satisfies it, the result is FAIL only when the set is not empty and every item in it has a confirmed failure; otherwise it is UNKNOWN. Expired but unconfirmed evidence neither satisfies the criterion nor counts as a confirmed failure. |
+| M6-AC2 | An unknown value on a mandatory criterion is **not** a pass. The candidate is `INFORMATION_REQUIRED`, and the missing information is named. |
+| M6-AC3 | Each evaluated candidate shows PASS, FAIL or UNKNOWN for every mandatory criterion, the overall result, the reasons and the supplier's readiness status. Preferences are shown only for `ELIGIBLE` candidates, as MET, NOT_MET or UNKNOWN and "Met X of Y". They never change the result or the order. No score, rank or percentage is shown. |
+| M6-AC4 | Zero eligible candidates is shown honestly. Other candidates are never promoted to fill the list. |
+| M6-AC5 | **(BNCS, D-21 and D-26; confirmed 30 Dec 2026.)** When the engine cannot complete deterministic rule evaluation, the system (1) marks the run `Failed`; (2) preserves the exact input and rules versions; (3) records an audit event with an error reference; (4) shows a safe failure message; and (5) permits an authorised retry. It must not produce a partial or other eligibility result, bypass a mandatory rule, use a fallback or alternative engine, or record a disposition. |
+| M6-AC6 | **Traceability (APR-46).** `MatchRun` is the batch and each `MatchResult` is one immutable evaluation, with distinct IDs. Kept: the exact requirement, supplier, product and evidence state; the dictionary, contract and rules versions; timestamps, findings, explanations and disposition history. The full requirement version is stored. References to supplier and product versions are enough only if those versions cannot be overwritten and stay retrievable. Updates, archiving and a database restore do not change historical results. A retry creates a new record and audit event; the failed one stays unchanged. Completed independent evaluations stay intact, and the batch status discloses failures. *Built (PRs #204, #207, #214); Albert's verification is open (NEW-50).* |
+| M6-AC7 | **Evaluation evidence.** For each case the evidence records: criterion ID and rule version; the approved expected value or range, vocabulary, operator, unit, precision and tolerance where applicable; the synthetic input and evidence state; the expected finding and overall result; the observed result; and the test reference. No unapproved tolerance, conversion or scoring is introduced. |
 
 ### M7 — Human review and disposition
 
 | | |
 |---|---|
-| **What** | For each ranked candidate, an authorised user records a disposition (proposed: `Accepted`, `Rejected`, `On hold`) with a mandatory reason. Consequential actions ask for confirmation. |
+| **What** | For each evaluated candidate, a Reviewer records a disposition (`ACCEPT_FOR_FOLLOW_UP`, `HOLD_FOR_INFORMATION` or `REJECT`) with a mandatory reason. |
 | **Why** | Stage 6. AI advises and people decide [SRC]. |
 | **Owner** | Adrika (vocabulary, result language), Priyanka (UI), Abhishek (disposition API, permissions), Vishal (storage), Alok (explanations shown). |
-| **Depends on** | M6, disposition vocabulary and deciding role (D-06). |
-| **Simplifications [REC]** | Three outcomes plus `Pending`. "Request more information" is recorded as `On hold` with a reason. No second-reviewer step. A disposition can be changed, but only by a new audited disposition; history is never overwritten. |
+| **Depends on** | M6. Vocabulary and deciding role are decided (D-06, APR-03). |
+| **Simplifications [REC]** | Three outcomes. Until a Reviewer decides, the result has no disposition. No second-reviewer step. A disposition can be changed, but only by a new audited disposition; history is never overwritten. |
 
 | ID | Acceptance criterion |
 |---|---|
-| M7-AC1 | Only the approved deciding role can record a disposition. Others are blocked in the UI and the API. |
-| M7-AC2 | Actor, time, outcome, reason and the run and result IDs are saved and audited. |
+| M7-AC1 | Only a Reviewer can record a disposition. The interface and the API both enforce this. |
+| M7-AC2 | Actor, timestamp, outcome, mandatory reason, batch and result IDs, requirement ID and version, and rules version are recorded and audited. A new disposition supersedes the current one without overwriting history. |
 | M7-AC3 | The UI shows success only after the server confirms. A failed save never shows a match as accepted. |
 | M7-AC4 | The system never sets a disposition automatically. |
-| M7-AC5 | `Accepted` can be recorded only for a candidate marked eligible under the criteria version used by its match run. The backend rejects acceptance of `Excluded` candidates and of candidates with `Insufficient data` on a mandatory criterion. `Rejected` and `On hold` stay available for any candidate. |
+| M7-AC5 | `ACCEPT_FOR_FOLLOW_UP` needs an `ELIGIBLE` candidate from a completed evaluation. **If material inputs or rules have changed since, a current evaluation is required first.** `HOLD_FOR_INFORMATION` and `REJECT` need a human decision and a reason. *Built (PR #211).* |
+
+*Approved by BNCS on 30 Dec 2026 (APR-20, A6).*
 
 ### M8 — Opportunity pipeline
 
@@ -367,10 +372,10 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 
 | | |
 |---|---|
-| **What** | Counts from stored records: suppliers and products by status, assessments by status and outcome, requirements by status, match runs and dispositions, opportunities by stage and blocked. A "needs attention" list (assessments awaiting review, blocked or overdue opportunities, pending dispositions). **[DEFERRABLE]** Each figure links to the filtered list behind it. |
+| **What** | Counts from stored records: suppliers and products by status, assessments by status and outcome, requirements by status, match runs and dispositions. A "needs attention" list (assessments awaiting review, pending dispositions). **[DEFERRABLE]** Each figure links to the filtered list behind it. |
 | **Why** | Stage 8 and Component 3 [SRC]. |
 | **Owner** | Vishal (reporting queries), Abhishek (dashboard API, access scoping), Priyanka (UI), Adrika (metric definitions). |
-| **Depends on** | M2 to M8, metric definitions (D-08). |
+| **Depends on** | M2 to M7, metric definitions (D-08). |
 | **Simplifications [REC]** | Current-state counts only. No trend charts, time-series analytics, conversion funnels or exports. |
 
 | ID | Acceptance criterion |
@@ -400,7 +405,7 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 
 | | |
 |---|---|
-| **What** | Threat model, data classification, access-control matrix, secrets handling, dependency and configuration checks, negative tests, remediation register (Ajendra). Test strategy, traceability, automated regression, UAT, QA report (Harish). Containerised local setup, synthetic seed data (≥15 suppliers, ≥30 products, ≥10 requirements), demo runbook, six complete handover packs (all owners, coordinated by Aryan). |
+| **What** | Threat model, data classification, access-control matrix, secrets handling, dependency and configuration checks, negative tests, remediation register (Ajendra). Test strategy, traceability, automated regression, UAT, QA report (Harish). Containerised local setup, synthetic seed data (no numerical quota, DS-32), demo runbook, six complete handover packs (all owners, coordinated by Aryan). |
 | **Why** | Component 4 [SRC]. Seed volumes come from the internship brief's success metrics [SRC]. Handover packs and demo script come from Build Manual §10 [SRC]. |
 | **Owner** | Ajendra (security pack), Harish (QA and UAT pack), Alok (AI evaluation pack), Adrika (product and UX pack), Abhishek (backend technical handover), Priyanka (frontend technical handover), Vishal (data pack), Aryan (governance pack, demo runbook and handover index). |
 | **Depends on** | M1 to M10 complete; all workstream documentation current. |
@@ -409,17 +414,17 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 |---|---|
 | M11-AC1 | No Critical unresolved defect of any type exists at final acceptance (Build Manual §9). In addition, per Gate 4 criteria, no Critical unresolved access-control defect remains. |
 | M11-AC2 | Each M1 to M10 acceptance criterion maps to at least one test or a documented manual check, with recorded results in the QA traceability matrix. |
-| M11-AC3 | A new contributor can start the full stack locally and load synthetic seed data (≥15 suppliers, ≥30 products, ≥10 requirements) from the README instructions alone. |
-| M11-AC4 | The live pilot demonstration runs end-to-end on synthetic seed data following the 8-step script (§3 / Build Manual §10), including one denied-permission case and one controlled service-failure or fallback case. |
+| M11-AC3 | A new contributor can start the full stack locally and load the synthetic seed data from the README instructions alone. **No numerical quota (BNCS, 31 Dec 2026, DS-32):** record the size, version, origin and coverage of the data, and the cases it does not cover. |
+| M11-AC4 | **(BNCS, 30 Dec 2026, APR-20.)** The live demonstration uses live interface actions on synthetic cumin seed and black pepper records. It shows the approved journey end to end, candidate exclusions, **all three eligibility outcomes**, findings, preferences for eligible candidates only, a human disposition and audit retrieval. It also shows a D-26 failure with an authorised retry, one denied-permission case, and retrieval of a historical result after an input update. Stored fixture results and screenshots alone do not count. A recording may accompany the handover while BNCS attendance is pending. *A live `ELIGIBLE` result needs active dictionary attributes (APR-14, conditionally approved 31 Dec 2026, built and switched off; NEW-54).* |
 | M11-AC5 | The known-limitations register and the Phase 2 backlog exist, are documented truthfully and are reviewed by BNCS. |
 | M11-AC6 | The **Technical Handover pack** is delivered and verified: git repository with all feature branches merged to `main`, tagged final build (`v0.1-pilot`), README setup guide, architecture diagram, service boundaries, environment variable reference (`.env.example`), local and staging run guides, OpenAPI specification (`docs/api/openapi.yaml`), integration contracts, authentication/RBAC notes, database schema, migrations, seed data, data dictionary, verified backup/recovery guide, known limitations, unresolved defects, carry-forward backlog and dependency inventory. |
 | M11-AC7 | The **Product and UX Pack** is delivered and verified: approved user journeys, workflow states, field dictionary with validation rules, usability and accessibility audit findings, user guidance, known UX limitations, Phase 2 UX backlog, and weekly review logs of perceived speed and obvious bottlenecks. |
-| M11-AC8 | The **AI Evaluation Pack** is delivered and verified: rules, weights, prompt/model configuration with versions, evaluation dataset, expected outcomes, and test evidence covering expected matches, false matches, missed matches, missing data, manipulated input and service failure (a failed run with no fallback engine, D-26), plus documented failure modes and limitations. *The earlier "deterministic rules-only fallback" evidence item is withdrawn (D-21, D-26).* |
+| M11-AC8 | **(BNCS, 30 Dec 2026, APR-20.)** The **Matching Rules Evaluation Pack** is delivered: rules and contract versions, synthetic dataset and its origin, expected and observed findings and outcomes, limitations, and executed tests for: exact match; comparable contradiction; missing, invalid and non-comparable input; unit mismatch; inactive category; product-type failure; missing assurance; scoped confirmed failure; wrong-lot and expired evidence; prefilter exclusion; and D-26 failure with retry. It makes no AI, semantic, weighted-score, ranking, confidence or fallback claims. |
 | M11-AC9 | The **Security Pack** is delivered and verified: threat model covering the required attack vectors, data-flow view, data classification, access-control matrix, dependency scan (`pip-audit`, `npm audit`), configuration review, application test evidence, remediation register, secure staging checklist (status marked pending per D-16), and formal residual-risk statement. |
 | M11-AC10 | The **QA and UAT Pack** is delivered and verified: requirements-to-test traceability matrix, functional, integration, regression and end-to-end test results, defect status register with severity classifications and retest evidence, formal UAT records, final QA recommendation, and repeatable demonstration script. |
 | M11-AC11 | The **Programme Governance Pack** is delivered and verified: sprint backlog and milestone status, risk register, issue register, dependency register, decision register, API contract and integration issue register, weekly reports, evidence index, and Phase 2 backlog. |
 
-**Live pilot demonstration script [SRC, build manual §10].** The 8-step demo is the final acceptance demonstration. It runs stages 1 to 8 in order, plus one denied-permission case and one controlled service-failure or fallback case (already detailed in §3).
+**Live pilot demonstration script [SRC, build manual §10].** The 8-step demo is the final acceptance demonstration. It runs stages 1 to 6 and 8 in order, with the cases in M11-AC4. Stage 7 is Phase 2 (D-24), and there is no fallback engine (D-26).
 
 **Handover packs [SRC, build manual §10].** Each pack is a mandatory deliverable. Aryan maintains the master handover index (`docs/governance/handover-index.md`) linking to every artefact:
 
@@ -427,7 +432,7 @@ Module IDs (`M1` to `M11`) and acceptance-criterion IDs (`M2-AC3`) are stable. U
 |---|---|---|---|
 | **1. Technical Handover** | Repository with merged branches and tagged final build; setup instructions; architecture diagram, service boundaries, environment variables and local/staging run guide; API documentation, integration contracts and auth/RBAC notes; database schema, migrations, seed data, data dictionary and backup/recovery guide; known limitations, unresolved defects, carry-forward backlog and dependency inventory. | Abhishek (backend), Priyanka (frontend), Vishal (data) | Ajendra, Aryan |
 | **2. Product and UX Pack** | Approved user journeys and workflow states; field dictionary and validation rules; usability and accessibility findings; user guidance, known experience limitations and Phase 2 recommendations; weekly perceived speed and obvious bottleneck review records. | Adrika | Aryan, Priyanka |
-| **3. AI Evaluation Pack** | Rules, weights, prompt and model configuration with version information; evaluation dataset and expected outcomes; false-match, missed-match, missing-data, manipulated-input, service-failure and fallback evidence; failure modes, limitations and improvement recommendations. | Alok | Adrika, Harish, Ajendra |
+| **3. Matching Rules Evaluation Pack** | The contents in M11-AC8, plus failure modes and improvement recommendations. (The build manual calls it "AI Evaluation Pack".) | Alok | Adrika, Harish, Ajendra |
 | **4. Security Pack** | Threat model and data-flow view; data classification and access-control matrix; dependency, configuration and approved application-test evidence; remediation register, secure staging checklist (status pending per D-16) and residual-risk statement. | Ajendra | Abhishek, Vishal, Aryan |
 | **5. QA and UAT Pack** | Requirements-to-test traceability; functional, integration, regression and end-to-end results; defect status, retest evidence and known limitations; UAT record, final QA recommendation and repeatable demonstration script. | Harish | Aryan, Adrika |
 | **6. Programme Governance Pack** | Backlog and milestone status; risk, issue, dependency and decision registers; API contract and integration issue register; weekly reports, evidence index and Phase 2 backlog. | Aryan | All members |
@@ -514,68 +519,42 @@ Requirements-level only. Vishal owns the physical schema, migrations and data di
 |---|---|---|
 | User | has one Role | Internal accounts only. Status active or deactivated. |
 | Supplier | 1 → many Product, many EvidenceItem, many ReadinessAssessment | Record status separate from readiness outcome. |
-| Product | many → 1 Supplier; may have an embedding | Explicit units and currency. Optional Mandarin-ready fields with translation status. |
+| Product | many → 1 Supplier | Explicit units and currency. Optional Mandarin-ready fields with translation status. |
 | EvidenceItem | belongs to a Supplier or Product | Metadata only (D-10). "Provided" is not "verified". |
 | ReadinessQuestionSet | versioned; 1 → many questions | Seed or configuration data, approved by BNCS. |
 | ReadinessAssessment | many → 1 Supplier; uses one QuestionSet version; 1 → many answers and review records | Completeness, status and outcome kept separate. |
 | BuyerRequirement | versioned; 1 → many Criterion; 1 → many MatchRun | Buyer organisation stored as fields (D-13). |
 | Criterion | belongs to a BuyerRequirement version | Type `mandatory` or `preference`. References an approved criterion definition. |
-| CriteriaVersion | referenced by MatchRun | Approved filter definitions, weights and semantic weight, with approver and date. |
-| MatchRun | many → 1 BuyerRequirement version; 1 → many MatchResult | Mode, status, model version, actor, timestamp. |
-| MatchResult | many → 1 MatchRun; references Product and Supplier | Eligibility per criterion, contributions, semantic signal, explanation, warnings. |
+| Rules and contract version | recorded with each MatchRun | Versioned rules, no weights. Runs also store the contract version, and the dictionary version while the dictionary is active (PR #207). |
+| MatchRun | many → 1 BuyerRequirement version; 1 → many MatchResult | The batch: status, engine, rules version, actor, timestamps, candidates left out. |
+| MatchResult | many → 1 MatchRun; references Product and Supplier | One immutable evaluation: findings per criterion, result, preferences, explanation, warnings. |
 | MatchDisposition | many → 1 MatchResult (history kept) | Outcome, reason, actor, time. |
-| Opportunity | created from an `Accepted` MatchDisposition | Stage, owner, next action, due date, blocked flag, outcome. |
-| OpportunityActivity | many → 1 Opportunity | Notes, interactions, stage changes. |
+| Opportunity (Phase 2, not built) | created from an accepted MatchDisposition | Stage, owner, next action, due date, blocked flag, outcome. |
+| OpportunityActivity (Phase 2, not built) | many → 1 Opportunity | Notes, interactions, stage changes. |
 | AuditEvent | references any material object | Append-only. |
 
 ---
 
 ## 7. Matching process
 
-From build manual §7 *AI Governance* and the internship brief's *AI Matching Framework* [SRC]. Implementation details follow the two-component C7 architecture [REC].
+Wording approved by BNCS on 30 December 2026 (APR-20, [30 Dec record](governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §6). It replaces the earlier pipeline with semantic, scoring and ranking steps, which was withdrawn (D-05, D-21, D-28) and is not built. Implementation: [ARCHITECTURE.md §6](ARCHITECTURE.md#6-matching-implementation).
 
-> [!IMPORTANT]
-> **8 Dec 2026 (BNCS, [record](governance/BNCS_DECISIONS_2026-12-08_MATCHING.md)):** steps 3–6 of the pipeline below (semantic matching, cosine similarity, hybrid scoring, ranking by hybrid score) and the D-11, TD-01 and "Scoring Weights" bullets are **withdrawn**: BNCS superseded the hybrid-scoring proposal, did not approve semantic similarity, and requires neutral deterministic ordering with no AI influence. The BNCS directions of 11 Dec ([record](governance/BNCS_DECISIONS_2026-12-11_MATCHING_CONFIG.md)) also apply. The engine on `main` applies them (rules `v2.2-rules-r3`, PRs #130, #140 and #165; candidate prefilter in PR #148); see ARCHITECTURE §6. The text below is kept until Adrika rewrites it (NEW-15).
->
-> **Superseded in part by Baseline v2.2 §9 (BNCS, 16 Nov 2026).** v2.2 makes MVP matching **deterministic and rules-only**: requirement gate, then category, specification, quantity and capacity, MOQ, lead time, evidence, commercial fit and export/language rules; result NOT_ELIGIBLE on any confirmed fail, INFORMATION_REQUIRED on any unknown, otherwise ELIGIBLE. Preferences are shown as "Met X of Y" with **no hidden weights** and no confidence percentage. Semantic similarity is only a *Could* with explicit human confirmation, and the journey must work with AI disabled. **D-21 is decided (recorded 30 Nov 2026): the MVP uses this deterministic rules engine.** The semantic and weighted steps 3 to 6 below are **not** part of the MVP pipeline; they remain here only as history; the engine was re-based in PR #116. A technical failure follows **D-26** (M6-AC5).
+1. **Requirement gate.** Accept only a `READY_FOR_MATCHING` requirement with an active category, a valid `product_type_code` (`CUMIN_SEEDS` or `BLACK_PEPPER`) and an accepted assurance level for each mandatory evidence criterion. Otherwise no run is created.
+2. **Prefilter.** Leave out inactive suppliers, products and categories, and products without the required latest Review Complete assessment. Record the reason. An excluded candidate gets no result. **A candidate is never left out only because its product type is missing, invalid or different.**
+3. **Product type.** Exact match, always mandatory. Missing gives `PRODUCT_TYPE_MISSING`; invalid or different gives `PRODUCT_TYPE_MISMATCH`; both are FAIL and `NOT_ELIGIBLE`. This is the definitive APR-42 rule. *Built, with both codes (PRs #206, #214).*
+4. **Mandatory rules.** Evaluate the approved criteria. A comparable contradiction may FAIL where the approved rule says so. Missing, invalid, expired or non-comparable information is UNKNOWN, unless a Reviewer confirmed a failure in scope (M6-AC1).
+5. **Laboratory evidence.** Older than 90 calendar days, counted from the test date to the evaluation date: `EVIDENCE_EXPIRED`. A different tested lot: `EVIDENCE_SCOPE_MISMATCH`. Both are UNKNOWN. Missing evidence keeps its own code. *Built (PRs #210, #214, #215).*
+6. **Result.** Any mandatory FAIL gives `NOT_ELIGIBLE`; otherwise any UNKNOWN gives `INFORMATION_REQUIRED`; all PASS gives `ELIGIBLE`.
+7. **Preferences.** For `ELIGIBLE` candidates only: MET, NOT_MET or UNKNOWN, and "Met X of Y". They never affect the result or the order.
+8. **Order.** `ELIGIBLE`, `INFORMATION_REQUIRED`, `NOT_ELIGIBLE`; within each group by supplier ID, then candidate ID. No scores, ranks or percentages.
+9. **Store and audit.** Store the run, results, exact input and rules versions, findings and reasons, and write the audit event (M6-AC6).
+10. **Human decision.** A Reviewer records the disposition (M7). No LLM or other AI takes part (D-20, D-21).
 
-```
-Ready requirement (version N) + active CriteriaVersion
-        │
-        ▼
-1. Data Prep .......... Validated & normalised by Django selectors & request builder
-2. Hard Filters ....... Mandatory eligibility check (e.g., category, MOQ, capacity, certs — illustrative criteria examples pending formal BNCS approval under D-03)
-                        any fail    → Excluded (cannot be overridden by similarity)
-                        any unknown → Insufficient data (not ranked as eligible)
-3. Semantic Matching .. Mandatory vector embeddings for requirement & capabilities
-4. Cosine Similarity .. Bounded semantic similarity signal
-                        failure in step 3/4 → Run FAILS explicitly (no silent fallback)
-5. Hybrid Scoring ..... Approved rule-based score + bounded semantic score
-6. Supplier Ranking ... Ranked by hybrid_score DESC (tie-break: rule_score DESC)
-7. Explainability ..... Transparent Python-based breakdown (no external LLM)
-8. Persist Run ........ Structured response to Django; persisted atomically (MatchRun/Result)
-9. Human Decision ..... Authorised user records human disposition in M8
-```
-
-**Explicit failure policy (D-26, BNCS, recorded 30 Nov 2026).** The deterministic rules engine is the only MVP matching engine. If it cannot complete deterministic rule evaluation, the run is marked `Failed`; the requirement input version and rules version are preserved; an audit event with an error reference is recorded; the user sees a safe failure message; and an authorised user may retry. No eligibility result is generated, no mandatory rule is bypassed, no alternative engine (semantic, "rules-only fallback" or otherwise) is invoked, and no disposition is recorded. *The earlier "Mandatory Semantic Matching" policy is withdrawn because it conflicted with Baseline v2.2.*
-
-> **History.** The bullets below on embeddings, cosine similarity, hybrid scoring, ranking, vector storage and weights describe the withdrawn design. They are not built and must not be. Current design: [ARCHITECTURE.md §6](ARCHITECTURE.md#6-matching-implementation).
-
-**Implementation (Two-Component C7 Architecture; see [ARCHITECTURE.md §6](ARCHITECTURE.md#6-matching-implementation)).**
-
-- **Component A: Django Matching Integration Layer (`backend/apps/matching/`).** Django maintains domain authority, authentication, authorisation, and data persistence. `selectors/supplier_selector.py` owns matching selector workflow and integration (database query design and optimization remain Vishal's); `services/request_builder.py` formats requests; `services/matching_client.py` communicates with FastAPI; `services/result_handler.py` handles response processing and persistence coordination in atomic transactions without independently modifying models or schemas.
-- **Component B: FastAPI AI Matching Engine (`backend/ai_matching/`).** A dedicated FastAPI service handling input validation (Pydantic schemas), data preprocessing, embedding generation, cosine similarity, mandatory eligibility evaluation, hybrid scoring, supplier ranking, and deterministic Python explainability.
-- **Eligibility Safeguards.** Failing a mandatory criterion permanently excludes a candidate from ranking, regardless of semantic score. Criteria examples (such as category, certifications, capacity, MOQ) are illustrative pending formal BNCS approval under D-03. Unknown or missing mandatory data is flagged as insufficient data and never treated as a pass.
-- **Embedding Model (D-11).** **TBD (Proposed / Pending Confirmation).** Embedding generation executes locally; pilot data never leaves the environment. Selection of `sentence-transformers` vs `FastEmbed` and model choice are pending confirmation. No external embedding API is used.
-- **Vector Storage (TD-01).** **Proposed / Pending Confirmation** (co-owned with Vishal; Vishal owns database models and migrations).
-- **Runtime and Deployment (TD-11).** Implemented as a separate `matching` Compose service; approved with the stack (D-01, BNCS, 30 Nov 2026).
-- **Scoring Weights and Criteria (D-05, D-06).** **Pending BNCS Approval** (configuration uses `v0-UNAPPROVED.json`).
-- **No LLM (D-20).** Explanations are generated using deterministic Python-based scoring breakdown logic. No external LLM or LLM framework is introduced.
-- **Human-in-the-Loop.** AI advises, ranks, explains, and flags uncertainty; **AI must never autonomously approve or reject suppliers**. Final approval decisions (`Accepted`, `Rejected`, `On hold`) are strictly reserved for authorised human reviewers in M8.
+**Technical failure (D-26).** The run is marked `Failed` with its versions, an audit event and an error reference; the user sees a safe message, and an authorised user may retry. There is no partial result, rule bypass, fallback engine or disposition (M6-AC5).
 
 **Evaluation [SRC].** Alok and Harish build a synthetic evaluation set with expected outcomes. It covers expected matches, false matches, missed matches, missing data, manipulated input, and explicit service failure. Report results as observed on that set. Do not claim accuracy beyond it.
 
-**Not allowed [SRC].** The AI must not approve suppliers, interpret law or regulation, set commercial policy, create opportunities, or present scores as certainty. Rules, weights and model settings are versioned and frozen after Week 7 validation.
+**Not allowed [SRC].** The engine must not approve suppliers, interpret law or regulation, set commercial policy, or present a result as certainty. Rules are versioned and frozen after Week 7 validation.
 
 ---
 
@@ -585,7 +564,7 @@ Ready requirement (version N) + active CriteriaVersion
 |---|---|
 | **Validation** | Validate on the server; client-side validation only helps usability. Field-specific messages. Controlled values for enums, units and currency. Draft-minimum and required-at-submission rules come from the field dictionary. |
 | **Errors** | One structured error format across the API (code, message, field errors, correlation ID). No stack traces or internal details sent to the client. |
-| **UI states** | Every data view handles loading, empty, error, access-denied and success. Workflow views also show fallback and conflict [SRC]. |
+| **UI states** | Every data view handles loading, empty, error, access-denied and success. Workflow views also show conflict and a failed run [SRC; no fallback, D-26]. |
 | **Concurrency** | A version check on edits. A stale save returns a conflict and never silently overwrites. |
 | **Audit** | Designed with each workflow (M10). Append-only. No secrets in logs. |
 | **Security** | Least privilege. Object-level authorisation on every record endpoint. Negative tests from Week 2. Secrets only in environment variables or approved secret storage, with `.env` files git-ignored. Dependency and configuration checks with tracked remediation. The threat model covers broken access control, insecure direct object access, session abuse, unsafe input, prompt or input manipulation, data leakage and insecure configuration [SRC]. |
@@ -720,7 +699,7 @@ These are business-owned. Until one is decided, implement only reversible placeh
 | ID | Decision | Status | Decided value or working assumption | Approver · date |
 |---|---|---|---|---|
 | D-02 | Pilot sector and category list | **Decided (final)** | Five categories and the 25 shortlisted products in the [approved shortlist](source-documents/InChi_India_China_Product_Shortlist_BNCS_Approved_2026-11-19.pdf): **Agriculture & Food, Minerals & Metals, Marine Products, Chemicals, Petroleum Products**. They replace the v2.2 §5.1 category codes (CRQ-001). **Active in the demonstration (14 Dec 2026, CFG-04):** Agriculture & Food only (`AGRICULTURE_FOOD`), product types `CUMIN_SEEDS` and `BLACK_PEPPER`; the other four are Phase 2. Direction: Indian supply to Chinese demand | BNCS · approved 19 Nov 2026; approved document filed 11 Dec 2026. Active category: Mohan Das · 14 Dec 2026 |
-| D-03 | Readiness questions, criteria, outcomes | **Decided (v2.2 §6, §7)** | CR-01–CR-18, submission gate, three categorical outcomes, nine evidence conditions, no numeric score. **Decided (APR-07):** CR-05 is asked but is not part of the §6.1 gate (screen aligned, PR #167). v2.2 §6.2 expects complete answers before Ready for Matching; how that is enforced waits for BNCS (APR-47, proposed; NEW-44) | BNCS-PA · 16 Nov 2026. CR-05 point: BNCS-PA · 23 Dec 2026 · APR-07 · [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) |
+| D-03 | Readiness questions, criteria, outcomes | **Decided (v2.2 §6, §7)** | CR-01–CR-18, submission gate, three categorical outcomes, nine evidence conditions, no numeric score. **Decided (APR-07):** CR-05 is asked but is not part of the §6.1 gate (screen aligned, PR #167). **Decided 30 Dec (APR-47):** the backend blocks Ready for Matching until CR-05 is answered, and for missing, expired or disputed mandatory evidence (built for CR-05 and CR-14, PR #202; the rest is NEW-49) | BNCS-PA · 16 Nov 2026. CR-05 point: BNCS-PA · 23 Dec 2026 · APR-07 · [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) |
 | D-04 | Mandatory eligibility and unknown values | **Decided (v2.2 §9.2, §9.3); refined 8 Dec, amended 11 Dec 2026** | Fixed rule sequence; confirmed fail → NOT_ELIGIBLE; unknown → INFORMATION_REQUIRED; no invented conversions. **8 Dec:** partial supplier specifications are Unknown; missing, expired or discrepant evidence stays Information Required; **11 Dec:** comparable contradictions Fail automatically (CFG-02); only a mandatory-evidence failure needs an authorised Reviewer, a reason and an audit event (CFG-01; built, scope to be narrowed under APR-43, NEW-39); **14 Dec:** any requirement not `READY_FOR_MATCHING` is blocked before a run, with no "Not Ready" status (C2); a mandatory evidence criterion without an assurance level blocks Ready and is Unknown at evaluation (C3; built in PR #138, wording to tighten under APR-15, NEW-34) | BNCS-PA · 16 Nov 2026; refinement BNCS · recorded 8 and 11 Dec 2026; conditions Mohan Das · 14 Dec 2026 |
 | D-05 | Preference criteria and weights; semantic weight | **Decided (v2.2 §3, §9.2); confirmed 8 Dec 2026** | No weights. Preferences as Met X of Y for eligible candidates only. **8 Dec:** neutral deterministic ordering of eligible results; no hybrid scoring, no ranking by preference count, no semantic similarity or derived scores, no confidence percentages. The semantic *Could* is not approved | BNCS-PA · 16 Nov 2026; confirmation BNCS · recorded 8 Dec 2026 |
 | D-06 | Disposition vocabulary, role, reason | **Decided (v2.2 §5.1, §8.3)** | `ACCEPT_FOR_FOLLOW_UP`, `HOLD_FOR_INFORMATION`, `REJECT` (+ Superseded); reason mandatory; recorded by the **Reviewer only** (APR-03) | BNCS-PA · 16 Nov 2026. Deciding role: BNCS-PA · 23 Dec 2026 · APR-03 · [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) |
@@ -736,11 +715,11 @@ These are business-owned. Until one is decided, implement only reversible placeh
 | **D-22** | Role model | **Decided as built** | **Three roles:** Platform Administrator, Commercial Analyst, Reviewer / Approver (build manual §2). The v2.2 five roles are not adopted (CRQ-002) | BNCS-PA · 23 Dec 2026 · APR-01 · [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) |
 | **D-23** | Controlled values and Buyer Organisation entity | **Decided** | Supplier types Manufacturer / Merchant Exporter / Trader-Aggregator and buyer organisation as a name field on the requirement, as built (CRQ-003). Units, lead time in days and ISO country codes decided 11 Dec (CFG-03, 09, 12); code alignment NEW-04 | Matching codes: BNCS · 11 Dec 2026. Rest: BNCS-PA · 23 Dec 2026 · APR-04 · [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) |
 | **D-24** | Opportunity pipeline (M8) in MVP scope | **Decided: Phase 2** | Not in the MVP. The later source, v2.2 §3 and §15.2, ends Must scope at disposition and history. Nothing is built | BNCS-PA · 23 Dec 2026 · APR-10 · [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) |
-| **D-25** | Approver of record and change control | **Decided** | Mohan Das, Venture Build Director and Chief Product Officer, is the BNCS Product Authority and approver of record. The technical mentor is advisory | BNCS · recorded 11 Dec 2026; reconfirmed 14 Dec 2026 |
+| **D-25** | Approver of record and change control | **Decided** | Mohan Das, Venture Build Director and Chief Product Officer, is the BNCS Product Authority and approver of record. The technical mentor is advisory | BNCS · recorded 11 Dec 2026; reconfirmed 14 and 30 Dec 2026. Mohan Das is also Programme Sponsor (30 Dec) |
 | **D-27** | Approved field dictionaries vs Baseline v2.2 | **Decided as built** | DS-23 items (1)–(7) follow the BNCS-approved dictionaries as implemented: supplier status Draft / Complete / Archived (Complete read as Active for matching, v1.3-C5); Complete gate legal name, country, supplier type; supplier types; Mandarin fields and labels; buyer organisation as a string; Ready gate v1.4 plus specifications (v1.3-C3/C4 built in PR #138; wording to tighten, NEW-34); `target_market` kept. Items (9) and (10) stay on v2.2 as built (at least one product per assessment; nine evidence conditions). (8) and (11) were already resolved (D-21/D-26, D-02). CRQ-003 | BNCS-PA · 23 Dec 2026 · APR-05 · [record](governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) |
 | **D-28** | AI boundary for the pilot | **Decided** | Only draft Mandarin translation is a proposed AI experiment (not scheduled); semantic similarity not approved; any AI output kept separate from source data, labelled a suggestion, with recorded human confirmation | BNCS · recorded 8 Dec 2026 |
-| **D-29** | Category-specific technical attributes and candidate-inclusion rules | **Partly decided** | Inclusion decided (CFG-05; 14 Dec: readiness per candidate product, inactive categories excluded with a reason, Complete read as Active through a versioned mapping). Attribute dictionary and buyer-criteria vocabulary for **cumin seeds and black pepper**, with stable IDs: **version 0.9 submitted, under separate BNCS review (APR-14), not approved**. Nothing unspecified is implemented. Product type is a mandatory exact match (BNCS, 23 Dec, APR-42, CRQ-004) | Inclusion: BNCS · recorded 11 Dec 2026; Mohan Das · 14 Dec 2026. Dictionary: BNCS-PA · — |
-| **D-30** | Programme extension beyond 18 December 2026 | **Requested, not confirmed** | No dated written confirmation is on file. BNCS is asked to approve an extension, give the revised end date and name the Programme Sponsor (APR-44) | BNCS · — |
+| **D-29** | Category-specific technical attributes and candidate-inclusion rules | **Partly decided** | Inclusion decided (CFG-05; 14 Dec: readiness per candidate product, inactive categories excluded with a reason, Complete read as Active through a versioned mapping). Attribute dictionary and buyer-criteria vocabulary for **cumin seeds and black pepper**, with stable IDs: **version 0.9.2 conditionally approved (APR-14, 31 Dec 2026)**. The non-grade attributes may be built and stay inactive until BNCS activates them; grade stays inactive. Nothing unspecified is implemented. Product type is a mandatory exact match (BNCS, 23 Dec, APR-42, CRQ-004) | Inclusion: BNCS · recorded 11 Dec 2026; Mohan Das · 14 Dec 2026. Dictionary: BNCS-PA · 31 Dec 2026, conditional · [31 Dec record](governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) |
+| **D-30** | Programme extension beyond 18 December 2026 | **Decided** | 31 January 2027 not approved. Current completion week only: final package no later than **3 January 2027**, for completion, testing and handover. No further extension | BNCS-PA · 30 Dec 2026 · APR-44 · [30 Dec record](governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) |
 
 *BNCS-PA = BNCS Product Authority named in v2.2 (Venture Build Director and Chief Product Officer): Mohan Das.* The previous version of this table marked D-02, D-06, D-09, D-13, D-14 and D-15 as approved or resolved with values that had no recorded approver, and D-02 and D-06 values that v2.2 contradicts. Those entries are withdrawn.
 
@@ -769,7 +748,7 @@ Full reasoning and status are in [ARCHITECTURE.md §9](ARCHITECTURE.md#9-technic
 The Build Manual (§5) established the official programme timeline as **19 October to 11 December 2026** (feature freeze 27 Nov). Following the programme restart, a revised timeline of **26 October to 18 December 2026** was set out in [`source-documents/InChi_Pilot_Build Sequence Timeline (revised).pdf`](source-documents/InChi_Pilot_Build%20Sequence%20Timeline%20(revised).pdf).
 
 > [!IMPORTANT]
-> **Approval status and current position (23 Dec 2026):** BNCS has **approved the revised timeline** ([D-19](#12-open-decisions), recorded 30 Nov 2026); the build manual dates below are kept for history only. The approved programme ended on 18 December 2026. An extension is **requested, not confirmed** (D-30). BNCS recorded the gates on 23 Dec: **Gate 1 Passed, Gate 2 Not Passed, Gate 3 Not Declared, Gate 4 Not Passed, Gate 5 Not accepted as a completed MVP**. ([gate register](governance/REGISTERS.md#7-gate-register)).
+> **Approval status and current position (30 Dec 2026):** BNCS has **approved the revised timeline** ([D-19](#12-open-decisions), recorded 30 Nov 2026); the build manual dates below are kept for history only. The approved programme ended on 18 December 2026. BNCS allows completion and handover until **3 January 2027** only (D-30). BNCS recorded the gates on 23 Dec and did not change them on 30 Dec: **Gate 1 Passed, Gate 2 Not Passed, Gate 3 Not Declared, Gate 4 Not Passed, Gate 5 Not accepted as a completed MVP**. ([gate register](governance/REGISTERS.md#7-gate-register)).
 
 ### Timeline comparison
 

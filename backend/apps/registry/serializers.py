@@ -1,6 +1,7 @@
 import re
 from decimal import Decimal
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.demand.models import BuyerRequirement
@@ -10,6 +11,7 @@ from apps.matching.services.request_builder import (
 )
 from apps.readiness.models import EvidenceCondition
 from apps.registry.controlled_values import legacy_fields, normalise_unit
+from apps.registry.dictionary_attributes import declared_attribute_errors
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
     CurrencyCode,
@@ -188,6 +190,22 @@ PRODUCT_CONTROLLED_FIELDS = {
 }
 
 
+class DictionaryAttributeSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+    codes = serializers.ListField(child=serializers.CharField())
+    unit = serializers.CharField(allow_blank=True)
+    operators = serializers.ListField(child=serializers.CharField())
+
+
+class DictionaryAttributesSerializer(serializers.Serializer):
+    """Whether the dictionary attributes are active and, if so, how to enter them (NEW-54)."""
+
+    enabled = serializers.BooleanField()
+    dictionary_version = serializers.CharField(allow_blank=True)
+    attributes = DictionaryAttributeSerializer(many=True)
+
+
 class ProductSerializer(serializers.ModelSerializer):
     """
     M3: Serializer for Product Catalogue.
@@ -226,6 +244,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "translation_status",
             "origin",
             "specifications",
+            "declared_attributes",
             "moq_value",
             "moq_unit",
             "price_min",
@@ -256,6 +275,15 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def get_legacy_fields(self, obj) -> list[str]:
         return legacy_fields(obj, PRODUCT_CONTROLLED_FIELDS)
+
+    def validate_declared_attributes(self, value):
+        # A full-form save that sends the stored value back is not a change.
+        if self.instance is not None and value == self.instance.declared_attributes:
+            return value
+        errors = declared_attribute_errors(value)
+        if errors:
+            raise serializers.ValidationError(errors)
+        return value
 
     def to_internal_value(self, data):
         data_copy = data.copy() if hasattr(data, "copy") else dict(data)
@@ -467,6 +495,15 @@ SUBJECT_MISMATCH = (
 )
 
 
+class StrictCharField(serializers.CharField):
+    """CharField that rejects non-string JSON values instead of coercing them (123 -> "123")."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
 class EvidenceItemSerializer(serializers.ModelSerializer):
     """
     Serializer for Evidence Metadata records (EVD-01 to EVD-10).
@@ -487,6 +524,21 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
         required=False,
         help_text="ID of the supplier or product named by subject_type.",
     )
+    test_date = serializers.DateField(
+        required=False,
+        allow_null=True,
+        help_text="Laboratory report test date used for the 90-day validity window (APR-45, APR-48, NEW-40). Cannot be in the future.",
+    )
+    lot_number = StrictCharField(
+        max_length=100,
+        required=False,
+        allow_blank=True,
+        trim_whitespace=True,
+        help_text=(
+            "Tested lot or batch identifier (APR-45, NEW-40). It cannot be changed once a Reviewer "
+            "has confirmed a failure for that lot (APR-43)."
+        ),
+    )
 
     class Meta:
         model = EvidenceItem
@@ -502,6 +554,8 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
             "document_name",
             "issue_date",
             "expiry_date",
+            "test_date",
+            "lot_number",
             "presence_status",
             "review_status",
             "created_at",
@@ -514,6 +568,27 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    def validate_test_date(self, value):
+        if value is not None and value > timezone.localdate():
+            raise serializers.ValidationError(
+                "Laboratory test date cannot be in the future (APR-48)."
+            )
+        return value
+
+    def validate_lot_number(self, value):
+        # A confirmed failure applies to the lot it names. Changing that lot on the same record
+        # would silently drop the Reviewer's decision (APR-43, CFG-01).
+        if (
+            self.instance is not None
+            and value != self.instance.lot_number
+            and self.instance.confirmed_failures.exclude(lot_number="").exists()
+        ):
+            raise serializers.ValidationError(
+                "A Reviewer confirmed a failure for this lot, so it cannot be changed. Add the "
+                "other report as a new evidence record (APR-43)."
+            )
+        return value
 
     def to_internal_value(self, data):
         data_copy = data.copy() if hasattr(data, "copy") else dict(data)
@@ -592,15 +667,6 @@ class EvidenceItemSerializer(serializers.ModelSerializer):
             ret["entity_type"] = "product"
             ret["entity_id"] = str(instance.product_id)
         return ret
-
-
-class StrictCharField(serializers.CharField):
-    """CharField that rejects non-string JSON values instead of coercing them (123 -> "123")."""
-
-    def to_internal_value(self, data):
-        if not isinstance(data, str):
-            self.fail("invalid")
-        return super().to_internal_value(data)
 
 
 class EvidenceVerifySerializer(serializers.Serializer):
@@ -714,6 +780,16 @@ class EvidenceConfirmFailureSerializer(serializers.Serializer):
         trim_whitespace=True,
         help_text="Mandatory objective reason, at most 255 characters.",
     )
+    lot_number = StrictCharField(
+        max_length=100,
+        required=False,
+        allow_blank=True,
+        trim_whitespace=True,
+        help_text=(
+            "Optional tested lot identifier (NEW-39, NEW-40). The evidence item's lot_number is "
+            "always the one stored; if sent, it must match it. Record the lot on the evidence first."
+        ),
+    )
 
     def validate_criterion_id(self, value):
         if not CRITERION_ID_PATTERN.match(value):
@@ -784,6 +860,7 @@ class ConfirmedEvidenceFailureSerializer(serializers.ModelSerializer):
             "subject_id",
             "issue_date",
             "expiry_date",
+            "lot_number",
             "criterion_id",
             "reviewer",
             "reviewer_email",

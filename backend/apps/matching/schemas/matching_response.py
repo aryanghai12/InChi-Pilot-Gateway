@@ -13,7 +13,7 @@ which run_matching() records as a failed run (D-26).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.5.0 (docs/ai/MATCHING_CONTRACT.md).
+Status: Contract 0.6.0 (docs/ai/MATCHING_CONTRACT.md).
 """
 
 from __future__ import annotations
@@ -97,6 +97,7 @@ class MandatoryFindingPayload:
     criterion_key: str
     outcome: str
     detail: str
+    reason_code: str | None = None
 
     @classmethod
     def from_dict(cls, data: Any, where: str) -> MandatoryFindingPayload:
@@ -108,11 +109,17 @@ class MandatoryFindingPayload:
             raise InvalidMatchingPayloadError(
                 f"Unknown criterion outcome at '{where}'."
             )
+        reason_code = data.get("reason_code")
+        if reason_code is not None and not isinstance(reason_code, str):
+            raise InvalidMatchingPayloadError(
+                f"Engine response field '{where}.reason_code' must be a string or null."
+            )
         return cls(
             rule,
             _require(data, "criterion_key", str, where),
             outcome,
             str(data.get("detail", "")),
+            reason_code=reason_code or None,
         )
 
 
@@ -268,6 +275,7 @@ class MatchingResponsePayload:
     run_warnings: tuple[str, ...]
     metrics: dict[str, int]
     not_included: tuple[NotIncludedPayload, ...] = ()
+    dictionary_version: str = ""
 
     def count(self, eligibility_result: str) -> int:
         return sum(
@@ -311,6 +319,13 @@ class MatchingResponsePayload:
             raise InvalidMatchingPayloadError(
                 "Engine response field 'response.run_warnings' must list text only."
             )
+        dictionary_version = data.get("dictionary_version", "")
+        if dictionary_version is None:
+            dictionary_version = ""
+        if not isinstance(dictionary_version, str):
+            raise InvalidMatchingPayloadError(
+                "Engine response field 'response.dictionary_version' must be a string."
+            )
 
         return cls(
             contract_version=data["contract_version"],
@@ -324,6 +339,7 @@ class MatchingResponsePayload:
             run_warnings=tuple(run_warnings),
             metrics=dict(_require(data, "metrics", dict, "response")),
             not_included=not_included,
+            dictionary_version=dictionary_version,
         )
 
     def check_matches_request(self, request) -> None:

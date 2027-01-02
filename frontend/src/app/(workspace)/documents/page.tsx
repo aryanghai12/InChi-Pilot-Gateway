@@ -1,208 +1,194 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import styles from "./documents.module.css";
-import { apiFetch } from "@/lib/api/client";
-import { Supplier, PaginatedSupplierList, unwrapPaginated, ApiError } from "@/lib/api/types";
+import { fetchAllPages } from "@/lib/api/client";
+import { EvidenceItem, Product, Supplier } from "@/lib/api/types";
+import { AlertBanner } from "@/components/feedback/AlertBanner";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 import { StatusBadge } from "@/components/feedback/StatusBadge";
-import { Button } from "@/components/forms/Button";
 
-interface DocumentRecord {
-  id: string;
-  title: string;
-  supplier_name: string;
-  category: "Certificate of Origin" | "Quality & Standards" | "Customs & Trade License" | "Financial / Banking" | "Other";
-  reference_number?: string;
-  document_status: "On Record" | "Pending Review" | "Under Review";
-  updated_at: string;
-}
+const conditionLabel = (condition: string) => {
+  const text = condition.replace(/_/g, " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
 
+/** Lists the evidence records (metadata only, D-10). Records are added on the Suppliers screen. */
 export default function DocumentsPage() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("All");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [conditionFilter, setConditionFilter] = useState("All");
 
-  const { data: suppliers = [], isLoading } = useQuery<Supplier[]>({
-    queryKey: ["suppliers"],
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["evidenceRegister"],
     queryFn: async () => {
-      try {
-        const res = await apiFetch<Supplier[] | PaginatedSupplierList>("/api/v1/suppliers/");
-        return unwrapPaginated(res);
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) {
-          return [];
-        }
-        return [];
-      }
+      const [evidence, suppliers, products] = await Promise.all([
+        fetchAllPages<EvidenceItem>("/api/v1/evidence/"),
+        fetchAllPages<Supplier>("/api/v1/suppliers/"),
+        fetchAllPages<Product>("/api/v1/products/"),
+      ]);
+      const names = new Map<string, string>([
+        ...suppliers.map((s) => [s.id || "", s.legal_name] as [string, string]),
+        ...products.map((p) => [p.id, p.product_name] as [string, string]),
+      ]);
+      return evidence.map((item) => ({
+        ...item,
+        subjectName: names.get(item.subject_id || "") || item.subject_id || "—",
+      }));
     },
-    staleTime: 60 * 1000,
+    staleTime: 30 * 1000,
     retry: false,
   });
 
-  // Synthesize document records from supplier evidence references
-  const documents: DocumentRecord[] = useMemo(() => {
-    const list: DocumentRecord[] = [];
-    suppliers.forEach((s) => {
-      if (s.address_registration_reference) {
-        list.push({
-          id: `doc-${s.id || s.supplier_id}-reg`,
-          title: "Corporate Registration & Address Certificate",
-          supplier_name: s.legal_name,
-          category: "Customs & Trade License",
-          reference_number: s.address_registration_reference,
-          document_status: s.record_status === "Complete" ? "On Record" : "Pending Review",
-          updated_at: s.updated_at || new Date().toISOString(),
-        });
-      }
-    });
-    return list;
-  }, [suppliers]);
-
-  const filteredDocuments = useMemo(() => {
-    return documents.filter((doc) => {
-      const matchSearch =
-        doc.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        doc.supplier_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (doc.reference_number && doc.reference_number.toLowerCase().includes(searchTerm.toLowerCase()));
-
-      const matchCategory = categoryFilter === "All" || doc.category === categoryFilter;
-      const matchStatus = statusFilter === "All" || doc.document_status === statusFilter;
-
-      return matchSearch && matchCategory && matchStatus;
-    });
-  }, [documents, searchTerm, categoryFilter, statusFilter]);
-
-  const onRecordCount = documents.filter((d) => d.document_status === "On Record").length;
-  const pendingCount = documents.filter((d) => d.document_status === "Pending Review").length;
+  const records = useMemo(() => data ?? [], [data]);
+  const types = [...new Set(records.map((r) => r.document_type))].sort();
+  const conditions = [...new Set(records.map((r) => r.review_status))].sort();
+  const term = searchTerm.trim().toLowerCase();
+  const shown = records.filter(
+    (r) =>
+      (typeFilter === "All" || r.document_type === typeFilter) &&
+      (conditionFilter === "All" || r.review_status === conditionFilter) &&
+      [r.document_type, r.document_name, r.subjectName, r.evidence_reference, r.lot_number].some((text) =>
+        (text || "").toLowerCase().includes(term)
+      )
+  );
+  const count = (subject: string) => records.filter((r) => r.subject_type === subject).length;
+  const stat = (value: number) => (isLoading || isError ? "—" : value);
 
   return (
     <div className={styles.container}>
-      {/* Page Header */}
       <div className={styles.headerRow}>
         <div>
-          <h1 className={styles.title}>Document &amp; Evidence Vault</h1>
+          <h1 className={styles.title}>Evidence Records</h1>
           <p className={styles.subtitle}>
-            Centralized evidence repository for supplier certificates of origin, ISO standards, and trade documentation.
+            Every evidence record for suppliers and products. Only the details are stored, never the document itself. Add
+            a record on the Suppliers screen.
           </p>
         </div>
       </div>
 
-      {/* KPI Stats Grid */}
-      <section className={styles.statsGrid} aria-label="Document Statistics">
+      <section className={styles.statsGrid} aria-label="Evidence Statistics">
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Total Documents</span>
-          <span className={styles.statValue}>{documents.length}</span>
-          <span className={styles.statSubtext}>Across all registered suppliers</span>
+          <span className={styles.statLabel}>Evidence Records</span>
+          <span className={styles.statValue}>{stat(records.length)}</span>
+          <span className={styles.statSubtext}>Suppliers and products together</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Documents on Record</span>
-          <span className={styles.statValue}>{onRecordCount}</span>
-          <span className={styles.statSubtext}>Supporting trade evidence on record</span>
+          <span className={styles.statLabel}>For Suppliers</span>
+          <span className={styles.statValue}>{stat(count("supplier"))}</span>
+          <span className={styles.statSubtext}>Linked to a supplier</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Pending Review</span>
-          <span className={styles.statValue}>{pendingCount}</span>
-          <span className={styles.statSubtext}>In analyst review queue</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>Evidence Model</span>
-          <span className={styles.statValue}>Metadata Only</span>
-          <span className={styles.statSubtext}>Document references on record (D-10)</span>
+          <span className={styles.statLabel}>For Products</span>
+          <span className={styles.statValue}>{stat(count("product"))}</span>
+          <span className={styles.statSubtext}>Linked to one product</span>
         </div>
       </section>
 
-      {/* Filter / Search Bar */}
       <div className={styles.toolbarCard}>
         <div className={styles.searchContainer}>
-          <svg className={styles.searchIcon} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
           <input
             type="text"
+            aria-label="Search evidence records"
             className={styles.searchInput}
-            placeholder="Search by document title, supplier name, or reference..."
+            placeholder="Search by type, name, supplier, product, reference or lot"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-
         <div className={styles.filterGroup}>
           <select
+            aria-label="Filter by document type"
             className={styles.filterSelect}
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
           >
-            <option value="All">All Categories</option>
-            <option value="Certificate of Origin">Certificate of Origin (COO)</option>
-            <option value="Quality & Standards">Quality &amp; Standards (ISO)</option>
-            <option value="Customs & Trade License">Customs &amp; Trade License</option>
-            <option value="Financial / Banking">Financial / Banking</option>
+            <option value="All">All document types</option>
+            {types.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
           </select>
-
           <select
+            aria-label="Filter by evidence condition"
             className={styles.filterSelect}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            value={conditionFilter}
+            onChange={(e) => setConditionFilter(e.target.value)}
           >
-            <option value="All">All Statuses</option>
-            <option value="On Record">On Record</option>
-            <option value="Pending Review">Pending Review</option>
+            <option value="All">All conditions</option>
+            {conditions.map((condition) => (
+              <option key={condition} value={condition}>
+                {conditionLabel(condition)}
+              </option>
+            ))}
           </select>
         </div>
       </div>
 
-      {/* Main Documents Table or Empty State */}
       <div className={styles.mainCard}>
         {isLoading ? (
           <div style={{ padding: "3rem", display: "flex", justifyContent: "center" }}>
-            <LoadingSpinner label="Loading compliance documents..." />
+            <LoadingSpinner label="Loading evidence records..." />
           </div>
-        ) : filteredDocuments.length === 0 ? (
+        ) : isError ? (
+          <div style={{ padding: "1.5rem" }}>
+            <AlertBanner
+              type="error"
+              title="Evidence Records Could Not Be Loaded"
+              message="The server did not answer. Reload the page to try again."
+            />
+          </div>
+        ) : shown.length === 0 ? (
           <EmptyState
-            title="No Documents Found"
-            guidance="Certificates of Origin, factory licenses, ISO certifications, and bank verification documents attached to suppliers will appear here."
+            title={records.length === 0 ? "No Evidence Records Yet" : "No Records Match Your Filters"}
+            guidance={
+              records.length === 0
+                ? "Open a supplier on the Suppliers screen and choose Evidence to add the first record."
+                : "Clear the search or choose another type or condition."
+            }
           />
         ) : (
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th className={styles.th}>Document Title</th>
-                <th className={styles.th}>Supplier</th>
-                <th className={styles.th}>Category</th>
-                <th className={styles.th}>Reference Number</th>
-                <th className={styles.th}>Status</th>
-                <th className={styles.th} style={{ textAlign: "right" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredDocuments.map((doc) => (
-                <tr key={doc.id}>
-                  <td className={styles.td}>
-                    <strong>{doc.title}</strong>
-                  </td>
-                  <td className={styles.td}>{doc.supplier_name}</td>
-                  <td className={styles.td}>{doc.category}</td>
-                  <td className={styles.td} style={{ fontFamily: "var(--font-family-mono)", fontSize: "0.8125rem" }}>
-                    {doc.reference_number || "—"}
-                  </td>
-                  <td className={styles.td}>
-                    <StatusBadge
-                      status={doc.document_status}
-                      variant={doc.document_status === "On Record" ? "info" : "warning"}
-                    />
-                  </td>
-                  <td className={styles.td} style={{ textAlign: "right" }}>
-                    <Button variant="secondary" onClick={() => alert(`Document metadata: ${doc.reference_number}`)}>
-                      View Details
-                    </Button>
-                  </td>
+          <div style={{ overflowX: "auto" }}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  {["Document", "Supplier or Product", "Reference", "Valid Until", "Test Date", "Lot", "Condition"].map(
+                    (heading) => (
+                      <th key={heading} className={styles.th}>
+                        {heading}
+                      </th>
+                    )
+                  )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.id}>
+                    <td className={styles.td}>
+                      <strong>{r.document_type}</strong>
+                      {r.document_name && <div>{r.document_name}</div>}
+                    </td>
+                    <td className={styles.td}>
+                      {r.subjectName}
+                      <div style={{ color: "var(--color-text-muted)", fontSize: "0.75rem" }}>
+                        {r.subject_type === "product" ? "Product" : "Supplier"}
+                      </div>
+                    </td>
+                    <td className={styles.td}>{r.evidence_reference || "—"}</td>
+                    <td className={styles.td}>{r.expiry_date || "—"}</td>
+                    <td className={styles.td}>{r.test_date || "—"}</td>
+                    <td className={styles.td}>{r.lot_number || "—"}</td>
+                    <td className={styles.td}>
+                      <StatusBadge status={conditionLabel(r.review_status)} variant="info" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

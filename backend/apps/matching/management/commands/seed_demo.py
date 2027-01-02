@@ -5,7 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.models import Role, User
@@ -35,9 +35,11 @@ from apps.registry.models import (
     Product,
     ProductStatus,
     ProductTypeCode,
+    ProductVersion,
     Supplier,
     SupplierStatus,
     SupplierType,
+    SupplierVersion,
 )
 
 SYNTHETIC_ENGINE = "issue_029_synthetic_fixture"
@@ -182,12 +184,26 @@ MATCH_RESULT_FIELDS = (
 )
 
 
-def _result(product, assessment, eligibility, finding_outcome, rule, detail):
+def _result(
+    product,
+    assessment,
+    eligibility,
+    finding_outcome,
+    rule,
+    detail,
+    *,
+    supplier_version=None,
+    product_version=None,
+):
     return MatchResultRecord(
         candidate_id=str(product.id),
         supplier_id=str(product.supplier_id),
-        supplier_version=product.supplier.version,
-        product_version=product.version,
+        supplier_version=(
+            product.supplier.version if supplier_version is None else supplier_version
+        ),
+        product_version=(
+            product.version if product_version is None else product_version
+        ),
         assessment_id=str(assessment.id),
         assessment_version=assessment.version,
         readiness_outcome=assessment.readiness_outcome,
@@ -280,10 +296,10 @@ class Command(BaseCommand):
                     "country_of_registration": "IN",
                     "supplier_type": SupplierType.MANUFACTURER,
                     "record_status": SupplierStatus.COMPLETE,
-                    "version": 1,
                     "created_by": analyst,
                 },
             )
+            self._record_model_version(supplier, SupplierVersion)
             suppliers[supplier_id] = supplier
         return suppliers
 
@@ -313,10 +329,10 @@ class Command(BaseCommand):
                     "capacity_period": CapacityPeriod.MONTH,
                     "lead_time_value": 15,
                     "lead_time_unit": "DAYS",
-                    "version": 1,
                     "created_by": analyst,
                 },
             )
+            self._record_model_version(product, ProductVersion)
             products[str(product.id)] = product
         return products
 
@@ -359,6 +375,13 @@ class Command(BaseCommand):
             raise CommandError(
                 "The legacy Phase 2 demo fixture contains unexpected data; inspect it "
                 "before reseeding."
+            )
+
+        if product.versions.exists():
+            raise CommandError(
+                "The legacy Phase 2 demo product has stored versions and cannot be deleted "
+                "because version history is append-only (NEW-50, APR-46). "
+                "Reset the demo database before reseeding."
             )
 
         assessment.delete()
@@ -528,19 +551,23 @@ class Command(BaseCommand):
             requirements[str(requirement.id)] = requirement
         return requirements
 
-    def _record_version(self, requirement):
-        """Version history is append-only: restoring a changed demo requirement adds a version."""
-        requirement.refresh_from_db()
-        latest = requirement.versions.order_by("-version").first()
+    def _record_model_version(self, record, version_model):
+        """Version history is append-only: restoring a changed demo record adds a version."""
+        record.refresh_from_db()
+        latest = record.versions.order_by("-version").first()
         if latest is not None:
             if (latest.version, latest.content) == (
-                requirement.version,
-                requirement.content(),
+                record.version,
+                record.content(),
             ):
                 return
-            requirement.version = max(latest.version, requirement.version) + 1
-            requirement.save(update_fields=["version", "updated_at"])
-        BuyerRequirementVersion.record(requirement)
+            record.version = max(latest.version, record.version) + 1
+            record.save(update_fields=["version", "updated_at"])
+        version_model.record(record)
+
+    def _record_version(self, requirement):
+        """Version history is append-only: restoring a changed demo requirement adds a version."""
+        self._record_model_version(requirement, BuyerRequirementVersion)
 
     def _seed_runs(self, requirements, products, assessments, actor):
         run_specs = (
@@ -615,6 +642,21 @@ class Command(BaseCommand):
             product = products[spec["product"]]
             assessment = assessments[spec["product"]]
             existing = MatchRun.objects.filter(pk=run_id).first()
+            existing_result = (
+                existing.results.filter(candidate_id=spec["product"]).first()
+                if existing
+                else None
+            )
+            supplier_version = (
+                existing_result.supplier_version
+                if existing_result and existing_result.supplier_version is not None
+                else product.supplier.version
+            )
+            product_version = (
+                existing_result.product_version
+                if existing_result and existing_result.product_version is not None
+                else product.version
+            )
             result = _result(
                 product,
                 assessment,
@@ -622,14 +664,16 @@ class Command(BaseCommand):
                 spec["finding"],
                 spec["rule"],
                 spec["detail"],
+                supplier_version=supplier_version,
+                product_version=product_version,
             )
             included_ids = [spec["product"]]
             input_versions = tuple(
                 {
                     "candidate_id": product_id,
                     "supplier_id": str(products[product_id].supplier_id),
-                    "supplier_version": products[product_id].supplier.version,
-                    "product_version": products[product_id].version,
+                    "supplier_version": supplier_version,
+                    "product_version": product_version,
                     "assessment_id": str(assessments[product_id].id),
                     "assessment_version": assessments[product_id].version,
                 }
@@ -750,15 +794,16 @@ class Command(BaseCommand):
             expected_results,
             stored_results,
         ):
-            existing.candidates_submitted = record.candidates_submitted
-            existing.input_versions = list(record.input_versions)
-            existing.excluded_candidates = list(record.excluded_candidates)
-            existing.save(
-                update_fields=[
-                    "candidates_submitted",
-                    "input_versions",
-                    "excluded_candidates",
-                ]
+            if connection.vendor == "postgresql":
+                raise CommandError(
+                    f"Demo match run {run_id} is a legacy Phase-2 fixture and cannot be "
+                    "updated in place because matching_matchrun is immutable (NEW-50, APR-46). "
+                    "Reset the demo database before reseeding."
+                )
+            MatchRun.objects.filter(pk=existing.pk).update(
+                candidates_submitted=record.candidates_submitted,
+                input_versions=list(record.input_versions),
+                excluded_candidates=list(record.excluded_candidates),
             )
             return existing, False
 
@@ -787,6 +832,12 @@ class Command(BaseCommand):
         ]
         if stored_results != [{**expected, "mandatory_findings": old_findings}]:
             return False
+        if connection.vendor == "postgresql":
+            raise CommandError(
+                f"Demo match run {run_id} uses the old product-type rule code and cannot be "
+                "updated in place because matching_matchresult is immutable (NEW-50, APR-46). "
+                "Reset the demo database before reseeding."
+            )
         existing.results.update(mandatory_findings=expected["mandatory_findings"])
         return True
 
