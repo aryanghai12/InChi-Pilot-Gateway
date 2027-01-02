@@ -63,24 +63,29 @@ export default function ReportsPage() {
   const exportScopeLabel = isAdmin ? "Full System Audit CSV" : "Business Record Activity CSV";
 
   const handleExportCSV = () => {
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      ["Timestamp,Event Type,Actor,Description"].join(",") +
-      "\n" +
-      auditEvents
-        .map(
-          (e) =>
-            `"${e.timestamp || ""}","${e.event_type || e.action || ""}","${e.user_email || e.actor_email || ""}","${(e.summary || e.reason || "").replace(/"/g, '""')}"`
-        )
-        .join("\n");
+    // A leading = + - or @ would run as a formula when the file is opened in a spreadsheet.
+    const cell = (value: string) => `"${value.replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const rows = auditEvents.map((e) =>
+      [
+        e.timestamp || "",
+        e.event_type || e.action || "",
+        e.user_email || e.actor_email || "",
+        e.summary || e.reason || "",
+      ]
+        .map(cell)
+        .join(",")
+    );
+    const csv = ["Timestamp,Event Type,Actor,Description", ...rows].join("\n");
 
-    const encodedUri = encodeURI(csvContent);
+    // A Blob, because a data: address cuts the file at the first "#".
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `inchi_activity_report_${period}_page1.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (

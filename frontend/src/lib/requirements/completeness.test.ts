@@ -159,7 +159,7 @@ describe("M5 Buyer Requirement Completeness Gate (BUY-032 / M5-AC2)", () => {
   it("enforces M5-AC1/BUY-022: blocks matching readiness if zero mandatory eligibility rules exist", () => {
     const result = evaluateRequirementCompleteness(validData, 0); // 0 mandatory rules
     expect(result.isReady).toBe(false);
-    expect(result.blockingReasons.some((r) => r.includes("mandatory eligibility condition is required"))).toBe(true);
+    expect(result.blockingReasons.some((r) => r.includes("BUY-022"))).toBe(true);
   });
 
   describe("validatePriceBounds", () => {

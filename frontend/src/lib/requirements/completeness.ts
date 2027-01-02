@@ -85,7 +85,8 @@ export function buildRequiredEvidenceItem(
   document_name: string,
   is_mandatory: boolean,
   verification: EvidenceVerificationChoice,
-  declarationPermitted: EvidenceDeclarationChoice
+  declarationPermitted: EvidenceDeclarationChoice,
+  lotNumber = ""
 ): RequiredEvidenceItem {
   const item: RequiredEvidenceItem = { id, document_name, is_mandatory };
   if (verification === "presence" || verification === "source_check") {
@@ -94,6 +95,7 @@ export function buildRequiredEvidenceItem(
   if (declarationPermitted === "true" || declarationPermitted === "false") {
     item.declaration_permitted = declarationPermitted === "true";
   }
+  if (lotNumber.trim()) item.lot_number = lotNumber.trim();
   return item;
 }
 
@@ -197,7 +199,7 @@ export function evaluateRequirementCompleteness(
   if (mandatoryCriteriaCount > 0) {
     passed++;
   } else {
-    blockingReasons.push("At least one mandatory eligibility condition is required for automated candidate filtering (BUY-022).");
+    blockingReasons.push("Add at least one mandatory condition or one mandatory evidence item (BUY-022).");
   }
 
   const isReady = blockingReasons.length === 0;

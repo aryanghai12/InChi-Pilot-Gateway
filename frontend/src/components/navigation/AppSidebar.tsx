@@ -120,7 +120,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/documents",
-    label: "Documents",
+    label: "Evidence",
     allowedRoles: ["platform_admin", "commercial_analyst", "reviewer"],
     icon: (
       <svg className={styles.navIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -21,9 +21,6 @@ import {
   CurrentUser,
   TranslationStatus,
   ApiError,
-  unwrapPaginated,
-  PaginatedProductList,
-  PaginatedEvidenceItemList,
 } from "@/lib/api/types";
 import { Button } from "@/components/forms/Button";
 import { FormField } from "@/components/forms/FormField";
@@ -41,6 +38,40 @@ import {
   MVP_PRODUCT_TYPES,
   formatCategoryLabel,
 } from "@/lib/requirements/completeness";
+import { EVIDENCE_TYPE_OPTIONS } from "@/lib/requirements/evidenceTypes";
+import { useDictionaryAttributes } from "@/lib/requirements/dictionary";
+import {
+  SUPPLIER_TYPE_OPTIONS,
+  forUpdate,
+  supplierFromApi,
+  supplierTypeLabel,
+  withStoredOption,
+} from "@/lib/api/display";
+import {
+  EMPTY_PRODUCT_TERMS,
+  ProductTerms,
+  ProductTermsFields,
+  productTermsPayload,
+} from "@/components/records/ProductTermsFields";
+
+const EMPTY_EVIDENCE = {
+  subject: "supplier", // "supplier" or a product ID
+  document_type: EVIDENCE_TYPE_OPTIONS[0].value as string,
+  document_name: "",
+  evidence_reference: "",
+  issue_date: "",
+  expiry_date: "",
+  test_date: "",
+  lot_number: "",
+};
+
+const COUNTRY_OPTIONS = [
+  { value: "IN", label: "India (IN)" },
+  { value: "CN", label: "China (CN)" },
+  { value: "SG", label: "Singapore (SG)" },
+  { value: "VN", label: "Vietnam (VN)" },
+  { value: "MY", label: "Malaysia (MY)" },
+];
 
 export default function SuppliersPage() {
   const queryClient = useQueryClient();
@@ -102,6 +133,10 @@ export default function SuppliersPage() {
   });
 
   const canConfirmFailure = currentUser?.role === "reviewer";
+  const canEdit = currentUser?.role === "commercial_analyst";
+  const dictionaryAttributes = useDictionaryAttributes();
+  const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [productTerms, setProductTerms] = useState<ProductTerms>(EMPTY_PRODUCT_TERMS);
   const canRecordEvidenceCondition =
     currentUser?.role === "commercial_analyst" || currentUser?.role === "platform_admin";
 
@@ -118,19 +153,10 @@ export default function SuppliersPage() {
   const {
     data: suppliers = [],
     isLoading: isLoadingSuppliers,
+    isError: isSuppliersError,
   } = useQuery<Supplier[]>({
-    queryKey: ["suppliers"],
-    queryFn: async () => {
-      try {
-        const items = await fetchAllPages<Supplier>("/api/v1/suppliers/");
-        return items.map((s) => ({
-          ...s,
-          supplier_id: s.id || s.supplier_id || "",
-        }));
-      } catch {
-        return [];
-      }
-    },
+    queryKey: ["supplierRegistry"],
+    queryFn: async () => (await fetchAllPages<Supplier>("/api/v1/suppliers/")).map(supplierFromApi),
     staleTime: 30 * 1000,
     retry: false,
   });
@@ -146,8 +172,9 @@ export default function SuppliersPage() {
     queryFn: async () => {
       if (!selectedSupplierId) return [];
       try {
-        const res = await apiFetch<Product[] | PaginatedProductList>(`/api/v1/products/?supplier_id=${encodeURIComponent(selectedSupplierId)}`);
-        return unwrapPaginated(res).map((p) => ({
+        return (
+          await fetchAllPages<Product>(`/api/v1/products/?supplier_id=${encodeURIComponent(selectedSupplierId)}`)
+        ).map((p) => ({
           ...p,
           product_id: p.id || p.product_id || "",
           supplier_id: p.supplier || p.supplier_id || "",
@@ -181,8 +208,7 @@ export default function SuppliersPage() {
       if (!selectedSupplierId) return [];
       const fetchEvidenceList = async (url: string): Promise<EvidenceMetadata[]> => {
         try {
-          const res = await apiFetch<EvidenceMetadata[] | PaginatedEvidenceItemList>(url);
-          return unwrapPaginated(res).map((e) => ({
+          return (await fetchAllPages<EvidenceMetadata>(url)).map((e) => ({
             ...e,
             evidence_id: e.id || e.evidence_id || "",
           }));
@@ -219,7 +245,7 @@ export default function SuppliersPage() {
   const [formData, setFormData] = useState({
     legal_name: "",
     country_of_registration: "IN",
-    supplier_type: "Manufacturer" as SupplierType,
+    supplier_type: "manufacturer" as SupplierType,
     contact_name: "",
     email: "",
     phone: "",
@@ -234,7 +260,7 @@ export default function SuppliersPage() {
     setFormData({
       legal_name: "",
       country_of_registration: "IN",
-      supplier_type: "Manufacturer",
+      supplier_type: "manufacturer",
       contact_name: "",
       email: "",
       phone: "",
@@ -243,6 +269,25 @@ export default function SuppliersPage() {
       capability_attributes: "",
     });
     setFormErrors({});
+    setEditingSupplier(null);
+  };
+
+  const handleEditSupplier = (supplier: Supplier) => {
+    setFormErrors({});
+    setEditingSupplier(supplier);
+    setFormData({
+      legal_name: supplier.legal_name || "",
+      country_of_registration: supplier.country_of_registration || "IN",
+      supplier_type: supplier.supplier_type || "manufacturer",
+      contact_name: supplier.contact_details?.contact_name || "",
+      email: supplier.contact_details?.email || "",
+      phone: supplier.contact_details?.phone || "",
+      address_registration_reference: supplier.address_registration_reference || "",
+      industry_description: supplier.industry_description || "",
+      capability_attributes: "",
+    });
+    setSelectedSupplierId(null);
+    setIsCreateOpen(true);
   };
 
   // ==========================================================================
@@ -259,13 +304,6 @@ export default function SuppliersPage() {
     minimum_order_unit: "METRIC_TONNE",
     indicative_price_min: "",
     indicative_price_max: "",
-    currency: "USD",
-    price_basis: "FOB",
-    capacity_quantity: "",
-    capacity_unit: "METRIC_TONNE",
-    capacity_period: "per month",
-    lead_time_value: "",
-    lead_time_unit: "DAYS",
     product_name_zh: "",
     short_description_zh: "",
   });
@@ -275,24 +313,24 @@ export default function SuppliersPage() {
   // ==========================================================================
   // Evidence Form State (EVD)
   // ==========================================================================
-  const [evidenceFormData, setEvidenceFormData] = useState({
-    document_type: "Export License",
-    document_name: "",
-    evidence_reference: "",
-    issue_date: "",
-    expiry_date: "",
-  });
+  const [evidenceFormData, setEvidenceFormData] = useState(EMPTY_EVIDENCE);
 
   // ==========================================================================
   // Mutations
   // ==========================================================================
   const createSupplierMutation = useMutation({
     mutationFn: (payload: Partial<Supplier>) =>
-      apiFetch<Supplier>("/api/v1/suppliers/", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
+      editingSupplier
+        ? apiFetch<Supplier>(`/api/v1/suppliers/${encodeURIComponent(editingSupplier.supplier_id)}/`, {
+            method: "PATCH",
+            body: JSON.stringify({ ...forUpdate(payload), version: editingSupplier.version }),
+          })
+        : apiFetch<Supplier>("/api/v1/suppliers/", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          }),
     onSuccess: (newSupplier) => {
+      queryClient.invalidateQueries({ queryKey: ["supplierRegistry"] });
       queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       setIsCreateOpen(false);
       handleResetForm();
@@ -346,6 +384,7 @@ export default function SuppliersPage() {
       });
     },
     onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ["supplierRegistry"] });
       queryClient.invalidateQueries({ queryKey: ["suppliers"] });
       setNotification({
         type: "success",
@@ -383,16 +422,10 @@ export default function SuppliersPage() {
         minimum_order_unit: "METRIC_TONNE",
         indicative_price_min: "",
         indicative_price_max: "",
-        currency: "USD",
-        price_basis: "FOB",
-        capacity_quantity: "",
-        capacity_unit: "METRIC_TONNE",
-        capacity_period: "per month",
-        lead_time_value: "",
-        lead_time_unit: "DAYS",
         product_name_zh: "",
         short_description_zh: "",
       });
+      setProductTerms(EMPTY_PRODUCT_TERMS);
       setNotification({
         type: "success",
         title: "Product Added",
@@ -426,13 +459,7 @@ export default function SuppliersPage() {
     onSuccess: (newEvd) => {
       queryClient.invalidateQueries({ queryKey: ["evidence", selectedSupplierId] });
       setIsAddEvidenceOpen(false);
-      setEvidenceFormData({
-        document_type: "Export License",
-        document_name: "",
-        evidence_reference: "",
-        issue_date: "",
-        expiry_date: "",
-      });
+      setEvidenceFormData(EMPTY_EVIDENCE);
       setNotification({
         type: "success",
         title: "Evidence Reference Recorded",
@@ -443,7 +470,10 @@ export default function SuppliersPage() {
       setNotification({
         type: "error",
         title: "Evidence Save Failed",
-        message: err instanceof ApiError ? err.message : "Could not record evidence reference.",
+        message:
+          err instanceof ApiError
+            ? Object.values(err.fieldErrors || {}).flat().join(" ") || err.message
+            : "Could not record evidence reference.",
       });
     },
   });
@@ -472,11 +502,6 @@ export default function SuppliersPage() {
       return;
     }
 
-    const typeMapping: Record<string, SupplierType> = {
-      Manufacturer: "manufacturer",
-      Trader: "trader",
-      "Merchant Exporter": "merchant_exporter",
-    };
     const statusMapping: Record<string, SupplierStatus> = {
       Draft: "draft",
       Complete: "complete",
@@ -486,20 +511,14 @@ export default function SuppliersPage() {
     createSupplierMutation.mutate({
       legal_name: formData.legal_name.trim(),
       country_of_registration: formData.country_of_registration,
-      supplier_type: typeMapping[formData.supplier_type] || (formData.supplier_type ? formData.supplier_type.toLowerCase() : "manufacturer"),
+      supplier_type: formData.supplier_type,
       address: formData.address_registration_reference.trim() || undefined,
-      address_registration_reference: formData.address_registration_reference.trim() || undefined,
       contact_name: formData.contact_name.trim() || undefined,
       contact_email: formData.email.trim() || undefined,
       contact_phone: formData.phone.trim() || undefined,
-      contact_details: {
-        contact_name: formData.contact_name.trim() || undefined,
-        email: formData.email.trim() || undefined,
-        phone: formData.phone.trim() || undefined,
-      },
       industry_description: formData.industry_description.trim() || undefined,
-      capability_attributes: formData.capability_attributes.trim() || undefined,
-      record_status: statusMapping[targetStatus] || targetStatus.toLowerCase(),
+      // An edit keeps the status; it changes only through Complete, Archive and Restore.
+      ...(editingSupplier ? {} : { record_status: statusMapping[targetStatus] }),
     });
   };
 
@@ -558,6 +577,12 @@ export default function SuppliersPage() {
       return;
     }
 
+    const termsResult = productTermsPayload(productTerms, dictionaryAttributes);
+    if (termsResult.errors.length > 0) {
+      setProductFormErrors({ declared_attributes: termsResult.errors });
+      return;
+    }
+
     const hasMandarin = Boolean(
       productFormData.product_name_zh.trim() || productFormData.short_description_zh.trim()
     );
@@ -580,13 +605,7 @@ export default function SuppliersPage() {
       price_max: productFormData.indicative_price_max ? String(productFormData.indicative_price_max) : null,
       indicative_price_min: productFormData.indicative_price_min ? Number(productFormData.indicative_price_min) : undefined,
       indicative_price_max: productFormData.indicative_price_max ? Number(productFormData.indicative_price_max) : undefined,
-      currency: productFormData.currency || "USD",
-      price_basis: productFormData.price_basis || "FOB",
-      capacity_quantity: productFormData.capacity_quantity ? String(productFormData.capacity_quantity) : null,
-      capacity_unit: (productFormData.capacity_unit || "METRIC_TONNE").toUpperCase(),
-      capacity_period: "MONTH",
-      lead_time_value: productFormData.lead_time_value ? Number(productFormData.lead_time_value) : null,
-      lead_time_unit: "DAYS",
+      ...termsResult.payload,
       product_name_zh: productFormData.product_name_zh.trim() || undefined,
       short_description_zh: productFormData.short_description_zh.trim() || undefined,
       translation_status: translationStatus as TranslationStatus,
@@ -598,13 +617,15 @@ export default function SuppliersPage() {
     if (!selectedSupplierId || !evidenceFormData.evidence_reference.trim()) return;
 
     createEvidenceMutation.mutate({
-      subject_type: "supplier",
-      subject_id: selectedSupplierId,
+      subject_type: evidenceFormData.subject === "supplier" ? "supplier" : "product",
+      subject_id: evidenceFormData.subject === "supplier" ? selectedSupplierId : evidenceFormData.subject,
       document_type: evidenceFormData.document_type,
       document_name: evidenceFormData.document_name.trim() || evidenceFormData.evidence_reference.trim(),
       evidence_reference: evidenceFormData.evidence_reference.trim(),
       issue_date: evidenceFormData.issue_date || null,
       expiry_date: evidenceFormData.expiry_date || null,
+      test_date: evidenceFormData.test_date || null,
+      lot_number: evidenceFormData.lot_number.trim(),
       presence_status: "Provided",
       review_status: "Pending Review",
     });
@@ -773,7 +794,7 @@ export default function SuppliersPage() {
       s.record_status.toLowerCase() === statusFilter.toLowerCase();
     const matchesType =
       typeFilter === "All" ||
-      s.supplier_type.toLowerCase() === typeFilter.toLowerCase();
+      supplierTypeLabel(s.supplier_type) === supplierTypeLabel(typeFilter);
     return matchesSearch && matchesStatus && matchesType;
   });
 
@@ -849,11 +870,11 @@ export default function SuppliersPage() {
             aria-label="Filter by supplier type"
           >
             <option value="All">All Types</option>
-            <option value="Manufacturer">Manufacturer</option>
-            <option value="Trader">Trader</option>
-            <option value="Distributor">Distributor</option>
-            <option value="Service Provider">Service Provider</option>
-            <option value="Other">Other</option>
+            {SUPPLIER_TYPE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </Select>
         </div>
       </div>
@@ -871,6 +892,14 @@ export default function SuppliersPage() {
         {isLoadingSuppliers ? (
           <div style={{ padding: "3rem" }}>
             <LoadingSpinner label="Loading supplier registry from database..." />
+          </div>
+        ) : isSuppliersError ? (
+          <div style={{ padding: "1.5rem" }}>
+            <AlertBanner
+              type="error"
+              title="Suppliers Could Not Be Loaded"
+              message="The registry did not answer. Reload the page to try again."
+            />
           </div>
         ) : filteredSuppliers.length === 0 ? (
           <EmptyState
@@ -928,7 +957,7 @@ export default function SuppliersPage() {
                       </div>
                     </td>
                     <td style={{ padding: "0.9rem 1rem", fontSize: "0.875rem", color: "var(--color-text-main)" }}>
-                      {supplier.supplier_type}
+                      {supplierTypeLabel(supplier.supplier_type)}
                     </td>
                     <td style={{ padding: "0.9rem 1rem", fontSize: "0.875rem" }}>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontWeight: 500 }}>
@@ -953,7 +982,12 @@ export default function SuppliersPage() {
                         >
                           Manage
                         </button>
-                        {supplier.record_status === "Draft" && (
+                        {canEdit && supplier.record_status !== "Archived" && (
+                          <button type="button" className={styles.actionLink} onClick={() => handleEditSupplier(supplier)}>
+                            Edit
+                          </button>
+                        )}
+                        {canEdit && supplier.record_status === "Draft" && (
                           <button
                             type="button"
                             className={styles.actionLink}
@@ -962,7 +996,7 @@ export default function SuppliersPage() {
                             Complete
                           </button>
                         )}
-                        {supplier.record_status === "Complete" && (
+                        {canEdit && supplier.record_status === "Complete" && (
                           <button
                             type="button"
                             className={`${styles.actionLink} ${styles.actionLinkDanger}`}
@@ -971,7 +1005,7 @@ export default function SuppliersPage() {
                             Archive
                           </button>
                         )}
-                        {supplier.record_status === "Archived" && (
+                        {canEdit && supplier.record_status === "Archived" && (
                           <button
                             type="button"
                             className={styles.actionLink}
@@ -997,7 +1031,7 @@ export default function SuppliersPage() {
         <div className={styles.modalBackdrop} role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
           <div className={styles.modalCard}>
             <div className={styles.modalHeader}>
-              <h2 id="create-modal-title" className={styles.modalTitle}>New Supplier Record</h2>
+              <h2 id="create-modal-title" className={styles.modalTitle}>{editingSupplier ? "Edit Supplier Record" : "New Supplier Record"}</h2>
               <button
                 type="button"
                 className={styles.modalCloseBtn}
@@ -1042,12 +1076,11 @@ export default function SuppliersPage() {
                     value={formData.country_of_registration}
                     onChange={(e) => setFormData({ ...formData, country_of_registration: e.target.value })}
                   >
-                    <option value="IN">India (IN)</option>
-                    <option value="CN">China (CN)</option>
-                    <option value="SG">Singapore (SG)</option>
-                    <option value="VN">Vietnam (VN)</option>
-                    <option value="MY">Malaysia (MY)</option>
-                    <option value="OTHER">Other Country</option>
+                    {withStoredOption(COUNTRY_OPTIONS, formData.country_of_registration).map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </Select>
                 </FormField>
 
@@ -1061,11 +1094,11 @@ export default function SuppliersPage() {
                     value={formData.supplier_type}
                     onChange={(e) => setFormData({ ...formData, supplier_type: e.target.value as SupplierType })}
                   >
-                    <option value="Manufacturer">Manufacturer</option>
-                    <option value="Trader">Trader</option>
-                    <option value="Distributor">Distributor</option>
-                    <option value="Service Provider">Service Provider</option>
-                    <option value="Other">Other</option>
+                    {SUPPLIER_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </Select>
                 </FormField>
               </div>
@@ -1133,20 +1166,32 @@ export default function SuppliersPage() {
               >
                 Cancel
               </Button>
-              <Button
-                variant="secondary"
-                isLoading={createSupplierMutation.isPending}
-                onClick={() => handleSaveSupplier("Draft")}
-              >
-                Save as Draft
-              </Button>
-              <Button
-                variant="primary"
-                isLoading={createSupplierMutation.isPending}
-                onClick={() => handleSaveSupplier("Complete")}
-              >
-                Validate & Save as Complete
-              </Button>
+              {editingSupplier ? (
+                <Button
+                  variant="primary"
+                  isLoading={createSupplierMutation.isPending}
+                  onClick={() => handleSaveSupplier(editingSupplier.record_status)}
+                >
+                  Save Changes
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="secondary"
+                    isLoading={createSupplierMutation.isPending}
+                    onClick={() => handleSaveSupplier("Draft")}
+                  >
+                    Save as Draft
+                  </Button>
+                  <Button
+                    variant="primary"
+                    isLoading={createSupplierMutation.isPending}
+                    onClick={() => handleSaveSupplier("Complete")}
+                  >
+                    Validate & Save as Complete
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -1214,7 +1259,7 @@ export default function SuppliersPage() {
                       <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
                         Supplier Type
                       </span>
-                      <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>{selectedSupplier.supplier_type}</div>
+                      <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>{supplierTypeLabel(selectedSupplier.supplier_type)}</div>
                     </div>
                     <div>
                       <span style={{ fontSize: "0.6875rem", textTransform: "uppercase", color: "var(--color-text-muted)", fontWeight: 700 }}>
@@ -1404,7 +1449,14 @@ export default function SuppliersPage() {
                             <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
                               {evd.document_name}
                             </span>
-                            <span className={styles.evidenceRef}>Ref: {evd.evidence_reference}</span>
+                            <span className={styles.evidenceRef}>
+                              Ref: {evd.evidence_reference} ·{" "}
+                              {evd.subject_type === "product"
+                                ? `Product: ${products.find((p) => p.product_id === evd.subject_id)?.product_name || evd.subject_id}`
+                                : "Supplier"}
+                              {evd.test_date ? ` · Tested: ${evd.test_date}` : ""}
+                              {evd.lot_number ? ` · Lot: ${evd.lot_number}` : ""}
+                            </span>
                           </div>
                           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                             {evd.expiry_date && (
@@ -1452,7 +1504,7 @@ export default function SuppliersPage() {
 
             <div className={styles.modalFooter}>
               <div style={{ marginRight: "auto", display: "flex", gap: "0.5rem" }}>
-                {selectedSupplier.record_status === "Draft" && (
+                {canEdit && selectedSupplier.record_status === "Draft" && (
                   <Button
                     variant="primary"
                     isLoading={updateSupplierMutation.isPending}
@@ -1461,7 +1513,7 @@ export default function SuppliersPage() {
                     Mark as Complete
                   </Button>
                 )}
-                {selectedSupplier.record_status === "Complete" && (
+                {canEdit && selectedSupplier.record_status === "Complete" && (
                   <Button
                     variant="danger"
                     isLoading={updateSupplierMutation.isPending}
@@ -1470,7 +1522,7 @@ export default function SuppliersPage() {
                     Archive Supplier
                   </Button>
                 )}
-                {selectedSupplier.record_status === "Archived" && (
+                {canEdit && selectedSupplier.record_status === "Archived" && (
                   <Button
                     variant="secondary"
                     isLoading={updateSupplierMutation.isPending}
@@ -1614,7 +1666,7 @@ export default function SuppliersPage() {
                   </FormField>
                 </div>
 
-                <div className={styles.formRow4}>
+                <div className={styles.formRow2}>
                   <FormField label="Min Price" htmlFor="p_pmin" errors={productFormErrors.price_min || productFormErrors.indicative_price_min}>
                     <Input
                       id="p_pmin"
@@ -1637,52 +1689,15 @@ export default function SuppliersPage() {
                       onChange={(e) => setProductFormData({ ...productFormData, indicative_price_max: e.target.value })}
                     />
                   </FormField>
-                  <FormField label="Currency" htmlFor="p_curr">
-                    <Select
-                      id="p_curr"
-                      value={productFormData.currency}
-                      onChange={(e) => setProductFormData({ ...productFormData, currency: e.target.value })}
-                    >
-                      <option value="USD">USD</option>
-                      <option value="INR">INR</option>
-                      <option value="CNY">CNY</option>
-                    </Select>
-                  </FormField>
-                  <FormField label="Basis" htmlFor="p_basis">
-                    <Select
-                      id="p_basis"
-                      value={productFormData.price_basis}
-                      onChange={(e) => setProductFormData({ ...productFormData, price_basis: e.target.value })}
-                    >
-                      <option value="FOB">FOB</option>
-                      <option value="CIF">CIF</option>
-                      <option value="EXW">EXW</option>
-                    </Select>
-                  </FormField>
                 </div>
 
-                <div className={styles.formRow2}>
-                  <FormField label="Lead Time (Value)" htmlFor="p_lt">
-                    <Input
-                      id="p_lt"
-                      type="number"
-                      min="1"
-                      placeholder="e.g. 15"
-                      value={productFormData.lead_time_value}
-                      onChange={(e) => setProductFormData({ ...productFormData, lead_time_value: e.target.value })}
-                    />
-                  </FormField>
-
-                  <FormField label="Lead Time Unit" htmlFor="p_lt_unit">
-                    <Select
-                      id="p_lt_unit"
-                      value={productFormData.lead_time_unit}
-                      onChange={(e) => setProductFormData({ ...productFormData, lead_time_unit: e.target.value })}
-                    >
-                      <option value="DAYS">Calendar days (DAYS)</option>
-                    </Select>
-                  </FormField>
-                </div>
+                <ProductTermsFields
+                  idPrefix="p"
+                  terms={productTerms}
+                  onChange={setProductTerms}
+                  errors={productFormErrors}
+                  attributes={dictionaryAttributes}
+                />
 
                 <span className={styles.sectionTitle}>Mandarin-Ready Fields (Optional per M3-AC4)</span>
 
@@ -1742,18 +1757,32 @@ export default function SuppliersPage() {
                   Records a supporting document reference. Document presence is separate from reviewer verification.
                 </p>
 
+                <FormField label="Evidence For" htmlFor="evd_subject" required>
+                  <Select
+                    id="evd_subject"
+                    value={evidenceFormData.subject}
+                    onChange={(e) => setEvidenceFormData({ ...evidenceFormData, subject: e.target.value })}
+                  >
+                    <option value="supplier">The supplier</option>
+                    {products.map((p) => (
+                      <option key={p.product_id} value={p.product_id}>
+                        Product: {p.product_name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+
                 <FormField label="Document Type" htmlFor="evd_type" required>
                   <Select
                     id="evd_type"
                     value={evidenceFormData.document_type}
                     onChange={(e) => setEvidenceFormData({ ...evidenceFormData, document_type: e.target.value })}
                   >
-                    <option value="Export License">Export License / IEC</option>
-                    <option value="Business Registration">Business Registration / Incorporation</option>
-                    <option value="ISO Certificate">ISO Quality Certification</option>
-                    <option value="Test Report">Lab Test / Purity Report</option>
-                    <option value="Tax Certificate">Tax / GST Registration</option>
-                    <option value="Other">Other Supporting Document</option>
+                    {EVIDENCE_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </Select>
                 </FormField>
 
@@ -1792,6 +1821,30 @@ export default function SuppliersPage() {
                       type="date"
                       value={evidenceFormData.expiry_date}
                       onChange={(e) => setEvidenceFormData({ ...evidenceFormData, expiry_date: e.target.value })}
+                    />
+                  </FormField>
+                </div>
+
+                <div className={styles.formRow2}>
+                  <FormField
+                    label="Test Date"
+                    htmlFor="evd_test_date"
+                    hint="Laboratory reports only. A report counts for 90 days after this date"
+                  >
+                    <Input
+                      id="evd_test_date"
+                      type="date"
+                      value={evidenceFormData.test_date}
+                      onChange={(e) => setEvidenceFormData({ ...evidenceFormData, test_date: e.target.value })}
+                    />
+                  </FormField>
+
+                  <FormField label="Tested Lot" htmlFor="evd_lot" hint="Leave blank if the document names no lot">
+                    <Input
+                      id="evd_lot"
+                      maxLength={100}
+                      value={evidenceFormData.lot_number}
+                      onChange={(e) => setEvidenceFormData({ ...evidenceFormData, lot_number: e.target.value })}
                     />
                   </FormField>
                 </div>
@@ -1961,6 +2014,7 @@ export default function SuppliersPage() {
                           {cf.issue_date || cf.expiry_date
                             ? ` · Dates: ${cf.issue_date || "—"} to ${cf.expiry_date || "—"}`
                             : ""}
+                          {cf.lot_number ? ` · Lot: ${cf.lot_number}` : ""}
                         </span>
                         {(cf.reviewer_email || cf.confirmed_at) && (
                           <span className={styles.evidenceRef}>
@@ -2032,7 +2086,7 @@ export default function SuppliersPage() {
                     <AlertBanner
                       type="warning"
                       title="Confirm Permanent Evidence Failure"
-                      message={`Record confirmed failure for "${selectedEvidenceForFailure.document_type} — ${selectedEvidenceForFailure.document_name}" (${selectedEvidenceForFailure.subject_type || "subject"}: ${selectedEvidenceForFailure.subject_id || "—"}; dates: ${selectedEvidenceForFailure.issue_date || "—"} to ${selectedEvidenceForFailure.expiry_date || "—"}) on requirement ${failureRequirementId} and criterion ${failureCriterionId.trim()} ("${failureReason.trim()}")? This record is append-only and cannot be withdrawn.`}
+                      message={`Record confirmed failure for "${selectedEvidenceForFailure.document_type} — ${selectedEvidenceForFailure.document_name}" (${selectedEvidenceForFailure.subject_type || "subject"}: ${selectedEvidenceForFailure.subject_id || "—"}; dates: ${selectedEvidenceForFailure.issue_date || "—"} to ${selectedEvidenceForFailure.expiry_date || "—"}; lot: ${selectedEvidenceForFailure.lot_number || "none recorded"}) on requirement ${failureRequirementId} and criterion ${failureCriterionId.trim()} ("${failureReason.trim()}")? This record is append-only and cannot be withdrawn.`}
                     />
                   )}
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>

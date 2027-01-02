@@ -188,6 +188,9 @@ class Product(models.Model):
     # ISO 3166-1 alpha-2 code (CFG-12). Blank means not entered: no country is assumed (ISSUE-030).
     origin = models.CharField(max_length=100, blank=True, default="")
     specifications = models.TextField(blank=True, default="")
+    # Dictionary v0.9.2 attributes, {"spec.moisture_content": {"value": 9.0, "unit": "PCT_MASS"}}
+    # (NEW-54, APR-14). Checked by dictionary_attributes.py; empty while the switch is off.
+    declared_attributes = models.JSONField(default=dict, blank=True)
 
     # Minimum Order Quantity (MOQ)
     moq_value = models.DecimalField(

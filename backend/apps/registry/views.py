@@ -12,10 +12,12 @@ from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.permissions import RolePermission
 from apps.audit.mixins import AtomicMutationMixin
 from apps.audit.services import build_field_diff, capture_field_state, record_event
+from apps.registry.dictionary_attributes import describe_attributes
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
     EvidenceItem,
@@ -29,6 +31,7 @@ from apps.registry.models import (
 )
 from apps.registry.serializers import (
     ConfirmedEvidenceFailureSerializer,
+    DictionaryAttributesSerializer,
     EvidenceConfirmFailureSerializer,
     EvidenceItemSerializer,
     EvidenceVerifySerializer,
@@ -70,6 +73,27 @@ def lock_for_change(queryset, action):
     if action in ("update", "partial_update", "complete", "archive"):
         return queryset.select_for_update(of=("self",))
     return queryset
+
+
+class DictionaryAttributesView(APIView):
+    """GET /api/v1/dictionary-attributes/: are the dictionary attributes active (NEW-54)?"""
+
+    permission_classes = (RolePermission,)
+    policy_resource = "product"
+    action = "list"  # RolePermission policy action ("product.list")
+    http_method_names = ("get", "head", "options")
+
+    @extend_schema(
+        summary="Dictionary Attributes",
+        description=(
+            "Whether the dictionary v0.9.2 attributes are active, and how to enter them. They "
+            "are off until BNCS activates them (APR-14); the list is then empty and the API "
+            "refuses these values."
+        ),
+        responses={200: DictionaryAttributesSerializer},
+    )
+    def get(self, request):
+        return Response(describe_attributes())
 
 
 class SupplierViewSet(AtomicMutationMixin, viewsets.ModelViewSet):

@@ -801,16 +801,6 @@ function MatchingDeskContent() {
                   <article key={candidate.candidate_id} className={styles.candidateCard}>
                     <div className={styles.candidateHeader}>
                       <div className={styles.candidateIdentity}>
-                        {candidate.rank !== null ? (
-                            <div className={styles.rankBadge} title="Neutral Deterministic Order (D-05)">
-                              #{candidate.rank}
-                            </div>
-                            ) : (
-                              <div className={styles.unrankedBadge} title="Unordered per M6-AC4">
-                                —
-                              </div>
-                  )}
-
                               <div className={styles.candidateNames}>
                                 <h2 className={styles.supplierName}>{candidate.supplier_name}</h2>
                                 <span className={styles.productName}>{candidate.product_name}</span>
@@ -819,31 +809,13 @@ function MatchingDeskContent() {
 
                             <div className={styles.candidateBadges}>
                               <StatusBadge status={candidate.readiness_status} />
-                              <span className={styles.preferenceTag}>
-                                Met {candidate.preferences_met_count} of {candidate.preferences_total_count} Preferences
-                              </span>
+                              {candidate.eligibility === "eligible" && (
+                                <span className={styles.preferenceTag}>
+                                  Met {candidate.preferences_met_count} of {candidate.preferences_total_count} Preferences
+                                </span>
+                              )}
                             </div>
                           </div>
-
-              {/* Commercial Terms Summary */}
-                        <div className={styles.commercialTermsGrid}>
-                          <div className={styles.termItem}>
-                            <span className={styles.termLabel}>Declared Price</span>
-                            <span className={styles.termValue}>{candidate.declared_price || "—"}</span>
-                          </div>
-                          <div className={styles.termItem}>
-                            <span className={styles.termLabel}>MOQ</span>
-                            <span className={styles.termValue}>{candidate.moq || "—"}</span>
-                          </div>
-                          <div className={styles.termItem}>
-                            <span className={styles.termLabel}>Export Port</span>
-                            <span className={styles.termValue}>{candidate.fob_port || "—"}</span>
-                          </div>
-                          <div className={styles.termItem}>
-                            <span className={styles.termLabel}>Lead Time</span>
-                            <span className={styles.termValue}>{candidate.lead_time || "—"}</span>
-                          </div>
-                        </div>
 
                         {/* Warnings / Data Gaps Alert */}
                         {candidate.warnings.length > 0 && (
@@ -947,13 +919,11 @@ function MatchingDeskContent() {
                         {/* Readiness & Category Header */}
                         <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
                           <StatusBadge status={currentActiveCandidate.readiness_status} />
-                          <span className={styles.preferenceTag}>
-                            Met {currentActiveCandidate.preferences_met_count} of {currentActiveCandidate.preferences_total_count} Preferences
-                          </span>
-                          {currentActiveCandidate.rank ? (
-                            <span className={styles.runIdTag}>Rank #{currentActiveCandidate.rank}</span>
-                          ) : (
-                            <span className={styles.runIdTag}>Unranked</span>
+                          {/* APR-20 (A7): preferences only for Eligible candidates, and no rank. */}
+                          {currentActiveCandidate.eligibility === "eligible" && (
+                            <span className={styles.preferenceTag}>
+                              Met {currentActiveCandidate.preferences_met_count} of {currentActiveCandidate.preferences_total_count} Preferences
+                            </span>
                           )}
                         </div>
 
@@ -1015,6 +985,7 @@ function MatchingDeskContent() {
                         </section>
 
                         {/* Section 2: Transparent Commercial Preferences (Met X of Y) */}
+                        {currentActiveCandidate.eligibility === "eligible" && (
                         <section className={styles.drawerSection}>
                           <h3 className={styles.sectionHeading}>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1047,6 +1018,7 @@ function MatchingDeskContent() {
                             ))}
                           </div>
                         </section>
+                        )}
 
                         {/* Section 3: Explainability Summary */}
                         <section className={styles.drawerSection}>
