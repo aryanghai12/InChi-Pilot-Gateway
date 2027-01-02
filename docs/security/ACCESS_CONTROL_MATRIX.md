@@ -4,7 +4,7 @@
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
 | **Governing Authority** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §4, §4.2 (5-role reference, not adopted: CRQ-002); [`../MVP_FEATURES.md`](../MVP_FEATURES.md) §5 & [`../../backend/apps/accounts/policy.py`](../../backend/apps/accounts/policy.py) (approved 3-role model, D-22) |
-| **Status** | **Three roles approved as built** (D-22, D-09; APR-01, APR-02; difference from v2.2 approved as CRQ-002, APR-12), per the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recorded by Aryan in PR #143). Re-verified 2 Jan 2027 against `policy.py` and endpoints on `main` `b1220f8` (PRs #202–#218: `NEW-44`, `NEW-46`, `NEW-49`, `NEW-50`, `NEW-52`, `NEW-40`). §4 is the approved model; §2 and §3 keep the v2.2 five-role standard for reference only. |
+| **Status** | **Three roles approved as built** (D-22, D-09; APR-01, APR-02; difference from v2.2 approved as CRQ-002, APR-12), per the BNCS response of 23 Dec 2026 to approval request v1.2 (Mohan Das; recorded by Aryan in PR #143). Re-verified 2 Jan 2027 against `policy.py` and endpoints on `main` `d560d90` (PRs #202–#225: `NEW-44`, `NEW-46`, `NEW-49`, `NEW-50`, `NEW-52`, `NEW-40`, `NEW-54` `DictionaryAttributesView`). §4 is the approved model; §2 and §3 keep the v2.2 five-role standard for reference only. |
 | **Enforcement Point** | `backend/apps/accounts/policy.py` (Abhishek Kumar) |
 | **Reviewers** | Adrika T Kumar (Product UX), Abhishek Kumar (Backend), Aryan Ghai (Coordination), Harish Pal (QA) |
 

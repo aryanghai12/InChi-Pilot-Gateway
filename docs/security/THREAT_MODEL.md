@@ -3,7 +3,7 @@
 | Attribute | Specification |
 |---|---|
 | **Author** | **Ajendra Nath Tripathi** (Cybersecurity and DevSecOps Engineer) |
-| **Status** | Close-out Handover Version (re-verified 2 Jan 2027 on `main` `e9d42ac`: includes PRs #143–#216: engine token `TD-13`, `DatabaseCache` `PR #150`, semantic removal `NEW-29`, `APR-47` readiness controls, `NEW-46` Ready→Draft demotion, `NEW-50` immutable version tables & triggers, `NEW-52` stale-Accept block, `NEW-40` 90-day lab validity & lot scoping, and `NEW-54` disabled-by-default dictionary toggle) |
+| **Status** | Close-out Handover Version (re-verified 2 Jan 2027 on `main` `d560d90`: includes PRs #143–#225: engine token `TD-13`, `DatabaseCache` `PR #150`, semantic removal `NEW-29`, `APR-47` readiness controls, `NEW-46` Ready→Draft demotion, `NEW-50` immutable version tables & triggers, `NEW-52` stale-Accept block, `NEW-40` 90-day lab validity & lot scoping, and `NEW-54` disabled-by-default dictionary toggle) |
 | **Methodology** | STRIDE Framework + OWASP Top 10:2021 + Baseline v2.2 §14.3 Threat-Focused Architecture |
 | **Governing Baseline** | [`InChi_China_Readiness_Implementation_Baseline_v2.2.pdf`](../source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) §14; [`../ARCHITECTURE.md`](../ARCHITECTURE.md) §3, §6, §7 |
 
