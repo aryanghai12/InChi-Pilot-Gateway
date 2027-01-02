@@ -436,7 +436,7 @@ AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `bac
 
 ### [Medium] NEW-42: Evaluation pack must be corrected and resubmitted
 
-**Status:** Open. **30 Dec:** BNCS fixed the contents (M11-AC8, M6-AC7) and wants the pack in the handover by 3 January. The cases that need the dictionary (APR-14) are reported as open for BNCS. The rest is run on the final commit. The interim corrections are done (PRs #158, #165, #186).
+**Status:** Docs updated on `docs/alok-new-42-evaluation-handover` (2 Jan 2027) for `main` at `bf73822` (contract `0.8.0`, rules `v2.2-rules-r8`; `EVALUATION_PACK.md`, `HANDOVER.md`, `README.md`, `TEST_REPORT_v1.3.md`). Cases that need dictionary activation (APR-14: `P-01`, `P-02`) stay open for BNCS; awaiting CI and Harish's verification on this PR.
 **Labels:** `ai-matching` `docs` `severity:medium` `owner:alok` · **Verifier:** Harish · **Refs:** v1.3-C8, [21 Dec record](docs/governance/BNCS_DECISIONS_2026-12-21_EVALUATION_PACK_AND_DICTIONARY.md)
 
 **Description.** BNCS reviewed the evaluation pack on 21 Dec and asked for changes. PR #158 (22 Dec) renamed it and applied the corrections possible then. The product-type gate (EV-18) is included since PR #165. The results must come from the fixed final commit.
