@@ -4,7 +4,111 @@ Product UX and Commercial Workflow Analyst · Process, template and rules: [READ
 
 Only Adrika T Kumar writes in this file. Newest entry first.
 
+## Week 8: 14–18 December 2026
 
+_Recorded late on 2 January 2027._
+
+### Completed
+- Followed up on BNCS confirmation of Configuration Request v1.3, received on 14 December 2026.
+- Contributed to the decision and Gate 5 closure draft recorded in PR #143 on 17 December 2026.
+
+### Meetings, reviews and coordination
+- Coordinated around the BNCS confirmation and the conditions attached to Configuration Request v1.3.
+- Coordinated on the remaining attribute dictionary work with Alok and the BNCS team.
+
+### In progress
+- Continued alignment of the attribute dictionary with the confirmed configuration and engine requirements.
+- Worked on the remaining D-29 / NEW-32 items.
+
+### Tests and validation
+- No personal test execution recorded for this week.
+
+### Blocked, dependencies and decisions needed
+- Attribute dictionary alignment remained dependent on review and confirmation from Alok and BNCS.
+
+### Next week
+- Complete outstanding dictionary and handover documentation alignment, subject to the programme's post-completion arrangements.
+
+---
+
+## Week 7: 7–11 December 2026
+
+_Recorded late on 2 January 2027._
+
+### Completed
+- Worked on the Configuration Request v1.3 and its alignment with the BNCS configuration requirements.
+- Prepared the attribute dictionary draft associated with NEW-32 for technical review.
+
+### Meetings, reviews and coordination
+- Coordinated with Alok on the attribute dictionary draft.
+- Received technical feedback on category scope, `spec.*` keys, built-in fields, units, count grade and evidence assurance level.
+
+### In progress
+- Continued refining the attribute dictionary based on the technical feedback.
+- Worked on aligning the configuration and evidence requirements with the engine contract.
+
+### Tests and validation
+- No personal test execution recorded for this week.
+
+### Blocked, dependencies and decisions needed
+- Attribute dictionary completion remained dependent on technical review and BNCS confirmation.
+
+### Next week
+- Follow up on BNCS confirmation of Configuration Request v1.3 and complete the Gate 5 closure inputs.
+
+---
+
+## Week 6: 30 November–4 December 2026
+
+_Recorded late on 2 January 2027._
+
+### Completed
+- Prepared the working draft of the BNCS Configuration Request.
+- Shared the draft for technical review and alignment with the matching engine requirements.
+
+### Meetings, reviews and coordination
+- Coordinated with Alok on the Configuration Request draft.
+- Received review feedback on 4 December, including the treatment of unverified evidence in the proposed rules.
+
+### In progress
+- Continued refining configuration rules, evidence requirements and product attributes.
+- Worked on addressing the gaps identified during the technical review.
+
+### Tests and validation
+- No personal test execution recorded for this week.
+
+### Blocked, dependencies and decisions needed
+- Finalisation depended on technical alignment and BNCS decisions or confirmation.
+
+### Next week
+- Continue refining Configuration Request v1.3 and the related attribute dictionary.
+
+---
+
+## Week 5: 23–27 November 2026
+
+_Recorded late on 2 January 2027._
+
+### Completed
+- Continued Product UX and commercial workflow analysis, carrying forward the supplier, product and buyer-requirement definitions from the earlier weeks.
+- Followed up on the implications of the approved product shortlist for the pilot category and product scope.
+
+### Meetings, reviews and coordination
+- Coordinated around product scope, buyer requirements and the BNCS decision dependencies.
+- Followed up on the alignment of the project work with the revised programme timeline.
+
+### In progress
+- Continued aligning product and buyer workflow requirements with the China Readiness framework.
+- Prepared for the subsequent BNCS Configuration Request work.
+
+### Tests and validation
+- No personal test execution recorded for this week.
+
+### Blocked, dependencies and decisions needed
+- Further progress depended on BNCS confirmation of the relevant configuration and matching decisions.
+
+### Next week
+- Continue configuration preparation and align the product and buyer requirements with the confirmed BNCS decisions.
 ## Week 4 - 16 November-20 November 2026
 
 _Recorded late on 22 November 2026._
