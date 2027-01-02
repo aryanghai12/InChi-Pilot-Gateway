@@ -98,6 +98,8 @@ Read in the code on `main` at `25e94b5` on 31 December 2026. This is a source ch
 | DS-35: evidence below the level, self-declaration | **Yes** (`satisfies()` and `assess_evidence()` in the engine) | — |
 | DS-32: data size | `seed_demo` creates 3 suppliers, 6 products, 3 requirements and 7 stored runs. Version, origin and coverage still to be written down | NEW-53 |
 
+**Update, 2 January 2027:** everything in this table that can be built without a further BNCS decision is now built; the table above is the earlier state. Current state: [register](REGISTERS.md#11-business-decisions) and [audit](AUDIT_2027-01-02.md).
+
 ## 6. Notes for the record
 
 - **What changes from 30 December.** APR-14 moves from "not approved" to "conditionally approved, not active". APR-49, DS-32 and DS-35 are answered. The instruction to correct the dictionary is withdrawn: the v0.9.2 files must stay exactly as they are, because a changed file has another hash.

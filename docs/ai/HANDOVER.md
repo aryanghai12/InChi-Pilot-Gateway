@@ -40,7 +40,7 @@ uvicorn ai_matching.main:app --host 127.0.0.1 --port 8001
 | `FASTAPI_MATCHING_URL` | Django (`integrations/ai_engine_client.py`) | Engine base URL |
 | `MATCHING_ENGINE_TIMEOUT_SECONDS` | Django | Per-request timeout; default 30 |
 | `MATCHING_INTERNAL_TOKEN` | Engine and Django (TD-13) | Shared secret sent as `X-Engine-Token` on `POST /match`. No default: unset or blank on the engine means every `/match` call gets 401. Never logged. Tests use a synthetic value from `ai_matching/tests/factories.engine_auth_headers()` |
-| `MATCHING_DICTIONARY_ENABLED` | Engine (`ai_matching/core/config.py`, NEW-54) | Turns on the four non-grade dictionary v0.9.2 attributes. Default off. **Only BNCS activation (APR-14) may turn it on.** `docker-compose.yml` passes it to the engine once PR #215 is merged; before that, setting it in `.env` has no effect |
+| `MATCHING_DICTIONARY_ENABLED` | Engine (`ai_matching/core/config.py`) and Django (`apps/registry/dictionary_attributes.py`), NEW-54 | Turns on the four non-grade dictionary v0.9.2 attributes. Default off. **Only BNCS activation (APR-14) may turn it on.** `docker-compose.yml` passes it to the engine (PR #215) and to Django (PR #220). Both must have the same value |
 
 The engine reads no other setting: no model, weights or embedding configuration exists.
 
@@ -88,7 +88,7 @@ Unless a row says otherwise, nothing below is implemented. Each item starts only
 | **Done (APR-15, 23 Dec 2026; NEW-34).** Engine in rules `v2.2-rules-r5` (PR #186); Ready gate (Abhishek, PR #183); the form's two inputs (Priyanka, PR #178). The help text on the form is corrected too (PR #199, NEW-48) | Every mandatory evidence criterion states `assurance_level` (`presence` or `source_check`) with no default; `declaration_permitted` is a separate explicit Yes or No and never replaces the level; `source_check` with Yes is refused. Alok: the engine and `request_builder` read the level and the Yes/No as two separate inputs, and an input with only `declaration_permitted` is no longer a defined level | Abhishek (NEW-34 owner, Ready gate), Alok (engine input), Priyanka (form) |
 | **Answered (APR-46, 30 Dec 2026; evaluation pack §4, P-05):** one `MatchRun` per batch and one `MatchResult` per candidate is accepted, with conditions | Supplier and product versions that cannot be overwritten; contract and dictionary versions and the evidence state on the run; a demonstration of retrieval after an update and after a restore (NEW-50). Alok demonstrates, Albert verifies | Vishal, Abhishek, Alok |
 
-The technical conditions for the dictionary work are the ones in Alok's technical sign-off on the v0.9.2 files (24 December 2026, conditions A1 to A7, B5, C6 and T1): [TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md](TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md), §6. Still open: matching evidence by stable IDs (A4, APR-18), the attribute forms, API and storage (NEW-54), and grade (C6).
+The technical conditions for the dictionary work are the ones in Alok's technical sign-off on the v0.9.2 files (24 December 2026, conditions A1 to A7, B5, C6 and T1): [TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md](TECHNICAL_SIGNOFF_DICTIONARY_v0.9.2.md), §6. Still open: matching evidence by stable IDs (A4, APR-18), and grade (C6). The attribute forms, API and storage are in PR #220 (NEW-54).
 
 ## 7. Failure modes
 

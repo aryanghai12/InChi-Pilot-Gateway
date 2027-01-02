@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai. Test steps and UAT record: Harish ([closure review](../qa/closure-2026-12-24.md)) |
-| **State** | **Not yet done by hand.** Written on 25 December 2026. Harish ran the main steps automatically through the API on a clean Compose stack the same day, including the engine failure and the retry, and they passed ([QA record](../qa/closure-2026-12-25.md)). On 31 December the matching steps were run through the API for **both products** (coordinator, `main` at `25e94b5`, PostgreSQL and the real engine, without Compose): results, *Hold for Information*, the denied disposition, engine failure and retry. **The screens still need a full walkthrough for both products.** |
+| **State** | **Not yet done by hand.** Updated on 2 January 2027 for contract `0.8.0` and rules `v2.2-rules-r8`. Automated checks passed on the Compose stack that day: the journey through the screens, and both products through the API with the denied access, the engine failure and the retry ([audit](AUDIT_2027-01-02.md)). Harish did the same on 1 January with native services ([QA record](../qa/closure-2027-01-01.md)). **A person still has to do the walkthrough for both products.** |
 | **Requirement** | M11-AC4 as approved by BNCS on 30 Dec 2026 ([record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §6), APR-37 |
 | **Environment** | Docker Compose on one computer (D-16). Synthetic data only. |
 
@@ -11,7 +11,7 @@
 
 | Can be shown | Cannot be shown yet |
 |---|---|
-| Sign-in, supplier, product, evidence, readiness, requirement, run, results, disposition, dashboard, audit history | A live **Eligible** result, and preferences: specifications stay Unknown until dictionary attributes are built and active (NEW-54, APR-14). **BNCS asks for all three outcomes, so report this step as outstanding** |
+| Sign-in, supplier, product, evidence, readiness, requirement, run, results, disposition, dashboard, audit history | A live **Eligible** result, and preferences: specifications stay Unknown until BNCS activates the product attributes (APR-14). **BNCS asks for all three outcomes, so report this step as outstanding** |
 | Live results *Information Required* and *Not Eligible* | A live *Accept for Follow-up*: it is allowed only for an Eligible result |
 | A denied action and a failed run with retry | The opportunity pipeline: Phase 2 (D-24) |
 
@@ -52,22 +52,22 @@ BNCS wants the journey for **both products** (direction of 31 December, [record]
 
 | # | Who | Do | Expect |
 |---|---|---|---|
-| 1 | Analyst | Sign in | Dashboard with counts. The history section shows 0, because no demo product has more than one review (five of the six have one) |
+| 1 | Analyst | Sign in | Dashboard with counts. The history section shows 0, because no demo product has more than one review. It counts after step 6 if you review a product twice |
 | 2 | Analyst | Create the supplier of this round, complete it, and add its product | Both saved |
-| 3 | Analyst | Add the evidence type of this round to the product and record its condition | The condition is shown. No "Verified" badge |
+| 3 | Analyst | Add the evidence type of this round and choose the product as its subject. Record its condition | The condition is shown. No "Verified" badge |
 | 4 | Analyst | Create a readiness assessment for that product. Try to submit it with a required answer missing | Submit is blocked and the missing item is named |
-| 5 | Analyst | Complete the answers and submit. **Answer CR-05** and check that no linked evidence is expired or disputed | State is Submitted. The system does not check this at review yet (APR-47 approved 30 Dec; NEW-44, NEW-49 to build) |
-| 6 | Reviewer | Review it and record *Ready for Matching* with a reason | Review Complete |
-| 7 | Analyst | Create a requirement for the product of this round. Add the mandatory evidence type with its level and the declaration answer. Mark it ready | Ready for Matching |
+| 5 | Analyst | Complete the answers, but leave CR-05 open, and submit | State is Submitted |
+| 6 | Reviewer | Start the review and try *Ready for Matching*. Then request information, let the Analyst answer CR-05 and submit again, and record *Ready for Matching* | Refused first, with CR-05 named. Then Review Complete |
+| 7 | Analyst | Create a requirement for the product of this round. Add the mandatory evidence type with its level and the declaration answer. Promote it to Ready for Matching | Ready for Matching |
 | 8 | Analyst | Run matching for the new requirement, then for the seeded requirement of this round | Two completed runs. Results are grouped, with a reason for each finding. The seeded requirement gives the results in the next table. The new product of this round is now also a candidate |
 | 9 | Reviewer | Open an *Information Required* result, choose *Hold for Information* and give a reason | Saved, and still there after a reload |
-| 10 | Reviewer | Open Audit | The actions of this round are listed with user and time |
-| 11 | Analyst | Edit the requirement created in step 7, then open its earlier run again | The old result still shows its findings and its requirement version. After an edit of a **supplier or product**, the old content cannot be shown yet: the database can store versions (PR #204), but edits and runs do not use them (NEW-50). Report it as outstanding |
+| 10 | Reviewer | Open Reports & Insights | The actions of this round are listed with user and time |
+| 11 | Analyst | Edit the product of this round, then open the earlier run again | The old run keeps its findings and versions. In http://localhost:3000/api/docs/ open the run: `product_snapshot` shows the product as it was (NEW-50) |
 | 12 | Reviewer | After both rounds, open the Dashboard | The counts include the records of both rounds |
 
 ### Results of the seeded requirements
 
-Expected from a **live** run with contract `0.5.0` and rules `v2.2-rules-r5`. If rules or seed data change, check this table again.
+Expected from a **live** run with contract `0.8.0` and rules `v2.2-rules-r8`. Checked on the Compose stack on 2 January 2027. If rules or seed data change, check this table again.
 
 | Seeded candidate | Round A: cumin seeds requirement | Round B: black pepper requirement |
 |---|---|---|
@@ -78,7 +78,7 @@ Expected from a **live** run with contract `0.5.0` and rules `v2.2-rules-r5`. If
 | Demo Spice Producers, cumin seeds | *Not Eligible*: minimum price 1500 is above the maximum 1200 | *Not Eligible*: product type differs, and the price is above the maximum 1300 |
 | Demo Spice Producers, black pepper | *Not Eligible*: product type differs | *Information Required*: specification cannot be compared |
 
-Every evaluated candidate also has an Unknown specification finding, because no dictionary attribute is active. So neither round gives a live *Eligible* result, and preferences are not evaluated (APR-14, NEW-54).
+Every evaluated candidate also has an Unknown specification finding, because no dictionary attribute is active. So neither round gives a live *Eligible* result, and preferences are not shown (APR-14, NEW-54). Findings also carry a code, for example `PRODUCT_TYPE_MISMATCH` or `EVIDENCE_EXPIRED`.
 
 ### Denied access
 
@@ -92,9 +92,9 @@ Run this once with the cumin seeds requirement and once with the black pepper re
 
 1. Stop the engine only: `docker compose stop matching`
 2. As the Analyst, run matching for each requirement. Expect a **Failed** run each time, with an error reference and a safe message, and no results.
-3. As the Reviewer, show the audit event. A Reviewer can also select **Retry** in step 5.
+3. As the Reviewer, show the audit event. A Reviewer can also select **Retry Match Run** in step 5.
 4. Start the engine: `docker compose start matching`. Wait until `docker compose ps` shows it as healthy.
-5. Select **Retry** on each failed run. Expect a new completed run. The failed run is unchanged.
+5. Select **Retry Match Run** on each failed run. Expect a new completed run. The failed run is unchanged.
 
 ## 3. If something goes wrong
 

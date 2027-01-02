@@ -242,8 +242,11 @@ class ControlledValuesMigrationTests(TransactionTestCase):
         )
 
         MigrationExecutor(connection).migrate(self.after)
+        new = MigrationExecutor(connection).loader.project_state(self.after).apps
+        product_model = new.get_model("registry", "Product")
+        requirement_model = new.get_model("demand", "BuyerRequirement")
 
-        product = Product.objects.get(pk=product.pk)
+        product = product_model.objects.get(pk=product.pk)
         self.assertEqual(product.moq_unit, "METRIC_TONNE")
         self.assertEqual(product.capacity_unit, "BOXES")
         self.assertEqual(product.price_unit, "per bag")
@@ -252,11 +255,11 @@ class ControlledValuesMigrationTests(TransactionTestCase):
         self.assertEqual(product.product_category, "spices")
         self.assertEqual(product.version, 1)
 
-        requirement = BuyerRequirement.objects.get(pk=requirement.pk)
+        requirement = requirement_model.objects.get(pk=requirement.pk)
         self.assertEqual(requirement.quantity_unit, "METRIC_TONNE")
         self.assertEqual(requirement.required_lead_time_unit, "DAYS")
         self.assertEqual(requirement.target_market, "China")
         self.assertEqual(requirement.product_category, "Textiles")
-        weeks = BuyerRequirement.objects.get(pk=weeks.pk)
+        weeks = requirement_model.objects.get(pk=weeks.pk)
         self.assertEqual(weeks.quantity_unit, "CONTAINERS")
         self.assertEqual(weeks.required_lead_time_unit, "weeks")

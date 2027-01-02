@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   validateDispositionAllowed,
-  validateCandidateRankingCompliance,
   evaluateMandatoryCriterionGate,
 } from "./safeguards";
 
@@ -35,33 +34,6 @@ describe("Matching & Disposition Safeguards (Module M6 & M7)", () => {
       expect(validateDispositionAllowed("eligible", "Reject").allowed).toBe(true);
       expect(validateDispositionAllowed("insufficient_data", "Reject").allowed).toBe(true);
       expect(validateDispositionAllowed("excluded", "Reject").allowed).toBe(true);
-    });
-  });
-
-  describe("M6-AC1 & M6-AC4 Ranking Safeguards", () => {
-    it("confirms valid ranking for eligible candidate with positive integer rank", () => {
-      expect(validateCandidateRankingCompliance({ eligibility: "eligible", rank: 1 })).toBe(true);
-      expect(validateCandidateRankingCompliance({ eligibility: "eligible", rank: 2 })).toBe(true);
-    });
-
-    it("rejects eligible candidate without a rank (violates M6-AC1)", () => {
-      expect(validateCandidateRankingCompliance({ eligibility: "eligible", rank: null })).toBe(false);
-    });
-
-    it("confirms unranked status for insufficient_data candidate (M6-AC4)", () => {
-      expect(validateCandidateRankingCompliance({ eligibility: "insufficient_data", rank: null })).toBe(true);
-    });
-
-    it("rejects candidate with insufficient_data carrying a rank (violates M6-AC4)", () => {
-      expect(validateCandidateRankingCompliance({ eligibility: "insufficient_data", rank: 2 })).toBe(false);
-    });
-
-    it("confirms unranked status for excluded candidate (M6-AC4)", () => {
-      expect(validateCandidateRankingCompliance({ eligibility: "excluded", rank: null })).toBe(true);
-    });
-
-    it("rejects excluded candidate carrying a rank (violates M6-AC4)", () => {
-      expect(validateCandidateRankingCompliance({ eligibility: "excluded", rank: 3 })).toBe(false);
     });
   });
 

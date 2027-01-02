@@ -13,6 +13,7 @@ Current reports: [Week 5 matching](../docs/qa/execution-2026-12-03-week5-matchin
 | `backend/test_week5_matching.py` | Matching: false, missed, missing, manipulated, tampered, failure (D-26), explainability, human decision |
 | `backend/test_week6_regression.py` | Priority-journey regression, permissions, audit, dashboard, validation, defect retests, ISSUE-043/029 checks |
 | `tests/*.spec.ts` | Playwright browser and API cases (52) |
+| `seeded/*.spec.ts` | Browser tests for a stack loaded with `seed_demo`: list, dashboard and audit checks, and `journey.spec.ts`, the full journey through the screens. Run `npx playwright test -c seeded.config.ts` with `E2E_BASE_URL`, `E2E_BACKEND=1` and the three demo accounts. They create records, so use a throwaway stack |
 | `scripts/week5-6-qa.py` | Backend, engine and QA suites on SQLite or a disposable PostgreSQL (`--postgres`) |
 | `scripts/local-qa.py` | Full disposable stack: PostgreSQL 17 + pgvector, Django and Next.js on loopback, then Playwright |
 | `scripts/week4-qa.py` | Week 4 runner (historical) |

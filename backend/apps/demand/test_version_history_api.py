@@ -36,8 +36,8 @@ MATERIAL_EDITS = {
     "delivery_window_end": "2027-02-01",
     "required_lead_time_value": 9,
     "required_lead_time_unit": "WEEKS",
-    "mandatory_criteria": [{"criterion_id": "C1", "value": 1}],
-    "preferred_criteria": [{"criterion_id": "P1"}],
+    "mandatory_criteria": [{"name": "C1", "value": 1}],
+    "preferred_criteria": [{"name": "P1"}],
     "required_evidence": [
         {
             "evidence_type": "TEST",
@@ -168,9 +168,7 @@ class VersionHistoryApiTests(DemandApiBase):
                 self.assertEqual(set(event.changes), {field})
 
     def test_saving_the_same_values_again_keeps_ready(self):
-        requirement = self.ready(
-            mandatory_criteria=[{"criterion_id": "C1", "value": 1}]
-        )
+        requirement = self.ready(mandatory_criteria=[{"name": "C1", "value": 1}])
         payload = {
             key: value
             for key, value in requirement.items()
@@ -181,11 +179,9 @@ class VersionHistoryApiTests(DemandApiBase):
         )
 
     def test_true_and_one_are_different_criterion_values(self):
-        requirement = self.ready(
-            mandatory_criteria=[{"criterion_id": "C1", "value": 1}]
-        )
+        requirement = self.ready(mandatory_criteria=[{"name": "C1", "value": 1}])
         edited = self.patch(
-            requirement, {"mandatory_criteria": [{"criterion_id": "C1", "value": True}]}
+            requirement, {"mandatory_criteria": [{"name": "C1", "value": True}]}
         )
         self.assertEqual(edited["requirement_status"], "draft")
 

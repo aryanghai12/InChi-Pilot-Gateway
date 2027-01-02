@@ -3,7 +3,8 @@
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import styles from "./readiness.module.css";
-import { apiFetch } from "@/lib/api/client";
+import { apiFetch, fetchAllPages } from "@/lib/api/client";
+import { useRecordNames } from "@/lib/api/recordNames";
 import {
   SupplierAssessment,
   AssessmentStatus,
@@ -14,10 +15,6 @@ import {
   Supplier,
   Product,
   EvidenceMetadata,
-  PaginatedProductList,
-  PaginatedSupplierList,
-  PaginatedResponse,
-  unwrapPaginated,
   ApiError,
   EvidenceCondition,
 } from "@/lib/api/types";
@@ -29,6 +26,7 @@ import { Textarea } from "@/components/forms/Textarea";
 import { StatusBadge } from "@/components/feedback/StatusBadge";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { AlertBanner } from "@/components/feedback/AlertBanner";
+import { PageNotice } from "@/components/feedback/PageNotice";
 import { LoadingSpinner } from "@/components/feedback/LoadingSpinner";
 
 import {
@@ -39,162 +37,6 @@ import {
   canSubmitAssessment,
   validateReviewDecision,
 } from "@/lib/readiness/evaluation";
-
-/**
- * Baseline v2.2 Section 11 Worked Examples:
- * Canonical test data representing an Eligible match, Information Required result, and Not Eligible case.
- */
-const BASELINE_WORKED_EXAMPLES: SupplierAssessment[] = [
-  {
-    assessment_id: "ASM-2026-001",
-    supplier_id: "SUP-001",
-    supplier_name: "Bharat Precision Components Pvt Ltd",
-    product_ids: ["PRD-001"],
-    product_name: "Stainless steel valve body VB-40",
-    questionnaire_version: QUESTION_SET_VERSION,
-    status: "Review Complete",
-    completeness: "Complete",
-    outcome: "Ready for Matching",
-    outcome_reason: "Mandatory criteria satisfied; ISO document authenticity to be checked before commercial commitment.",
-    answers: [
-      { question_id: "CR-01", response: "Bharat Precision Components Pvt Ltd, Plot 42, GIDC Industrial Estate, Vadodara, Gujarat, India" },
-      { question_id: "CR-02", response: "MANUFACTURER - Direct manufacturer of precision industrial valves" },
-      { question_id: "CR-03", response: "24AAACB1234D1Z5" },
-      { question_id: "CR-04", response: "0310029384" },
-      { question_id: "CR-05", response: "Germany, UAE, Vietnam" },
-      { question_id: "CR-06", response: "PRD-001 (Stainless steel valve body VB-40)" },
-      { question_id: "CR-07", response: "ENG_COMPONENT - HS Code 8481.80.30" },
-      { question_id: "CR-08", response: "Yes", notes: "Complete technical drawings, alloy specs, and tolerances documented." },
-      { question_id: "CR-09", response: "10,000 pieces per month" },
-      { question_id: "CR-10", response: "MOQ: 1,000 pieces; Lead time: 28 calendar days" },
-      { question_id: "CR-11", response: "45 USD / piece FOB Nhava Sheva" },
-      { question_id: "CR-12", response: "Individual poly-wrapped, export wooden crates (IPPC ISPM-15 compliant)" },
-      {
-        question_id: "CR-13",
-        response: "ISO 9001:2015 Certificate, Dimensional Test Report",
-        evidence_reference: "ISO-9001-2015-BPC.pdf",
-        evidence_condition: "DOCUMENT_RECEIVED_UNVERIFIED",
-      },
-      { question_id: "CR-14", response: "No", notes: "All test reports within 12 months validity." },
-      { question_id: "CR-15", response: "GB/T 12224-2015 standard compliance declared." },
-      { question_id: "CR-16", response: "English: Available; Mandarin: Draft technical datasheet" },
-      { question_id: "CR-17", response: "Nhava Sheva Port, Ocean Freight, FOB" },
-      { question_id: "CR-18", response: "Confirmed", is_limitation_declared: true, notes: "No known discrepancies." },
-    ],
-    history: [
-      { id: "h-01", action: "Created", actor: "priyanka.singh", timestamp: "2026-11-16T09:00:00Z" },
-      { id: "h-02", action: "Submitted", actor: "priyanka.singh", timestamp: "2026-11-16T11:30:00Z" },
-      { id: "h-03", action: "Assignment accepted", actor: "aryan.ghai (Reviewer)", timestamp: "2026-11-16T14:00:00Z" },
-      {
-        id: "h-04",
-        action: "Outcome recorded",
-        actor: "aryan.ghai (Reviewer)",
-        timestamp: "2026-11-16T15:30:00Z",
-        outcome: "Ready for Matching",
-        notes: "Mandatory criteria satisfied; ISO document authenticity to be checked before commercial commitment.",
-      },
-    ],
-    created_at: "2026-11-16T09:00:00Z",
-    updated_at: "2026-11-16T15:30:00Z",
-  },
-  {
-    assessment_id: "ASM-2026-002",
-    supplier_id: "SUP-002",
-    supplier_name: "Southern Harvest Foods LLP",
-    product_ids: ["PRD-002"],
-    product_name: "Shelf-stable mango pulp",
-    questionnaire_version: QUESTION_SET_VERSION,
-    status: "Information Required",
-    completeness: "Incomplete",
-    outcome: "Information Required",
-    outcome_reason: "Hold for Information, requesting a current laboratory report and confirmation of the required Brix specification.",
-    missing_items: ["CR-14: Microbiological test report passed applicable expiry date."],
-    answers: [
-      { question_id: "CR-01", response: "Southern Harvest Foods LLP, 12 Krishnagiri Road, Salem, Tamil Nadu, India" },
-      { question_id: "CR-02", response: "MANUFACTURER - Food processing and aseptic fruit puree canning" },
-      { question_id: "CR-03", response: "33AABCS5678E1Z1" },
-      { question_id: "CR-04", response: "0519098412" },
-      { question_id: "CR-05", response: "Japan, Saudi Arabia" },
-      { question_id: "CR-06", response: "PRD-002 (Shelf-stable mango pulp)" },
-      { question_id: "CR-07", response: "SHELF_STABLE_FOOD - HS Code 2008.99.11" },
-      { question_id: "CR-08", response: "Partial", notes: "Brix range 28-30% pending latest laboratory assay confirmation." },
-      { question_id: "CR-09", response: "20 metric tonnes per month" },
-      { question_id: "CR-10", response: "MOQ: 5 metric tonnes; Lead time: 21 calendar days" },
-      { question_id: "CR-11", response: "1200 USD / metric tonne CIF Shanghai" },
-      { question_id: "CR-12", response: "Aseptic bag in 215kg steel drums, 80 drums per 20ft FCL" },
-      {
-        question_id: "CR-13",
-        response: "Product Test Report, Packaging Declaration",
-        evidence_reference: "Microbial-Assay-2025.pdf",
-        evidence_condition: "EXPIRED",
-      },
-      { question_id: "CR-14", response: "Yes", notes: "Microbial test report expired on 2026-09-30." },
-      { question_id: "CR-15", response: "Unknown - GB 7718 China labelling compliance under review." },
-      { question_id: "CR-16", response: "English: Available; Mandarin: Not Available" },
-      { question_id: "CR-17", response: "Chennai Port, Ocean Freight, CIF" },
-      { question_id: "CR-18", response: "Confirmed", is_limitation_declared: true, notes: "Expired test report declared." },
-    ],
-    history: [
-      { id: "h-05", action: "Created", actor: "priyanka.singh", timestamp: "2026-11-17T10:00:00Z" },
-      { id: "h-06", action: "Submitted", actor: "priyanka.singh", timestamp: "2026-11-17T12:00:00Z" },
-      {
-        id: "h-07",
-        action: "Returned for info",
-        actor: "aryan.ghai (Reviewer)",
-        timestamp: "2026-11-17T14:45:00Z",
-        notes: "Hold for Information, requesting a current report and confirmation of the required Brix specification.",
-      },
-    ],
-    created_at: "2026-11-17T10:00:00Z",
-    updated_at: "2026-11-17T14:45:00Z",
-  },
-  {
-    assessment_id: "ASM-2026-003",
-    supplier_id: "SUP-003",
-    supplier_name: "Apex Chemical Industries",
-    product_ids: ["PRD-003"],
-    product_name: "Industrial additive",
-    questionnaire_version: QUESTION_SET_VERSION,
-    status: "Review Complete",
-    completeness: "Complete",
-    outcome: "Not Currently Eligible",
-    outcome_reason: "Confirmed inability to supply small-batch trial demand; supplier MOQ is strictly fixed at 500 kg lots.",
-    answers: [
-      { question_id: "CR-01", response: "Apex Chemical Industries, GIDC Naroda, Ahmedabad, Gujarat, India" },
-      { question_id: "CR-02", response: "TRADER - Chemical distribution without production facility" },
-      { question_id: "CR-03", response: "24AAACA9876F1Z3" },
-      { question_id: "CR-04", response: "0399887766" },
-      { question_id: "CR-05", response: "None" },
-      { question_id: "CR-06", response: "PRD-003 (Industrial additive)" },
-      { question_id: "CR-07", response: "INDUSTRIAL_INPUT - HS Code 3824.99.00" },
-      { question_id: "CR-08", response: "Yes", notes: "Standard technical datasheet provided." },
-      { question_id: "CR-09", response: "5 metric tonnes per month" },
-      { question_id: "CR-10", response: "MOQ: 500 kg; Lead time: 45 calendar days" },
-      { question_id: "CR-11", response: "15 USD / kg FOB Mundra" },
-      { question_id: "CR-12", response: "25kg multi-wall HDPE lined bags, shrink-wrapped on ISPM pallets" },
-      { question_id: "CR-13", response: "Certificate of Analysis (COA)", evidence_reference: "COA-APEX.pdf", evidence_condition: "SELF_DECLARED" },
-      { question_id: "CR-14", response: "No" },
-      { question_id: "CR-15", response: "Unknown" },
-      { question_id: "CR-16", response: "English: Available; Mandarin: Not Available" },
-      { question_id: "CR-17", response: "Mundra Port, Ocean Freight, FOB" },
-      { question_id: "CR-18", response: "Confirmed", is_limitation_declared: true, notes: "Strict MOQ 500kg confirmed." },
-    ],
-    history: [
-      { id: "h-08", action: "Created", actor: "priyanka.singh", timestamp: "2026-11-18T08:30:00Z" },
-      { id: "h-09", action: "Submitted", actor: "priyanka.singh", timestamp: "2026-11-18T10:15:00Z" },
-      {
-        id: "h-10",
-        action: "Outcome recorded",
-        actor: "aryan.ghai (Reviewer)",
-        timestamp: "2026-11-18T13:00:00Z",
-        outcome: "Not Currently Eligible",
-        notes: "Confirmed inability to supply small-batch trial demand; supplier MOQ is strictly fixed at 500 kg lots.",
-      },
-    ],
-    created_at: "2026-11-18T08:30:00Z",
-    updated_at: "2026-11-18T13:00:00Z",
-  },
-];
 
 const API_STATUS_TO_UI: Record<string, AssessmentStatus> = {
   draft: "Draft",
@@ -300,9 +142,6 @@ export default function ReadinessPage() {
   const [outcomeFilter, setOutcomeFilter] = useState<"All" | AssessmentOutcome>("All");
   const [completenessFilter, setCompletenessFilter] = useState<"All" | CompletenessStatus>("All");
 
-  // Local state seeded with canonical Worked Examples from Section 11
-  const [localAssessments, setLocalAssessments] = useState<SupplierAssessment[]>(BASELINE_WORKED_EXAMPLES);
-
   // Active Assessment Drawer State (SCR-03)
   const [activeAssessmentId, setActiveAssessmentId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<"questionnaire" | "decision" | "history">("questionnaire");
@@ -337,8 +176,7 @@ export default function ReadinessPage() {
     queryKey: ["suppliers"],
     queryFn: async () => {
       try {
-        const res = await apiFetch<Supplier[] | PaginatedSupplierList>("/api/v1/suppliers/");
-        return unwrapPaginated(res).map((s) => ({
+        return (await fetchAllPages<Supplier>("/api/v1/suppliers/")).map((s) => ({
           ...s,
           supplier_id: s.id || s.supplier_id || "",
         }));
@@ -356,10 +194,9 @@ export default function ReadinessPage() {
     enabled: isNewModalOpen && Boolean(newSupplierId),
     queryFn: async () => {
       try {
-        const res = await apiFetch<Product[] | PaginatedProductList>(
-          `/api/v1/products/?supplier_id=${encodeURIComponent(newSupplierId)}`
-        );
-        return unwrapPaginated(res).map((p) => ({
+        return (
+          await fetchAllPages<Product>(`/api/v1/products/?supplier_id=${encodeURIComponent(newSupplierId)}`)
+        ).map((p) => ({
           ...p,
           product_id: p.id || p.product_id || "",
         }));
@@ -371,14 +208,11 @@ export default function ReadinessPage() {
     retry: false,
   });
 
-  const { data: remoteAssessments, isLoading } = useQuery<SupplierAssessment[]>({
+  const { data: remoteAssessments, isLoading, isError: isAssessmentsError } = useQuery<SupplierAssessment[]>({
     queryKey: ["assessments"],
     queryFn: async () => {
       try {
-        const res = await apiFetch<Array<SupplierAssessment | Record<string, unknown>> | PaginatedResponse<Record<string, unknown>>>(
-          "/api/v1/assessments/"
-        );
-        return unwrapPaginated(res).map(normalizeApiAssessment);
+        return (await fetchAllPages<Record<string, unknown>>("/api/v1/assessments/")).map(normalizeApiAssessment);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) return [];
         throw err;
@@ -387,8 +221,18 @@ export default function ReadinessPage() {
     retry: false,
   });
 
-  const assessments: SupplierAssessment[] =
-    remoteAssessments && remoteAssessments.length > 0 ? remoteAssessments : localAssessments;
+  // An assessment carries only product IDs, so the names come from the catalogue.
+  const recordNames = useRecordNames();
+
+  const assessments: SupplierAssessment[] = useMemo(
+    () =>
+      (remoteAssessments ?? []).map((a) => ({
+        ...a,
+        product_name:
+          a.product_name || (a.product_ids || []).map((id) => recordNames[id] || id).join(", ") || undefined,
+      })),
+    [remoteAssessments, recordNames]
+  );
 
   const activeAssessment = useMemo(() => {
     return assessments.find((a) => a.assessment_id === activeAssessmentId) || null;
@@ -585,8 +429,7 @@ export default function ReadinessPage() {
     queryFn: async () => {
       const fetchList = async (url: string): Promise<EvidenceMetadata[]> => {
         try {
-          const res = await apiFetch<EvidenceMetadata[] | PaginatedResponse<EvidenceMetadata>>(url);
-          return unwrapPaginated(res).map((e) => ({
+          return (await fetchAllPages<EvidenceMetadata>(url)).map((e) => ({
             ...e,
             evidence_id: e.id || e.evidence_id || "",
           }));
@@ -677,14 +520,6 @@ export default function ReadinessPage() {
     if (draftAnswers !== null) {
       setDraftAnswers(existingAnswers);
     }
-    const compResult = calculateReadinessCompleteness(existingAnswers);
-    setLocalAssessments((prev) =>
-      prev.map((a) =>
-        a.assessment_id === activeAssessment.assessment_id
-          ? { ...a, answers: existingAnswers, completeness: compResult.completeness, missing_items: compResult.missingItems, updated_at: new Date().toISOString() }
-          : a
-      )
-    );
     updateAssessmentMutation.mutate({
       id: activeAssessment.assessment_id,
       payload: { answers: answersArrayToMap(existingAnswers) },
@@ -912,13 +747,7 @@ export default function ReadinessPage() {
       </div>
 
       {/* Notification Banner */}
-      {notification && (
-        <AlertBanner
-          type={notification.type}
-          title={notification.title}
-          message={notification.message}
-        />
-      )}
+      <PageNotice notice={notification} aboveDialog={Boolean(activeAssessmentId) || isNewModalOpen} onDismiss={() => setNotification(null)} />
 
       {/* Stats Summary (Section 1: Categorical outcomes only, NO numeric score) */}
       <div className={styles.statsRow}>
@@ -1065,6 +894,14 @@ export default function ReadinessPage() {
           <div style={{ padding: "3rem", textAlign: "center" }}>
             <LoadingSpinner label="Loading assessments..." />
           </div>
+        ) : isAssessmentsError ? (
+          <div style={{ padding: "1.5rem" }}>
+            <AlertBanner
+              type="error"
+              title="Assessments Could Not Be Loaded"
+              message="The server did not answer. Reload the page to try again."
+            />
+          </div>
         ) : filteredAssessments.length === 0 ? (
           <EmptyState
             title={isAnyFilterActive ? "No Matching Assessments" : "No Assessments Recorded"}
@@ -1114,7 +951,7 @@ export default function ReadinessPage() {
                     </td>
                     <td>
                       <span style={{ fontSize: "0.8125rem", color: "var(--color-text-main)" }}>
-                        {a.product_name || a.product_ids?.[0] || "All supplier products"}
+                        {a.product_name || "No product linked"}
                       </span>
                     </td>
                     <td>
@@ -1207,7 +1044,7 @@ export default function ReadinessPage() {
                 </div>
                 <div className={styles.contextItem}>
                   <span className={styles.contextLabel}>Product Record</span>
-                  <span className={styles.contextValue}>{activeAssessment.product_name || "Linked via CR-06"}</span>
+                  <span className={styles.contextValue}>{activeAssessment.product_name || "No product linked"}</span>
                 </div>
                 <div className={styles.contextItem}>
                   <span className={styles.contextLabel}>Compliance Standard</span>

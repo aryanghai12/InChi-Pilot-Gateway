@@ -28,6 +28,7 @@ from apps.matching.services.supplier_selector import (
     supplier_is_active,
 )
 from apps.readiness.models import AssessmentEvidence, ReadinessOutcome
+from apps.registry.dictionary_attributes import active_dictionary_version
 from apps.registry.models import (
     ConfirmedEvidenceFailure,
     EvidenceItem,
@@ -374,6 +375,8 @@ def _stale_accept_reasons(result):
     if (
         run.rules_version != RULES_VERSION
         or (run.contract_version and run.contract_version != CONTRACT_VERSION)
+        # NEW-54: the dictionary switch changed since the run (APR-14).
+        or run.dictionary_version != active_dictionary_version()
         or (
             run.supplier_status_mapping_version
             and run.supplier_status_mapping_version != SUPPLIER_STATUS_MAPPING_VERSION

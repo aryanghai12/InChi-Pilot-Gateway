@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai |
-| **State** | **Proposed, 30 December 2026.** Not reviewed by BNCS. Nothing here is approved for building, and no Phase 2 work is allowed in the current week (BNCS, 30 Dec). |
+| **State** | **Proposed, 30 December 2026, checked on 2 January 2027.** Not reviewed by BNCS. Nothing here is approved for building, and no Phase 2 work is allowed in the current week (BNCS, 30 Dec). |
 | **Rule** | Each item needs BNCS approval, an owner and an effort estimate first. |
 
 Work that belongs to the current pilot is not listed here. It is in [ISSUES.md](../../ISSUES.md). What is unfinished on 3 January 2027 passes to BNCS through the [final status list](handover-index.md#final-status-list).
@@ -25,13 +25,14 @@ BNCS approved these deferrals on 23 December 2026.
 |---|---|---|---|
 | P2-05 | Evidence file upload | Reviewers see the document itself | Secure storage, malware scanning, access rules |
 | P2-06 | Controlled evidence types used in matching | Removes the comparison by document name (L-06) | An approved code list |
-| P2-07 | Structured supplier specifications for more products | More comparisons without free text | Approved attributes |
+| P2-07 | Structured supplier specifications for more products. The storage and forms of the first four attributes can be reused (NEW-54) | More comparisons without free text | Approved attributes |
 | P2-08 | Reminders for expiring evidence and waiting reviews | Less manual checking | Notification rules |
 | P2-09 | Side-by-side comparison of candidates | Faster review | UX design |
 | P2-10 | Trends and approved exports | Reporting to management | Metric definitions |
 | P2-11 | Read-only auditor role | Independent review of history | A change to the approved role matrix |
 | P2-12 | Second reviewer for selected decisions | More control over important decisions | A BNCS rule on when it applies |
 | P2-13 | Supplier self-service entry | Less data entry for BNCS | A new security and privacy assessment |
+| P2-21 | Archive and restore a single product on the screens | The API does not offer it (L-15) | — |
 | P2-14 | Trade, customs, logistics or CRM connections | Fewer manual checks | Data-governance review |
 
 ## Technical work before any hosted use

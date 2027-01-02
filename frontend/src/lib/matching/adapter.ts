@@ -1,5 +1,6 @@
 import {
   ApiMatchRun,
+  ApiRecordSnapshot,
   AssessmentOutcome,
   CriterionEvaluation,
   CriterionGateOutcome,
@@ -92,6 +93,12 @@ export function fromDispositionCode(code: DispositionCode | string | null | unde
   return "Pending Review";
 }
 
+/** The name as it was when the run was made (APR-46). Older runs hold no snapshot. */
+function snapshotText(snapshot: ApiRecordSnapshot | null | undefined, field: string): string {
+  const value = snapshot?.content?.[field];
+  return typeof value === "string" ? value : "";
+}
+
 /**
  * Normalizes a live backend M6 MatchRun response (`FRONTEND_INTEGRATION_M6_MATCHING.md`)
  * into the UI `MatchRun` shape while preserving neutral backend order (D-21).
@@ -130,9 +137,9 @@ export function normalizeApiMatchRun(apiRun: ApiMatchRun): MatchRun {
       candidate_id: r.candidate_id,
       match_result_id: r.id,
       supplier_id: r.supplier_id,
-      supplier_name: r.supplier_name || `Supplier ${r.supplier_id.slice(0, 8)}`,
+      supplier_name: snapshotText(r.supplier_snapshot, "legal_name") || r.supplier_name || `Supplier ${r.supplier_id.slice(0, 8)}`,
       product_id: r.candidate_id,
-      product_name: r.product_name || `Product ${r.candidate_id.slice(0, 8)}`,
+      product_name: snapshotText(r.product_snapshot, "product_name") || r.product_name || `Product ${r.candidate_id.slice(0, 8)}`,
       eligibility,
       rank: null, // D-21: neutral deterministic order, no numeric ranking
       readiness_status: mapReadinessOutcome(r.readiness_outcome),

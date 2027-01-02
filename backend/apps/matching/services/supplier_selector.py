@@ -44,7 +44,7 @@ exact-match gate (missing or different gives NOT_ELIGIBLE).
 
 Author: Alok Tiwari (C7 — AI Matching and Data Intelligence Engineer)
 Architecture: Component A (Django Integration Layer)
-Status: Contract 0.6.0 (payload mapping and CFG-05 inclusion logic).
+Status: Contract 0.8.0 (payload mapping and CFG-05 inclusion logic).
 
 STRICT OWNERSHIP BOUNDARY:
 - Vishal Chauhan (C6 — Data and Platform Services Engineer) owns all Django database
@@ -56,9 +56,8 @@ STRICT OWNERSHIP BOUNDARY:
   the assessments the caller loaded, e.g. prefetch_related("readiness_assessments")).
 - No eligibility filtering happens here: the v2.2 rules are evaluated by the engine.
   The CFG-05 prefilter only decides which candidates may enter the run at all.
-- The registry has no structured attribute store for v2.2 specification attributes
-  yet (D-23, Vishal; dictionary CFG-06/CFG-11 pending BNCS), so declared_attributes
-  is sent empty and configured `spec.*` criteria are reported Unknown.
+- Dictionary v0.9.2 attributes (NEW-54, APR-14) are stored on the product, but they are
+  sent only while MATCHING_DICTIONARY_ENABLED is on. It is off until BNCS activates them.
 - Product price units are stored on the registry model and passed through without conversion.
 """
 
@@ -72,6 +71,7 @@ from apps.matching.schemas.matching_request import (
     EvidencePayload,
     SupplierCandidatePayload,
 )
+from apps.registry.dictionary_attributes import dictionary_enabled
 
 V22_EVIDENCE_CONDITIONS = frozenset(
     {
@@ -367,7 +367,11 @@ def candidate_from_product(
         capacity_period=product.capacity_period or "",
         lead_time_value=product.lead_time_value,
         lead_time_unit=product.lead_time_unit or "",
-        declared_attributes={},
+        declared_attributes=(
+            dict(getattr(product, "declared_attributes", None) or {})
+            if dictionary_enabled()
+            else {}
+        ),
         evidence=tuple(_evidence_payload(item, requirement_id) for item in evidence),
     )
 

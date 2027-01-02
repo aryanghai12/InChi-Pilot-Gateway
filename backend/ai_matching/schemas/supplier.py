@@ -15,9 +15,8 @@ Status: Contract 0.6.0 (docs/ai/MATCHING_CONTRACT.md).
 
 NOTE ON ARCHITECTURE & DECISIONS:
 # declared_attributes holds supplier-declared technical attributes compared by
-# configured `spec.*` criteria. The registry has no structured attribute store
-# yet (Vishal, D-23; attribute dictionary CFG-06/CFG-11 pending BNCS), so Django
-# currently sends an empty object and those criteria are Unknown.
+# configured `spec.*` criteria. Django sends an empty object while the dictionary
+# switch is off (NEW-54, APR-14), so those criteria are then Unknown.
 # BNCS CFG-05: only a candidate whose latest Review Complete assessment has the
 # outcome READY_FOR_MATCHING may enter a run. Django prefilters the others out
 # and reports them; the engine refuses any that slips through (422), so such a

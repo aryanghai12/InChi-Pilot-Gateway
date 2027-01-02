@@ -14,6 +14,16 @@ from earlier runs. Historical results stay attached to their original revisions.
 | M6 / AC-13 / APR-42 / NEW-51 | The real-engine QA test distinguishes missing, invalid and valid-but-mismatched candidate types. Otherwise included candidates stay in the results and return `FAIL` / `NOT_ELIGIBLE` with `PRODUCT_TYPE_MISSING` or `PRODUCT_TYPE_MISMATCH` as applicable. Django endpoint tests assert the missing and mismatched codes in storage and the API. UI verification is tracked in the close-out record. |
 | M9 / NEW-35 / APR-49 | The dashboard API counts the latest completed review once per product and excludes archived suppliers and products. Earlier outcomes are separate history. PR #216 aligns the query helpers with that filter. |
 
+**Added on 2 January 2027 by the coordinator (PR #220), for Harish to confirm.** Automated checks on the Compose stack; see the [audit](../governance/AUDIT_2027-01-02.md).
+
+| Area | Scope |
+|---|---|
+| M2-AC2, M3-AC1, M5-AC2, M6-AC1, M7-AC1 | `e2e/seeded/journey.spec.ts`: one journey through the screens, from supplier to the Reviewer's decision. The Reviewer saves *Hold for Information* and it is still there after a reload. The Analyst's button is disabled and the API answers 403 |
+| M6-AC3 / APR-20 A7 | Preferences are shown only for Eligible candidates (`record-screens.test.tsx`, `journey.spec.ts`). Closes the open defect of 1 January; retest pending |
+| M5 / ISSUE-046 | `test_criteria_validation.py`: a criterion that the engine cannot read gives 400 on save and at the Ready gate |
+| M3, M6 / NEW-54 | `test_dictionary_attributes.py`: switch off (refused, nothing sent) and on (valid, invalid, grade refused) |
+| M9 / NEW-35 | The history section was checked on the screen with real history data |
+
 ## Independent verification on 25 December 2026
 
 This section supersedes older status columns for the listed requirements. The earlier matrices preserve the findings at their original dates. See the [execution record](closure-2026-12-25.md) and [test identifiers, counts and skip reasons](evidence/closure-2026-12-25.json). Source was the GitHub main archive at `da3e179` with the local QA changes. PR #184 at `6dca065` supplied the updated work list. The NEW-35 row was retested on `main` at `8c168e7` with these QA changes.

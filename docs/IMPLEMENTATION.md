@@ -4,7 +4,7 @@ This guide takes you from an empty machine to a running InChi Pilot Gateway, the
 
 | | |
 |---|---|
-| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for `main` at `14980b1`: the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181), rules `v2.2-rules-r5` and new test results. **Updated 26 December 2026** for `main` at `6a9f4a4`: backend Ruff in CI (PR #197) and new test results. **Updated 30 December 2026** for `main` at `296d2a2`: list of what is not built (§7). |
+| **Applies to** | Repository state of 21 November 2026 (end of Week 4). **Updated 8 December 2026** for PR #118 (backend settings: `SECRET_KEY` required, SQLite only with `USE_SQLITE=True`, CORS removed, schema and Swagger need a login) and PR #116 (no embedding model). **Updated 23 December 2026** for `main` at `d3f38d5`: matching and disposition APIs, `seed_demo`, shared login limit, removed embedding settings. **Updated 24 December 2026** for `main` at `c54f264`: product-type gate (PR #165) and the Record Condition screen (PR #166). **Updated 25 December 2026** for `main` at `14980b1`: the engine token `MATCHING_INTERNAL_TOKEN` (TD-13, PRs #180 and #181), rules `v2.2-rules-r5` and new test results. **Updated 26 December 2026** for `main` at `6a9f4a4`: backend Ruff in CI (PR #197) and new test results. **Updated 30 December 2026** for `main` at `296d2a2`: list of what is not built (§7). **Updated 2 January 2027** for `main` at `b1220f8` and PR #220: contract `0.8.0`, dictionary switch and new test results. |
 | **Verified** | Every command in §3 and the smoke checks in §3.6 were run on 21 November. The Compose stack was not re-run by Aryan in December. In November the full stack built and all four services became healthy. Test results are in §6. |
 | **Owner** | Aryan Ghai (integration and setup guide). Reviewers: Abhishek, Priyanka, Alok, Harish. |
 | **Status of the product** | Supervised, non-production pilot. Synthetic data only. See [README](../README.md#current-status) for what works today and what does not. |
@@ -338,7 +338,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | `apps/dashboard/` | SCR-01 summary: supplier, product, assessments-needing-review and open-requirement counts, plus the work queue | M9 | API live (PR #110); tests in `tests/` |
 | `apps/matching/` | Django side of matching: `supplier_selector.py`, `request_builder.py`, `integrations/ai_engine_client.py`, `result_handler.py`, `persister.py`, `weekly_summary.py`; models, views and URLs for runs, results and dispositions; `seed_demo` | M6, M7 | Live (PRs #141, #148, #151, #153); 170 tests |
 | `apps/opportunities/` | Empty app shell | M8 | Not started (Phase 2, D-24) |
-| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r6`, contract `0.6.0`; 206 tests |
+| `ai_matching/` | FastAPI engine: `services/` (preprocessing, eligibility, preferences, explainability, pipeline), `schemas/`, `core/`, `tests/` | M6 | Live; v2.2 rules `v2.2-rules-r8`, contract `0.8.0`; 221 tests |
 | `Dockerfile` | Two targets: `django` (gunicorn) and `matching` (uvicorn) | — | Live |
 | `docker-entrypoint.sh` | Waits for DB, migrates, collects static, bootstraps admin | — | Live |
 
@@ -347,7 +347,7 @@ Ownership of each path is defined in [ARCHITECTURE.md §4](ARCHITECTURE.md#4-rep
 | Area | Routes |
 |---|---|
 | Auth | `GET /api/v1/auth/csrf/`, `POST /api/v1/auth/login/`, `POST /api/v1/auth/logout/`, `GET /api/v1/auth/me/`, `/api/v1/auth/users/` |
-| Registry | `/api/v1/suppliers/` (+ `{id}/complete/`, `{id}/archive/`), `/api/v1/products/`, `/api/v1/evidence/` (+ `{id}/verify/`, `{id}/confirm-failure/`, `{id}/confirmed-failures/`) |
+| Registry | `GET /api/v1/dictionary-attributes/`, `/api/v1/suppliers/` (+ `{id}/complete/`, `{id}/archive/`), `/api/v1/products/`, `/api/v1/evidence/` (+ `{id}/verify/`, `{id}/confirm-failure/`, `{id}/confirmed-failures/`) |
 | Readiness | `/api/v1/assessments/` (+ `criteria/`, `{id}/submission-gate/`, `{id}/submit/`, `{id}/start-review/`, `{id}/request-information/`, `{id}/complete-review/`), `/api/v1/assessment-evidence/` |
 | Demand | `/api/v1/requirements/` (+ `{id}/mark-ready/`, `{id}/close/`) |
 | Matching | `/api/v1/matching/runs/` (+ `{id}/`, `{id}/retry/`), `/api/v1/matching/dispositions/` (+ `{id}/`) |
@@ -399,15 +399,15 @@ Other checks:
 ```bash
 python manage.py check                                # no issues
 python manage.py makemigrations --check --dry-run     # "No changes detected"
-ruff check .                                          # 26 Dec: clean (Ruff 0.17.3)
-ruff format --check .                                 # 26 Dec: clean; CI runs both (PR #197)
+ruff check .                                          # 2 Jan: clean
+ruff format --check .                                 # 2 Jan: clean; CI runs both (PR #197)
 ```
 
 ### 6.2 Matching engine
 
 ```bash
 python -m pytest ai_matching/tests
-# 26 Dec: 206 passed
+# 2 Jan: 221 passed
 ```
 
 ### 6.3 Frontend
@@ -415,9 +415,9 @@ python -m pytest ai_matching/tests
 From `frontend/`:
 
 ```bash
-npm run lint        # 25 Dec: clean
-npm run typecheck   # 25 Dec: clean
-npm test            # 25 Dec: 108 passed
+npm run lint        # 2 Jan: clean
+npm run typecheck   # 2 Jan: clean
+npm test            # 2 Jan: 123 passed
 npm run build       # production build
 ```
 
@@ -444,12 +444,12 @@ On every pull request, `ci.yml` runs frontend lint, typecheck, Vitest and build;
 Be clear about what is and is not working, so nobody demos something that cannot run:
 
 - **Working on `main`:** a user starts a run for a requirement that is Ready for Matching. Django selects the candidates, stores the ones left out with a reason, calls the engine and stores the results. A Reviewer records a disposition with a reason. All of it is audited.
-- **Rules:** Baseline v2.2, deterministic (contract `0.6.0`, rules `v2.2-rules-r6`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
+- **Rules:** Baseline v2.2, deterministic (contract `0.8.0`, rules `v2.2-rules-r8`). Product type is an exact-match gate: a different or missing product type gives *Not Eligible*. No AI influence, weights, scores or semantic similarity. Eligible results are in a neutral order.
 - **Failure (D-26):** the run is stored as `Failed` with its versions and an error reference, an audit event is written, and an authorised user can retry. There is no fallback engine.
 - **Scope:** Agriculture & Food (`AGRICULTURE_FOOD`) only, with cumin seeds (`CUMIN_SEEDS`) and black pepper (`BLACK_PEPPER`).
-- **Limitation:** no product attribute is active yet (D-29, APR-14: conditionally approved 31 Dec 2026, not built), so every specification comes out as Unknown, and live results are *Information Required* or *Not Eligible*. The *Eligible* example in `seed_demo` is a stored fixture, not a live result.
+- **Limitation:** no product attribute is active yet (D-29, APR-14: conditionally approved 31 Dec 2026; built and switched off), so every specification comes out as Unknown, and live results are *Information Required* or *Not Eligible*. The *Eligible* example in `seed_demo` is a stored fixture, not a live result.
 - **Evidence:** a Reviewer-confirmed failure applies to the one requirement the Reviewer names. A document with a confirmed failure never satisfies a criterion; another document of that type is judged on its own (APR-43, [25 Dec record](governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)).
-- **Not built:** the 90-day limit and tested lot for laboratory reports (NEW-40), the checks before Ready for Matching (NEW-44, NEW-49), version history of suppliers and products (NEW-50), reason codes on findings (NEW-51), and the check for changed data before Accept (NEW-52). BNCS approved all of them on 30 Dec 2026 ([record](governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)).
+- **Since 31 December:** a laboratory report counts for 90 days and for its tested lot; Ready for Matching needs an answer to CR-05 and no open problem with the evidence of CR-14; every change of a supplier or product keeps the earlier version; findings have reason codes; Accept needs a run that is still current.
 - **Not shown yet:** a live demonstration of the full journey on the Compose stack.
 
 ---
@@ -511,12 +511,13 @@ Root `.env` (used by Docker Compose). Compose passes each service only the varia
 | `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD` | empty | backend entrypoint | Both set and no admin exists → admin created on start. |
 | `MATCHING_INTERNAL_TOKEN` | public placeholder | backend, matching | **Required; replace the placeholder.** Shared secret that Django sends to the engine (TD-13). Generate it as in §3.2. After changing it, run `docker compose up -d`. |
 | `MATCHING_ENGINE_TIMEOUT_SECONDS` | `30` | backend | |
+| `MATCHING_DICTIONARY_ENABLED` | `false` | backend, matching | Product attributes of dictionary v0.9.2. **Leave it `false`.** Only BNCS activation (APR-14) may change it. Both services must have the same value |
 | `DEMO_USER_PASSWORD` | empty | backend (`seed_demo`) | Password for the three demo accounts. If empty, they cannot sign in. |
 | `FRONTEND_HOST_PORT`, `FRONTEND_BIND` | `3000`, `127.0.0.1` | frontend | `FRONTEND_BIND=0.0.0.0` exposes it on your network. Do not do this while the security items in ISSUES.md are open. |
 | `DB_HOST_PORT` | `5432` | db | Always bound to `127.0.0.1`. |
 | `GUNICORN_WORKERS` | `3` | backend | |
 
-Native backend (`backend/.env`, read by `config/settings.py`): `SECRET_KEY` (required), `DEBUG` (default False), `ALLOWED_HOSTS`, `DATABASE_URL` (required unless `USE_SQLITE=True`), `USE_SQLITE`, `CSRF_TRUSTED_ORIGINS`, `SESSION_COOKIE_AGE`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `ADMIN_URL_PATH`, `FASTAPI_MATCHING_URL`, `MATCHING_INTERNAL_TOKEN` (needed to run a match), `MATCHING_ENGINE_TIMEOUT_SECONDS`.
+Native backend (`backend/.env`, read by `config/settings.py`): `SECRET_KEY` (required), `DEBUG` (default False), `ALLOWED_HOSTS`, `DATABASE_URL` (required unless `USE_SQLITE=True`), `USE_SQLITE`, `CSRF_TRUSTED_ORIGINS`, `SESSION_COOKIE_AGE`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `ADMIN_URL_PATH`, `FASTAPI_MATCHING_URL`, `MATCHING_INTERNAL_TOKEN` (needed to run a match), `MATCHING_ENGINE_TIMEOUT_SECONDS`, `MATCHING_DICTIONARY_ENABLED` (default false).
 
 Native matching engine (set in its terminal; it reads no `.env` file): `MATCHING_INTERNAL_TOKEN`, the same value as in `backend/.env` (§4.3).
 

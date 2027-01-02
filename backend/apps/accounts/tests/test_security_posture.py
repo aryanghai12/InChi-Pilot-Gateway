@@ -1279,10 +1279,11 @@ class SecurityPostureTests(TestCase):
             (None, "", "${EMBEDDING_MODEL_NAME:-}"),
         )
         # NEW-54 / APR-14: v0.9.2 dictionary attributes must stay OFF by default in Compose.
-        self.assertEqual(
-            matching_env.get("MATCHING_DICTIONARY_ENABLED"),
-            "${MATCHING_DICTIONARY_ENABLED:-false}",
-        )
+        for env in (matching_env, compose["services"]["backend"]["environment"]):
+            self.assertEqual(
+                env.get("MATCHING_DICTIONARY_ENABLED"),
+                "${MATCHING_DICTIONARY_ENABLED:-false}",
+            )
 
         fe_env = compose["services"]["frontend"]["environment"]
         self.assertEqual(str(fe_env.get("NEXT_TELEMETRY_DISABLED")), "1")
