@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Re-verified on** | **2 January 2027**, `main` at `b1220f8` (PRs #201 to #218) plus PR #220. Every open issue was checked against the code. Closed: NEW-35, NEW-39, NEW-40, NEW-44, NEW-46, NEW-51, NEW-52 and ISSUE-046. Added and closed: NEW-55 to NEW-58. Earlier audits: 30, 26, 25, 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
+| **Re-verified on** | **2 January 2027**, `main` at `b1220f8` (PRs #201 to #218) plus PR #220. Every open issue was checked against the code. Closed: NEW-35, NEW-39, NEW-40, NEW-44, NEW-46, NEW-51 and NEW-52. Added and closed: NEW-55 to NEW-58. **Later on 2 January:** PRs #194, #219, #222 and #223 merged. ISSUE-046 was closed too early and is open again: Harish found a gap, which PR #224 fixes. Earlier audits: 30, 26, 25, 24, 23, 17, 14, 11, 8 and 2 December and 30 November 2026 (see the Git history of this file). |
 | **Maintained by** | Aryan Ghai, Technical Project Coordinator (AGENTS.md §C1). Re-verified at least weekly. |
-| **How verified** | Run on 2 January 2027 on the code of PR #220, PostgreSQL 17: backend apps **629 passed**, `ai_matching` **221 passed**, QA suites **308 passed, 5 skipped**, Vitest **123 passed**, Playwright **53 and 6 passed**. The four Compose services were built and started, and the journey was run on them for both products. Details and limits: [audit of 2 January](docs/governance/AUDIT_2027-01-02.md). **Not done:** a walkthrough by hand, UAT, and the regression on the final commit. |
+| **How verified** | Run on 2 January 2027 on the code of PR #224, PostgreSQL 17: backend apps **643 passed**, `ai_matching` **221 passed**, QA suites **308 passed, 5 skipped**, Vitest **123 passed**, Playwright **53 and 6 passed**. The four Compose services were built and started for the code of PR #220, and the journey was run on them for both products; this was not repeated since. Details and limits: [audit of 2 January](docs/governance/AUDIT_2027-01-02.md). **Not done:** a walkthrough by hand, UAT, and the regression on the final commit. |
 | **Severity** | Build manual §9: **Critical** must close before acceptance. **High** must close or have an approved, documented workaround. **Medium/Low** stay visible. |
 | **Governing baseline** | [Baseline v2.2](docs/source-documents/InChi_China_Readiness_Implementation_Baseline_v2.2.pdf) with the dated BNCS decisions of 30 Nov and 8, 11 and 14 Dec 2026, and the BNCS decisions of 23 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md)). BNCS approved request v1.2 on 23 Dec, so the APR items in it are decided, except APR-14, APR-21 and APR-44. The three clarifications of APR-43 were approved on 25 Dec ([25 Dec record](docs/governance/BNCS_DECISIONS_2026-12-25_APR-43_CLARIFICATIONS.md)). **The response of 30 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)) is final for the close-out** and approves APR-20 and APR-46 to APR-48. **The final direction of 31 Dec 2026 ([record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md))** conditionally approves the dictionary (APR-14) and decides APR-49, DS-32 and DS-35. See the [decision register](docs/governance/REGISTERS.md#11-business-decisions). |
 | **GitHub Issues tab** | Not read for this audit. Fixes were traced through merged PRs and confirmed in the code. Open PRs are noted on their issues but not counted as fixes. Close any GitHub issue whose entry below is in the [closed log](#closed-log). |
@@ -26,16 +26,16 @@
 | [Ajendra Nath Tripathi](#ajendra-nath-tripathi) | None as primary owner; reviews and retests listed in the section |
 | [Adrika T Kumar](#adrika-t-kumar) | NEW-32 (High), ISSUE-021 (Medium) |
 | [Priyanka Singh](#priyanka-singh) | None as primary owner; checks listed in the section |
-| [Abhishek Kumar](#abhishek-kumar) | NEW-49 (High, waits for BNCS) |
+| [Abhishek Kumar](#abhishek-kumar) | NEW-49 (High, waits for BNCS), ISSUE-046 (Medium, fixed in PR #224, waits for Harish's retest) |
 | [Vishal Chauhan](#vishal-chauhan) | NEW-50 (High), ISSUE-030, NEW-04 (Medium); only checks by others remain |
 | [Alok Tiwari](#alok-tiwari) | NEW-54 (High), NEW-42 (Medium) |
 | [Harish Pal](#harish-pal) | None as primary owner; checks listed in the section |
 
-No Critical issue is open. No issue needs more code before the handover, unless a check finds a defect.
+No Critical issue is open. After PR #224, no issue needs more code before the handover, unless a check finds a defect.
 
 **Deadline: 3 January 2027** for the build, the tests and the handover (D-30). No Phase 2 work and no added scope. What is not finished is handed to BNCS as outstanding.
 
-**Left before the handover:** checks by Harish, Adrika's review of the drafts, Alok's demonstration, UAT, and the regression on the final commit.
+**Left before the handover:** Harish's retest of ISSUE-046, Adrika's review of the drafts, Alok's demonstration, UAT, and the regression on the final commit.
 
 **Waiting for BNCS (activation of the dictionary, APR-14):** NEW-54, NEW-49, and cases P-01 and P-02 of NEW-42. The order of work per member is in [INTEGRATION_PLAN §9](docs/governance/INTEGRATION_PLAN.md#9-what-each-member-does-next).
 
@@ -47,7 +47,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 
 ### [High] NEW-53: One final handover to BNCS by 3 January 2027
 
-**Status:** Open (raised 30 Dec 2026). Status list, packs, registers and runbook updated on 2 Jan 2027 for the code of PR #220. **Remaining:** merge the open PRs, name the final commit, run the regression, the demonstration and UAT on it, and send the submission. Replaces the open part of NEW-03.
+**Status:** Open (raised 30 Dec 2026). Status list, packs, registers and runbook updated on 2 Jan 2027 for the code of PR #220. **Remaining:** merge the open PRs (#203, #221, #224), name the final commit, run the regression, the demonstration and UAT on it, and send the submission. Replaces the open part of NEW-03.
 **Labels:** `governance` `M11` `severity:high` `owner:aryan` · **Co-owners:** all pack owners · **Recipient:** BNCS Product Authority (Mohan Das) · **Refs:** [30 Dec record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §10, D-30, APR-14, 21, 27, 35 to 39, R8, R10
 
 **Description.** BNCS wants one indexed submission and no further revision requests. Each item needs a version or repository reference, an owner, a status and a link to evidence. There is one final status list: completed and verified; completed but unverified; outstanding, with impact, next action, evidence and proposed BNCS owner.
@@ -78,7 +78,7 @@ Technical Project Coordinator, Product Operations and Integration Governance. Ar
 - **Complete, Weeks 1 to 8:** Abhishek, Ajendra, Alok, Aryan (Week 8 added late on 23 Dec), Harish, Vishal.
 - **Adrika:** Weeks 5 to 8 missing.
 - **Priyanka:** Week 8 filed in the template (26 Dec, PRs #199 and #200); Weeks 1 to 7 are filed without the template headings.
-- **After Week 8 (optional, BNCS did not ask for it):** Aryan filed 21 Dec to 2 Jan. Vishal's is in open PR #194 and Abhishek's in open PR #203.
+- **After Week 8 (optional, BNCS did not ask for it):** Aryan filed 21 Dec to 2 Jan. Vishal's is merged (PR #194). Abhishek's is in open PR #203.
 
 **Fix.** Remind each member. Only that member writes the report (late ones carry `_Recorded late on YYYY-MM-DD._`). List what is still missing in the BNCS report.
 
@@ -111,8 +111,8 @@ No open issue as primary owner (NEW-06 closed 23 Dec).
 PR #195 merged on 26 Dec.
 
 **To do now, by 3 January:**
-- PR #219 (R8 entry, sign-off names, retests of the new checks) is open. Harish asked for two changes.
-- Review the security side of PR #220: the criteria checks, the dictionary switch and the CSV export.
+- PR #219 (R8 entry, sign-off names, retests of the new checks) merged on 2 Jan.
+- PR #222 merged on 2 Jan. Record the four npm findings outside R8 as fixed (`REMEDIATION_REGISTER.md`, `RESIDUAL_RISK_STATEMENT.md`). Only the four R8 findings then remain.
 - Final scans and the security attestation on the final commit.
 
 ---
@@ -178,7 +178,7 @@ Frontend Web and Client-Side Integration Engineer. Area: `frontend/`.
 
 No open issue as primary owner (NEW-48 closed 30 Dec, PR #199).
 
-**To do now, by 3 January:** review the frontend part of PR #220 ([list of changes](docs/governance/AUDIT_2027-01-02.md)), and correct the template headings in the Week 1 to 7 reports if possible. R8: the built image contains no `jsdom`, `parse5` or `vitest` (checked 2 Jan). No major upgrades this week.
+**To do now, by 3 January:** get PR #221 (weekly reports) approved and merged. PR #222, which fixes the four development findings outside R8, merged on 2 Jan. R8: the built image contains no `jsdom`, `parse5` or `vitest` (checked 2 Jan). No major upgrades this week.
 
 ---
 
@@ -210,9 +210,28 @@ Application Backend and Access-Control Engineer. Area: `backend/config/`, serial
 
 ---
 
+### [Medium] ISSUE-046: Invalid values and repeated keys in requirement criteria reach Ready for Matching
+
+**Status:** Partly resolved in PR #224 (2027-01-02). Built and tested. **Remaining:** Harish's retest, and Alok's confirmation that the rules equal the engine's. Aryan closed this issue after PR #220 too early.
+**Labels:** `api` `M5` `severity:medium` `owner:abhishek` · **Co-owners:** Adrika (meaning), Alok (engine rules) · **Fixed by:** Aryan, in Abhishek's area; Abhishek reviews · **Tester:** Harish · **Refs:** [2 Jan QA record](docs/qa/closure-2027-01-02.md), [MATCHING_CONTRACT §6](docs/ai/MATCHING_CONTRACT.md), CFG-03, CFG-07 to CFG-10, CFG-12, IF-04; earlier parts in PRs #116, #138, #220
+
+**Description.** PR #220 checked the key and the operator of a criterion, but not the contents of `value` or repeated keys. Harish saved a lead time in `WEEKS` and the same key twice: both reached Ready for Matching, and then the match run failed with zero results. The review found the same for a missing unit, a value that is not a number, a price without currency, basis or price unit, and a yearly capacity. The screens send criteria as plain text, so this happened only through the API. No run gave a wrong result. In the review of PR #224, Harish found two more cases: a unit sent as a list or an object (server error), and a preference with the same key as a preferred document (failed run).
+
+**Fix.** `criteria_errors()` in `backend/apps/demand/services.py` applies the rules of MATCHING_CONTRACT §6 to the value, refuses repeated keys, and uses the engine's size limits. `evidence_preference_errors()` refuses a preference that repeats a preferred document, also when the two arrive in different edits.
+
+**Acceptance**
+- [x] Harish's first two cases and the two from the review give 400 on save, and no requirement is stored (`CriteriaApiTests`; repeated over HTTP on a running stack, 2 Jan).
+- [x] The other cases are refused by the same function (`CriteriaValueTests`).
+- [x] A requirement stored earlier with such a criterion is refused at the Ready gate and stays Draft (`CriteriaApiTests`).
+- [x] A valid criterion in `DAYS` is saved, reaches Ready and completes a run (running stack, 2 Jan).
+- [x] Django and the engine's own parser agree on every test case (`CriteriaValueTests`).
+- [ ] Harish retests on `main`.
+
+---
+
 **Done:** the API parts of NEW-50, NEW-40 and NEW-51 (PR #214), NEW-52 (PR #211) and the readiness limit of 90 days (PR #215).
 
-**To do now, by 3 January:** review the backend part of PR #220: `criteria_errors()` in `apps/demand/services.py`, the dictionary endpoint and the new product field.
+**To do now, by 3 January:** review PR #224 (ISSUE-046). Update PR #203 from `main` and get it approved.
 
 ---
 
@@ -240,7 +259,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] ISSUE-030: Product origin defaults to "India"; no certifications field
 
-**Status:** Partly resolved in PRs #173 and #178. A blank origin stays blank and is shown as "Not provided"; certificates are evidence of the product. Aryan checked both on the Compose stack on 2 Jan ([audit](docs/governance/AUDIT_2027-01-02.md)). **Remaining:** Harish confirms it on the screens.
+**Status:** Partly resolved in PRs #173 and #178. A blank origin stays blank and is shown as "Not provided"; certificates are evidence of the product. Aryan checked both on the Compose stack on 2 Jan ([audit](docs/governance/AUDIT_2027-01-02.md)), and Harish confirmed them on the screens ([2 Jan QA record](docs/qa/closure-2027-01-02.md)). **Remaining:** Harish's smoke check on the final commit.
 **Labels:** `database` `M3` `severity:medium` `owner:vishal` · **Co-owners:** Adrika, Alok · **Refs:** v2.2 PRD-016, §10.1
 
 **Description.** Re-verified 30 Nov: a product created without `origin` reads back as `India` (`registry/models.py` line 132); `currency` defaults to USD. A mandatory origin rule could see a false Pass. Certifications exist only in evidence text.
@@ -256,7 +275,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 ### [Medium] NEW-04: Align category and other controlled values; add the Buyer Organisation entity
 
-**Status:** Partly resolved in PRs #173, #178, #179 and #196. All forms, the API and the engine use the approved codes; older values are kept and flagged, never converted. The full journey with these codes passed on the Compose screens on 2 Jan ([audit](docs/governance/AUDIT_2027-01-02.md)). **Remaining:** Harish confirms it on the screens.
+**Status:** Partly resolved in PRs #173, #178, #179 and #196. All forms, the API and the engine use the approved codes; older values are kept and flagged, never converted. The full journey with these codes passed on the Compose screens on 2 Jan ([audit](docs/governance/AUDIT_2027-01-02.md)), and Harish confirmed the codes on the screens ([2 Jan QA record](docs/qa/closure-2027-01-02.md)). **Remaining:** Harish's smoke check on the final commit.
 **Labels:** `database` `v2.2` `severity:medium` `owner:vishal` · **Co-owners:** Abhishek (serializers), Alok (engine category rule), Priyanka (pickers) · **Refs:** D-02, CRQ-001, v2.2 §5.1, BYR-001–003, D-23
 
 **Description**
@@ -286,7 +305,7 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 **Done on 26 Dec:** certificate storage and category codes recorded; the dashboard and matching always pick the same latest review, also on a tie (PR #198).
 
-**To do now, by 3 January:** review migration `0009_product_declared_attributes` and its [impact note](docs/data/NEW-54-migration-impact.md) in PR #220. PR #194 (your report after Week 8) needs a review.
+**Done on 2 Jan:** approved PR #220 with migration `0009_product_declared_attributes`; PR #194 merged. Nothing else to do before 3 January, unless a check finds a defect.
 
 ---
 
@@ -294,13 +313,13 @@ Data and Platform Services Engineer. Area: `models.py` and `migrations/` in ever
 
 AI Matching and Data Intelligence Engineer. Area: `backend/apps/matching/`, `backend/ai_matching/`, `docs/ai/`.
 
-> **2 Jan (Aryan).** By 3 January: demonstrate the run records for Albert (NEW-50), and run the evaluation pack on the final commit (NEW-42). Review the selector change in PR #220.
+> **2 Jan (Aryan).** By 3 January: demonstrate the run records for Albert (NEW-50), and run the evaluation pack on the final commit (NEW-42). Confirm in PR #224 that the criteria rules equal the engine's (ISSUE-046).
 >
 > **31 Dec – 1 Jan (Alok).** Engine + integration parts of NEW-50 (PR #207), NEW-51 (PR #206), and NEW-40 (`matching/new-40-lab-validity`, contract `0.7.0`, rules `v2.2-rules-r7`) are implemented. NEW-34 and NEW-39 engine changes are already on `main` (PRs #185, #186). Remaining for C7: final evaluation pack rerun and handover (NEW-42).
 
 ### [High] NEW-54: Dictionary attributes are not built
 
-**Status:** Partly resolved in PRs #212 (engine) and #220 (storage, API, forms; 2 Jan 2027). Everything is **switched off**: with `MATCHING_DICTIONARY_ENABLED=false` the API refuses the attributes, the forms hide them and results do not change. **Remaining:** independent test by Harish; Adrika checks the labels. Activation belongs to BNCS (APR-14).
+**Status:** Partly resolved in PRs #212 (engine) and #220 (storage, API, forms; 2 Jan 2027). Everything is **switched off**: with `MATCHING_DICTIONARY_ENABLED=false` the API refuses the attributes, the forms hide them and results do not change. Harish tested it on 2 Jan with the switch off and, in scoped tests, on ([2 Jan QA record](docs/qa/closure-2027-01-02.md)). **Remaining:** Adrika checks the labels. Activation belongs to BNCS (APR-14).
 **Labels:** `ai-matching` `M3` `M5` `M6` `severity:high` `owner:alok` · **Co-owners:** Vishal (storage), Abhishek (API), Priyanka (forms), Adrika (meaning) · **Tester:** Harish · **Refs:** APR-14, D-29, ISSUE-046, NEW-40, NEW-51, [record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md) §1 and §2, [NEW-32 pack](docs/source-documents/NEW32_APR14_Attribute_Dictionary_v0.9.2_DRAFT.pdf) §6
 
 **Description.** BNCS conditionally approved dictionary v0.9.2 on 31 December. The four non-grade attributes and their controls may be built: `spec.product_form`, `spec.moisture_content`, `spec.extraneous_matter`, `spec.packaging_type`. While they are off, every specification stays Unknown and no live result can be *Eligible*.
@@ -400,9 +419,10 @@ No open issue as primary owner (ISSUE-045 closed 26 Dec).
 
 **Done on 1 Jan (PR #217, [QA record](docs/qa/closure-2027-01-01.md)):** full regression, the new checks of 30 December, restore, and a scripted demonstration for both products. It found the preference defect NEW-55.
 
+**Done on 2 Jan (PR #223, [2 Jan QA record](docs/qa/closure-2027-01-02.md)):** full regression on the merge of PR #220; retests of NEW-54 to NEW-58, NEW-04 and ISSUE-030; demo data confirmed; restore and both scripted demonstrations. It found the gap in ISSUE-046.
+
 **To do now, by 3 January:**
-- Retest NEW-55 to NEW-58, and the dictionary attributes with the switch on in a test stack (NEW-54).
-- Check approved codes, a blank origin and a product certificate on the screens (NEW-04, ISSUE-030).
+- Retest ISSUE-046 after PR #224 is merged.
 - Walk through the [runbook](docs/governance/demo-runbook.md) by hand on Compose, once for cumin seeds and once for black pepper.
 - Run the full regression on the final commit, and UAT with Adrika. Albert records the BNCS UAT findings separately. Report failed and unexecuted tests as they are.
 
@@ -414,11 +434,10 @@ Resolved issues, newest first. Each was re-verified on the date shown.
 
 | ID | Owner | Issue | Resolved in | Verified |
 |---|---|---|---|---|
-| NEW-55 | Priyanka | "Met 0 of 0 Preferences" was shown for candidates that are not Eligible (found by Harish, [1 Jan record](docs/qa/closure-2027-01-01.md)) | PR #220 | 2 Jan: shown only for Eligible; checked in Vitest and on the Compose screens. Harish retests |
+| NEW-55 | Priyanka | "Met 0 of 0 Preferences" was shown for candidates that are not Eligible (found by Harish, [1 Jan record](docs/qa/closure-2027-01-01.md)) | PR #220 | 2 Jan: shown only for Eligible; checked in Vitest and on the Compose screens. Retested by Harish on 2 Jan ([2 Jan QA record](docs/qa/closure-2027-01-02.md)) |
 | NEW-56 | Priyanka | Screens: main buttons missing because of letter case, no editing, no input for price unit, test date and lot, parts of IDs instead of names, form rules different from the server | PR #220 | 2 Jan: `record-screens.test.tsx` and `e2e/seeded/journey.spec.ts` pass, also on Compose ([2 Jan audit](docs/governance/AUDIT_2027-01-02.md)) |
 | NEW-57 | Priyanka | The Documents and readiness pages showed invented sample records as if they were stored | PR #220 | 2 Jan: both show only records from the API, or an error. Tests pass |
 | NEW-58 | Priyanka | The report export stopped at the first `#`, and a cell could start a spreadsheet formula | PR #220 | 2 Jan: read in the code and tested in the browser |
-| ISSUE-046 | Adrika, Abhishek | Requirement criteria could be any JSON | PRs #116, #138, #220 | 2 Jan: an invalid criterion gives 400 on save and at the Ready gate (`test_criteria_validation.py`). One schema: [MATCHING_CONTRACT §6](docs/ai/MATCHING_CONTRACT.md) |
 | NEW-35 | Abhishek, Vishal | Dashboard readiness counted every review and archived products | PRs #182, #189, #193, #211, #216 | 1 Jan by Harish; 2 Jan: the history section shown with real data on Compose ([2 Jan audit](docs/governance/AUDIT_2027-01-02.md)) |
 | NEW-39 | Abhishek, Alok | A confirmed evidence failure reached too many requirements | PRs #178, #182, #185, #214 | 1 Jan by Harish: one requirement and one lot. Ajendra's retest passed on 25 Dec |
 | NEW-40 | Vishal, Alok, Abhishek | The 90-day and lot rule for laboratory reports was missing | PRs #204, #210, #214, #215; form in #220 | 1 Jan by Harish: engine, API and readiness, days 0, 90 and 91. 2 Jan: test date and lot entered on the screens. Which attributes need a report is for BNCS (APR-14) |

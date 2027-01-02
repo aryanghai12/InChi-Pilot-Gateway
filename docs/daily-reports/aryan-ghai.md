@@ -14,18 +14,20 @@ _BNCS allowed completion and handover until 3 January 2027 (D-30). This report f
 - Recorded the BNCS response of 30 December and updated the registers, acceptance criteria and handover documents - merged 30 Dec - evidence: PR #201, [record](../governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md).
 - Recorded the BNCS final direction of 31 December - merged 31 Dec - evidence: PR #208, [record](../governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md).
 - Corrected stale statements in Alok's evaluation documents on the PR branch - merged 2 Jan - evidence: PR #218, commit `201ab2c`.
-- Audited the whole repository, fixed what was wrong on the screens and in the criteria checks, and built the storage, API and forms of the dictionary attributes, switched off - in review - evidence: PR #220, [audit](../governance/AUDIT_2027-01-02.md).
-- Updated the [status list](../governance/handover-index.md), [runbook](../governance/demo-runbook.md), [limitations](../governance/known-limitations.md), [final report](../governance/final-report.md), registers and [ISSUES.md](../../ISSUES.md). Closed 8 issues. Wrote [drafts of the product documents](../product/README.md) for Adrika to confirm - in review - evidence: PR #220.
+- Audited the whole repository, fixed what was wrong on the screens and in the criteria checks, and built the storage, API and forms of the dictionary attributes, switched off - merged 2 Jan - evidence: PR #220, [audit](../governance/AUDIT_2027-01-02.md).
+- Updated the [status list](../governance/handover-index.md), [runbook](../governance/demo-runbook.md), [limitations](../governance/known-limitations.md), [final report](../governance/final-report.md), registers and [ISSUES.md](../../ISSUES.md). Closed 8 issues. Wrote [drafts of the product documents](../product/README.md) for Adrika to confirm - merged 2 Jan - evidence: PR #220.
+- Reopened ISSUE-046, which I had closed too early, after Harish's test. Fixed the check of criterion values and repeated keys in Abhishek's area - in review - evidence: PR #224, [correction](../governance/AUDIT_2027-01-02.md#correction-after-harishs-test).
 
 **Meetings, reviews and coordination**
-- Approved PRs #195 to #200 (26 Dec), #205 (30 Dec), #202 and #209 (31 Dec), #211 and #213 (1 Jan), #216 and #217 (2 Jan). Changes were requested on #216 before approval - evidence: GitHub review history.
+- Approved PRs #195 to #200 (26 Dec), #205 (30 Dec), #202 and #209 (31 Dec), #211 and #213 (1 Jan), #216 and #217 (2 Jan). Changes were requested on #216 before approval. Reviewed #219, #222 and #223 on 2 Jan - evidence: GitHub review history.
 
 **In progress**
 - One handover to BNCS - NEW-53 - the final commit, the regression on it, the demonstration, UAT and the signed statements are missing.
 
 **Tests and validation**
 - 2 Jan, code of PR #220, PostgreSQL 17: backend apps -> 629 passed with the project settings (an earlier fast run had 2 failures, explained in the [audit](../governance/AUDIT_2027-01-02.md#the-two-failures-in-the-first-backend-run)); engine -> 221 passed; QA suites -> 308 passed, 5 skipped; Vitest -> 123 passed; typecheck, lint, Ruff -> clean.
-- Playwright -> 53 regular tests passed on native services; 6 seeded tests passed on Docker Compose.
+- 2 Jan, code of PR #224, PostgreSQL 17: backend apps -> 643 passed; engine -> 221 passed; QA suites -> 308 passed, 5 skipped; Playwright on native services -> 53 regular and 6 seeded passed; Ruff -> clean. Compose not repeated.
+- Code of PR #220: Playwright -> 53 regular tests passed on native services; 6 seeded tests passed on Docker Compose.
 - Docker Compose, both products through the API, with denied access, engine failure and retry -> passed.
 - Not run: a walkthrough by hand, UAT, and the regression on a final commit.
 
@@ -34,7 +36,7 @@ _BNCS allowed completion and handover until 3 January 2027 (D-30). This report f
 - Weekly reports: Adrika Weeks 5 to 8 - NEW-08.
 
 **Next week**
-- Merge PRs #219 and #220 after review, name the final commit and send the handover by 3 January - NEW-53.
+- Merge PRs #203, #221 and #224 after review, name the final commit and send the handover by 3 January - NEW-53.
 
 ## After Week 8 - 21-25 December 2026
 

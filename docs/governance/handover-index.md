@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | Aryan Ghai, Technical Project Coordinator |
-| **State** | **Interim, 2 January 2027**, code of PR #220. No pack is complete or accepted. |
+| **State** | **Interim, 2 January 2027**, code of PR #224. No pack is complete or accepted. |
 | **Requirement** | M11-AC6 to M11-AC11; closure conditions 12 and 14 ([23 Dec record](BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md) §5) |
 | **Deadline** | **3 January 2027**, one submission to the BNCS Product Authority ([30 Dec record](BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md) §10, D-30, NEW-53) |
 | **Final version** | After the final commit. The build is then tagged `v0.1-pilot`; the tag does not exist yet. |
@@ -29,16 +29,17 @@ BNCS asked for one list with three states. This is the position on 2 January 202
 | Product-type reason codes (APR-42, NEW-51): engine, storage and API | PRs #206, #214; same record | Alok → Harish (1 Jan) |
 | Current evaluation before Accept (APR-20, NEW-52) | PR #211; same record, with a fixture | Abhishek → Harish (1 Jan) |
 | Dashboard readiness counts (APR-17, APR-49, NEW-35) | PRs #182, #189, #193, #211, #216; same record | Abhishek, Vishal → Harish (1 Jan) |
+| Corrections of the screens (NEW-55 to NEW-58) | PR #220; [QA record](../qa/closure-2027-01-02.md) on native services | Priyanka, Aryan → Harish (2 Jan) |
+| Description of the synthetic data (APR-36, DS-32) | [Summary](../data/demo-data-summary.md): size, version, origin, coverage and gaps (PR #216); same record | Vishal → Harish (2 Jan) |
+| Four non-grade product attributes, **switched off** (APR-14, NEW-54) | PRs #212, #220; same record, with the switch off, and on in scoped tests | Alok, Vishal, Abhishek, Aryan → Harish (2 Jan). Activation is outstanding |
 
 **Completed but unverified**
 
 | Item | Version and evidence | Owner | What is missing |
 |---|---|---|---|
-| Journey from sign-in to audit history (M1 to M7, M9, M10) on the screens | PR #220; backend 629, engine 221, QA 308, frontend 123, browser 59 tests passed; Compose run for both products ([audit](AUDIT_2027-01-02.md)) | All | Independent check, walkthrough by hand, UAT. Automated tests alone are not acceptance evidence |
-| Corrections of the screens (NEW-55 to NEW-58) and validation of criteria (ISSUE-046) | PR #220 | Priyanka, Abhishek | Harish's retest |
-| Four non-grade product attributes, **switched off** (APR-14, NEW-54) | PRs #212, #220; tests with the switch on and off | Alok, Vishal, Abhishek, Priyanka | Harish's test |
+| Journey from sign-in to audit history (M1 to M7, M9, M10) on the screens | PRs #220, #224; backend 643, engine 221, QA 308, frontend 123, browser 59 tests passed ([audit](AUDIT_2027-01-02.md)); Compose run for both products on the code of PR #220; Harish's [scripted runs](../qa/closure-2027-01-02.md) | All | Walkthrough by hand on the final commit, UAT. Automated tests alone are not acceptance evidence |
+| Validation of buyer criteria (ISSUE-046) | PRs #220, #224 ([audit](AUDIT_2027-01-02.md#correction-after-harishs-test)) | Abhishek, Aryan | Harish's retest |
 | Matching engine (APR-27) | Contract `0.8.0`, rules `v2.2-rules-r8`; [test report](../ai/TEST_REPORT_v1.3.md) | Alok | Run on the final commit; BNCS acceptance |
-| Description of the synthetic data (APR-36, DS-32) | [Summary](../data/demo-data-summary.md): size, version, origin, coverage and gaps (PR #216) | Vishal | Harish's confirmation |
 | Product and UX pack, user guide (APR-38, ISSUE-021) | [Drafts](../product/README.md) by Aryan, PR #220 | Adrika | Adrika's confirmation; UAT findings |
 | Dictionary v0.9.2 compatibility review | [Review](../source-documents/InChi_Alok_Technical_SignOff_Dictionary_v0.9.2_2026-12-24.pdf) | Alok | Signature and date fields are blank |
 | R8: development tools outside the runtime image | `frontend/Dockerfile`; [register §6](../security/REMEDIATION_REGISTER.md) | Priyanka, Ajendra | The built image was checked on 2 January: no `jsdom`, `parse5` or `vitest` ([audit](AUDIT_2027-01-02.md)). Albert's validation is missing |
@@ -108,8 +109,8 @@ BNCS asked for one list with three states. This is the position on 2 January 202
 | Threat model and data flow | [THREAT_MODEL](../security/THREAT_MODEL.md) | Filed |
 | Data classification | [DATA_CLASSIFICATION](../security/DATA_CLASSIFICATION.md) | Filed |
 | Access matrix | [ACCESS_CONTROL_MATRIX](../security/ACCESS_CONTROL_MATRIX.md) | Filed (updated in PR #195) |
-| Remediation register | [REMEDIATION_REGISTER](../security/REMEDIATION_REGISTER.md) | Filed (PR #195). The final R8 entry is in open PR #219 |
-| Residual-risk statement | [RESIDUAL_RISK_STATEMENT](../security/RESIDUAL_RISK_STATEMENT.md) | Filed (PR #195). Sign-off names are in open PR #219. Not signed |
+| Remediation register | [REMEDIATION_REGISTER](../security/REMEDIATION_REGISTER.md) | Filed (PRs #195, #219), with the final R8 entry |
+| Residual-risk statement | [RESIDUAL_RISK_STATEMENT](../security/RESIDUAL_RISK_STATEMENT.md) | Filed (PRs #195, #219), with the sign-off names. Not signed |
 | Final scans and attestation | — | Missing: wait for the final commit |
 
 ## Pack 5. QA and UAT (Harish; verified by Aryan and Adrika)
