@@ -12,6 +12,7 @@ The v1.3 gate helpers below are shared by ``POST mark-ready/`` and by the serial
 
 import json
 import re
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
@@ -21,6 +22,14 @@ from apps.demand.models import (
     BuyerRequirement,
     BuyerRequirementVersion,
     RequirementStatus,
+)
+from apps.matching.services.request_builder import preferred_evidence_keys
+from apps.registry.controlled_values import (
+    APPROVED_LEAD_TIME_UNIT,
+    APPROVED_UNITS,
+    ProductCategoryCode,
+    normalise_lead_time_unit,
+    normalise_unit,
 )
 from apps.registry.dictionary_attributes import attribute_criterion_errors
 from apps.registry.models import ProductTypeCode
@@ -203,6 +212,116 @@ CRITERION_OPERATORS = {
 PREFERENCE_ONLY_KEYS = frozenset({"origin_country", "supplier_country"})
 PREFERENCE_ONLY_PREFIXES = ("export.", "language.")
 MANUAL_REVIEW_OPERATOR = "manual_review"
+_PREFIXED_OPERATORS = _CODE_OPERATORS | _NUMBER_OPERATORS | {"between"}
+# The engine's size limits (test_criteria_validation checks that they are equal).
+MAX_CRITERIA = 50
+MAX_CRITERION_KEY_LENGTH = 100
+MAX_CRITERION_VALUE_CHARS = 4000
+MAX_CRITERION_VALUE_DEPTH = 4
+
+
+def _token(value):
+    if not isinstance(value, str):
+        return ""
+    return _CATEGORY_SEPARATORS.sub("_", value.strip().upper()).strip("_")
+
+
+def _is_number(raw):
+    if isinstance(raw, bool) or raw is None:
+        return False
+    try:
+        return Decimal(str(raw)).is_finite()
+    except InvalidOperation:
+        return False
+
+
+def _is_category_code(raw):
+    return (
+        _token(raw) in ACTIVE_CATEGORY_TOKENS
+        or _token(raw) in ProductCategoryCode.values
+    )
+
+
+def _is_letters(raw, length):
+    return isinstance(raw, str) and bool(
+        re.fullmatch(f"[A-Z]{{{length}}}", raw.strip().upper())
+    )
+
+
+def _depth(value):
+    if isinstance(value, dict):
+        value = list(value.values())
+    elif not isinstance(value, list):
+        return 0
+    return 1 + max((_depth(item) for item in value), default=0)
+
+
+def _code_value_errors(key, operator, raw):
+    items = raw if operator == "in" and isinstance(raw, list) else [raw]
+    if key == "product_category":
+        valid, expected = _is_category_code, "an approved category code"
+    else:
+        valid, expected = (
+            lambda item: _is_letters(item, 2),
+            "a two-letter country code (CFG-12)",
+        )
+    if not items or not all(valid(item) for item in items):
+        return [f"the value of '{key}' must be {expected}."]
+    return []
+
+
+def _number_value_errors(key, value):
+    problems = []
+    if not _is_number(value["value"]):
+        problems.append(f"the value of '{key}' must be a number.")
+    if key == "lead_time":
+        if normalise_lead_time_unit(value.get("unit")) != APPROVED_LEAD_TIME_UNIT:
+            problems.append("the unit of 'lead_time' must be DAYS (CFG-09).")
+        return problems
+    if key in ("price_min", "price_max"):
+        if not _is_letters(value.get("currency"), 3):
+            problems.append(f"'{key}' needs a three-letter 'currency' (CFG-07).")
+        if not _token(value.get("basis")):
+            problems.append(f"'{key}' needs a price 'basis' (CFG-07).")
+        unit_key = "price_unit"
+    else:
+        unit_key = "unit"
+    unit = value.get(unit_key)
+    if not isinstance(unit, str) or normalise_unit(unit) not in APPROVED_UNITS:
+        problems.append(f"'{key}' needs an approved '{unit_key}' (CFG-03).")
+    if key == "capacity" and _token(value.get("period") or "MONTH") not in (
+        "MONTH",
+        "MONTHLY",
+        "PER_MONTH",
+    ):
+        problems.append("the period of 'capacity' must be MONTH (CFG-08).")
+    return problems
+
+
+def _prefixed_value_errors(key, operator, raw):
+    """`export.*` and `language.*` preferences."""
+    if operator not in _PREFIXED_OPERATORS:
+        return [f"operator '{operator}' is not supported for '{key}'."]
+    if operator in ("lte", "gte"):
+        return [] if _is_number(raw) else [f"the value of '{key}' must be a number."]
+    if operator == "between":
+        if (
+            isinstance(raw, list)
+            and len(raw) == 2
+            and all(_is_number(item) for item in raw)
+            and Decimal(str(raw[0])) <= Decimal(str(raw[1]))
+        ):
+            return []
+        return [f"the value of '{key}' must be [minimum, maximum]."]
+    items = raw if operator == "in" and isinstance(raw, list) else [raw]
+    if items and all(
+        (isinstance(item, str) and item.strip())
+        or isinstance(item, bool)
+        or (isinstance(item, (int, float)) and _is_number(item))
+        for item in items
+    ):
+        return []
+    return [f"the value of '{key}' must be text or a number."]
 
 
 def _structured_criterion_errors(key, operator, value, preferred):
@@ -215,13 +334,19 @@ def _structured_criterion_errors(key, operator, value, preferred):
     if key.startswith(PREFERENCE_ONLY_PREFIXES) or key in PREFERENCE_ONLY_KEYS:
         if not preferred:
             return [f"'{key}' can only be a preference (CFG-10)."]
-        if key not in PREFERENCE_ONLY_KEYS:
-            return [] if "value" in value else ["needs a 'value' entry."]
+        if key not in PREFERENCE_ONLY_KEYS and not key.endswith("."):
+            if "value" not in value:
+                return ["needs a 'value' entry."]
+            return _prefixed_value_errors(key, operator, value["value"])
     if key not in CRITERION_OPERATORS:
         return [f"'{key}' is not a supported criterion."]
     if operator not in CRITERION_OPERATORS[key]:
         return [f"operator '{operator}' is not supported for '{key}'."]
-    return [] if "value" in value else ["needs a 'value' entry."]
+    if "value" not in value:
+        return ["needs a 'value' entry."]
+    if CRITERION_OPERATORS[key] is _CODE_OPERATORS:
+        return _code_value_errors(key, operator, value["value"])
+    return _number_value_errors(key, value)
 
 
 def _criterion_entry_errors(entry, preferred):
@@ -232,8 +357,17 @@ def _criterion_entry_errors(entry, preferred):
     if key is not None:
         if not isinstance(key, str) or not key.strip():
             return [f"'{key_name}' must be text."]
+        if len(key) > MAX_CRITERION_KEY_LENGTH:
+            return [f"'{key_name}' is longer than {MAX_CRITERION_KEY_LENGTH}."]
+        if _token(key) == "PRODUCT_TYPE_CODE":
+            return ["the product type is set on the requirement, not as a criterion."]
         value = entry.get("value")
         operator = entry.get("operator")
+        if (
+            _depth(value) > MAX_CRITERION_VALUE_DEPTH
+            or len(json.dumps(value, default=str)) > MAX_CRITERION_VALUE_CHARS
+        ):
+            return ["the 'value' object is too large."]
         if preferred and isinstance(value, dict):
             operator = value.get("operator")
             if operator is None and str(value.get("text") or "").strip():
@@ -245,6 +379,59 @@ def _criterion_entry_errors(entry, preferred):
     ):
         return []
     return [f"needs a readable 'name' or a '{key_name}'."]
+
+
+def _repeated_keys(entries, preferred):
+    """Keys used more than once. Text entries get the key that request_builder gives them."""
+    key_name, text_key = (
+        ("preference_key", "free_text")
+        if preferred
+        else ("criterion_key", "manual_review")
+    )
+    seen, repeated = set(), []
+    for position, entry in enumerate(entries, start=1):
+        key = entry.get(key_name) if isinstance(entry, dict) else None
+        if not isinstance(key, str):
+            key = f"{text_key}_{position}"
+        if key in seen and key not in repeated:
+            repeated.append(key)
+        seen.add(key)
+    return repeated
+
+
+def evidence_preference_errors(preferred_criteria, required_evidence):
+    """
+    Preferences whose key the engine also makes from a preferred evidence entry. Both together
+    fail the run, although each is valid alone.
+    """
+    if not isinstance(preferred_criteria, list):
+        return {}
+    used = {
+        entry["preference_key"]
+        for entry in preferred_criteria
+        if isinstance(entry, dict) and isinstance(entry.get("preference_key"), str)
+    }
+    repeated = sorted(used & preferred_evidence_keys(required_evidence))
+    if not repeated:
+        return {}
+    return {
+        "preferred_criteria": [
+            f"'{key}' is already preferred in required_evidence. Keep only one of them."
+            for key in repeated
+        ]
+    }
+
+
+def requirement_criteria_errors(requirement):
+    """All criteria errors of a stored requirement."""
+    errors = criteria_errors(
+        requirement.mandatory_criteria, requirement.preferred_criteria
+    )
+    for field, messages in evidence_preference_errors(
+        requirement.preferred_criteria, requirement.required_evidence
+    ).items():
+        errors.setdefault(field, []).extend(messages)
+    return errors
 
 
 def criteria_errors(mandatory_criteria, preferred_criteria):
@@ -259,10 +446,17 @@ def criteria_errors(mandatory_criteria, preferred_criteria):
         if not isinstance(entries, list):
             errors[field] = ["Send a list of criteria."]
             continue
+        if len(entries) > MAX_CRITERIA:
+            errors[field] = [f"Send at most {MAX_CRITERIA} criteria."]
+            continue
         problems = [
             f"Criterion {position}: {problem}"
             for position, entry in enumerate(entries, start=1)
             for problem in _criterion_entry_errors(entry, preferred)
+        ]
+        problems += [
+            f"'{key}' is used more than once. Send one entry per key."
+            for key in _repeated_keys(entries, preferred)
         ]
         if problems:
             errors[field] = problems
@@ -313,9 +507,7 @@ def check_ready_gate(requirement):
         requirement.product_type_code,
     )
     # An invalid stored buyer input blocks readiness (BNCS, 31 Dec 2026, record §2).
-    errors.update(
-        criteria_errors(requirement.mandatory_criteria, requirement.preferred_criteria)
-    )
+    errors.update(requirement_criteria_errors(requirement))
     if reasons or errors:
         blocking = list(reasons) + [
             message for messages in errors.values() for message in messages

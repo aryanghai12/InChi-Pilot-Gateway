@@ -39,7 +39,7 @@ Stop with `docker compose down`. Reset all data with `docker compose down -v`.
 
 ## Current status
 
-Position on **2 January 2027**, `main` at `b1220f8` plus PR #220: the matching journey is built end to end and passes automated tests on the full Compose stack ([audit](docs/governance/AUDIT_2027-01-02.md)), but **no person has demonstrated it yet, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
+Position on **2 January 2027**, `main` at `b1220f8` plus PRs #219, #220 and #222 to #224: the matching journey is built end to end and passes automated tests on the full Compose stack ([audit](docs/governance/AUDIT_2027-01-02.md)), but **no person has demonstrated it yet, UAT has not run, and BNCS has not accepted the MVP**. BNCS classifies it as a partial, supervised, non-production technical prototype.
 
 - **BNCS response, 30 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-30_CONSOLIDATED_RESPONSE.md)): the last decision request is answered. BNCS approved the acceptance wording, the match-run model, the readiness checks and the reason codes, and wants one handover by **3 January 2027**. **Final direction, 31 Dec** ([record](docs/governance/BNCS_DECISIONS_2026-12-31_FINAL_DIRECTION.md)): the attribute dictionary (APR-14) is conditionally approved, but not active. The earlier approvals are in the [23 December record](docs/governance/BNCS_DECISIONS_2026-12-23_APPROVAL_REQUEST_v1.2.md).
 - **Built since then:** everything BNCS decided on 30 and 31 December: checks before Ready for Matching, version history, laboratory report age and lot, reason codes, and a current evaluation before Accept.
@@ -148,9 +148,9 @@ Ownership of every path: [ARCHITECTURE.md §4](docs/ARCHITECTURE.md#4-repository
 
 ## Tests
 
-| Suite | Command | Latest result (2 Jan 2027, code of PR #220) |
+| Suite | Command | Latest result (2 Jan 2027, code of PR #224; frontend and Compose: PR #220) |
 |---|---|---|
-| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 629 passed on PostgreSQL (2 January 2027) |
+| Backend (Django) | `cd backend && SECRET_KEY=local USE_SQLITE=True REQUIRE_ENGINE_TESTS=1 python -m pytest --ds=config.settings apps` | 643 passed on PostgreSQL |
 | Migrations | `cd backend && SECRET_KEY=local USE_SQLITE=True python manage.py makemigrations --check --dry-run` | no changes |
 | Matching engine | `cd backend && python -m pytest ai_matching/tests` | 221 passed |
 | Frontend | `cd frontend && npm run lint && npm run typecheck && npm test` | clean, clean, 123 passed |

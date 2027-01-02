@@ -243,6 +243,20 @@ def mandatory_evidence_types(requirement) -> set[str]:
     }
 
 
+def preferred_evidence_keys(required_evidence: Any) -> set[str]:
+    """
+    The preference keys ("evidence.<TYPE>") that the engine makes from preferred evidence. A type
+    that is also mandatory gets none (checked by apps/demand/test_criteria_validation.py).
+    """
+    if not isinstance(required_evidence, list):
+        return set()
+    types: dict[bool, set[str]] = {True: set(), False: set()}
+    for item in _evidence(required_evidence):
+        mandatory = item.classification.strip().lower() == "mandatory"
+        types[mandatory].add(evidence_type_token(item.evidence_type))
+    return {f"evidence.{name}" for name in types[False] - types[True]}
+
+
 def _iso(value) -> str | None:
     return value.isoformat() if value else None
 

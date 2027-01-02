@@ -57,7 +57,7 @@ Wiring status: **Live** = provider, storage and consumer are on `main` and cover
 ### IF-04 Buyer requirement — Live
 
 - `/api/v1/requirements/` CRUD; `POST {id}/mark-ready/` (completeness gate, AC-11); `POST {id}/close/`. States: draft, ready_for_matching, closed (v2.2 §8.2).
-- **Since PR #118 (8 Dec):** a PATCH that changes `requirement_status` returns 400 `invalid_transition` (ISSUE-007 closed); clients use `mark-ready/` and `close/`. The Ready gate requires a product type, a valid category and an accepted evidence setting (NEW-33; PR #138, 18 Dec; PR #160, 22 Dec). Since PR #183 every mandatory evidence entry needs a level and a separate Yes or No. Every edit saves a version, and a material edit returns a Ready requirement to Draft (PR #174). **An edit that breaks the Ready gate (NEW-46, built in PR #202):** the edit is saved, the requirement returns to Draft, the previous version is kept, the audit event records user, time and status change, and matching stays blocked until the gate passes again. **PR #220 (ISSUE-046):** a criterion that the engine cannot read is refused with 400, on save and at the Ready gate. Buyer Organisation stays a name field as built, approved (D-23, D-27, APR-04, APR-05).
+- **Since PR #118 (8 Dec):** a PATCH that changes `requirement_status` returns 400 `invalid_transition` (ISSUE-007 closed); clients use `mark-ready/` and `close/`. The Ready gate requires a product type, a valid category and an accepted evidence setting (NEW-33; PR #138, 18 Dec; PR #160, 22 Dec). Since PR #183 every mandatory evidence entry needs a level and a separate Yes or No. Every edit saves a version, and a material edit returns a Ready requirement to Draft (PR #174). **An edit that breaks the Ready gate (NEW-46, built in PR #202):** the edit is saved, the requirement returns to Draft, the previous version is kept, the audit event records user, time and status change, and matching stays blocked until the gate passes again. **PR #220 (ISSUE-046):** a criterion that the engine cannot read is refused with 400, on save and at the Ready gate. **PR #224** extends this to the contents of `value` (units, numbers, currency, basis, codes), repeated keys, a preference that repeats a preferred document, and the engine's size limits. Buyer Organisation stays a name field as built, approved (D-23, D-27, APR-04, APR-05).
 
 ### IF-05 Django ↔ matching engine — Live
 
@@ -222,9 +222,9 @@ BNCS approved the sequence on 23 Dec (APR-41). On 30 Dec it set the end: **one h
 | — | Done 31 Dec: storage for supplier and product versions, run versions, evidence state, test date and lot (PR #204; NEW-50, NEW-40) | Vishal | — |
 | — | Done 31 Dec to 1 Jan: version history and run records (NEW-50), checks before Ready for Matching and the edit back to Draft (NEW-44, NEW-46, NEW-49), reason codes (NEW-51), laboratory reports (NEW-40), check before Accept (NEW-52), archived products left out (NEW-35), the engine part of the attributes (NEW-54). PRs #202 to #216 | Abhishek, Vishal, Alok, Priyanka | — |
 | — | Done 1 Jan: independent regression and retests ([QA record](../qa/closure-2027-01-01.md), PR #217) | Harish | — |
-| — | Done 2 Jan, in review: corrected screens, criteria checks, attribute forms and storage (off), drafts of the product pack, Compose check ([audit](AUDIT_2027-01-02.md), PR #220) | Aryan | — |
-| 1 | Review and merge PRs #219 and #220 | Ajendra, Harish, owners | — |
-| 2 | Retests of PR #220; demonstration of the run records; check of the product drafts | Harish; Alok; Adrika | Row 1 |
+| — | Done 2 Jan (PRs #219, #220, #222 and #223 merged): corrected screens, criteria checks, attribute forms and storage (off), drafts of the product pack, Compose check ([audit](AUDIT_2027-01-02.md), PR #220) | Aryan | — |
+| 1 | Review and merge PRs #224 (ISSUE-046), #221 and #203 | Abhishek, Harish, owners | — |
+| 2 | Retest of ISSUE-046; demonstration of the run records; check of the product drafts | Harish; Alok; Adrika | Row 1 |
 | 3 | Final commit, full regression on PostgreSQL and Compose, live demonstration with a recording, UAT | Harish, Adrika | Rows 1 and 2, as far as finished |
 | 4 | Final packs, attestations, build tag and **one submission by 3 January 2027** (NEW-53) | Pack owners, Aryan | Row 3 |
 | — | Activation of the attributes; standard for grade | BNCS | Verification of the two files (APR-14) |
@@ -238,14 +238,14 @@ Updated 2 January 2027. Everything is due by **3 January 2027**. Details and acc
 
 | Member | To do now | Waiting for |
 |---|---|---|
-| **Aryan** | Name the final commit. Update the [final status list](handover-index.md#final-status-list) on it and send the one submission (NEW-53). Ask for missing weekly reports (NEW-08) | Merge of PRs #219 and #220; final packs |
-| **Abhishek** | Review the backend part of PR #220. Get PR #203 reviewed | — |
-| **Vishal** | Review migration `0009` in PR #220. Get PR #194 reviewed | — |
-| **Alok** | Review the selector change in PR #220. Demonstrate the run records (NEW-50). Run the evaluation pack on the final commit (NEW-42) | The final commit |
+| **Aryan** | Name the final commit. Update the [final status list](handover-index.md#final-status-list) on it and send the one submission (NEW-53). Ask for missing weekly reports (NEW-08) | Merge of PRs #203, #221 and #224; final packs |
+| **Abhishek** | Review PR #224 (ISSUE-046). Update PR #203 and get it approved | — |
+| **Vishal** | Nothing open. PRs #194 and #220 are merged | — |
+| **Alok** | Confirm the criteria rules in PR #224. Demonstrate the run records (NEW-50). Run the evaluation pack on the final commit (NEW-42) | The final commit |
 | **Adrika** | Correct and confirm the [product drafts](../product/README.md) (ISSUE-021). Final copy of v1.3 (NEW-32). UAT with Harish. Reports for Weeks 5 to 8 | The final commit, for UAT |
-| **Priyanka** | Review the frontend part of PR #220 | — |
-| **Harish** | Retest NEW-54 to NEW-58. Check NEW-04 and ISSUE-030 on the screens. Walk through the [runbook](demo-runbook.md) by hand for both products | The final commit, for the regression, UAT record and QA report |
-| **Ajendra** | Answer Harish's two points on PR #219. Review the security side of PR #220 | The final commit, for scans, risk statement and attestation |
+| **Priyanka** | Get PR #221 (reports) approved and merged | — |
+| **Harish** | Retest ISSUE-046 after PR #224. Walk through the [runbook](demo-runbook.md) by hand for both products | The final commit, for the regression, UAT record and QA report |
+| **Ajendra** | Record the four npm findings fixed by PR #222 | The final commit, for scans, risk statement and attestation |
 
 If time runs out, report what is left as outstanding. Do not skip the regression on the final commit.
 
